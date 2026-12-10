@@ -126,8 +126,8 @@ pub struct App {
     panels: Vec<Box<dyn Panel>>,
     active: usize,
     hits: Vec<HitRegion>,
-    /// The seek bar being dragged (DIP rect), while the button is down.
-    /// A slider or seek bar being dragged: its rect and its action.
+    /// A slider or seek bar being dragged while the button is down: its
+    /// rect (DIP) and its action.
     dragging: Option<(RectF, Action)>,
     /// Something that can be dragged out is pressed (DIP point): moving
     /// 6 DIP does this.
@@ -166,14 +166,14 @@ pub struct App {
     mutex: HANDLE,
 }
 
-/// Corner radius (px), whether the top is flush with the screen edge, and
-/// shoulder width (px) for a state.
 /// Whether an event that changed the panels needs the island redrawn. The slim
 /// line only shows the music colour, so it redraws just when that changes.
 fn needs_redraw(size: SizeClass, changed: bool, before: Option<crate::config::Rgba>, after: Option<crate::config::Rgba>) -> bool {
     changed && (size != SizeClass::Slim || before != after)
 }
 
+/// Corner radius (px), whether the top is flush with the screen edge, and
+/// shoulder width (px) for a state.
 fn shape_of(island: &crate::config::IslandCfg, size: SizeClass, scale: f32) -> (f32, Option<crate::render::shoulder::Edge>, f32) {
     let hang = island.shape == crate::config::Shape::Hanging || size == SizeClass::Slim;
     let edge = hang.then_some(crate::render::shoulder::Edge::Top);
