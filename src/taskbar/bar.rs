@@ -32,7 +32,7 @@ use super::drop;
 use super::layout::{BUTTON_W, Contents, DockParts, layout_dock};
 use super::lens::{GROWTH, Lens};
 use crate::config::{BarShape, Rgba, TaskbarCfg, Theme};
-use crate::controls::panel::battery_glyph;
+use crate::controls::panel::{battery_color, battery_glyph};
 use crate::layout::{RectF, RectI};
 use crate::log;
 use windows::Win32::Graphics::Gdi::{CreateRectRgn, SetWindowRgn};
@@ -968,20 +968,20 @@ fn mic_look(m: Mic, accent: Rgba, theme: &Theme) -> (char, Rgba) {
     }
 }
 
-/// The battery icon and its percentage: side by side, or the icon over the
-/// percentage on a narrow dock.
+/// The battery icon (green while charging) and its percentage: side by side,
+/// or the icon over the percentage on a narrow dock.
 fn battery(p: &mut Painter, cell: RectF, (pct, charging): (u8, bool), theme: &Theme, narrow: bool) {
-    let glyph = battery_glyph(pct, charging);
+    let (glyph, color) = (battery_glyph(pct, charging), battery_color(charging, theme));
     let label = format!("{pct}%");
     let mid = cell.y + cell.h / 2.0;
     if narrow {
         let st = TextStyle { size: TEXT_SIZE, color: theme.text, align: Align::Center, ..TextStyle::default() };
-        p.icon(glyph, RectF { y: mid - LINE_H, h: LINE_H, ..cell }, BATTERY_ICON, theme.text);
+        p.icon(glyph, RectF { y: mid - LINE_H, h: LINE_H, ..cell }, BATTERY_ICON, color);
         p.text(&label, RectF { y: mid, h: LINE_H, ..cell }, &st);
     } else {
         let st = TextStyle { size: TEXT_SIZE, color: theme.text, align: Align::Left, ..TextStyle::default() };
         let (icon, x) = battery_spots(cell, p.text_width(&label, &st));
-        p.icon(glyph, icon, BATTERY_ICON, theme.text);
+        p.icon(glyph, icon, BATTERY_ICON, color);
         p.text(&label, RectF { x, y: mid - LINE_H / 2.0, w: cell.x + cell.w - x, h: LINE_H }, &st);
     }
 }
