@@ -46,9 +46,7 @@ fn signed_text(r: &Raw) -> String {
 }
 
 fn unhex(s: &str) -> Option<Vec<u8>> {
-    let s = s.trim().as_bytes();
-    (s.len() % 2 == 0).then_some(())?;
-    s.chunks(2).map(|c| u8::from_str_radix(std::str::from_utf8(c).ok()?, 16).ok()).collect()
+    crate::hex::decode(s.trim())
 }
 
 fn sha256(data: &[u8]) -> Option<[u8; 32]> {

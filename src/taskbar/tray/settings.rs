@@ -73,13 +73,7 @@ pub fn is_promoted(s: &[IconSetting], guid: Option<u128>, uid: u32, exe: &str) -
 /// tray message carries it (its 16 bytes, little-endian).
 pub fn guid_from_text(s: &str) -> Option<u128> {
     let hex: String = s.trim().trim_start_matches('{').trim_end_matches('}').split('-').collect();
-    if hex.len() != 32 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return None;
-    }
-    let mut b = [0u8; 16];
-    for (i, slot) in b.iter_mut().enumerate() {
-        *slot = u8::from_str_radix(&hex[i * 2..i * 2 + 2], 16).ok()?;
-    }
+    let mut b: [u8; 16] = crate::hex::decode(&hex)?.try_into().ok()?;
     // A GUID keeps its first three groups little-endian.
     b[0..4].reverse();
     b[4..6].reverse();

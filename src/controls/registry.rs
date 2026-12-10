@@ -46,7 +46,7 @@ fn by_reg_exe(key: PCWSTR, name: PCWSTR, kind: REG_VALUE_TYPE, v: &[u8]) -> Resu
 fn as_text(kind: REG_VALUE_TYPE, v: &[u8]) -> (&'static str, String) {
     match <[u8; 4]>::try_from(v) {
         Ok(n) if kind == REG_DWORD => ("REG_DWORD", u32::from_le_bytes(n).to_string()),
-        _ => ("REG_BINARY", v.iter().map(|b| format!("{b:02x}")).collect()),
+        _ => ("REG_BINARY", crate::hex::encode(v)),
     }
 }
 
