@@ -338,20 +338,29 @@ pub fn file_description(path: &str) -> Option<String> {
     let block = data.as_ptr() as *const c_void;
     let mut ptr: *mut c_void = std::ptr::null_mut();
     let mut len = 0u32;
-    let lang = if unsafe { VerQueryValueW(block, w!("\\VarFileInfo\\Translation"), &mut ptr, &mut len) }.as_bool()
-        && len >= 4
-    {
-        let pair = unsafe { std::slice::from_raw_parts(ptr as *const u16, 2) };
-        format!("{:04x}{:04x}", pair[0], pair[1])
-    } else {
-        "040904b0".to_string()
+    let found = unsafe { VerQueryValueW(block, w!("\\VarFileInfo\\Translation"), &mut ptr, &mut len) }.as_bool() && len >= 4;
+    let lang = match found.then(|| within(&data, ptr, 2)).flatten() {
+        Some(&[a, b]) => format!("{a:04x}{b:04x}"),
+        _ => "040904b0".to_string(),
     };
     let sub = HSTRING::from(format!("\\StringFileInfo\\{lang}\\FileDescription"));
     if !unsafe { VerQueryValueW(block, &sub, &mut ptr, &mut len) }.as_bool() || len == 0 {
         return None;
     }
-    let text = unsafe { std::slice::from_raw_parts(ptr as *const u16, len as usize) };
-    first_string(text)
+    first_string(within(&data, ptr, len as usize)?)
+}
+
+/// `n` UTF-16 units at `at`, which `VerQueryValueW` found in `data`, but never
+/// past its end: a program's version resource may give a wrong length.
+fn within(data: &[u8], at: *const c_void, n: usize) -> Option<&[u16]> {
+    let start = (at as usize).checked_sub(data.as_ptr() as usize)?;
+    let room = data.len().checked_sub(start)? / 2;
+    // Resources keep their text at even places; anything else isn't text.
+    if !start.is_multiple_of(2) || !(data.as_ptr() as usize).is_multiple_of(2) {
+        return None;
+    }
+    // SAFETY: `start..start + 2 * n.min(room)` lies inside `data`, and is aligned for u16.
+    Some(unsafe { std::slice::from_raw_parts(at as *const u16, n.min(room)) })
 }
 
 /// Up to the first zero: some programs give a wrong length, and what follows
@@ -399,5 +408,19 @@ mod tests {
         let name = |t: &str| first_string(&t.encode_utf16().collect::<Vec<u16>>());
         assert_eq!(name("Some App\0\08\u{18}\u{1}FileVer").as_deref(), Some("Some App"));
         assert_eq!((name("Other").as_deref(), name("\0x"), name("")), (Some("Other"), None, None));
+    }
+
+    #[test]
+    fn a_wrong_length_never_reads_past_the_resource() {
+        // u16s keep the buffer aligned, as GetFileVersionInfoW's would be.
+        let words: Vec<u16> = "Some App".encode_utf16().collect();
+        let data: &[u8] = unsafe { std::slice::from_raw_parts(words.as_ptr().cast(), words.len() * 2) };
+        let at = |i: usize| data[i..].as_ptr() as *const c_void;
+        assert_eq!(within(data, at(10), 1000).map(String::from_utf16_lossy).as_deref(), Some("App"));
+        assert_eq!(within(data, at(0), 4).map(String::from_utf16_lossy).as_deref(), Some("Some"));
+        assert_eq!(within(data, data[data.len()..].as_ptr() as *const c_void, 5), Some(&[][..]));
+        assert_eq!(within(data, at(3), 2), None, "not at an even place");
+        assert_eq!(within(data, std::ptr::null(), 2), None, "outside");
+        assert_eq!(within(data, data.as_ptr().wrapping_add(64) as *const c_void, 2), None, "past the end");
     }
 }
