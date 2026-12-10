@@ -16,11 +16,11 @@ pub fn encode(bytes: &[u8]) -> String {
 /// nothing else. It goes byte by byte, so other text can't make it panic.
 pub fn decode(text: &str) -> Option<Vec<u8>> {
     let digit = |b: u8| char::from(b).to_digit(16);
-    let text = text.as_bytes();
-    if !text.len().is_multiple_of(2) {
+    let (pairs, rest) = text.as_bytes().as_chunks::<2>();
+    if !rest.is_empty() {
         return None;
     }
-    text.chunks_exact(2).map(|p| Some((digit(p[0])? * 16 + digit(p[1])?) as u8)).collect()
+    pairs.iter().map(|&[a, b]| Some((digit(a)? * 16 + digit(b)?) as u8)).collect()
 }
 
 #[cfg(test)]
