@@ -223,6 +223,28 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
             let _ = unsafe { DestroyWindow(hwnd) };
             LRESULT(0)
         }
+        // Moving or raising the window sends it messages before it returns:
+        // nothing of the window may be held meanwhile.
+        WM_DPICHANGED => {
+            if let Some(w) = state(hwnd) {
+                w.scale = (wparam.0 & 0xFFFF) as f32 / 96.0;
+            }
+            let r = unsafe { &*(lparam.0 as *const RECT) };
+            unsafe {
+                let _ = SetWindowPos(hwnd, None, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE);
+            }
+            // Also when only the scale changed, and no WM_SIZE came.
+            if let Some(w) = state(hwnd) {
+                w.layout();
+            }
+            LRESULT(0)
+        }
+        WM_DONE => {
+            if state(hwnd).is_some_and(|w| w.take_done()) {
+                raise(hwnd);
+            }
+            LRESULT(0)
+        }
         // Shows a dialog: nothing of the window may be held meanwhile.
         WM_LBUTTONDOWN if state(hwnd).and_then(|w| w.hit_at(lparam)) == Some(Hit::Folder) => {
             let picked = pick_folder(hwnd);
@@ -264,14 +286,6 @@ impl Win {
     fn handle(&mut self, msg: u32, wparam: WPARAM, lparam: LPARAM) -> Option<LRESULT> {
         match msg {
             WM_SIZE => self.layout(),
-            WM_DPICHANGED => {
-                self.scale = (wparam.0 & 0xFFFF) as f32 / 96.0;
-                let r = unsafe { &*(lparam.0 as *const RECT) };
-                unsafe {
-                    let _ = SetWindowPos(self.hwnd, None, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE);
-                }
-                self.layout();
-            }
             WM_LBUTTONDOWN => match self.hit_at(lparam) {
                 Some(Hit::Main) => self.go(),
                 Some(Hit::Switch) => self.flip(),
@@ -282,17 +296,19 @@ impl Win {
                 VK_ESCAPE => self.close(),
                 _ => return None,
             },
-            WM_DONE => {
-                if let Ok(page) = self.done.1.try_recv() {
-                    self.page = page;
-                    self.redraw();
-                    raise(self.hwnd);
-                }
-            }
             WM_CLOSE => self.close(),
             _ => return None,
         }
         Some(LRESULT(0))
+    }
+
+    /// Shows the page the work ended on, if it has; true then, and the
+    /// caller raises the window.
+    fn take_done(&mut self) -> bool {
+        let Ok(page) = self.done.1.try_recv() else { return false };
+        self.page = page;
+        self.redraw();
+        true
     }
 
     /// Not in the middle of the work.

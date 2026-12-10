@@ -227,6 +227,26 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
         info.ptMinTrackSize.y = (MIN_H * scale) as i32;
         return LRESULT(0);
     }
+    // These two send the window messages before they return, so no `&mut Win`
+    // may be held across them: it would be handed out twice, or freed in use.
+    if msg == WM_CLOSE {
+        let _ = unsafe { DestroyWindow(hwnd) };
+        return LRESULT(0);
+    }
+    if msg == WM_DPICHANGED {
+        if let Some(w) = state(hwnd) {
+            w.scale = (wparam.0 & 0xFFFF) as f32 / 96.0;
+        }
+        let r = unsafe { &*(lparam.0 as *const RECT) };
+        unsafe {
+            let _ = SetWindowPos(hwnd, None, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+        // Also when only the scale changed, and no WM_SIZE came.
+        if let Some(w) = state(hwnd) {
+            w.layout();
+        }
+        return LRESULT(0);
+    }
     match state(hwnd) {
         Some(w) => w.handle(msg, wparam, lparam).unwrap_or_else(|| unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }),
         None => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
@@ -266,14 +286,6 @@ impl Win {
     fn handle(&mut self, msg: u32, wparam: WPARAM, lparam: LPARAM) -> Option<LRESULT> {
         match msg {
             WM_SIZE => self.layout(),
-            WM_DPICHANGED => {
-                self.scale = (wparam.0 & 0xFFFF) as f32 / 96.0;
-                let r = unsafe { &*(lparam.0 as *const RECT) };
-                unsafe {
-                    let _ = SetWindowPos(self.hwnd, None, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE);
-                }
-                self.layout();
-            }
             WM_ACTIVATE => {
                 // Pick up edits made in the file or the island meanwhile.
                 self.cfg = read_config();
@@ -296,9 +308,6 @@ impl Win {
                 }
                 self.redraw();
             }
-            WM_CLOSE => unsafe {
-                let _ = DestroyWindow(self.hwnd);
-            },
             _ => return None,
         }
         Some(LRESULT(0))
