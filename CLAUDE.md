@@ -205,7 +205,7 @@ everywhere else, look for `STORE`. What is different, and why:
   `<msix>` line out of the manifest.
 - **Files** are in the package's local folder, as its own folder is read-only.
   Text is sealed for the Windows account (`kept.rs`): Store policy 10.5.4 asks
-  for encryption. Copies from password managers are left out at first.
+  for encryption.
 - **Starting with Windows** is the manifest's `startupTask`, not a Run entry.
 - **Registry values are written by Windows' reg.exe** (`controls/registry.rs`).
   What a packaged app writes itself goes to a private registry that Windows
@@ -232,7 +232,8 @@ it.
   dependencies. `scripts\measure.ps1` measures; results go into
   `docs\footprint.md`.
 - **All data next to the exe**, in `data\`, with limits on its size. Private
-  clipboard text is sealed with DPAPI.
+  clipboard text is sealed with DPAPI. Copies from password managers are left
+  out unless the user switches them on.
 - **Nothing goes online unasked** except the look for updates, which has a
   switch. New services need a row in the README's "What goes online".
 - **No features that drive other apps' windows.** A tab with mute and end

@@ -1,6 +1,6 @@
 # Privacy
 
-Last changed: 9 December 2026. This is for PixelPerch from the Microsoft Store
+Last changed: 10 December 2026. This is for PixelPerch from the Microsoft Store
 and from GitHub.
 
 **In short:** PixelPerch has no account, no advertising and no tracking. Its
@@ -25,11 +25,11 @@ PC.
 All of it is in the app's own data folder on your PC, and so are your settings,
 with the place you typed for the weather.
 
-In the copy from the Microsoft Store, text that is kept (clipboard, notes,
-reminders, screen time, the shelf and Search) is encrypted for your Windows
-account. Copies from password managers are left out unless you switch them on.
-In the copy from GitHub, copies from password managers are encrypted, and you
-can leave them out. Pictures and settings are ordinary files in both.
+Copies from password managers are left out unless you switch them on; then
+they are encrypted for your Windows account. In the copy from the Microsoft
+Store, all text that is kept (clipboard, notes, reminders, screen time, the
+shelf and Search) is encrypted for your Windows account. Pictures and settings
+are ordinary files in both.
 
 ## What goes online
 

@@ -304,6 +304,7 @@ pub struct ClipboardCfg {
     pub enabled: bool,
     pub max_items: usize,
     /// Also keep copies from password managers (masked, encrypted on disk).
+    /// Off at first: they ask to stay out of history, as Windows' own does.
     pub capture_private: bool,
     /// Clicking a card also pastes it into the app you were typing in.
     pub paste_on_click: bool,
@@ -311,7 +312,7 @@ pub struct ClipboardCfg {
 
 impl Default for ClipboardCfg {
     fn default() -> Self {
-        Self { enabled: true, max_items: 200, capture_private: !crate::store::STORE, paste_on_click: true }
+        Self { enabled: true, max_items: 200, capture_private: false, paste_on_click: true }
     }
 }
 
@@ -741,6 +742,12 @@ impl ConfigHolder {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn password_copies_are_left_out_until_switched_on() {
+        assert!(!Config::default().clipboard.capture_private);
+        assert!(parse("[clipboard]\ncapture_private = true\n").unwrap().clipboard.capture_private);
+    }
 
     #[test]
     fn taskbar_defaults_off_48_all_monitors_not_imported() {
