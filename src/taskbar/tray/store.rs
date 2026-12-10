@@ -41,17 +41,7 @@ impl<I: Clone> TrayStore<I> {
         let at = self.icons.iter().position(|t| t.id == id);
         match (m.op, at) {
             (NIM_ADD, None) => {
-                let blank = TrayIcon {
-                    id,
-                    hwnd: m.hwnd,
-                    uid: m.uid,
-                    callback: 0,
-                    icon: None,
-                    tip: String::new(),
-                    hidden: false,
-                    version: 0,
-                    exe: exe.to_string(),
-                };
+                let blank = TrayIcon { id, hwnd: m.hwnd, uid: m.uid, callback: 0, icon: None, tip: String::new(), hidden: false, version: 0, exe: exe.to_string() };
                 self.icons.push(updated(blank, m, icon));
                 (true, true)
             }
@@ -194,7 +184,8 @@ mod tests {
 
     #[test]
     fn an_adopted_icon_is_silent_until_its_app_says_where_clicks_go() {
-        let held = |uid, callback| TrayIcon { id: TrayId::Window(uid, 1), hwnd: uid, uid: 1, callback, icon: Some(1), tip: String::new(), hidden: false, version: 0, exe: "x.exe".into() };
+        let held =
+            |uid, callback| TrayIcon { id: TrayId::Window(uid, 1), hwnd: uid, uid: 1, callback, icon: Some(1), tip: String::new(), hidden: false, version: 0, exe: "x.exe".into() };
         let mut s: TrayStore<u8> = TrayStore::default();
         s.adopt(held(1, 0));
         s.adopt(held(2, 0xB00));

@@ -43,9 +43,7 @@ pub fn callback_messages(version: u32, click: TrayClick, uid: u32, x: i16, y: i1
         msgs.retain(|&m| m != NIN_SELECT && m != WM_CONTEXTMENU);
     }
     let point = (x as u16 as usize) | ((y as u16 as usize) << 16);
-    msgs.into_iter()
-        .map(|m| if v4 { (point, (m | ((uid as u16 as usize) << 16)) as isize) } else { (uid as usize, m as isize) })
-        .collect()
+    msgs.into_iter().map(|m| if v4 { (point, (m | ((uid as u16 as usize) << 16)) as isize) } else { (uid as usize, m as isize) }).collect()
 }
 
 /// Sends `click` to the icon's app; false when its window is gone (the

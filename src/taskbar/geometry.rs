@@ -79,11 +79,7 @@ pub fn dock_rect(area: RectI, scale: f32, thick_dip: f32, gap_dip: f32, len_dip:
 /// pointer (screen px), stretched across the dock's thickness so the menu
 /// opens beside the dock rather than over it.
 pub fn pointer_anchor(dock: RectI, x: i32, y: i32, vertical: bool) -> RectI {
-    if vertical {
-        RectI { top: y, bottom: y + 1, ..dock }
-    } else {
-        RectI { left: x, right: x + 1, ..dock }
-    }
+    if vertical { RectI { top: y, bottom: y + 1, ..dock } } else { RectI { left: x, right: x + 1, ..dock } }
 }
 
 /// The monitors that should have a bar. `Primary` falls back to the first

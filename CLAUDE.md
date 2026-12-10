@@ -10,6 +10,7 @@ here, change it here too.
 
 ```powershell
 cargo test --quiet                      # all tests; about a second
+cargo fmt                               # rustfmt.toml keeps the long lines
 cargo build --release                   # 1 to 4 minutes (LTO)
 powershell -ExecutionPolicy Bypass -File scripts\install.ps1    # build, then install to .\app and start
 python scripts\pictures.py              # draws docs\pictures again (needs Pillow)
@@ -268,7 +269,12 @@ it.
 - Errors are handled or logged with `log::debug`; user-facing ones are one
   short sentence without codes.
 - Commits: `feat:`, `fix:`, `docs:`, `test:`, `chore:`, `refactor:`, `build:`.
-- Some files have CRLF line endings, some LF. Keep what the file has.
+- `cargo fmt` before committing. Both variants build without a warning; there
+  is no crate-wide `allow`, so what only tests or one variant use is
+  `#[cfg(test)]` or `#[cfg(feature = "store")]`.
+- Some files have CRLF line endings, some LF. Keep what the file has. rustfmt
+  1.11 writes LF into every file it changes, so put CRLF back where the file
+  had it (`git ls-files --eol` shows which).
 
 ## Looking at the result
 

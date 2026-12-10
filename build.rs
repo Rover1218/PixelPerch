@@ -12,9 +12,7 @@ fn main() {
     // Its DLLs come from System32 only: the setup runs in the downloads
     // folder, where anyone's DLL may lie, and asks for an administrator.
     println!("cargo:rustc-link-arg-bins=/DEPENDENTLOADFLAG:0x800");
-    embed_resource::compile(resources(std::env::var_os("CARGO_FEATURE_STORE").is_some()), embed_resource::NONE)
-        .manifest_required()
-        .expect("failed to compile the resources");
+    embed_resource::compile(resources(std::env::var_os("CARGO_FEATURE_STORE").is_some()), embed_resource::NONE).manifest_required().expect("failed to compile the resources");
 }
 
 /// The .rc to compile: res/app.rc and what it names, copied to OUT_DIR (rc.exe

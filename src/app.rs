@@ -12,17 +12,14 @@ use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, LRESULT, POI
 use windows::Win32::System::SystemInformation::GetTickCount64;
 use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VIRTUAL_KEY, VK_LWIN};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetCursorPos, HWND_TOPMOST, KillTimer, PostMessageW, RegisterWindowMessageW, SW_HIDE, SW_SHOWNOACTIVATE,
-    SPI_SETDESKWALLPAPER, SWP_NOACTIVATE, SetTimer, SetWindowPos, ShowWindow, WM_CAPTURECHANGED, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_SETTINGCHANGE, WM_LBUTTONDOWN,
-    WM_LBUTTONUP,
-    WM_CHAR, WM_CLIPBOARDUPDATE, WM_CLOSE, WM_HOTKEY, WM_KEYDOWN, WM_MOUSEMOVE, WM_SYSCHAR, WM_SYSKEYUP, WM_MOUSEWHEEL, WM_RBUTTONUP, WM_TIMER,
+    GetCursorPos, HWND_TOPMOST, KillTimer, PostMessageW, RegisterWindowMessageW, SW_HIDE, SW_SHOWNOACTIVATE, SPI_SETDESKWALLPAPER, SWP_NOACTIVATE, SetTimer, SetWindowPos,
+    ShowWindow, WM_CAPTURECHANGED, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_SETTINGCHANGE, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_CHAR, WM_CLIPBOARDUPDATE, WM_CLOSE, WM_HOTKEY, WM_KEYDOWN,
+    WM_MOUSEMOVE, WM_SYSCHAR, WM_SYSKEYUP, WM_MOUSEWHEEL, WM_RBUTTONUP, WM_TIMER,
 };
 use windows::core::{Result, w};
 
 use crate::config::{self, Config, ConfigHolder, Dodge, FollowMode};
-use crate::events::{
-    AppEvent, EventSender, WM_APP_ANIM_DONE, WM_APP_EVENT, WM_APP_FOREGROUND, WM_APP_PICKER, WM_APP_PREVIEW, WM_APP_QUIT, WM_APP_SHOW, WM_APP_TRAY,
-};
+use crate::events::{AppEvent, EventSender, WM_APP_ANIM_DONE, WM_APP_EVENT, WM_APP_FOREGROUND, WM_APP_PICKER, WM_APP_PREVIEW, WM_APP_QUIT, WM_APP_SHOW, WM_APP_TRAY};
 use crate::layout::{RectF, RectI, SizeClass, corner_radius, frame_rect, island_rect, island_size_dip};
 use crate::log;
 use crate::monitors::{self, MonitorInfo};
@@ -39,7 +36,10 @@ use crate::render::device::RenderDevice;
 use crate::render::island::IslandVisual;
 use crate::search::panel::SearchAction;
 use crate::taskbar::{self, clock};
-use crate::tools::{self, News, capture, picker::{self, Picked, Picker}};
+use crate::tools::{
+    self, News, capture,
+    picker::{self, Picked, Picker},
+};
 use crate::ui::hit::{Action, HitRegion, drag_action, drag_out, hit_test};
 use crate::ui::painter::{Painter, TextCache, TextStyle, draw_on};
 use crate::ui::tabs::{draw_tabs, draw_update};
@@ -243,12 +243,7 @@ impl App {
         let mut visual = IslandVisual::new(&dev, hwnd)?;
         visual.content_from_island();
         visual.set_theme(cfg.active_theme())?;
-        let monitor = choose_monitor(&cfg).unwrap_or(MonitorInfo {
-            id: String::new(),
-            rect: RectI { left: 0, top: 0, right: 1920, bottom: 1080 },
-            scale: 1.0,
-            primary: true,
-        });
+        let monitor = choose_monitor(&cfg).unwrap_or(MonitorInfo { id: String::new(), rect: RectI { left: 0, top: 0, right: 1920, bottom: 1080 }, scale: 1.0, primary: true });
         let tray = Tray::add(hwnd);
         let taskbar_created = unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) };
         crate::calendar::feeds::set_notes(cfg.calendar.notes);
@@ -333,9 +328,7 @@ impl App {
         let t = &self.cfg.current.taskbar;
         if p.volume || p.mic || (t.enabled && t.mic) {
             if self.audio.is_none() {
-                self.audio = AudioWatch::new(self.tx.clone())
-                    .inspect_err(|e| log::debug(&format!("audio watch failed: {e}")))
-                    .ok();
+                self.audio = AudioWatch::new(self.tx.clone()).inspect_err(|e| log::debug(&format!("audio watch failed: {e}"))).ok();
             }
         } else {
             self.audio = None;
@@ -358,9 +351,7 @@ impl App {
         }
         if p.bluetooth {
             if self.bluetooth.is_none() {
-                self.bluetooth = BluetoothWatch::new(self.tx.clone())
-                    .inspect_err(|e| log::debug(&format!("bluetooth watch failed: {e}")))
-                    .ok();
+                self.bluetooth = BluetoothWatch::new(self.tx.clone()).inspect_err(|e| log::debug(&format!("bluetooth watch failed: {e}"))).ok();
             }
         } else {
             self.bluetooth = None;
@@ -533,10 +524,7 @@ impl App {
     /// The volume keys are ours exactly while the notch would show their
     /// popup; otherwise Windows handles them and shows its own.
     fn update_volume_keys(&self) {
-        let shows = self.cfg.current.popups.volume
-            && !self.paused
-            && self.presence != Presence::Hidden
-            && self.size != SizeClass::Expanded;
+        let shows = self.cfg.current.popups.volume && !self.paused && self.presence != Presence::Hidden && self.size != SizeClass::Expanded;
         volume_keys::set_taking(shows && self.volume_keys.is_some());
     }
 
@@ -1029,12 +1017,7 @@ impl App {
             | AppEvent::Notifications(_)
             | AppEvent::NotificationAccess(_)
             | AppEvent::Controls(_) => self.route_to_panels(&e),
-            AppEvent::Volume { .. }
-            | AppEvent::MicMuted(_)
-            | AppEvent::CapsLock(_)
-            | AppEvent::Brightness(_)
-            | AppEvent::BluetoothConnected { .. }
-            | AppEvent::TrayChanged => {}
+            AppEvent::Volume { .. } | AppEvent::MicMuted(_) | AppEvent::CapsLock(_) | AppEvent::Brightness(_) | AppEvent::BluetoothConnected { .. } | AppEvent::TrayChanged => {}
         }
     }
 
@@ -1350,22 +1333,13 @@ impl App {
         if self.tracking_leave {
             return;
         }
-        let mut tme = TRACKMOUSEEVENT {
-            cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
-            dwFlags: TME_LEAVE,
-            hwndTrack: self.hwnd(),
-            dwHoverTime: 0,
-        };
+        let mut tme = TRACKMOUSEEVENT { cbSize: size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: TME_LEAVE, hwndTrack: self.hwnd(), dwHoverTime: 0 };
         self.tracking_leave = unsafe { TrackMouseEvent(&mut tme).is_ok() };
     }
 
     /// The area that counts as "on the island" right now.
     fn hot_zone(&self) -> RectI {
-        if self.size == SizeClass::Expanded {
-            hover_zone(self.target_rect, self.monitor.rect.top)
-        } else {
-            self.target_rect
-        }
+        if self.size == SizeClass::Expanded { hover_zone(self.target_rect, self.monitor.rect.top) } else { self.target_rect }
     }
 
     fn cursor_inside(&self) -> bool {

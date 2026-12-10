@@ -38,9 +38,7 @@ impl Rgba {
 impl<'de> Deserialize<'de> for Rgba {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let s = String::deserialize(d)?;
-        Rgba::parse(&s).ok_or_else(|| {
-            serde::de::Error::custom(format!("invalid colour {s:?}, expected \"#RRGGBB\" or \"#RRGGBBAA\""))
-        })
+        Rgba::parse(&s).ok_or_else(|| serde::de::Error::custom(format!("invalid colour {s:?}, expected \"#RRGGBB\" or \"#RRGGBBAA\"")))
     }
 }
 
@@ -182,20 +180,13 @@ const INK_DIM: Rgba = Rgba(0x1C, 0x1C, 0x1E, 0x99);
 impl Default for Theme {
     /// A dark glass theme; user themes fill missing fields from this.
     fn default() -> Self {
-        Self {
-            backdrop: Backdrop::Glass,
-            tint: Rgba(0x1C, 0x1C, 0x1E, 0x80),
-            text: WHITE,
-            subtext: WHITE_DIM,
-            accent: ACCENT,
-        }
+        Self { backdrop: Backdrop::Glass, tint: Rgba(0x1C, 0x1C, 0x1E, 0x80), text: WHITE, subtext: WHITE_DIM, accent: ACCENT }
     }
 }
 
 /// Every tab, in the usual order.
-pub const PANELS: [&str; 14] = [
-    "music", "search", "ai", "calendar", "notes", "widgets", "wallpapers", "tools", "shelf", "taskmgr", "screentime", "clipboard", "notifications", "controls",
-];
+pub const PANELS: [&str; 14] =
+    ["music", "search", "ai", "calendar", "notes", "widgets", "wallpapers", "tools", "shelf", "taskmgr", "screentime", "clipboard", "notifications", "controls"];
 
 /// Which tabs there were when `panels` was written.
 pub const PANELS_VERSION: u32 = 1;
@@ -240,16 +231,7 @@ fn builtin_themes() -> [(&'static str, Theme); 10] {
         ("glass", Theme::default()),
         ("black", solid(Rgba(0x00, 0x00, 0x00, 0xFF))),
         ("graphite", solid(Rgba(0x2B, 0x2B, 0x2E, 0xFF))),
-        (
-            "light",
-            Theme {
-                backdrop: Backdrop::Glass,
-                tint: Rgba(0xF2, 0xF2, 0xF7, 0xB3),
-                text: INK,
-                subtext: INK_DIM,
-                accent: ACCENT,
-            },
-        ),
+        ("light", Theme { backdrop: Backdrop::Glass, tint: Rgba(0xF2, 0xF2, 0xF7, 0xB3), text: INK, subtext: INK_DIM, accent: ACCENT }),
         ("ocean", glass((0x0B, 0x25, 0x3B), Rgba(0x66, 0xCC, 0xFF, 0xFF))),
         ("forest", glass((0x0F, 0x29, 0x1C), Rgba(0x83, 0xE3, 0xA2, 0xFF))),
         ("sunset", glass((0x35, 0x18, 0x14), Rgba(0xFF, 0xA5, 0x6E, 0xFF))),
@@ -701,10 +683,8 @@ impl fmt::Display for ConfigError {
 
 /// Parses config text. Missing keys take defaults; built-in themes are always present.
 pub fn parse(text: &str) -> Result<Config, ConfigError> {
-    let mut cfg: Config = toml::from_str(text).map_err(|e| ConfigError {
-        line: e.span().map(|s| text[..s.start.min(text.len())].matches('\n').count() + 1),
-        message: e.message().to_string(),
-    })?;
+    let mut cfg: Config =
+        toml::from_str(text).map_err(|e| ConfigError { line: e.span().map(|s| text[..s.start.min(text.len())].matches('\n').count() + 1), message: e.message().to_string() })?;
     cfg.add_builtin_themes();
     cfg.add_later_panels();
     Ok(cfg)
@@ -787,23 +767,41 @@ mod tests {
     #[test]
     fn the_music_colour_on_the_island_is_off_until_chosen() {
         assert!(!MusicCfg::default().tint);
-        assert!(parse("[music]
+        assert!(
+            parse(
+                "[music]
 tint = true
-").unwrap().music.tint);
+"
+            )
+            .unwrap()
+            .music
+            .tint
+        );
     }
 
     #[test]
     fn the_docks_speed_and_show_desktop_are_read() {
         let d = TaskbarCfg::default();
         assert_eq!((d.speed, d.desktop), (BarSpeed::Normal, false));
-        let c = parse("[taskbar]
+        let c = parse(
+            "[taskbar]
 speed = \"calm\"
 desktop = true
-").unwrap();
+",
+        )
+        .unwrap();
         assert_eq!((c.taskbar.speed, c.taskbar.desktop), (BarSpeed::Calm, true));
-        assert_eq!(parse("[taskbar]
+        assert_eq!(
+            parse(
+                "[taskbar]
 speed = \"quick\"
-").unwrap().taskbar.speed, BarSpeed::Quick);
+"
+            )
+            .unwrap()
+            .taskbar
+            .speed,
+            BarSpeed::Quick
+        );
         assert!(BarSpeed::Calm.pace() > BarSpeed::Normal.pace() && BarSpeed::Normal.pace() > BarSpeed::Quick.pace());
         assert_eq!(BarSpeed::Normal.pace(), 1.0);
     }
@@ -876,8 +874,16 @@ speed = \"quick\"
         assert_eq!(i.hover_delay_ms, 250);
         assert_eq!(i.dodge, Dodge::Slim);
         assert_eq!((i.slim_w, i.slim_h), (120.0, 6.0));
-        assert_eq!(parse("[island]
-dodge = \"off\"").unwrap().island.dodge, Dodge::Off);
+        assert_eq!(
+            parse(
+                "[island]
+dodge = \"off\""
+            )
+            .unwrap()
+            .island
+            .dodge,
+            Dodge::Off
+        );
     }
 
     #[test]

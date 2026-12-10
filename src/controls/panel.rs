@@ -125,11 +125,8 @@ fn bt_rows(st: &ControlsState, pending: Option<&str>) -> Vec<DetailRow> {
                 "Paired"
             };
             let glyph = if d.audio { '\u{E7F6}' } else { '\u{E702}' };
-            let (control, action) = if d.audio {
-                (RowControl::Button(if d.connected { "Disconnect" } else { "Connect" }), Some(CtlAction::BtRow(i)))
-            } else {
-                (RowControl::None, None)
-            };
+            let (control, action) =
+                if d.audio { (RowControl::Button(if d.connected { "Disconnect" } else { "Connect" }), Some(CtlAction::BtRow(i))) } else { (RowControl::None, None) };
             row(glyph, &d.name, Some(sub.into()), d.connected, control, action)
         })
         .collect()
@@ -430,17 +427,7 @@ pub struct ControlsPanel {
 
 impl ControlsPanel {
     pub fn new() -> Self {
-        ControlsPanel {
-            service: None,
-            state: None,
-            dragging: None,
-            last_send: None,
-            outputs_open: false,
-            page: 0,
-            detail: None,
-            detail_scroll: 0.0,
-            pending: None,
-        }
+        ControlsPanel { service: None, state: None, dragging: None, last_send: None, outputs_open: false, page: 0, detail: None, detail_scroll: 0.0, pending: None }
     }
 
     fn act(&self, a: ControlAction) {
@@ -855,12 +842,7 @@ fn draw_tile(p: &mut Painter, cell: RectF, t: &TileSpec, hits: &mut Vec<HitRegio
             }
         }
     }
-    let label = TextStyle {
-        size: 11.5,
-        color: if live { theme.text } else { fade(theme.subtext, 0x90) },
-        align: Align::Center,
-        ..TextStyle::default()
-    };
+    let label = TextStyle { size: 11.5, color: if live { theme.text } else { fade(theme.subtext, 0x90) }, align: Align::Center, ..TextStyle::default() };
     p.text(&t.label, RectF { y: btn.y + btn.h + 2.0, h: LABEL_H - 2.0, ..cell }, &label);
 }
 
@@ -931,12 +913,10 @@ impl Panel for ControlsPanel {
                 self.act(a);
                 true
             }
-            CtlAction::More(id) => {
-                match detail_kind_of(*id) {
-                    Some(kind) => self.open_detail(kind),
-                    None => false,
-                }
-            }
+            CtlAction::More(id) => match detail_kind_of(*id) {
+                Some(kind) => self.open_detail(kind),
+                None => false,
+            },
             CtlAction::Back => self.close_detail(),
             CtlAction::Rescan => {
                 self.act(ControlAction::Rescan);
@@ -955,9 +935,7 @@ impl Panel for ControlsPanel {
                 }
                 false
             }
-            CtlAction::WifiRow(_) | CtlAction::BtRow(_) | CtlAction::AccessRow(_) | CtlAction::ProjectRow(_) | CtlAction::CastRow => {
-                self.row_action(a)
-            }
+            CtlAction::WifiRow(_) | CtlAction::BtRow(_) | CtlAction::AccessRow(_) | CtlAction::ProjectRow(_) | CtlAction::CastRow => self.row_action(a),
             CtlAction::Page(i) => {
                 self.page = *i;
                 true
@@ -1118,10 +1096,7 @@ mod tests {
     fn wifi_page_puts_the_connected_network_first_with_disconnect() {
         use super::super::wifi::WifiNet;
         let st = ControlsState {
-            networks: vec![
-                WifiNet { ssid: "Home".into(), bars: 4, secure: true, connected: true },
-                WifiNet { ssid: "Cafe".into(), bars: 2, secure: false, connected: false },
-            ],
+            networks: vec![WifiNet { ssid: "Home".into(), bars: 4, secure: true, connected: true }, WifiNet { ssid: "Cafe".into(), bars: 2, secure: false, connected: false }],
             ..state()
         };
         let rows = detail_rows(DetailKind::Wifi, &st, Some("Cafe"));

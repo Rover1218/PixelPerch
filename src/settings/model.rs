@@ -23,9 +23,26 @@ fn chosen_key(options: &'static [(&'static str, &'static str)], key: Hotkey) -> 
 }
 
 pub enum Control {
-    Toggle { table: &'static str, key: &'static str, get: fn(&Config) -> bool },
-    Choice { table: &'static str, key: &'static str, options: &'static [(&'static str, &'static str)], get: fn(&Config) -> &'static str },
-    Slider { table: &'static str, key: &'static str, min: f32, max: f32, step: f32, unit: &'static str, get: fn(&Config) -> f32 },
+    Toggle {
+        table: &'static str,
+        key: &'static str,
+        get: fn(&Config) -> bool,
+    },
+    Choice {
+        table: &'static str,
+        key: &'static str,
+        options: &'static [(&'static str, &'static str)],
+        get: fn(&Config) -> &'static str,
+    },
+    Slider {
+        table: &'static str,
+        key: &'static str,
+        min: f32,
+        max: f32,
+        step: f32,
+        unit: &'static str,
+        get: fn(&Config) -> f32,
+    },
     /// One tab on or off (the top-level `panels` list).
     Panel(&'static str),
     /// Theme cards with colour swatches (top-level `theme`).
@@ -141,7 +158,11 @@ pub fn pages() -> Vec<Page> {
             title: "Behaviour",
             glyph: '\u{E916}',
             rows: vec![
-                row("Open after hovering", "How long the pointer rests before it opens", slider("island", "hover_delay_ms", 0.0, 1000.0, 50.0, " ms", |c| c.island.hover_delay_ms as f32)),
+                row(
+                    "Open after hovering",
+                    "How long the pointer rests before it opens",
+                    slider("island", "hover_delay_ms", 0.0, 1000.0, 50.0, " ms", |c| c.island.hover_delay_ms as f32),
+                ),
                 row("Close after leaving", "", slider("island", "collapse_delay_ms", 100.0, 1500.0, 50.0, " ms", |c| c.island.collapse_delay_ms as f32)),
                 row("Popup time", "How long volume, caps lock… popups stay", slider("popups", "duration_ms", 800.0, 5000.0, 100.0, " ms", |c| c.popups.duration_ms as f32)),
             ],
@@ -196,11 +217,7 @@ pub fn pages() -> Vec<Page> {
                         },
                     },
                 ),
-                row(
-                    "Auto-hide",
-                    "Push the pointer against the edge to bring the dock back",
-                    toggle("taskbar", "autohide", |c| c.taskbar.hiding() != BarHide::Off),
-                ),
+                row("Auto-hide", "Push the pointer against the edge to bring the dock back", toggle("taskbar", "autohide", |c| c.taskbar.hiding() != BarHide::Off)),
                 row(
                     "Hide the dock",
                     "With Auto-hide on",
@@ -275,22 +292,12 @@ pub fn pages() -> Vec<Page> {
                     row(
                         "Search key",
                         "Opens the Search tab from any app",
-                        Control::Choice {
-                            table: "search",
-                            key: "key",
-                            options: SEARCH_KEYS,
-                            get: |c| chosen_key(SEARCH_KEYS, c.search.key),
-                        },
+                        Control::Choice { table: "search", key: "key", options: SEARCH_KEYS, get: |c| chosen_key(SEARCH_KEYS, c.search.key) },
                     ),
                     row(
                         "Screenshot key",
                         "Pick an area or a window, from any app",
-                        Control::Choice {
-                            table: "screenshots",
-                            key: "key",
-                            options: SHOT_KEYS,
-                            get: |c| chosen_key(SHOT_KEYS, c.screenshots.key),
-                        },
+                        Control::Choice { table: "screenshots", key: "key", options: SHOT_KEYS, get: |c| chosen_key(SHOT_KEYS, c.screenshots.key) },
                     ),
                     row("Copy screenshots", "Ready to paste; each one is kept in the data folder too", toggle("screenshots", "copy", |c| c.screenshots.copy)),
                     row("Preview files with Space", "In Explorer and on the desktop; arrow keys go on, Space or Esc closes", toggle("preview", "enabled", |c| c.preview.enabled)),
@@ -299,10 +306,7 @@ pub fn pages() -> Vec<Page> {
                         "Temperature",
                         "For the weather in the Widgets tab",
                         Control::Choice {
-                            table: "widgets",
-                            key: "units",
-                            options: &[("auto", "Auto"), ("celsius", "°C"), ("fahrenheit", "°F")],
-                            get: |c| c.widgets.units.name(),
+                            table: "widgets", key: "units", options: &[("auto", "Auto"), ("celsius", "°C"), ("fahrenheit", "°F")], get: |c| c.widgets.units.name()
                         },
                     ),
                     row("Task Manager rows", "Apps listed in the Task Manager tab", slider("taskmgr", "rows", 4.0, 12.0, 1.0, "", |c| c.taskmgr.rows as f32)),
@@ -323,11 +327,7 @@ pub fn pages() -> Vec<Page> {
             title: "Music",
             glyph: '\u{E8D6}',
             rows: vec![
-                row(
-                    "Synced lyrics",
-                    "Fetched from LRCLIB using only the song title and artist",
-                    toggle("music", "lyrics", |c| c.music.lyrics),
-                ),
+                row("Synced lyrics", "Fetched from LRCLIB using only the song title and artist", toggle("music", "lyrics", |c| c.music.lyrics)),
                 row("Island in the music's colour", "While something plays", toggle("music", "tint", |c| c.music.tint)),
             ],
         },
@@ -357,7 +357,11 @@ pub fn pages() -> Vec<Page> {
                 row("Muted apps", "These never pop up", Control::Muted),
             ],
         },
-        Page { title: "Data & about", glyph: '\u{E946}', rows: vec![row("Data folder", "Settings and clipboard history live here", Control::DataFolder), row("Updates", "", Control::Updates)] },
+        Page {
+            title: "Data & about",
+            glyph: '\u{E946}',
+            rows: vec![row("Data folder", "Settings and clipboard history live here", Control::DataFolder), row("Updates", "", Control::Updates)],
+        },
     ]
 }
 
@@ -410,13 +414,14 @@ mod tests {
             .rows
             .iter()
             .filter_map(|r| match r.control {
-                Control::Toggle { table: "taskbar", key, .. }
-                | Control::Choice { table: "taskbar", key, .. }
-                | Control::Slider { table: "taskbar", key, .. } => Some(key),
+                Control::Toggle { table: "taskbar", key, .. } | Control::Choice { table: "taskbar", key, .. } | Control::Slider { table: "taskbar", key, .. } => Some(key),
                 _ => None,
             })
             .collect();
-        assert_eq!(keys, ["enabled", "shape", "edge", "autohide", "hide", "monitors", "apps", "badges", "search", "mic", "clock", "desktop", "zoom", "speed", "height", "icons", "gap"]);
+        assert_eq!(
+            keys,
+            ["enabled", "shape", "edge", "autohide", "hide", "monitors", "apps", "badges", "search", "mic", "clock", "desktop", "zoom", "speed", "height", "icons", "gap"]
+        );
     }
 
     #[test]

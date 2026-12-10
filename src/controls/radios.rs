@@ -35,9 +35,7 @@ impl Radios {
     pub fn states(&self) -> (Option<bool>, Option<bool>) {
         let Ok(list) = Radio::GetRadiosAsync().and_then(|op| op.join()) else { return (None, None) };
         let list: Vec<Radio> = list.into_iter().collect();
-        let on = |k: Kind| {
-            list.iter().find(|r| r.Kind().is_ok_and(|x| x == to_winrt(k))).and_then(|r| r.State().ok()).map(|s| s == RadioState::On)
-        };
+        let on = |k: Kind| list.iter().find(|r| r.Kind().is_ok_and(|x| x == to_winrt(k))).and_then(|r| r.State().ok()).map(|s| s == RadioState::On);
         (on(Kind::Wifi), on(Kind::Bluetooth))
     }
 

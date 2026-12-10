@@ -4,9 +4,9 @@
 
 use windows::Win32::Foundation::{ERROR_ACCESS_DENIED, HANDLE};
 use windows::Win32::NetworkManagement::WiFi::{
-    DOT11_BSS_TYPE, WLAN_AVAILABLE_NETWORK, WLAN_AVAILABLE_NETWORK_CONNECTED, WLAN_AVAILABLE_NETWORK_HAS_PROFILE, WLAN_AVAILABLE_NETWORK_LIST,
-    WLAN_CONNECTION_PARAMETERS, WLAN_INTERFACE_INFO_LIST, WlanCloseHandle, WlanConnect, WlanDisconnect, WlanEnumInterfaces, WlanFreeMemory,
-    WlanGetAvailableNetworkList, WlanOpenHandle, WlanScan, wlan_connection_mode_profile,
+    DOT11_BSS_TYPE, WLAN_AVAILABLE_NETWORK, WLAN_AVAILABLE_NETWORK_CONNECTED, WLAN_AVAILABLE_NETWORK_HAS_PROFILE, WLAN_AVAILABLE_NETWORK_LIST, WLAN_CONNECTION_PARAMETERS,
+    WLAN_INTERFACE_INFO_LIST, WlanCloseHandle, WlanConnect, WlanDisconnect, WlanEnumInterfaces, WlanFreeMemory, WlanGetAvailableNetworkList, WlanOpenHandle, WlanScan,
+    wlan_connection_mode_profile,
 };
 use windows::core::{GUID, PCWSTR};
 
@@ -210,13 +210,7 @@ mod tests {
 
     #[test]
     fn networks_are_deduped_and_the_connected_one_comes_first() {
-        let got = tidy_networks(vec![
-            net("Cafe", 2, false),
-            net("", 4, false),
-            net("Home", 1, true),
-            net("Cafe", 4, false),
-            net("Attic", 4, false),
-        ]);
+        let got = tidy_networks(vec![net("Cafe", 2, false), net("", 4, false), net("Home", 1, true), net("Cafe", 4, false), net("Attic", 4, false)]);
         assert_eq!(got, [net("Home", 1, true), net("Attic", 4, false), net("Cafe", 4, false)]);
     }
 

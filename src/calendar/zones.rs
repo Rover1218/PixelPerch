@@ -7,8 +7,7 @@ use std::marker::PhantomData;
 
 use chrono::{DateTime, NaiveDateTime, Utc};
 use windows::Win32::Globalization::{
-    U_ZERO_ERROR, UCAL_DST_OFFSET, UCAL_GREGORIAN, UCAL_ZONE_OFFSET, ucal_close, ucal_get,
-    ucal_getCanonicalTimeZoneID, ucal_getTimeZoneIDForWindowsID, ucal_open, ucal_setMillis,
+    U_ZERO_ERROR, UCAL_DST_OFFSET, UCAL_GREGORIAN, UCAL_ZONE_OFFSET, ucal_close, ucal_get, ucal_getCanonicalTimeZoneID, ucal_getTimeZoneIDForWindowsID, ucal_open, ucal_setMillis,
 };
 use windows::core::{PCSTR, s};
 
@@ -87,16 +86,7 @@ fn canonical_id(name: &str) -> Option<Box<[u16]>> {
     let mut out = [0u16; 128];
     let mut is_system = 0i8;
     let mut status = U_ZERO_ERROR;
-    let n = unsafe {
-        ucal_getCanonicalTimeZoneID(
-            wide.as_ptr(),
-            len,
-            out.as_mut_ptr(),
-            out.len() as i32,
-            &mut is_system,
-            &mut status,
-        )
-    };
+    let n = unsafe { ucal_getCanonicalTimeZoneID(wide.as_ptr(), len, out.as_mut_ptr(), out.len() as i32, &mut is_system, &mut status) };
     if status.0 > 0 || is_system == 0 || n <= 0 {
         return None;
     }
@@ -145,16 +135,7 @@ pub fn windows(name: &str) -> Option<Zone> {
     let len = i32::try_from(wide.len()).ok()?;
     let mut out = [0u16; 64];
     let mut status = U_ZERO_ERROR;
-    let n = unsafe {
-        ucal_getTimeZoneIDForWindowsID(
-            wide.as_ptr(),
-            len,
-            PCSTR::null(),
-            out.as_mut_ptr(),
-            out.len() as i32,
-            &mut status,
-        )
-    };
+    let n = unsafe { ucal_getTimeZoneIDForWindowsID(wide.as_ptr(), len, PCSTR::null(), out.as_mut_ptr(), out.len() as i32, &mut status) };
     if status.0 > 0 || n <= 0 {
         return None;
     }
@@ -281,26 +262,87 @@ mod tests {
     fn more_than_cache_capacity_zones_still_convert_cleanly() {
         let mut seen = Vec::new();
         for h in -11..=14 {
-            let name = if h == 0 { "Etc/GMT".to_string() } else if h > 0 { format!("Etc/GMT+{h}") } else { format!("Etc/GMT{h}") };
+            let name = if h == 0 {
+                "Etc/GMT".to_string()
+            } else if h > 0 {
+                format!("Etc/GMT+{h}")
+            } else {
+                format!("Etc/GMT{h}")
+            };
             if let Some(z) = named(&name) {
                 seen.push(z);
             }
         }
         for city in [
-            "Africa/Abidjan", "Africa/Cairo", "Africa/Johannesburg", "Africa/Lagos", "Africa/Nairobi",
-            "America/Anchorage", "America/Argentina/Buenos_Aires", "America/Bogota", "America/Chicago",
-            "America/Denver", "America/Halifax", "America/Lima", "America/Los_Angeles", "America/Mexico_City",
-            "America/New_York", "America/Phoenix", "America/Santiago", "America/Sao_Paulo", "America/St_Johns",
-            "America/Toronto", "America/Vancouver", "Asia/Bangkok", "Asia/Colombo", "Asia/Dhaka",
-            "Asia/Dubai", "Asia/Hong_Kong", "Asia/Jakarta", "Asia/Jerusalem", "Asia/Karachi",
-            "Asia/Kathmandu", "Asia/Kolkata", "Asia/Manila", "Asia/Riyadh", "Asia/Seoul",
-            "Asia/Shanghai", "Asia/Singapore", "Asia/Taipei", "Asia/Tehran", "Asia/Tokyo",
-            "Asia/Yangon", "Australia/Adelaide", "Australia/Brisbane", "Australia/Darwin", "Australia/Lord_Howe",
-            "Australia/Melbourne", "Australia/Perth", "Australia/Sydney", "Europe/Amsterdam", "Europe/Athens",
-            "Europe/Berlin", "Europe/Brussels", "Europe/Dublin", "Europe/Helsinki", "Europe/Istanbul",
-            "Europe/Lisbon", "Europe/London", "Europe/Madrid", "Europe/Moscow", "Europe/Oslo",
-            "Europe/Paris", "Europe/Prague", "Europe/Rome", "Europe/Stockholm", "Europe/Vienna",
-            "Europe/Warsaw", "Europe/Zurich", "Pacific/Auckland", "Pacific/Fiji", "Pacific/Honolulu",
+            "Africa/Abidjan",
+            "Africa/Cairo",
+            "Africa/Johannesburg",
+            "Africa/Lagos",
+            "Africa/Nairobi",
+            "America/Anchorage",
+            "America/Argentina/Buenos_Aires",
+            "America/Bogota",
+            "America/Chicago",
+            "America/Denver",
+            "America/Halifax",
+            "America/Lima",
+            "America/Los_Angeles",
+            "America/Mexico_City",
+            "America/New_York",
+            "America/Phoenix",
+            "America/Santiago",
+            "America/Sao_Paulo",
+            "America/St_Johns",
+            "America/Toronto",
+            "America/Vancouver",
+            "Asia/Bangkok",
+            "Asia/Colombo",
+            "Asia/Dhaka",
+            "Asia/Dubai",
+            "Asia/Hong_Kong",
+            "Asia/Jakarta",
+            "Asia/Jerusalem",
+            "Asia/Karachi",
+            "Asia/Kathmandu",
+            "Asia/Kolkata",
+            "Asia/Manila",
+            "Asia/Riyadh",
+            "Asia/Seoul",
+            "Asia/Shanghai",
+            "Asia/Singapore",
+            "Asia/Taipei",
+            "Asia/Tehran",
+            "Asia/Tokyo",
+            "Asia/Yangon",
+            "Australia/Adelaide",
+            "Australia/Brisbane",
+            "Australia/Darwin",
+            "Australia/Lord_Howe",
+            "Australia/Melbourne",
+            "Australia/Perth",
+            "Australia/Sydney",
+            "Europe/Amsterdam",
+            "Europe/Athens",
+            "Europe/Berlin",
+            "Europe/Brussels",
+            "Europe/Dublin",
+            "Europe/Helsinki",
+            "Europe/Istanbul",
+            "Europe/Lisbon",
+            "Europe/London",
+            "Europe/Madrid",
+            "Europe/Moscow",
+            "Europe/Oslo",
+            "Europe/Paris",
+            "Europe/Prague",
+            "Europe/Rome",
+            "Europe/Stockholm",
+            "Europe/Vienna",
+            "Europe/Warsaw",
+            "Europe/Zurich",
+            "Pacific/Auckland",
+            "Pacific/Fiji",
+            "Pacific/Honolulu",
         ] {
             seen.push(named(city).expect(city));
         }

@@ -14,8 +14,8 @@
 use windows::Win32::Foundation::{HWND, LPARAM, RECT};
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromRect, MonitorFromWindow};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetWindowRect, IsIconic, IsWindowArranged, IsWindowVisible, IsZoomed, SPI_SETWORKAREA, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE,
-    SWP_NOZORDER, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetWindowPos, SystemParametersInfoW,
+    EnumWindows, GetWindowRect, IsIconic, IsWindowArranged, IsWindowVisible, IsZoomed, SPI_SETWORKAREA, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOZORDER,
+    SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetWindowPos, SystemParametersInfoW,
 };
 use windows::core::BOOL;
 

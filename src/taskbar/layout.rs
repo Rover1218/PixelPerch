@@ -81,11 +81,8 @@ pub fn layout_dock(thick: f32, max_len: f32, vertical: bool, contents: Contents,
     let fixed = DOCK_PAD + button + search_len + tail + DOCK_PAD;
 
     // When the apps don't fit, keep a slot for "more".
-    let (shown, more) = if fixed + button * tasks as f32 <= max_len {
-        (tasks, false)
-    } else {
-        ((((max_len - fixed - button) / button).floor().max(0.0) as usize).min(tasks), true)
-    };
+    let (shown, more) =
+        if fixed + button * tasks as f32 <= max_len { (tasks, false) } else { ((((max_len - fixed - button) / button).floor().max(0.0) as usize).min(tasks), true) };
 
     let mut at = DOCK_PAD;
     let mut take = |size: f32| {

@@ -75,9 +75,7 @@ impl Day {
     pub fn text(self, picture: &str) -> String {
         let t = SYSTEMTIME { wYear: self.year as u16, wMonth: self.month.into(), wDay: self.day.into(), ..Default::default() };
         let mut buf = [0u16; 96];
-        let n = unsafe {
-            GetDateFormatEx(PCWSTR::null(), ENUM_DATE_FORMATS_FLAGS(0), Some(&t), &HSTRING::from(picture), Some(&mut buf), PCWSTR::null())
-        };
+        let n = unsafe { GetDateFormatEx(PCWSTR::null(), ENUM_DATE_FORMATS_FLAGS(0), Some(&t), &HSTRING::from(picture), Some(&mut buf), PCWSTR::null()) };
         String::from_utf16_lossy(&buf[..usize::try_from(n).unwrap_or(0).saturating_sub(1).min(buf.len())])
     }
 }

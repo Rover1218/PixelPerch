@@ -11,14 +11,13 @@ use std::sync::Arc;
 
 use windows::Win32::Foundation::{E_INVALIDARG, HWND, LPARAM, WPARAM};
 use windows::Win32::Graphics::Imaging::{
-    CLSID_WICImagingFactory, GUID_WICPixelFormat32bppBGRA, IWICImagingFactory, WICBitmapDitherTypeNone, WICBitmapPaletteTypeMedianCut,
-    WICDecodeMetadataCacheOnDemand,
+    CLSID_WICImagingFactory, GUID_WICPixelFormat32bppBGRA, IWICImagingFactory, WICBitmapDitherTypeNone, WICBitmapPaletteTypeMedianCut, WICDecodeMetadataCacheOnDemand,
 };
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize};
 use windows::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateIconFromResourceEx, FindWindowExW, GetShellWindow, GetWindowThreadProcessId, HWND_MESSAGE, LR_DEFAULTCOLOR, PostMessageW, RegisterWindowMessageW,
-    SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_COPYDATA, WM_MOUSEMOVE, WM_USER,
+    CreateIconFromResourceEx, FindWindowExW, GetShellWindow, GetWindowThreadProcessId, HWND_MESSAGE, LR_DEFAULTCOLOR, PostMessageW, RegisterWindowMessageW, SMTO_ABORTIFHUNG,
+    SendMessageTimeoutW, WM_COPYDATA, WM_MOUSEMOVE, WM_USER,
 };
 
 use super::click::VERSION_3;
@@ -229,8 +228,7 @@ fn holds(explorer: HWND, hwnd: u32, uid: u32) -> bool {
 /// Every top-level and message-only window, with its program's file name
 /// (admin apps' paths can't be read, their names can).
 fn all_windows() -> Vec<Owner> {
-    let names: std::collections::HashMap<u32, String> =
-        sys::ProcReader::default().read().into_iter().map(|p| (p.id.pid, p.image)).collect();
+    let names: std::collections::HashMap<u32, String> = sys::ProcReader::default().read().into_iter().map(|p| (p.id.pid, p.image)).collect();
     let mut out = Vec::new();
     for parent in [None, Some(HWND_MESSAGE)] {
         let mut after = None;
@@ -297,7 +295,13 @@ mod tests {
         // An app that takes anything: none can be told apart, and it isn't
         // flooded with guesses.
         let mut sent = 0;
-        assert_eq!(click_message(&mut |_| { sent += 1; true }), None);
+        assert_eq!(
+            click_message(&mut |_| {
+                sent += 1;
+                true
+            }),
+            None
+        );
         assert_eq!(sent, 2);
     }
 

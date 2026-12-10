@@ -125,14 +125,7 @@ fn u128_at(b: &[u8], off: usize) -> Option<u128> {
 /// UTF-16 text of at most `max` characters, up to its terminator or the
 /// end of `b`.
 fn text_at(b: &[u8], off: usize, max: usize) -> String {
-    let units: Vec<u16> = b
-        .get(off..)
-        .unwrap_or_default()
-        .chunks_exact(2)
-        .take(max)
-        .map(|c| u16::from_le_bytes([c[0], c[1]]))
-        .take_while(|&u| u != 0)
-        .collect();
+    let units: Vec<u16> = b.get(off..).unwrap_or_default().chunks_exact(2).take(max).map(|c| u16::from_le_bytes([c[0], c[1]])).take_while(|&u| u != 0).collect();
     String::from_utf16_lossy(&units)
 }
 
@@ -142,20 +135,7 @@ pub(crate) mod tests {
 
     /// A payload as `Shell_NotifyIcon` sends it, cut to `8 + cb_size`.
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn nid(
-        op: u32,
-        cb_size: u32,
-        flags: u32,
-        hwnd: u32,
-        uid: u32,
-        cb: u32,
-        icon: u32,
-        tip: &str,
-        state: u32,
-        mask: u32,
-        version: u32,
-        guid: Option<u128>,
-    ) -> Vec<u8> {
+    pub(crate) fn nid(op: u32, cb_size: u32, flags: u32, hwnd: u32, uid: u32, cb: u32, icon: u32, tip: &str, state: u32, mask: u32, version: u32, guid: Option<u128>) -> Vec<u8> {
         let mut b = vec![0u8; 8 + 956];
         let put = |b: &mut Vec<u8>, off: usize, v: u32| b[8 + off..8 + off + 4].copy_from_slice(&v.to_le_bytes());
         b[0..4].copy_from_slice(&TRAY_SIGNATURE.to_le_bytes());

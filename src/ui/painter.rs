@@ -11,17 +11,16 @@ use windows::UI::Composition::CompositionDrawingSurface;
 use windows::Win32::Foundation::POINT;
 use windows::Win32::Graphics::Direct2D::Common::{D2D_RECT_F, D2D_SIZE_F, D2D1_COLOR_F};
 use windows::Win32::Graphics::Direct2D::{
-    D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC,
-    D2D1_CAP_STYLE_ROUND, D2D1_DRAW_TEXT_OPTIONS_CLIP, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT, D2D1_ELLIPSE, D2D1_LINE_JOIN_ROUND, D2D1_ROUNDED_RECT,
-    D2D1_STROKE_STYLE_PROPERTIES, ID2D1Bitmap1, ID2D1DeviceContext, ID2D1DeviceContext5, ID2D1SvgDocument, ID2D1LinearGradientBrush, ID2D1PathGeometry, ID2D1RenderTarget, ID2D1SolidColorBrush,
-    D2D1_EXTEND_MODE_CLAMP, D2D1_GAMMA_2_2, D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES, D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES,
+    D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC, D2D1_CAP_STYLE_ROUND, D2D1_DRAW_TEXT_OPTIONS_CLIP, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
+    D2D1_ELLIPSE, D2D1_LINE_JOIN_ROUND, D2D1_ROUNDED_RECT, D2D1_STROKE_STYLE_PROPERTIES, ID2D1Bitmap1, ID2D1DeviceContext, ID2D1DeviceContext5, ID2D1SvgDocument,
+    ID2D1LinearGradientBrush, ID2D1PathGeometry, ID2D1RenderTarget, ID2D1SolidColorBrush, D2D1_EXTEND_MODE_CLAMP, D2D1_GAMMA_2_2, D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES,
+    D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES,
 };
 use windows::Win32::Graphics::Direct2D::Common::{D2D1_FIGURE_BEGIN_FILLED, D2D1_FIGURE_BEGIN_HOLLOW, D2D1_FIGURE_END_CLOSED, D2D1_FIGURE_END_OPEN, D2D1_GRADIENT_STOP};
 use windows::Win32::Graphics::DirectWrite::{
-    DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_WEIGHT, DWRITE_MEASURING_MODE_NATURAL,
-    DWRITE_PARAGRAPH_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_NEAR, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT_LEADING,
-    DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_TRIMMING, DWRITE_TRIMMING_GRANULARITY_CHARACTER, DWRITE_WORD_WRAPPING_NO_WRAP,
-    DWRITE_WORD_WRAPPING_WRAP, IDWriteFactory, IDWriteTextFormat, IDWriteTextLayout,
+    DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_WEIGHT, DWRITE_MEASURING_MODE_NATURAL, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_NEAR,
+    DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_TRIMMING, DWRITE_TRIMMING_GRANULARITY_CHARACTER,
+    DWRITE_WORD_WRAPPING_NO_WRAP, DWRITE_WORD_WRAPPING_WRAP, IDWriteFactory, IDWriteTextFormat, IDWriteTextLayout,
 };
 use windows::Win32::System::WinRT::Composition::ICompositionDrawingSurfaceInterop;
 use windows::Win32::UI::Shell::SHCreateMemStream;
@@ -101,14 +100,7 @@ fn place(ctx: &ID2D1DeviceContext, scale: f32, offset: POINT) {
 
 /// Begins drawing on a composition surface, runs `f`, ends drawing.
 /// The surface is cleared to transparent first.
-pub fn draw_on<F: FnOnce(&mut Painter)>(
-    surface: &CompositionDrawingSurface,
-    dwrite: &IDWriteFactory,
-    cache: &TextCache,
-    theme: &Theme,
-    scale: f32,
-    f: F,
-) -> Result<()> {
+pub fn draw_on<F: FnOnce(&mut Painter)>(surface: &CompositionDrawingSurface, dwrite: &IDWriteFactory, cache: &TextCache, theme: &Theme, scale: f32, f: F) -> Result<()> {
     unsafe {
         let interop: ICompositionDrawingSurfaceInterop = surface.cast()?;
         let mut offset = POINT::default();
@@ -138,18 +130,7 @@ impl Painter<'_> {
             Family::Mono => w!("Consolas"),
         };
         unsafe {
-            let f = self
-                .dwrite
-                .CreateTextFormat(
-                    family,
-                    None,
-                    DWRITE_FONT_WEIGHT(weight as i32),
-                    DWRITE_FONT_STYLE_NORMAL,
-                    DWRITE_FONT_STRETCH_NORMAL,
-                    size,
-                    w!("en-us"),
-                )
-                .ok()?;
+            let f = self.dwrite.CreateTextFormat(family, None, DWRITE_FONT_WEIGHT(weight as i32), DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size, w!("en-us")).ok()?;
             let _ = f.SetTextAlignment(match align {
                 Align::Left => DWRITE_TEXT_ALIGNMENT_LEADING,
                 Align::Center => DWRITE_TEXT_ALIGNMENT_CENTER,
@@ -310,12 +291,7 @@ impl Painter<'_> {
                 self.ctx.FillGeometry(&geo, &self.brush, None);
                 return;
             }
-            let props = D2D1_STROKE_STYLE_PROPERTIES {
-                startCap: D2D1_CAP_STYLE_ROUND,
-                endCap: D2D1_CAP_STYLE_ROUND,
-                lineJoin: D2D1_LINE_JOIN_ROUND,
-                ..Default::default()
-            };
+            let props = D2D1_STROKE_STYLE_PROPERTIES { startCap: D2D1_CAP_STYLE_ROUND, endCap: D2D1_CAP_STYLE_ROUND, lineJoin: D2D1_LINE_JOIN_ROUND, ..Default::default() };
             let style = factory.CreateStrokeStyle(&props, None).ok();
             self.ctx.DrawGeometry(&geo, &self.brush, width, style.as_ref());
         }
@@ -342,11 +318,7 @@ impl Painter<'_> {
         let step = r.w / ((capacity - 1) * PER_SEG) as f32;
         let right = r.x + r.w;
         let last = curve.len() - 1;
-        let pts: Vec<Vector2> = curve
-            .iter()
-            .enumerate()
-            .map(|(i, v)| Vector2 { x: right - (last - i) as f32 * step, y: r.y + r.h - v * r.h })
-            .collect();
+        let pts: Vec<Vector2> = curve.iter().enumerate().map(|(i, v)| Vector2 { x: right - (last - i) as f32 * step, y: r.y + r.h - v * r.h }).collect();
         let bottom = r.y + r.h;
         let mut area = pts.clone();
         area.push(Vector2 { x: right, y: bottom });
@@ -379,9 +351,7 @@ impl Painter<'_> {
         // The render-target overload (the device context's has more knobs).
         let rt: &ID2D1RenderTarget = &self.ctx;
         unsafe {
-            let stops = rt
-                .CreateGradientStopCollection(&[stop(0.0, alpha), stop(1.0, 0x00)], D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP)
-                .ok()?;
+            let stops = rt.CreateGradientStopCollection(&[stop(0.0, alpha), stop(1.0, 0x00)], D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP).ok()?;
             let props = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES { startPoint: from, endPoint: to };
             self.ctx.CreateLinearGradientBrush(&props, None, &stops).ok()
         }
@@ -392,19 +362,11 @@ impl Painter<'_> {
         let stop = |position: f32, a: u8| D2D1_GRADIENT_STOP { position, color: d2d_color(Rgba(c.0, c.1, c.2, a)) };
         let rt: &ID2D1RenderTarget = &self.ctx;
         unsafe {
-            let Ok(stops) = rt.CreateGradientStopCollection(
-                &[stop(0.0, c.3), stop(0.55, c.3 / 3), stop(1.0, 0)],
-                D2D1_GAMMA_2_2,
-                D2D1_EXTEND_MODE_CLAMP,
-            ) else {
+            let Ok(stops) = rt.CreateGradientStopCollection(&[stop(0.0, c.3), stop(0.55, c.3 / 3), stop(1.0, 0)], D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP) else {
                 return;
             };
-            let props = D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES {
-                center: Vector2 { x: cx, y: cy },
-                gradientOriginOffset: Vector2 { x: 0.0, y: 0.0 },
-                radiusX: radius,
-                radiusY: radius,
-            };
+            let props =
+                D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES { center: Vector2 { x: cx, y: cy }, gradientOriginOffset: Vector2 { x: 0.0, y: 0.0 }, radiusX: radius, radiusY: radius };
             if let Ok(b) = self.ctx.CreateRadialGradientBrush(&props, None, &stops) {
                 let e = D2D1_ELLIPSE { point: Vector2 { x: cx, y: cy }, radiusX: radius, radiusY: radius };
                 self.ctx.FillEllipse(&e, &b);
@@ -458,8 +420,8 @@ pub mod shot {
     use super::*;
     use windows::Win32::Graphics::Direct2D::Common::{D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_PIXEL_FORMAT, D2D_SIZE_U};
     use windows::Win32::Graphics::Direct2D::{
-        D2D1_BITMAP_OPTIONS_CANNOT_DRAW, D2D1_BITMAP_OPTIONS_CPU_READ, D2D1_BITMAP_OPTIONS_TARGET, D2D1_BITMAP_PROPERTIES1, D2D1_DEVICE_CONTEXT_OPTIONS_NONE, D2D1_FACTORY_TYPE_SINGLE_THREADED,
-        D2D1_MAP_OPTIONS_READ, D2D1CreateFactory, ID2D1Device, ID2D1Factory1,
+        D2D1_BITMAP_OPTIONS_CANNOT_DRAW, D2D1_BITMAP_OPTIONS_CPU_READ, D2D1_BITMAP_OPTIONS_TARGET, D2D1_BITMAP_PROPERTIES1, D2D1_DEVICE_CONTEXT_OPTIONS_NONE,
+        D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_MAP_OPTIONS_READ, D2D1CreateFactory, ID2D1Device, ID2D1Factory1,
     };
     use windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE_WARP;
     use windows::Win32::Graphics::Direct3D11::{D3D11_CREATE_DEVICE_BGRA_SUPPORT, D3D11_SDK_VERSION, D3D11CreateDevice};
@@ -642,7 +604,11 @@ mod tests {
             }
         }
         for scale in [1.0, 1.25, 1.5] {
-            let at = |tenth: i32| drawn(&dev, scale, (0, 0), &|p: &mut Painter| p.text("0:13", RectF { x: 16.0, y: 4.0 + tenth as f32 / 10.0, w: 300.0, h: 18.0 }, &TextStyle { size: 12.5, ..TextStyle::default() }));
+            let at = |tenth: i32| {
+                drawn(&dev, scale, (0, 0), &|p: &mut Painter| {
+                    p.text("0:13", RectF { x: 16.0, y: 4.0 + tenth as f32 / 10.0, w: 300.0, h: 18.0 }, &TextStyle { size: 12.5, ..TextStyle::default() })
+                })
+            };
             let mut all: Vec<Vec<u8>> = (0..10).map(at).collect();
             all.dedup();
             // Sharp: on whole pixels, not anywhere between them.

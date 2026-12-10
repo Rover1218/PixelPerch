@@ -11,7 +11,8 @@ use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::{CloseHandle, HANDLE};
 use windows::Win32::System::JobObjects::{
-    AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation, SetInformationJobObject,
+    AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
+    SetInformationJobObject,
 };
 use windows::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW};
 use windows::Win32::System::Threading::CREATE_NO_WINDOW;
@@ -194,12 +195,26 @@ mod tests {
             let since = Instant::now();
             let kind = super::super::convert::kind_of(name).unwrap();
             let r = run(&program, kind, &file, to, &out, &work.join("own set"), &go, Duration::from_secs(90), &|_| {});
-            println!("{n} {name} -> {}: {:?} ({} ms)", to.label(), r.as_ref().map(|v| v.iter().map(|m| (m.0.file_name().unwrap().to_owned(), m.1.clone())).collect::<Vec<_>>()), since.elapsed().as_millis());
+            println!(
+                "{n} {name} -> {}: {:?} ({} ms)",
+                to.label(),
+                r.as_ref().map(|v| v.iter().map(|m| (m.0.file_name().unwrap().to_owned(), m.1.clone())).collect::<Vec<_>>()),
+                since.elapsed().as_millis()
+            );
             r
         };
         let pairs = [
-            ("a.docx", To::Pdf), ("a.docx", To::Txt), ("a.docx", To::Rtf), ("n.txt", To::Docx), ("a.pdf", To::Docx), ("a.pdf", To::Txt),
-            ("b.xlsx", To::Pdf), ("b.xlsx", To::Csv), ("n.csv", To::Xlsx), ("c.pptx", To::Pdf), ("c.pptx", To::Pptx),
+            ("a.docx", To::Pdf),
+            ("a.docx", To::Txt),
+            ("a.docx", To::Rtf),
+            ("n.txt", To::Docx),
+            ("a.pdf", To::Docx),
+            ("a.pdf", To::Txt),
+            ("b.xlsx", To::Pdf),
+            ("b.xlsx", To::Csv),
+            ("n.csv", To::Xlsx),
+            ("c.pptx", To::Pdf),
+            ("c.pptx", To::Pptx),
         ];
         let bad = pairs.iter().filter(|(f, to)| make(f, *to).is_err()).count();
         assert!(make("lockeda.docx", To::Pdf).is_err());

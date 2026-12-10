@@ -9,9 +9,8 @@ use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DWMWA_USE_HOSTBACKDROPBRUSH, DwmSetWindowAttribute};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, HTTRANSPARENT, HWND_TOPMOST, RegisterClassExW, SWP_NOACTIVATE, SWP_SHOWWINDOW,
-    SetWindowPos, WM_NCHITTEST, WNDCLASSEXW, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
-    WS_EX_TRANSPARENT, WS_POPUP,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, HTTRANSPARENT, HWND_TOPMOST, RegisterClassExW, SWP_NOACTIVATE, SWP_SHOWWINDOW, SetWindowPos, WM_NCHITTEST, WNDCLASSEXW,
+    WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
 };
 use windows::core::{BOOL, PCWSTR, Result, w};
 
@@ -79,13 +78,7 @@ fn register_class() {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| unsafe {
         let Ok(instance) = GetModuleHandleW(None) else { return };
-        let wc = WNDCLASSEXW {
-            cbSize: size_of::<WNDCLASSEXW>() as u32,
-            lpfnWndProc: Some(wndproc),
-            hInstance: instance.into(),
-            lpszClassName: CLASS,
-            ..Default::default()
-        };
+        let wc = WNDCLASSEXW { cbSize: size_of::<WNDCLASSEXW>() as u32, lpfnWndProc: Some(wndproc), hInstance: instance.into(), lpszClassName: CLASS, ..Default::default() };
         RegisterClassExW(&wc);
     });
 }
@@ -106,9 +99,7 @@ impl TipWindow {
         let h_dip = 2.0 * PAD_Y + lines.len() as f32 * LINE_H;
         let (max_w, h) = (px(MAX_W), px(h_dip));
         let ex = WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_NOREDIRECTIONBITMAP;
-        let hwnd = unsafe {
-            CreateWindowExW(ex, CLASS, w!("PixelPerch tip"), WS_POPUP, 0, 0, max_w, h, None, None, Some(GetModuleHandleW(None)?.into()), None)?
-        };
+        let hwnd = unsafe { CreateWindowExW(ex, CLASS, w!("PixelPerch tip"), WS_POPUP, 0, 0, max_w, h, None, None, Some(GetModuleHandleW(None)?.into()), None)? };
         let built = (|| {
             let on = BOOL(1);
             unsafe {

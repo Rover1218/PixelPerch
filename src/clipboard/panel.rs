@@ -52,13 +52,8 @@ const GLYPH_RECORD: char = '\u{E768}';
 const GLYPH_EMPTY: char = '\u{E77F}';
 const GLYPH_LOCK: char = '\u{E72E}';
 
-const TABS: [(&str, Option<ClipKind>); 5] = [
-    ("All", None),
-    ("Text", Some(ClipKind::Text)),
-    ("Links", Some(ClipKind::Link)),
-    ("Images", Some(ClipKind::Image)),
-    ("Files", Some(ClipKind::Files)),
-];
+const TABS: [(&str, Option<ClipKind>); 5] =
+    [("All", None), ("Text", Some(ClipKind::Text)), ("Links", Some(ClipKind::Link)), ("Images", Some(ClipKind::Image)), ("Files", Some(ClipKind::Files))];
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum ClipAction {
@@ -242,10 +237,7 @@ impl ClipPanel {
         }
         let Some(item) = self.store.items.iter().find(|i| i.id == id) else { return };
         let bmp = match (&item.kind, &item.image_file, item.files.first()) {
-            (ClipKind::Image, Some(f), _) => std::fs::read(dir().join("images").join(f))
-                .ok()
-                .and_then(|b| decode_art(dev, &b, THUMB_PX).ok())
-                .map(|a| a.bitmap),
+            (ClipKind::Image, Some(f), _) => std::fs::read(dir().join("images").join(f)).ok().and_then(|b| decode_art(dev, &b, THUMB_PX).ok()).map(|a| a.bitmap),
             (ClipKind::Files, _, Some(path)) => exe_icon(dev, path).ok(),
             _ => None,
         };
@@ -295,8 +287,7 @@ impl ClipPanel {
 
     fn drag_out(&mut self, id: u64) {
         let Some(item) = self.store.items.iter().find(|i| i.id == id).cloned() else { return };
-        let image_path: Vec<String> =
-            item.image_file.iter().map(|f| dir().join("images").join(f).to_string_lossy().into_owned()).collect();
+        let image_path: Vec<String> = item.image_file.iter().map(|f| dir().join("images").join(f).to_string_lossy().into_owned()).collect();
         let res = match item.kind {
             ClipKind::Text | ClipKind::Link => dragout::drag(DragPayload::Text(item.text.as_deref().unwrap_or("")), DROPEFFECT_COPY),
             ClipKind::Files => dragout::drag(DragPayload::Files(&item.files), DROPEFFECT_COPY),
@@ -317,13 +308,7 @@ impl ClipPanel {
             if on {
                 p.round_rect(pill, r.h / 2.0, faint(theme.text, 0x1F));
             }
-            let st = TextStyle {
-                size: 11.5,
-                weight: 600,
-                color: if on { theme.text } else { theme.subtext },
-                align: Align::Center,
-                ..TextStyle::default()
-            };
+            let st = TextStyle { size: 11.5, weight: 600, color: if on { theme.text } else { theme.subtext }, align: Align::Center, ..TextStyle::default() };
             p.text(label, pill, &st);
             hits.push(HitRegion { rect: pill, action: Action::Clip(ClipAction::Tab(kind)), drag: false });
             x += w + 2.0;
@@ -621,7 +606,16 @@ mod tests {
     fn picture_clipboard() {
         use crate::ui::painter::shot;
         let now = now_unix_ms();
-        let item = |id: u64, kind, text: &str, ago: i64, pinned| ClipItem { id, kind, text: Some(text.into()), files: Vec::new(), image_file: None, pinned, at_ms: now - ago * 60_000, private: false };
+        let item = |id: u64, kind, text: &str, ago: i64, pinned| ClipItem {
+            id,
+            kind,
+            text: Some(text.into()),
+            files: Vec::new(),
+            image_file: None,
+            pinned,
+            at_ms: now - ago * 60_000,
+            private: false,
+        };
         let mut c = ClipPanel::new();
         c.store = ClipStore::new(50);
         c.store.items = vec![

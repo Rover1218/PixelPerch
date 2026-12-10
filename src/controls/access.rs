@@ -3,9 +3,7 @@
 
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
 use windows::Win32::UI::Accessibility::{SKF_STICKYKEYSON, STICKYKEYS};
-use windows::Win32::UI::WindowsAndMessaging::{
-    SPI_GETSTICKYKEYS, SPI_SETSTICKYKEYS, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE, SystemParametersInfoW,
-};
+use windows::Win32::UI::WindowsAndMessaging::{SPI_GETSTICKYKEYS, SPI_SETSTICKYKEYS, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE, SystemParametersInfoW};
 use windows::core::{PCWSTR, w};
 
 use super::registry;
@@ -102,10 +100,8 @@ pub fn set(item: AccessItem, on: bool, procs: &mut ProcReader) -> Result<(), Str
         AccessItem::StickyKeys => {
             let mut sk = sticky().ok_or_else(|| "Sticky keys aren't available".to_string())?;
             sk.dwFlags = windows::Win32::UI::Accessibility::STICKYKEYS_FLAGS(sticky_flags(sk.dwFlags.0, on));
-            unsafe {
-                SystemParametersInfoW(SPI_SETSTICKYKEYS, sk.cbSize, Some((&mut sk as *mut STICKYKEYS).cast()), SPIF_UPDATEINIFILE | SPIF_SENDCHANGE)
-            }
-            .map_err(|e| e.message().to_string())?;
+            unsafe { SystemParametersInfoW(SPI_SETSTICKYKEYS, sk.cbSize, Some((&mut sk as *mut STICKYKEYS).cast()), SPIF_UPDATEINIFILE | SPIF_SENDCHANGE) }
+                .map_err(|e| e.message().to_string())?;
         }
     }
     Ok(())

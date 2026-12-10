@@ -7,14 +7,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use windows::Win32::Foundation::{HWND, POINTL};
 use windows::Win32::System::Com::{CLSCTX_LOCAL_SERVER, CoCreateInstance, DVASPECT_CONTENT, FORMATETC, IDataObject, TYMED_HGLOBAL};
 use windows::Win32::System::Ole::{
-    CF_HDROP, DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_NONE, IDropTarget, IDropTarget_Impl, RegisterDragDrop, ReleaseStgMedium,
-    RevokeDragDrop,
+    CF_HDROP, DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_NONE, IDropTarget, IDropTarget_Impl, RegisterDragDrop, ReleaseStgMedium, RevokeDragDrop,
 };
 use windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS;
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::{
-    ApplicationActivationManager, HDROP, IApplicationActivationManager, ILCreateFromPathW, ILFree, SEE_MASK_FLAG_NO_UI, SHCreateShellItemArrayFromIDLists,
-    SHELLEXECUTEINFOW, ShellExecuteExW,
+    ApplicationActivationManager, HDROP, IApplicationActivationManager, ILCreateFromPathW, ILFree, SEE_MASK_FLAG_NO_UI, SHCreateShellItemArrayFromIDLists, SHELLEXECUTEINFOW,
+    ShellExecuteExW,
 };
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows::core::{HSTRING, PCWSTR, Ref, Result, implement, w};

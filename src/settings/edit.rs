@@ -36,11 +36,7 @@ pub fn set_value(text: &str, table: &str, key: &str, value: &str) -> String {
         }
         None => {
             // After the table's last non-blank line (top level: before the first table).
-            let at = if table.is_empty() {
-                end
-            } else {
-                (start..end).rev().find(|&i| !lines[i].trim().is_empty()).map_or(start, |i| i + 1)
-            };
+            let at = if table.is_empty() { end } else { (start..end).rev().find(|&i| !lines[i].trim().is_empty()).map_or(start, |i| i + 1) };
             lines.insert(at, entry);
         }
     }
@@ -119,10 +115,7 @@ mod tests {
     #[test]
     fn replaces_a_key_in_its_table_and_keeps_comments() {
         let t = "# mine\n[island]\n# delay\nhover_delay_ms = 250 # fast\nshape = \"hanging\"\n";
-        assert_eq!(
-            set_value(t, "island", "hover_delay_ms", "400"),
-            "# mine\n[island]\n# delay\nhover_delay_ms = 400\nshape = \"hanging\"\n"
-        );
+        assert_eq!(set_value(t, "island", "hover_delay_ms", "400"), "# mine\n[island]\n# delay\nhover_delay_ms = 400\nshape = \"hanging\"\n");
     }
 
     #[test]
@@ -134,10 +127,7 @@ mod tests {
     #[test]
     fn inserts_into_an_existing_table_before_the_next_one() {
         let t = "[island]\nshape = \"hanging\"\n\n[popups]\nmic = true\n";
-        assert_eq!(
-            set_value(t, "island", "dodge", "\"off\""),
-            "[island]\nshape = \"hanging\"\ndodge = \"off\"\n\n[popups]\nmic = true\n"
-        );
+        assert_eq!(set_value(t, "island", "dodge", "\"off\""), "[island]\nshape = \"hanging\"\ndodge = \"off\"\n\n[popups]\nmic = true\n");
     }
 
     #[test]

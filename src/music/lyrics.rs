@@ -140,13 +140,7 @@ fn lookup(q: &TrackQuery) -> windows::core::Result<Vec<LyricLine>> {
     let net = Net::new()?;
     let (title, artist) = (&q.key.0, &q.key.1);
     let base = "https://lrclib.net/api";
-    let exact = format!(
-        "{base}/get?artist_name={}&track_name={}&album_name={}&duration={}",
-        url_encode(artist),
-        url_encode(title),
-        url_encode(&q.album),
-        q.duration_ms / 1000
-    );
+    let exact = format!("{base}/get?artist_name={}&track_name={}&album_name={}&duration={}", url_encode(artist), url_encode(title), url_encode(&q.album), q.duration_ms / 1000);
     if let Some(lines) = net.json(&exact)?.as_ref().and_then(synced) {
         return Ok(lines);
     }
@@ -222,11 +216,7 @@ mod live {
         unsafe {
             let _ = windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_MULTITHREADED);
         }
-        let q = TrackQuery {
-            key: ("Bohemian Rhapsody".into(), "Queen".into()),
-            album: "A Night at the Opera".into(),
-            duration_ms: 354_000,
-        };
+        let q = TrackQuery { key: ("Bohemian Rhapsody".into(), "Queen".into()), album: "A Night at the Opera".into(), duration_ms: 354_000 };
         let lines = lookup(&q).expect("request works");
         assert!(lines.len() > 20, "got {} lines", lines.len());
     }

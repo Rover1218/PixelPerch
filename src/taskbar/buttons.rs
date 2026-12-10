@@ -6,9 +6,7 @@ use windows::Win32::Foundation::{LPARAM, LRESULT, RECT};
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 use windows::Win32::System::SystemInformation::GetTickCount64;
 use windows::Win32::UI::Input::KeyboardAndMouse::{TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent};
-use windows::Win32::UI::WindowsAndMessaging::{
-    KillTimer, SHELLHOOKINFO, SetTimer, WM_CLOSE, WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_MOUSEMOVE, WM_RBUTTONUP,
-};
+use windows::Win32::UI::WindowsAndMessaging::{KillTimer, SHELLHOOKINFO, SetTimer, WM_CLOSE, WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_MOUSEMOVE, WM_RBUTTONUP};
 
 use super::bar::{BarHit, ICON, TaskCell};
 use super::flyout::{self, Flyout, FlyoutKind, MenuOf, RowHit};
@@ -362,13 +360,7 @@ impl Host {
         for g in &hidden {
             let sources = self.icon_sources(g);
             let icon = self.icons.get(&self.dev, &g.key, &sources, px);
-            items.push(MenuItem {
-                label: self.group_name(g),
-                glyph: None,
-                icon,
-                bold: active.is_some_and(|a| g.windows.contains(&a)),
-                cmd: MenuCmd::Open(g.key.clone()),
-            });
+            items.push(MenuItem { label: self.group_name(g), glyph: None, icon, bold: active.is_some_and(|a| g.windows.contains(&a)), cmd: MenuCmd::Open(g.key.clone()) });
         }
         let anchor = self.bars[i].part_on_screen(BarHit::More);
         self.toggle_menu(i, MenuOf::More, items, anchor);
@@ -376,13 +368,7 @@ impl Host {
 
     /// Right click on the dock itself, at (`x`, `y`) in bar `i` (client px).
     pub(super) fn dock_menu(&mut self, i: usize, x: i32, y: i32) {
-        let mut items = vec![MenuItem {
-            label: "Taskbar settings".into(),
-            glyph: Some(GLYPH_SETTINGS),
-            icon: None,
-            bold: false,
-            cmd: MenuCmd::Run(TrayCommand::OpenSettings),
-        }];
+        let mut items = vec![MenuItem { label: "Taskbar settings".into(), glyph: Some(GLYPH_SETTINGS), icon: None, bold: false, cmd: MenuCmd::Run(TrayCommand::OpenSettings) }];
         let hides = self.cfg.hiding() != BarHide::Off;
         items.push(MenuItem {
             label: if hides { "Turn auto-hide off" } else { "Turn auto-hide on" }.into(),
@@ -392,13 +378,7 @@ impl Host {
             cmd: MenuCmd::SetAutohide(!hides),
         });
         if super::enabled() {
-            items.push(MenuItem {
-                label: "Show Windows' taskbar".into(),
-                glyph: Some(GLYPH_TASKBAR),
-                icon: None,
-                bold: false,
-                cmd: MenuCmd::Run(TrayCommand::ShowWindowsTaskbar),
-            });
+            items.push(MenuItem { label: "Show Windows' taskbar".into(), glyph: Some(GLYPH_TASKBAR), icon: None, bold: false, cmd: MenuCmd::Run(TrayCommand::ShowWindowsTaskbar) });
         }
         let b = &self.bars[i];
         let anchor = geometry::pointer_anchor(b.rect, b.rect.left + x, b.rect.top + y, b.side.is_vertical());
@@ -556,18 +536,11 @@ impl Host {
     fn draw_windows_flyout(&self, f: &OpenFlyout) {
         let rows = flyout::row_rects(f.rows.len(), flyout::LIST_W);
         let active = self.tasks.active();
-        let items: Vec<(String, bool)> =
-            f.rows.iter().map(|h| (self.tasks.window(*h).map(|w| w.title.clone()).unwrap_or_default(), Some(*h) == active)).collect();
+        let items: Vec<(String, bool)> = f.rows.iter().map(|h| (self.tasks.window(*h).map(|w| w.title.clone()).unwrap_or_default(), Some(*h) == active)).collect();
         let theme = &self.theme;
         let res = f.flyout.draw(&self.dev, &self.text, theme, |p| {
             for (r, (title, front)) in rows.iter().zip(&items) {
-                let st = TextStyle {
-                    size: ROW_TEXT,
-                    weight: if *front { 600 } else { 400 },
-                    color: theme.text,
-                    align: Align::Left,
-                    ..TextStyle::default()
-                };
+                let st = TextStyle { size: ROW_TEXT, weight: if *front { 600 } else { 400 }, color: theme.text, align: Align::Left, ..TextStyle::default() };
                 let text = RectF { x: r.x + ROW_INDENT, w: r.w - ROW_INDENT - flyout::CLOSE_W, ..*r };
                 p.text(if title.is_empty() { "Untitled window" } else { title }, text, &st);
                 let close = RectF { x: r.x + r.w - flyout::CLOSE_W, w: flyout::CLOSE_W, ..*r };
@@ -749,10 +722,7 @@ mod tests {
         let own = r"E:\app\pixelperch.exe";
         let pkg = r"shell:AppsFolder\PixelPerch!App".to_string();
         // Someone else's app: pin, then its app id, then its program.
-        assert_eq!(
-            icon_order(Some("pin".into()), Some(pkg.clone()), r"C:\x.exe", own),
-            ["pin".to_string(), pkg.clone(), r"C:\x.exe".to_string()]
-        );
+        assert_eq!(icon_order(Some("pin".into()), Some(pkg.clone()), r"C:\x.exe", own), ["pin".to_string(), pkg.clone(), r"C:\x.exe".to_string()]);
         // Ours (any letter case): the program first.
         assert_eq!(icon_order(None, Some(pkg), r"e:\APP\PixelPerch.exe", own)[0], r"e:\APP\PixelPerch.exe");
     }

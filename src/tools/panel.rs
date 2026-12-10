@@ -67,8 +67,18 @@ pub enum ToolAction {
 enum Work {
     #[default]
     Empty,
-    Ready { kind: Kind, files: Vec<String> },
-    Running { job: u64, to: To, part: f32, kind: Kind, files: Vec<String>, stop: Arc<AtomicBool> },
+    Ready {
+        kind: Kind,
+        files: Vec<String>,
+    },
+    Running {
+        job: u64,
+        to: To,
+        part: f32,
+        kind: Kind,
+        files: Vec<String>,
+        stop: Arc<AtomicBool>,
+    },
     /// At least one file was made.
     Done(Outcome),
 }

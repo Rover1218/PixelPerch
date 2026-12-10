@@ -507,7 +507,18 @@ mod tests {
     /// Run with NP_SHOTS set to look at it.
     #[test]
     fn ten_fit_and_each_can_be_opened_or_taken_off() {
-        let names = ["Holiday plan.docx", "A file with quite a long name that has to be cut somewhere.pdf", "Budget.xlsx", "Photos", "Song.mp3", "Notes.txt", "Invoice.pdf", "Report.docx", "Slides.pptx", "Plan.png"];
+        let names = [
+            "Holiday plan.docx",
+            "A file with quite a long name that has to be cut somewhere.pdf",
+            "Budget.xlsx",
+            "Photos",
+            "Song.mp3",
+            "Notes.txt",
+            "Invoice.pdf",
+            "Report.docx",
+            "Slides.pptx",
+            "Plan.png",
+        ];
         let mut s = opened(&names);
         let mut hits = Vec::new();
         crate::ui::painter::shot::take("search-recent", 528, 202, |p| s.draw(p, RectF { x: 0.0, y: 0.0, w: 528.0, h: 202.0 }, &mut hits));

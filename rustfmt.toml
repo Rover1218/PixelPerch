@@ -1,0 +1,6 @@
+# The code is written in long lines; these keep `cargo fmt` close to it.
+max_width = 180
+use_small_heuristics = "Max"
+# Imports and modules stay in the order they were written: grouped by meaning.
+reorder_imports = false
+reorder_modules = false

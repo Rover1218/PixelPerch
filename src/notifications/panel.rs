@@ -226,8 +226,10 @@ impl Panel for NotifPanel {
         }
         p.pop_clip();
         // Rows scrolled out of view must not take clicks.
-        hits.retain(|h| !matches!(h.action, Action::Notif(NotifAction::Open(_) | NotifAction::Dismiss(_) | NotifAction::Mute(_)))
-            || (h.rect.y + h.rect.h > list.y && h.rect.y < list.y + list.h));
+        hits.retain(|h| {
+            !matches!(h.action, Action::Notif(NotifAction::Open(_) | NotifAction::Dismiss(_) | NotifAction::Mute(_)))
+                || (h.rect.y + h.rect.h > list.y && h.rect.y < list.y + list.h)
+        });
     }
 
     fn on_action(&mut self, a: &Action, ctx: &mut Ctx) -> bool {

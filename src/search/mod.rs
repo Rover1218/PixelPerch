@@ -45,9 +45,16 @@ pub enum News {
     Apps(Vec<AppItem>),
     /// Paths for question number `asked`, newest first; `None` when Windows'
     /// search can't be asked.
-    Files { asked: u64, paths: Option<Vec<String>> },
+    Files {
+        asked: u64,
+        paths: Option<Vec<String>>,
+    },
     /// An icon's pixels (premultiplied BGRA), by what it belongs to.
-    Icon { of: String, size: (u32, u32), pixels: Vec<u8> },
+    Icon {
+        of: String,
+        size: (u32, u32),
+        pixels: Vec<u8>,
+    },
 }
 
 /// Most results kept.

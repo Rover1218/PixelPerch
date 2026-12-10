@@ -302,8 +302,7 @@ impl WallPanel {
     /// The switch: this section gives a new picture every day, or none does.
     fn toggle_daily(&mut self, ctx: &Ctx) {
         let on = self.daily != Some(self.section);
-        let saved = save_key("wallpapers", "from", &format!("\"{}\"", self.section.name()))
-            .and_then(|_| save_key("wallpapers", "daily", if on { "true" } else { "false" }));
+        let saved = save_key("wallpapers", "from", &format!("\"{}\"", self.section.name())).and_then(|_| save_key("wallpapers", "daily", if on { "true" } else { "false" }));
         match saved {
             Ok(c) => {
                 self.daily = c.wallpapers.section();

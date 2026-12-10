@@ -2,8 +2,8 @@
 //! (the same four choices as Win+P).
 
 use windows::Win32::Devices::Display::{
-    DISPLAYCONFIG_MODE_INFO, DISPLAYCONFIG_PATH_INFO, DISPLAYCONFIG_TOPOLOGY_ID, GetDisplayConfigBufferSizes, QDC_DATABASE_CURRENT,
-    QueryDisplayConfig, SDC_APPLY, SET_DISPLAY_CONFIG_FLAGS, SetDisplayConfig,
+    DISPLAYCONFIG_MODE_INFO, DISPLAYCONFIG_PATH_INFO, DISPLAYCONFIG_TOPOLOGY_ID, GetDisplayConfigBufferSizes, QDC_DATABASE_CURRENT, QueryDisplayConfig, SDC_APPLY,
+    SET_DISPLAY_CONFIG_FLAGS, SetDisplayConfig,
 };
 use windows::Win32::Foundation::ERROR_SUCCESS;
 

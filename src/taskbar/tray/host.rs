@@ -15,10 +15,9 @@ use windows::Win32::Foundation::{ERROR_CLASS_ALREADY_EXISTS, GetLastError, HWND,
 use windows::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CopyIcon, CreateWindowExW, DefWindowProcW, DestroyIcon, DestroyWindow, DispatchMessageW, FindWindowW, GetMessageW,
-    GetPropW, GetWindowThreadProcessId, HICON, HWND_TOPMOST, InSendMessage, MSG, PostMessageW, PostQuitMessage, RegisterClassExW, RemovePropW,
-    SMTO_ABORTIFHUNG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SendMessageTimeoutW, SetPropW, SetWindowPos, TranslateMessage,
-    WINDOW_EX_STYLE, WM_CLOSE, WM_COMMAND, WM_COPYDATA, WM_DESTROY, WM_USER, WNDCLASSEXW, WNDPROC, WS_CHILD, WS_EX_TOOLWINDOW,
+    CopyIcon, CreateWindowExW, DefWindowProcW, DestroyIcon, DestroyWindow, DispatchMessageW, FindWindowW, GetMessageW, GetPropW, GetWindowThreadProcessId, HICON, HWND_TOPMOST,
+    InSendMessage, MSG, PostMessageW, PostQuitMessage, RegisterClassExW, RemovePropW, SMTO_ABORTIFHUNG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SendMessageTimeoutW,
+    SetPropW, SetWindowPos, TranslateMessage, WINDOW_EX_STYLE, WM_CLOSE, WM_COMMAND, WM_COPYDATA, WM_DESTROY, WM_USER, WNDCLASSEXW, WNDPROC, WS_CHILD, WS_EX_TOOLWINDOW,
     WS_EX_TOPMOST, WS_POPUP,
 };
 use windows::core::{PCWSTR, w};
@@ -100,18 +99,10 @@ pub struct TrayHost {
 impl TrayHost {
     /// Starts the tray thread and its window; returns once apps can reach it.
     pub fn start(tx: EventSender) -> Result<TrayHost, String> {
-        let shared = Arc::new(Shared {
-            store: Mutex::new(TrayStore::default()),
-            rects: Mutex::new(Vec::new()),
-            stopping: AtomicBool::new(false),
-            tx,
-        });
+        let shared = Arc::new(Shared { store: Mutex::new(TrayStore::default()), rects: Mutex::new(Vec::new()), stopping: AtomicBool::new(false), tx });
         let (ready_tx, ready_rx) = mpsc::channel::<Result<isize, String>>();
         let theirs = shared.clone();
-        let thread = std::thread::Builder::new()
-            .name("tray".into())
-            .spawn(move || run(theirs, ready_tx))
-            .map_err(|e| format!("tray thread: {e}"))?;
+        let thread = std::thread::Builder::new().name("tray".into()).spawn(move || run(theirs, ready_tx)).map_err(|e| format!("tray thread: {e}"))?;
         match ready_rx.recv() {
             Ok(Ok(hwnd)) => Ok(TrayHost { hwnd, shared, thread: Some(thread) }),
             Ok(Err(e)) => {
@@ -295,13 +286,7 @@ fn run(shared: Arc<Shared>, ready: mpsc::Sender<Result<isize, String>>) {
 
 fn register(class: PCWSTR, proc: WNDPROC) -> Result<(), String> {
     let instance = unsafe { GetModuleHandleW(None) }.map_err(|e| e.to_string())?;
-    let wc = WNDCLASSEXW {
-        cbSize: size_of::<WNDCLASSEXW>() as u32,
-        lpfnWndProc: proc,
-        hInstance: instance.into(),
-        lpszClassName: class,
-        ..Default::default()
-    };
+    let wc = WNDCLASSEXW { cbSize: size_of::<WNDCLASSEXW>() as u32, lpfnWndProc: proc, hInstance: instance.into(), lpszClassName: class, ..Default::default() };
     // A second start in the same run finds the class already there.
     if unsafe { RegisterClassExW(&wc) } == 0 {
         let e = unsafe { GetLastError() };
@@ -319,11 +304,9 @@ fn create_windows() -> Result<HWND, String> {
     register(w!("TrayNotifyWnd"), Some(plain_proc))?;
     let instance = unsafe { GetModuleHandleW(None) }.map_err(|e| e.to_string())?;
     let ex = WS_EX_TOOLWINDOW | WS_EX_TOPMOST;
-    let hwnd = unsafe { CreateWindowExW(ex, w!("Shell_TrayWnd"), w!(""), WS_POPUP, 0, 0, 0, 0, None, None, Some(instance.into()), None) }
-        .map_err(|e| format!("tray window: {e}"))?;
-    let child = unsafe {
-        CreateWindowExW(WINDOW_EX_STYLE(0), w!("TrayNotifyWnd"), w!(""), WS_CHILD, 0, 0, 0, 0, Some(hwnd), None, Some(instance.into()), None)
-    };
+    let hwnd =
+        unsafe { CreateWindowExW(ex, w!("Shell_TrayWnd"), w!(""), WS_POPUP, 0, 0, 0, 0, None, None, Some(instance.into()), None) }.map_err(|e| format!("tray window: {e}"))?;
+    let child = unsafe { CreateWindowExW(WINDOW_EX_STYLE(0), w!("TrayNotifyWnd"), w!(""), WS_CHILD, 0, 0, 0, 0, Some(hwnd), None, Some(instance.into()), None) };
     if let Err(e) = child {
         log::debug(&format!("tray: TrayNotifyWnd failed: {e}"));
     }
@@ -492,7 +475,15 @@ mod tests {
             count(&|i| i.callback != 0),
             count(&|i| i.hidden),
             count(&|i| matches!(i.id, TrayId::Guid(_))),
-            count(&|i| super::super::settings::is_promoted(&settings, match i.id { TrayId::Guid(g) => Some(g), _ => None }, i.uid, &i.exe)),
+            count(&|i| super::super::settings::is_promoted(
+                &settings,
+                match i.id {
+                    TrayId::Guid(g) => Some(g),
+                    _ => None,
+                },
+                i.uid,
+                &i.exe
+            )),
         );
         assert!(!icons.is_empty());
     }

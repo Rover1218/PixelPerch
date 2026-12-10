@@ -30,11 +30,7 @@ impl Drop for Watchdog {
 /// Starts a watchdog for this process.
 pub fn spawn() -> Result<Watchdog, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    let child = std::process::Command::new(exe)
-        .arg("--watchdog")
-        .arg(std::process::id().to_string())
-        .spawn()
-        .map_err(|e| format!("watchdog failed to start: {e}"))?;
+    let child = std::process::Command::new(exe).arg("--watchdog").arg(std::process::id().to_string()).spawn().map_err(|e| format!("watchdog failed to start: {e}"))?;
     Ok(Watchdog { child })
 }
 

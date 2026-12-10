@@ -128,11 +128,7 @@ impl ClipStore {
         self.items
             .iter()
             .filter(|i| tab.is_none_or(|t| i.kind == t))
-            .filter(|i| {
-                q.is_empty()
-                    || !i.private && i.text.as_ref().is_some_and(|t| t.to_lowercase().contains(&q))
-                    || i.files.iter().any(|f| f.to_lowercase().contains(&q))
-            })
+            .filter(|i| q.is_empty() || !i.private && i.text.as_ref().is_some_and(|t| t.to_lowercase().contains(&q)) || i.files.iter().any(|f| f.to_lowercase().contains(&q)))
             .collect()
     }
 
@@ -344,12 +340,8 @@ mod tests {
 
     #[test]
     fn prune_images_removes_oldest_unpinned_until_under_cap() {
-        let sizes = vec![
-            ("old.png".to_string(), 50, false, 1),
-            ("pinned.png".to_string(), 50, true, 0),
-            ("mid.png".to_string(), 50, false, 2),
-            ("new.png".to_string(), 50, false, 3),
-        ];
+        let sizes =
+            vec![("old.png".to_string(), 50, false, 1), ("pinned.png".to_string(), 50, true, 0), ("mid.png".to_string(), 50, false, 2), ("new.png".to_string(), 50, false, 3)];
         assert_eq!(prune_images(&sizes, 120), vec!["old.png".to_string(), "mid.png".to_string()]);
         assert!(prune_images(&sizes, 500).is_empty());
     }

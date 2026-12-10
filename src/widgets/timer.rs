@@ -16,8 +16,12 @@ const LOOK_MS: u64 = 20_000;
 pub enum State {
     #[default]
     Idle,
-    Running { end: u64 },
-    Paused { left: u64 },
+    Running {
+        end: u64,
+    },
+    Paused {
+        left: u64,
+    },
     /// Ran out, not yet dismissed.
     Done,
 }

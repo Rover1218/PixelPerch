@@ -50,12 +50,25 @@ pub struct Shelf {
 pub enum News {
     /// Files are over the island, at a point of the screen. `convert`: some
     /// of them can be converted.
-    Over { x: i32, y: i32, convert: bool },
+    Over {
+        x: i32,
+        y: i32,
+        convert: bool,
+    },
     Left,
-    Dropped { files: Vec<String>, x: i32, y: i32, convert: bool },
+    Dropped {
+        files: Vec<String>,
+        x: i32,
+        y: i32,
+        convert: bool,
+    },
     /// Those looked for, and whether they are still there.
     Looked(Vec<(String, bool)>),
-    Picture { of: String, size: (u32, u32), pixels: Vec<u8> },
+    Picture {
+        of: String,
+        size: (u32, u32),
+        pixels: Vec<u8>,
+    },
 }
 
 pub fn same(a: &str, b: &str) -> bool {

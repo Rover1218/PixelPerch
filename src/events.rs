@@ -40,19 +40,31 @@ pub enum AppEvent {
     /// config.toml failed to parse; the last good config stays active.
     ConfigError(crate::config::ConfigError),
     /// Master volume changed (0..=1).
-    Volume { level: f32, muted: bool },
+    Volume {
+        level: f32,
+        muted: bool,
+    },
     MicMuted(bool),
     CapsLock(bool),
     Brightness(u8),
-    BluetoothConnected { name: String, battery: Option<u8> },
+    BluetoothConnected {
+        name: String,
+        battery: Option<u8>,
+    },
     /// The default audio device changed; re-bind volume watchers.
     AudioDeviceChanged,
     /// The media session to show changed (None: nothing is playing anywhere).
     Media(Option<crate::music::MediaSnapshot>),
     /// Lyrics for (title, artist); empty when none were found.
-    Lyrics { key: (String, String), lines: Vec<crate::music::lyrics::LyricLine> },
+    Lyrics {
+        key: (String, String),
+        lines: Vec<crate::music::lyrics::LyricLine>,
+    },
     /// The weather at `place` (as the user typed it), or why there is none.
-    Weather { place: String, answer: Result<crate::widgets::weather::Report, crate::widgets::weather::Trouble> },
+    Weather {
+        place: String,
+        answer: Result<crate::widgets::weather::Report, crate::widgets::weather::Trouble>,
+    },
     /// The wait for this run of the timer is over.
     TimerEnded(u64),
     /// A reminder's time has come.
@@ -60,7 +72,10 @@ pub enum AppEvent {
     /// The followed calendars were fetched again.
     CalendarsChanged,
     /// A calendar event starts soon (local minutes).
-    EventSoon { what: String, at: i64 },
+    EventSoon {
+        what: String,
+        at: i64,
+    },
     Wallpaper(crate::wallpaper::News),
     /// The colours taken from the desktop's picture are others now.
     WallpaperColours,
@@ -89,7 +104,9 @@ pub enum AppEvent {
     Shelf(crate::shelf::News),
     /// Take a screenshot once the island is out of the way: of the whole
     /// screen, or of what is picked.
-    Screenshot { whole: bool },
+    Screenshot {
+        whole: bool,
+    },
     /// The open tab is done (something was opened from it).
     CloseIsland,
     /// What looking for an update has found.

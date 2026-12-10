@@ -20,9 +20,8 @@ use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 use windows::Win32::Graphics::Dwm::{DWMWA_USE_HOSTBACKDROPBRUSH, DwmSetWindowAttribute};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CS_DBLCLKS, CreateWindowExW, DefWindowProcW, DestroyWindow, HWND_TOPMOST, IDC_ARROW, LoadCursorW, MA_NOACTIVATE,
-    RegisterClassExW, SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SetWindowPos, WM_MOUSEACTIVATE, WNDCLASSEXW, WS_EX_NOACTIVATE,
-    WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+    CS_DBLCLKS, CreateWindowExW, DefWindowProcW, DestroyWindow, HWND_TOPMOST, IDC_ARROW, LoadCursorW, MA_NOACTIVATE, RegisterClassExW, SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_NOMOVE,
+    SWP_NOSIZE, SWP_SHOWWINDOW, SetWindowPos, WM_MOUSEACTIVATE, WNDCLASSEXW, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 use windows::core::{BOOL, PCWSTR, Result, w};
 
@@ -250,12 +249,7 @@ fn create_window(r: RectI) -> Result<HWND> {
         )?;
         // Opt in to the compositor's blurred host backdrop (the glass).
         let on = BOOL(1);
-        let _ = DwmSetWindowAttribute(
-            hwnd,
-            DWMWA_USE_HOSTBACKDROPBRUSH,
-            (&on as *const BOOL).cast(),
-            size_of::<BOOL>() as u32,
-        );
+        let _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_HOSTBACKDROPBRUSH, (&on as *const BOOL).cast(), size_of::<BOOL>() as u32);
         Ok(hwnd)
     }
 }
@@ -625,12 +619,7 @@ impl Bar {
         let s = self.monitor.scale;
         let at = offset_in(dock, self.rect);
         let (dx, dy) = self.body_start();
-        let body = RectF {
-            x: at.x / s + dx,
-            y: at.y / s + dy,
-            w: dock.width() as f32 / s - 2.0 * dx,
-            h: dock.height() as f32 / s - 2.0 * dy,
-        };
+        let body = RectF { x: at.x / s + dx, y: at.y / s + dy, w: dock.width() as f32 / s - 2.0 * dx, h: dock.height() as f32 / s - 2.0 * dy };
         let look = Look { theme, side: self.side, lens: self.lens, hair: 1.0 / s, icons: self.icons };
         let res = draw_on(self.visual.content_surface(), &dev.dwrite, text, theme, s, |p| paint(p, &self.parts, body, scene, &look));
         if let Err(e) = res {
@@ -722,12 +711,7 @@ fn edge_of(side: Side) -> Edge {
 /// A cell (window DIPs) on screen (physical px), from the window's corner.
 fn cell_on_screen(window: RectI, cell: RectF, scale: f32) -> RectI {
     let px = |v: f32| (v * scale).round() as i32;
-    RectI {
-        left: window.left + px(cell.x),
-        top: window.top + px(cell.y),
-        right: window.left + px(cell.x + cell.w),
-        bottom: window.top + px(cell.y + cell.h),
-    }
+    RectI { left: window.left + px(cell.x), top: window.top + px(cell.y), right: window.left + px(cell.x + cell.w), bottom: window.top + px(cell.y + cell.h) }
 }
 
 impl Drop for Bar {

@@ -22,12 +22,7 @@ impl RectI {
         x >= self.left && x < self.right && y >= self.top && y < self.bottom
     }
     pub fn union(&self, o: &RectI) -> RectI {
-        RectI {
-            left: self.left.min(o.left),
-            top: self.top.min(o.top),
-            right: self.right.max(o.right),
-            bottom: self.bottom.max(o.bottom),
-        }
+        RectI { left: self.left.min(o.left), top: self.top.min(o.top), right: self.right.max(o.right), bottom: self.bottom.max(o.bottom) }
     }
 }
 

@@ -5,8 +5,8 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree};
 use windows::Win32::System::Search::{
-    DB_S_ENDOFROWSET, DBACCESSOR_ROWDATA, DBBINDING, DBMEMOWNER_CLIENTOWNED, DBPART_STATUS, DBPART_VALUE, DBSTATUS_S_OK, DBTYPE_WSTR, HACCESSOR,
-    IAccessor, ICommandText, IDBCreateCommand, IDBCreateSession, IDBInitialize, IDataInitialize, IRowset, MSDAINITIALIZE,
+    DB_S_ENDOFROWSET, DBACCESSOR_ROWDATA, DBBINDING, DBMEMOWNER_CLIENTOWNED, DBPART_STATUS, DBPART_VALUE, DBSTATUS_S_OK, DBTYPE_WSTR, HACCESSOR, IAccessor, ICommandText,
+    IDBCreateCommand, IDBCreateSession, IDBInitialize, IDataInitialize, IRowset, MSDAINITIALIZE,
 };
 use windows::core::{GUID, HSTRING, IUnknown, Interface, Result, w};
 
@@ -48,18 +48,14 @@ fn question(query: &str) -> Option<String> {
         return None;
     }
     let all = words.iter().map(|w| format!("\"{w}*\"")).collect::<Vec<_>>().join(" AND ");
-    Some(format!(
-        "SELECT TOP {ROWS} System.ItemPathDisplay FROM SystemIndex WHERE SCOPE='file:' AND CONTAINS(System.FileName,'{all}') ORDER BY System.DateModified DESC"
-    ))
+    Some(format!("SELECT TOP {ROWS} System.ItemPathDisplay FROM SystemIndex WHERE SCOPE='file:' AND CONTAINS(System.FileName,'{all}') ORDER BY System.DateModified DESC"))
 }
 
 /// Folders full of files nobody looks for by hand.
 fn worth_showing(path: &str) -> bool {
     const SKIP: [&str; 8] = ["node_modules", "appdata", "__pycache__", "site-packages", "$recycle.bin", "winsxs", "programdata", "target"];
     let (name, dir) = split_path(path);
-    path.contains(":\\")
-        && !name.starts_with(['.', '~'])
-        && !dir.split('\\').any(|part| part.starts_with('.') || SKIP.iter().any(|s| part.eq_ignore_ascii_case(s)))
+    path.contains(":\\") && !name.starts_with(['.', '~']) && !dir.split('\\').any(|part| part.starts_with('.') || SKIP.iter().any(|s| part.eq_ignore_ascii_case(s)))
 }
 
 /// One row as the index fills it in.
@@ -76,13 +72,7 @@ impl Index {
         unsafe {
             let init: IDataInitialize = CoCreateInstance(&MSDAINITIALIZE, None, CLSCTX_INPROC_SERVER)?;
             let mut source: Option<IUnknown> = None;
-            init.GetDataSource(
-                None,
-                CLSCTX_INPROC_SERVER.0,
-                w!("provider=Search.CollatorDSO.1;EXTENDED PROPERTIES=\"Application=Windows\""),
-                &IDBInitialize::IID,
-                &mut source,
-            )?;
+            init.GetDataSource(None, CLSCTX_INPROC_SERVER.0, w!("provider=Search.CollatorDSO.1;EXTENDED PROPERTIES=\"Application=Windows\""), &IDBInitialize::IID, &mut source)?;
             let source: IDBInitialize = source.ok_or_else(windows::core::Error::empty)?.cast()?;
             source.Initialize()?;
             let session = source.cast::<IDBCreateSession>()?.CreateSession(None, &IDBCreateCommand::IID)?;

@@ -84,9 +84,7 @@ fn stored() -> Option<Vec<u8>> {
     use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_BINARY, RegGetValueW};
     let mut buf = vec![0u8; 256];
     let mut len = buf.len() as u32;
-    let r = unsafe {
-        RegGetValueW(HKEY_CURRENT_USER, KEY, windows::core::w!("Data"), RRF_RT_REG_BINARY, None, Some(buf.as_mut_ptr().cast()), Some(&mut len))
-    };
+    let r = unsafe { RegGetValueW(HKEY_CURRENT_USER, KEY, windows::core::w!("Data"), RRF_RT_REG_BINARY, None, Some(buf.as_mut_ptr().cast()), Some(&mut len)) };
     if r.is_err() {
         return None;
     }

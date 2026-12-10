@@ -57,21 +57,14 @@ pub struct MonitorInfo {
 
 /// Chooses the monitor for the island. Falls back to the primary, then the
 /// first monitor; `None` only when there are no monitors.
-pub fn pick_monitor<'a>(
-    mode: FollowMode,
-    fixed: Option<&str>,
-    cursor_monitor: Option<&str>,
-    monitors: &'a [MonitorInfo],
-) -> Option<&'a MonitorInfo> {
+pub fn pick_monitor<'a>(mode: FollowMode, fixed: Option<&str>, cursor_monitor: Option<&str>, monitors: &'a [MonitorInfo]) -> Option<&'a MonitorInfo> {
     let by_id = |id: Option<&str>| id.and_then(|id| monitors.iter().find(|m| m.id == id));
     let preferred = match mode {
         FollowMode::Follow => by_id(cursor_monitor),
         FollowMode::Fixed => by_id(fixed),
         FollowMode::Primary => None,
     };
-    preferred
-        .or_else(|| monitors.iter().find(|m| m.primary))
-        .or_else(|| monitors.first())
+    preferred.or_else(|| monitors.iter().find(|m| m.primary)).or_else(|| monitors.first())
 }
 
 /// Window classes that cover the screen but are never "fullscreen apps".
@@ -88,10 +81,7 @@ pub fn is_fullscreen(window: RectI, monitor: RectI, class_name: &str) -> bool {
     if NEVER_FULLSCREEN.contains(&class_name) {
         return false;
     }
-    window.left <= monitor.left
-        && window.top <= monitor.top
-        && window.right >= monitor.right
-        && window.bottom >= monitor.bottom
+    window.left <= monitor.left && window.top <= monitor.top && window.right >= monitor.right && window.bottom >= monitor.bottom
 }
 
 /// The monitor under the mouse cursor, if any.

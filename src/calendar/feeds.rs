@@ -85,7 +85,10 @@ pub enum Check {
     #[default]
     Idle,
     Checking,
-    Found { name: String, events: usize },
+    Found {
+        name: String,
+        events: usize,
+    },
     /// Not a web link that starts with https:// or webcal://.
     NotALink,
     /// The page answered, but with something else (often a sign-in page:
@@ -399,7 +402,18 @@ pub fn colours_on(d: Day) -> Vec<Rgba> {
 pub fn pretend(names: &[&str], events: Vec<(usize, Event)>) {
     let mut s = STATE.lock().unwrap_or_else(|e| e.into_inner());
     s.loaded = true;
-    s.feeds = names.iter().enumerate().map(|(i, n)| Feed { id: i as u64, name: (*n).into(), link: String::new(), colour: COLOURS[i], colour_index: i, count: Some(events.iter().filter(|(f, _)| *f == i).count()) }).collect();
+    s.feeds = names
+        .iter()
+        .enumerate()
+        .map(|(i, n)| Feed {
+            id: i as u64,
+            name: (*n).into(),
+            link: String::new(),
+            colour: COLOURS[i],
+            colour_index: i,
+            count: Some(events.iter().filter(|(f, _)| *f == i).count()),
+        })
+        .collect();
     s.events = events.into_iter().map(|(i, e)| (i as u64, e)).collect();
 }
 
@@ -421,7 +435,10 @@ mod tests {
     #[test]
     fn only_web_links_are_taken_and_webcal_is_https() {
         assert_eq!(normal_link("  webcal://p01.calendar.example.com/a.ics "), Some("https://p01.calendar.example.com/a.ics".into()));
-        assert_eq!(normal_link("https://calendar.google.com/calendar/ical/x/private-y/basic.ics").as_deref(), Some("https://calendar.google.com/calendar/ical/x/private-y/basic.ics"));
+        assert_eq!(
+            normal_link("https://calendar.google.com/calendar/ical/x/private-y/basic.ics").as_deref(),
+            Some("https://calendar.google.com/calendar/ical/x/private-y/basic.ics")
+        );
         assert_eq!(normal_link("HTTPS://Example.com/x").as_deref(), Some("https://Example.com/x"));
         for bad in ["", "http://example.com/a.ics", "file:///C:/x.ics", "https://", "https:///x", "call mum at 6", "https://a b.com", "javascript:alert(1)"] {
             assert_eq!(normal_link(bad), None, "{bad}");

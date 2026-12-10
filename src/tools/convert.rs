@@ -599,10 +599,20 @@ mod tests {
             o
         };
         let pairs = [
-            ("a.docx", To::Pdf), ("a.docx", To::Txt), ("a.docx", To::Rtf), ("a.docx", To::Jpg), ("n.txt", To::Docx),
-            ("a.pdf", To::Docx), ("a.pdf", To::Txt), ("a.pdf", To::Png),
-            ("b.xlsx", To::Pdf), ("b.xlsx", To::Csv), ("n.csv", To::Xlsx),
-            ("c.pptx", To::Pdf), ("c.pptx", To::Png), ("b.pdf", To::Jpg),
+            ("a.docx", To::Pdf),
+            ("a.docx", To::Txt),
+            ("a.docx", To::Rtf),
+            ("a.docx", To::Jpg),
+            ("n.txt", To::Docx),
+            ("a.pdf", To::Docx),
+            ("a.pdf", To::Txt),
+            ("a.pdf", To::Png),
+            ("b.xlsx", To::Pdf),
+            ("b.xlsx", To::Csv),
+            ("n.csv", To::Xlsx),
+            ("c.pptx", To::Pdf),
+            ("c.pptx", To::Png),
+            ("b.pdf", To::Jpg),
         ];
         for (file, to) in pairs {
             assert_eq!(run(file, to).made.len(), 1, "{file}");

@@ -7,9 +7,8 @@ use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_BINARY, Reg
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
 use windows::Win32::UI::Shell::{
-    IShellItem, IShellItem2, IShellLinkW, KF_FLAG_DEFAULT, SEE_MASK_FLAG_NO_UI, SEE_MASK_INVOKEIDLIST, SHCreateItemFromIDList,
-    SHCreateItemFromParsingName, SHELLEXECUTEINFOW, SHGetIDListFromObject, SHGetKnownFolderPath, SIGDN_DESKTOPABSOLUTEPARSING,
-    ShellExecuteExW, ShellLink,
+    IShellItem, IShellItem2, IShellLinkW, KF_FLAG_DEFAULT, SEE_MASK_FLAG_NO_UI, SEE_MASK_INVOKEIDLIST, SHCreateItemFromIDList, SHCreateItemFromParsingName, SHELLEXECUTEINFOW,
+    SHGetIDListFromObject, SHGetKnownFolderPath, SIGDN_DESKTOPABSOLUTEPARSING, ShellExecuteExW, ShellLink,
 };
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows::core::{HSTRING, Interface, PWSTR, w};
@@ -119,15 +118,9 @@ pub fn known_folder(guid: &str) -> Option<String> {
 
 fn read_favorites() -> Option<Vec<u8>> {
     let mut len = 0u32;
-    unsafe { RegGetValueW(HKEY_CURRENT_USER, TASKBAND, w!("Favorites"), RRF_RT_REG_BINARY, None, None, Some(&mut len)) }
-        .ok()
-        .ok()?;
+    unsafe { RegGetValueW(HKEY_CURRENT_USER, TASKBAND, w!("Favorites"), RRF_RT_REG_BINARY, None, None, Some(&mut len)) }.ok().ok()?;
     let mut buf = vec![0u8; len as usize];
-    unsafe {
-        RegGetValueW(HKEY_CURRENT_USER, TASKBAND, w!("Favorites"), RRF_RT_REG_BINARY, None, Some(buf.as_mut_ptr().cast()), Some(&mut len))
-    }
-    .ok()
-    .ok()?;
+    unsafe { RegGetValueW(HKEY_CURRENT_USER, TASKBAND, w!("Favorites"), RRF_RT_REG_BINARY, None, Some(buf.as_mut_ptr().cast()), Some(&mut len)) }.ok().ok()?;
     buf.truncate(len as usize);
     Some(buf)
 }
@@ -140,18 +133,14 @@ fn item_entry(list: &[u8]) -> Option<String> {
     unsafe { std::ptr::copy_nonoverlapping(list.as_ptr(), buf.as_mut_ptr().cast::<u8>(), list.len()) };
     let item: IShellItem = unsafe { SHCreateItemFromIDList(buf.as_ptr().cast::<ITEMIDLIST>()) }.ok()?;
     let name = unsafe { take_shell_string(item.GetDisplayName(SIGDN_DESKTOPABSOLUTEPARSING).ok()?) }?;
-    let parent = unsafe { item.GetParent() }
-        .ok()
-        .and_then(|p| unsafe { take_shell_string(p.GetDisplayName(SIGDN_DESKTOPABSOLUTEPARSING).ok()?) });
+    let parent = unsafe { item.GetParent() }.ok().and_then(|p| unsafe { take_shell_string(p.GetDisplayName(SIGDN_DESKTOPABSOLUTEPARSING).ok()?) });
     Some(pin_entry(&name, parent.as_deref()))
 }
 
 /// Windows' own taskbar pins, in its order.
 /// Pins of apps that are no longer installed are left out.
 pub fn import_windows_pins() -> Vec<String> {
-    read_favorites()
-        .map(|blob| parse_favorites(&blob).into_iter().filter_map(item_entry).filter(|e| super::icons::opens(e)).collect())
-        .unwrap_or_default()
+    read_favorites().map(|blob| parse_favorites(&blob).into_iter().filter_map(item_entry).filter(|e| super::icons::opens(e)).collect()).unwrap_or_default()
 }
 
 /// A shortcut's target program and app id.
@@ -165,11 +154,7 @@ fn link_keys(path: &str) -> PinKeys {
                 let n = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
                 String::from_utf16_lossy(&buf[..n])
             });
-            let aumid = link
-                .cast::<IPropertyStore>()
-                .ok()
-                .and_then(|s| s.GetValue(&PKEY_APP_USER_MODEL_ID).ok())
-                .map(|v| v.to_string());
+            let aumid = link.cast::<IPropertyStore>().ok().and_then(|s| s.GetValue(&PKEY_APP_USER_MODEL_ID).ok()).map(|v| v.to_string());
             Ok(PinKeys { aumid: aumid.filter(|s| !s.is_empty()), exe: exe.filter(|s| !s.is_empty()) })
         }
     };
@@ -208,10 +193,7 @@ const MAX_APP_ID: usize = 512;
 /// window's app id, so ids with quotes, control characters or the like are
 /// refused rather than passed on.
 pub fn valid_app_id(id: &str) -> bool {
-    !id.is_empty()
-        && id.len() <= MAX_APP_ID
-        && id.trim() == id
-        && !id.chars().any(|c| c.is_control() || matches!(c, '"' | '<' | '>' | '|' | '*' | '?' | '/' | '%'))
+    !id.is_empty() && id.len() <= MAX_APP_ID && id.trim() == id && !id.chars().any(|c| c.is_control() || matches!(c, '"' | '<' | '>' | '|' | '*' | '?' | '/' | '%'))
 }
 
 /// Opens what the shell finds at `parsing` by invoking its item directly,
@@ -301,10 +283,7 @@ mod tests {
     #[test]
     fn known_folder_prefix_is_expanded() {
         let r = |g: &str| (g == "{6D809377-6AF0-444B-8957-A3773F02200E}").then(|| "C:\\Program Files".to_string());
-        assert_eq!(
-            expand_known_folder("{6D809377-6AF0-444B-8957-A3773F02200E}\\Steam\\steam.exe", r),
-            "C:\\Program Files\\Steam\\steam.exe"
-        );
+        assert_eq!(expand_known_folder("{6D809377-6AF0-444B-8957-A3773F02200E}\\Steam\\steam.exe", r), "C:\\Program Files\\Steam\\steam.exe");
         assert_eq!(expand_known_folder("D:\\a.exe", r), "D:\\a.exe");
         // An unknown folder is left as it was.
         assert_eq!(expand_known_folder("{00000000-0000-0000-0000-000000000000}\\a.exe", r), "{00000000-0000-0000-0000-000000000000}\\a.exe");

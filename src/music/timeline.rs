@@ -41,16 +41,8 @@ pub fn steady_position(last_shown: Option<u64>, estimate: u64, playing: bool) ->
 /// Which session to show: a playing one (the most recently started), else
 /// the one Windows calls current, else the most recently active.
 pub fn pick_session(list: &[SessionState], current: Option<&str>) -> Option<usize> {
-    let most_recent = |playing_only: bool| {
-        list.iter()
-            .enumerate()
-            .filter(|(_, s)| !playing_only || s.playing)
-            .max_by_key(|(_, s)| s.last_active_ms)
-            .map(|(i, _)| i)
-    };
-    most_recent(true)
-        .or_else(|| current.and_then(|c| list.iter().position(|s| s.id == c)))
-        .or_else(|| most_recent(false))
+    let most_recent = |playing_only: bool| list.iter().enumerate().filter(|(_, s)| !playing_only || s.playing).max_by_key(|(_, s)| s.last_active_ms).map(|(i, _)| i);
+    most_recent(true).or_else(|| current.and_then(|c| list.iter().position(|s| s.id == c))).or_else(|| most_recent(false))
 }
 
 /// How many times to look again for art that a player sends late.

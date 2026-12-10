@@ -1,9 +1,7 @@
 //! The Wi-Fi network's name and the mobile hotspot.
 
 use windows::Networking::Connectivity::{ConnectionProfile, NetworkInformation};
-use windows::Networking::NetworkOperators::{
-    NetworkOperatorTetheringManager, TetheringCapability, TetheringOperationStatus, TetheringOperationalState,
-};
+use windows::Networking::NetworkOperators::{NetworkOperatorTetheringManager, TetheringCapability, TetheringOperationStatus, TetheringOperationalState};
 
 fn internet() -> Option<ConnectionProfile> {
     NetworkInformation::GetInternetConnectionProfile().ok()
@@ -47,11 +45,7 @@ const MIRACAST_PROTOCOL: &str = "{0407d24e-53de-4c9a-9ba1-9ced54641188}";
 /// Wireless displays Windows has found for casting.
 pub fn cast_targets() -> Vec<String> {
     let aqs = format!("System.Devices.Aep.ProtocolId:=\"{MIRACAST_PROTOCOL}\"");
-    let mut names: Vec<String> = super::bluetooth::aep_find(&aqs, &[])
-        .iter()
-        .filter_map(|d| d.Name().ok().map(|n| n.to_string_lossy()))
-        .filter(|n| !n.is_empty())
-        .collect();
+    let mut names: Vec<String> = super::bluetooth::aep_find(&aqs, &[]).iter().filter_map(|d| d.Name().ok().map(|n| n.to_string_lossy())).filter(|n| !n.is_empty()).collect();
     names.sort();
     names.dedup();
     names

@@ -37,11 +37,7 @@ pub struct WinFacts {
 }
 
 pub fn counts_as_task(f: &WinFacts) -> bool {
-    f.visible
-        && !f.cloaked
-        && !f.deleted
-        && !IGNORED_CLASSES.contains(&f.class.as_str())
-        && (f.app_window || (!f.owned && !f.tool && !f.no_activate))
+    f.visible && !f.cloaked && !f.deleted && !IGNORED_CLASSES.contains(&f.class.as_str()) && (f.app_window || (!f.owned && !f.tool && !f.no_activate))
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -211,12 +207,7 @@ impl TaskList {
     }
 
     fn rebuild(&mut self) {
-        let mut groups: Vec<Group> = self
-            .pins
-            .iter()
-            .enumerate()
-            .map(|(i, p)| Group { key: pin_key(i, p), pin: Some(i), windows: Vec::new(), flashing: false })
-            .collect();
+        let mut groups: Vec<Group> = self.pins.iter().enumerate().map(|(i, p)| Group { key: pin_key(i, p), pin: Some(i), windows: Vec::new(), flashing: false }).collect();
         for w in &self.windows {
             if let Some(i) = self.pins.iter().position(|p| matches_pin(w, p)) {
                 groups[i].windows.push(w.hwnd);
@@ -244,11 +235,7 @@ impl TaskList {
 /// `groups` as the dock of one screen shows them: only windows `here`, and
 /// only apps pinned or with such a window.
 pub fn on_screen(groups: &[Group], here: impl Fn(isize) -> bool) -> Vec<Group> {
-    groups
-        .iter()
-        .map(|g| Group { windows: g.windows.iter().copied().filter(|w| here(*w)).collect(), ..g.clone() })
-        .filter(|g| g.pin.is_some() || !g.windows.is_empty())
-        .collect()
+    groups.iter().map(|g| Group { windows: g.windows.iter().copied().filter(|w| here(*w)).collect(), ..g.clone() }).filter(|g| g.pin.is_some() || !g.windows.is_empty()).collect()
 }
 
 /// What Win and a digit does with an app already running: the next of its

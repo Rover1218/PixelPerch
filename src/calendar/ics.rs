@@ -47,8 +47,7 @@ pub fn read(text: &str, from: i64, to: i64, local: &dyn Fn(DateTime<Utc>) -> Nai
     }
     let raws = raw_events(&lines);
     // Times of repeating events moved elsewhere, by event.
-    let moved: HashSet<(String, i64)> =
-        raws.iter().filter(|r| !r.uid.is_empty()).filter_map(|r| Some((r.uid.clone(), r.recurrence_id?.local(local)?))).collect();
+    let moved: HashSet<(String, i64)> = raws.iter().filter(|r| !r.uid.is_empty()).filter_map(|r| Some((r.uid.clone(), r.recurrence_id?.local(local)?))).collect();
     let mut out: Vec<Event> = raws
         .iter()
         .filter(|r| !r.cancelled)
@@ -386,7 +385,9 @@ mod tests {
 
     #[test]
     fn a_time_without_a_zone_and_an_unknown_zone_stay_as_written() {
-        let e = all(&cal("BEGIN:VEVENT\r\nUID:a\r\nSUMMARY:x\r\nDTSTART:20261210T090000\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:b\r\nSUMMARY:y\r\nDTSTART;TZID=Nowhere Standard Time:20261211T090000\r\nEND:VEVENT\r\n"));
+        let e = all(&cal(
+            "BEGIN:VEVENT\r\nUID:a\r\nSUMMARY:x\r\nDTSTART:20261210T090000\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:b\r\nSUMMARY:y\r\nDTSTART;TZID=Nowhere Standard Time:20261211T090000\r\nEND:VEVENT\r\n",
+        ));
         assert_eq!((e[0].start, e[1].start), (day(2026, 12, 10) + 9 * 60, day(2026, 12, 11) + 9 * 60));
     }
 
@@ -419,20 +420,16 @@ mod tests {
 
     #[test]
     fn a_moved_time_of_a_repeating_event_replaces_the_planned_one() {
-        let e = all(&cal(
-            "BEGIN:VEVENT\r\nUID:m\r\nSUMMARY:Sync\r\nDTSTART:20261201T100000Z\r\nRRULE:FREQ=DAILY;COUNT=3\r\nEND:VEVENT\r\n\
-             BEGIN:VEVENT\r\nUID:m\r\nRECURRENCE-ID:20261202T100000Z\r\nSUMMARY:Sync (moved)\r\nDTSTART:20261202T150000Z\r\nEND:VEVENT\r\n",
-        ));
+        let e = all(&cal("BEGIN:VEVENT\r\nUID:m\r\nSUMMARY:Sync\r\nDTSTART:20261201T100000Z\r\nRRULE:FREQ=DAILY;COUNT=3\r\nEND:VEVENT\r\n\
+             BEGIN:VEVENT\r\nUID:m\r\nRECURRENCE-ID:20261202T100000Z\r\nSUMMARY:Sync (moved)\r\nDTSTART:20261202T150000Z\r\nEND:VEVENT\r\n"));
         let got: Vec<(i64, &str)> = e.iter().map(|e| (e.start, e.title.as_str())).collect();
         assert_eq!(got, [(day(2026, 12, 1) + 600, "Sync"), (day(2026, 12, 2) + 900, "Sync (moved)"), (day(2026, 12, 3) + 600, "Sync")]);
     }
 
     #[test]
     fn cancelled_events_are_left_out_and_text_is_unescaped_and_unfolded() {
-        let e = all(&cal(
-            "BEGIN:VEVENT\r\nUID:c\r\nSTATUS:CANCELLED\r\nSUMMARY:Gone\r\nDTSTART:20261210T090000Z\r\nEND:VEVENT\r\n\
-             BEGIN:VEVENT\r\nUID:t\r\nSUMMARY:Lunch\\, with Sam\\; then a ve\r\n ry long walk\r\nDTSTART:20261210T120000Z\r\nEND:VEVENT\r\n",
-        ));
+        let e = all(&cal("BEGIN:VEVENT\r\nUID:c\r\nSTATUS:CANCELLED\r\nSUMMARY:Gone\r\nDTSTART:20261210T090000Z\r\nEND:VEVENT\r\n\
+             BEGIN:VEVENT\r\nUID:t\r\nSUMMARY:Lunch\\, with Sam\\; then a ve\r\n ry long walk\r\nDTSTART:20261210T120000Z\r\nEND:VEVENT\r\n"));
         assert_eq!(e.len(), 1);
         assert_eq!(e[0].title, "Lunch, with Sam; then a very long walk");
     }
@@ -446,12 +443,10 @@ mod tests {
     #[test]
     fn far_off_dates_and_huge_numbers_are_left_out_without_harm() {
         let ist = |t: DateTime<Utc>| t.naive_utc() + chrono::Duration::minutes(330);
-        let odd = cal(
-            "BEGIN:VEVENT\r\nUID:a\r\nSUMMARY:never ends\r\nDTSTART:99991231T235959Z\r\nEND:VEVENT\r\n\
+        let odd = cal("BEGIN:VEVENT\r\nUID:a\r\nSUMMARY:never ends\r\nDTSTART:99991231T235959Z\r\nEND:VEVENT\r\n\
              BEGIN:VEVENT\r\nUID:b\r\nSUMMARY:ancient\r\nDTSTART:00010101T000000Z\r\nEND:VEVENT\r\n\
              BEGIN:VEVENT\r\nUID:c\r\nSUMMARY:long\r\nDTSTART:20261210T090000Z\r\nDURATION:P99999999999999999W\r\nEND:VEVENT\r\n\
-             BEGIN:VEVENT\r\nUID:d\r\nRECURRENCE-ID:99991231T235959Z\r\nSUMMARY:x\r\nDTSTART:20261211T090000Z\r\nEND:VEVENT\r\n",
-        );
+             BEGIN:VEVENT\r\nUID:d\r\nRECURRENCE-ID:99991231T235959Z\r\nSUMMARY:x\r\nDTSTART:20261211T090000Z\r\nEND:VEVENT\r\n");
         let e = read(&odd, 0, day(2030, 1, 1), &ist).unwrap();
         let titles: Vec<&str> = e.iter().map(|e| e.title.as_str()).collect();
         assert_eq!(titles, ["long", "x"]);
@@ -467,10 +462,8 @@ mod tests {
 
     #[test]
     fn events_without_an_id_are_not_taken_for_moved_ones() {
-        let e = all(&cal(
-            "BEGIN:VEVENT\r\nSUMMARY:mine\r\nDTSTART:20261210T090000Z\r\nEND:VEVENT\r\n\
-             BEGIN:VEVENT\r\nRECURRENCE-ID:20261210T090000Z\r\nSUMMARY:moved\r\nDTSTART:20261210T150000Z\r\nEND:VEVENT\r\n",
-        ));
+        let e = all(&cal("BEGIN:VEVENT\r\nSUMMARY:mine\r\nDTSTART:20261210T090000Z\r\nEND:VEVENT\r\n\
+             BEGIN:VEVENT\r\nRECURRENCE-ID:20261210T090000Z\r\nSUMMARY:moved\r\nDTSTART:20261210T150000Z\r\nEND:VEVENT\r\n"));
         assert_eq!(e.len(), 2);
     }
 
@@ -485,9 +478,8 @@ mod tests {
 
     #[test]
     fn a_huge_calendar_is_cut_short_and_long_titles_too() {
-        let many: String = (0..MOST_EVENTS + 50)
-            .map(|i| format!("BEGIN:VEVENT\r\nUID:{i}\r\nSUMMARY:x\r\nDTSTART:20261210T{:02}{:02}00Z\r\nEND:VEVENT\r\n", (i / 60) % 24, i % 60))
-            .collect();
+        let many: String =
+            (0..MOST_EVENTS + 50).map(|i| format!("BEGIN:VEVENT\r\nUID:{i}\r\nSUMMARY:x\r\nDTSTART:20261210T{:02}{:02}00Z\r\nEND:VEVENT\r\n", (i / 60) % 24, i % 60)).collect();
         assert_eq!(all(&cal(&many)).len(), MOST_EVENTS);
         // Thousands of daily repeats are cut short too.
         let daily: String = (0..30).map(|i| format!("BEGIN:VEVENT\r\nUID:{i}\r\nSUMMARY:x\r\nDTSTART:20260101T0900{:02}Z\r\nRRULE:FREQ=MINUTELY\r\nEND:VEVENT\r\n", i)).collect();
@@ -510,10 +502,8 @@ mod tests {
 
         // Date-only UNTIL is inclusive through the end of that day in the event's zone,
         // and a UTC EXDATE matches the corresponding NY wall time.
-        let e = all(&cal(
-            "BEGIN:VEVENT\r\nUID:z\r\nSUMMARY:Stand-up\r\nDTSTART;TZID=America/New_York:20260307T090000\r\n\
-             RRULE:FREQ=DAILY;UNTIL=20260310\r\nEXDATE:20260309T130000Z\r\nEND:VEVENT\r\n",
-        ));
+        let e = all(&cal("BEGIN:VEVENT\r\nUID:z\r\nSUMMARY:Stand-up\r\nDTSTART;TZID=America/New_York:20260307T090000\r\n\
+             RRULE:FREQ=DAILY;UNTIL=20260310\r\nEXDATE:20260309T130000Z\r\nEND:VEVENT\r\n"));
         let starts: Vec<i64> = e.iter().map(|e| e.start).collect();
         // 7 Mar is 14:00Z (-5h); 8 Mar is 13:00Z (-4h); 9 Mar 13:00Z excluded; 10 Mar is 13:00Z (-4h).
         assert_eq!(starts, [day(2026, 3, 7) + 14 * 60, day(2026, 3, 8) + 13 * 60, day(2026, 3, 10) + 13 * 60]);

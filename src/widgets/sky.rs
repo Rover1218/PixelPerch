@@ -127,10 +127,7 @@ pub fn draw(p: &mut Painter, r: RectF, sky: Sky, day: bool) {
         }
         Sky::Storm => {
             pen.cloud(3.0, 14.0, DARK_CLOUD);
-            let bolt: Vec<Vector2> = [(13.2, 11.5), (9.0, 17.6), (11.8, 17.6), (10.4, 22.5), (15.2, 15.8), (12.4, 15.8)]
-                .iter()
-                .map(|(x, y)| pen.at(*x, *y))
-                .collect();
+            let bolt: Vec<Vector2> = [(13.2, 11.5), (9.0, 17.6), (11.8, 17.6), (10.4, 22.5), (15.2, 15.8), (12.4, 15.8)].iter().map(|(x, y)| pen.at(*x, *y)).collect();
             pen.p.fill_polygon(&bolt, SUN);
         }
     }

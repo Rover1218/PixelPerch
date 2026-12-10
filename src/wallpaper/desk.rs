@@ -123,7 +123,18 @@ mod tests {
             let mut last = String::from("-");
             while t.elapsed() < Duration::from_secs(4) {
                 let s = match now() {
-                    Ok(v) => format!("{:?}", v.iter().map(|s| if s.path.is_empty() { "empty" } else if s.path.eq_ignore_ascii_case(&file) { "new" } else { "old" }).collect::<Vec<_>>()),
+                    Ok(v) => format!(
+                        "{:?}",
+                        v.iter()
+                            .map(|s| if s.path.is_empty() {
+                                "empty"
+                            } else if s.path.eq_ignore_ascii_case(&file) {
+                                "new"
+                            } else {
+                                "old"
+                            })
+                            .collect::<Vec<_>>()
+                    ),
                     Err(e) => format!("{:#010x}", e.code().0),
                 };
                 if s != last {

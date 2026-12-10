@@ -4,15 +4,12 @@ use std::time::Duration;
 
 use windows::Win32::Foundation::{HANDLE, HGLOBAL, HWND};
 use windows::Win32::System::DataExchange::{
-    AddClipboardFormatListener, CloseClipboard, EmptyClipboard, EnumClipboardFormats, GetClipboardData,
-    GetClipboardFormatNameW, IsClipboardFormatAvailable, OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
+    AddClipboardFormatListener, CloseClipboard, EmptyClipboard, EnumClipboardFormats, GetClipboardData, GetClipboardFormatNameW, IsClipboardFormatAvailable, OpenClipboard,
+    RegisterClipboardFormatW, SetClipboardData,
 };
 use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock};
 use windows::Win32::System::Ole::{CF_DIB, CF_HDROP, CF_UNICODETEXT};
-use windows::Win32::UI::Input::KeyboardAndMouse::{
-    INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP, SendInput, VIRTUAL_KEY, VK_CONTROL,
-    VK_V,
-};
+use windows::Win32::UI::Input::KeyboardAndMouse::{INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP, SendInput, VIRTUAL_KEY, VK_CONTROL, VK_V};
 use windows::Win32::UI::Shell::{DragQueryFileW, HDROP};
 use windows::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetForegroundWindow};
 use windows::core::{HSTRING, Result};
@@ -84,7 +81,14 @@ pub fn bmp_from_dib(dib: &[u8]) -> Option<Vec<u8>> {
     let bits = u16::from_le_bytes([dib[14], dib[15]]) as u32;
     let compression = u32_at(16);
     let used = u32_at(32);
-    let palette = if used > 0 { used } else if bits <= 8 { 1 << bits } else { 0 } as usize * 4;
+    let palette = if used > 0 {
+        used
+    } else if bits <= 8 {
+        1 << bits
+    } else {
+        0
+    } as usize
+        * 4;
     let masks = if compression == BI_BITFIELDS && header == DIB_HEADER { 12 } else { 0 };
     let offset = BMP_FILE_HEADER + header + palette + masks;
     let total = BMP_FILE_HEADER + dib.len();
@@ -187,11 +191,8 @@ fn text() -> Option<String> {
 
 fn read_open(paused: bool, keep_private: bool) -> Option<(Captured, bool)> {
     let can = format("CanIncludeInClipboardHistory");
-    let can_include = unsafe { IsClipboardFormatAvailable(can) }
-        .is_ok()
-        .then(|| bytes_of(can))
-        .flatten()
-        .and_then(|b| b.get(..4).map(|x| u32::from_le_bytes([x[0], x[1], x[2], x[3]])));
+    let can_include =
+        unsafe { IsClipboardFormatAvailable(can) }.is_ok().then(|| bytes_of(can)).flatten().and_then(|b| b.get(..4).map(|x| u32::from_le_bytes([x[0], x[1], x[2], x[3]])));
     let private = capture_decision(paused, &format_names(), can_include, keep_private)?;
     let has = |f: u32| unsafe { IsClipboardFormatAvailable(f) }.is_ok();
     let png = format("PNG");
@@ -276,9 +277,7 @@ pub fn foreground() -> (HWND, Option<String>) {
 pub fn send_paste() {
     let key = |vk: VIRTUAL_KEY, up: bool| INPUT {
         r#type: INPUT_KEYBOARD,
-        Anonymous: INPUT_0 {
-            ki: KEYBDINPUT { wVk: vk, dwFlags: if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) }, ..Default::default() },
-        },
+        Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, dwFlags: if up { KEYEVENTF_KEYUP } else { KEYBD_EVENT_FLAGS(0) }, ..Default::default() } },
     };
     let inputs = [key(VK_CONTROL, false), key(VK_V, false), key(VK_V, true), key(VK_CONTROL, true)];
     unsafe {
@@ -291,7 +290,10 @@ pub enum Payload<'a> {
     Text(&'a str),
     Files(&'a [String]),
     /// PNG bytes plus a DIB of the same picture, for apps that want either.
-    Image { png: &'a [u8], dib: &'a [u8] },
+    Image {
+        png: &'a [u8],
+        dib: &'a [u8],
+    },
 }
 
 /// Replaces the clipboard with `p`, marked as ours so it isn't recorded again.
@@ -388,4 +390,3 @@ mod tests {
         assert!(bmp_from_dib(&[0; 10]).is_none(), "too short");
     }
 }
-

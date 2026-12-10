@@ -2,10 +2,7 @@
 //! Windows' own choices, from `HKCU\Control Panel\NotifyIconSettings`.
 
 use windows::Win32::Foundation::ERROR_SUCCESS;
-use windows::Win32::System::Registry::{
-    HKEY, HKEY_CURRENT_USER, KEY_READ, RRF_RT_REG_BINARY, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegCloseKey, RegEnumKeyExW, RegGetValueW,
-    RegOpenKeyExW,
-};
+use windows::Win32::System::Registry::{HKEY, HKEY_CURRENT_USER, KEY_READ, RRF_RT_REG_BINARY, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegCloseKey, RegEnumKeyExW, RegGetValueW, RegOpenKeyExW};
 use windows::core::{HSTRING, PCWSTR, PWSTR, w};
 
 use crate::taskbar::pins::{expand_known_folder, known_folder};
@@ -118,11 +115,7 @@ fn reg_guid(root: HKEY, sub: PCWSTR) -> Option<u128> {
     let mut b = [0u8; 16];
     let mut len = 16u32;
     let r = unsafe { RegGetValueW(root, sub, w!("IconGuid"), RRF_RT_REG_BINARY, None, Some(b.as_mut_ptr().cast()), Some(&mut len)) };
-    let guid = if r == ERROR_SUCCESS && len == 16 {
-        Some(u128::from_le_bytes(b))
-    } else {
-        reg_text(root, sub, w!("IconGuid")).and_then(|t| guid_from_text(&t))
-    };
+    let guid = if r == ERROR_SUCCESS && len == 16 { Some(u128::from_le_bytes(b)) } else { reg_text(root, sub, w!("IconGuid")).and_then(|t| guid_from_text(&t)) };
     guid.filter(|&g| g != 0)
 }
 

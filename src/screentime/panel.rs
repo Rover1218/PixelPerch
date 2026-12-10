@@ -151,7 +151,13 @@ impl TimePanel {
             let on = self.days(today).contains(&d);
             let h = (ms as f32 / most * room).max(3.0);
             let bar = RectF { x: cell.x + (w - BAR_W) / 2.0, y: r.y + room - h, w: BAR_W, h };
-            let color = if ms == 0 { faint(theme.text, 0x1C) } else if on { theme.accent } else { faint(theme.text, 0x40) };
+            let color = if ms == 0 {
+                faint(theme.text, 0x1C)
+            } else if on {
+                theme.accent
+            } else {
+                faint(theme.text, 0x40)
+            };
             p.round_rect(bar, (BAR_W / 3.0).min(h / 2.0), color);
             let st = TextStyle { size: 11.0, weight: if on { 600 } else { 400 }, color: if on { theme.text } else { theme.subtext }, align: Align::Center, ..TextStyle::default() };
             p.text(&Day::from_number(d).text("ddd"), RectF { y: r.y + r.h - LABEL_H, h: LABEL_H, ..cell }, &st);

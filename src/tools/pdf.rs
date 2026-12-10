@@ -33,9 +33,7 @@ pub fn write(pages: &[Page]) -> Vec<u8> {
     for (i, p) in pages.iter().enumerate() {
         let (w, h) = page_size(p.size);
         let (drawn, picture) = (4 + i * 3, 5 + i * 3);
-        let page = format!(
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {w:.2} {h:.2}] /Contents {drawn} 0 R /Resources << /XObject << /P {picture} 0 R >> >> >>"
-        );
+        let page = format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {w:.2} {h:.2}] /Contents {drawn} 0 R /Resources << /XObject << /P {picture} 0 R >> >> >>");
         object(&mut out, &[page.as_bytes()]);
         let draw = format!("q {w:.2} 0 0 {h:.2} 0 0 cm /P Do Q");
         object(&mut out, &[format!("<< /Length {} >>\nstream\n{draw}\nendstream", draw.len()).as_bytes()]);

@@ -207,9 +207,7 @@ impl Rule {
         if freq != Freq::Yearly && !by_year_day.is_empty() {
             return None;
         }
-        if matches!(freq, Freq::Daily | Freq::Weekly)
-            && by_day.iter().any(|b| matches!(b, ByDay::Nth(_, _)))
-        {
+        if matches!(freq, Freq::Daily | Freq::Weekly) && by_day.iter().any(|b| matches!(b, ByDay::Nth(_, _))) {
             return None;
         }
 
@@ -290,11 +288,7 @@ impl Rule {
 
         let start_date = dtstart.date();
         let mut remaining = self.count;
-        let mut k = if self.count.is_none() && from.date() > start_date {
-            jump_period(resolved.freq, resolved.interval, resolved.wkst, start_date, from.date())
-        } else {
-            0
-        };
+        let mut k = if self.count.is_none() && from.date() > start_date { jump_period(resolved.freq, resolved.interval, resolved.wkst, start_date, from.date()) } else { 0 };
 
         let mut out = Vec::new();
         let mut days = Vec::new();
@@ -531,9 +525,7 @@ fn collect_period(rule: &Rule, start: NaiveDate, k: u64, out: &mut Vec<NaiveDate
             let mlen = days_in_month(year, month);
             for day in 1..=mlen {
                 let Some(d) = NaiveDate::from_ymd_opt(year, month, day) else { continue };
-                if matches_month_day(&rule.by_month_day, day, mlen)
-                    && matches_by_day_span(&rule.by_day, d.weekday(), day - 1, mlen)
-                {
+                if matches_month_day(&rule.by_month_day, day, mlen) && matches_by_day_span(&rule.by_day, d.weekday(), day - 1, mlen) {
                     out.push(d);
                 }
             }
@@ -572,7 +564,9 @@ fn select_pos<T: Copy + Ord>(candidates: &[T], by_set_pos: &[i16]) -> Vec<T> {
     let mut out = Vec::with_capacity(by_set_pos.len());
     for &pos in by_set_pos {
         let idx = if pos > 0 { isize::from(pos - 1) } else { len + isize::from(pos) };
-        if let Ok(i) = usize::try_from(idx) && let Some(&d) = candidates.get(i) {
+        if let Ok(i) = usize::try_from(idx)
+            && let Some(&d) = candidates.get(i)
+        {
             out.push(d);
         }
     }
@@ -671,19 +665,10 @@ mod tests {
 
     #[test]
     fn monthly_and_yearly_defaults_skip_missing_days_and_nonmatching_dtstart() {
-        assert_eq!(
-            run("FREQ=MONTHLY", d(2026, 1, 31), d(2026, 1, 1), d(2026, 6, 30)),
-            [d(2026, 1, 31), d(2026, 3, 31), d(2026, 5, 31)]
-        );
-        assert_eq!(
-            run("FREQ=YEARLY", d(2024, 2, 29), d(2024, 1, 1), d(2029, 12, 31)),
-            [d(2024, 2, 29), d(2028, 2, 29)]
-        );
+        assert_eq!(run("FREQ=MONTHLY", d(2026, 1, 31), d(2026, 1, 1), d(2026, 6, 30)), [d(2026, 1, 31), d(2026, 3, 31), d(2026, 5, 31)]);
+        assert_eq!(run("FREQ=YEARLY", d(2024, 2, 29), d(2024, 1, 1), d(2029, 12, 31)), [d(2024, 2, 29), d(2028, 2, 29)]);
         // DTSTART is Tuesday; rule asks for Fridays -> DTSTART is not added.
-        assert_eq!(
-            run("FREQ=MONTHLY;BYDAY=FR;BYMONTHDAY=13", d(1997, 9, 2), d(1997, 1, 1), d(1998, 12, 31)),
-            [d(1998, 2, 13), d(1998, 3, 13), d(1998, 11, 13)]
-        );
+        assert_eq!(run("FREQ=MONTHLY;BYDAY=FR;BYMONTHDAY=13", d(1997, 9, 2), d(1997, 1, 1), d(1998, 12, 31)), [d(1998, 2, 13), d(1998, 3, 13), d(1998, 11, 13)]);
     }
 
     #[test]
@@ -701,15 +686,9 @@ mod tests {
     #[test]
     fn yearly_ordinals_follow_month_when_bymonth_is_present_else_year() {
         // US Thanksgiving (4th Thursday of November).
-        assert_eq!(
-            run("FREQ=YEARLY;BYMONTH=11;BYDAY=4TH", d(2025, 11, 1), d(2025, 1, 1), d(2027, 12, 31)),
-            [d(2025, 11, 27), d(2026, 11, 26), d(2027, 11, 25)]
-        );
+        assert_eq!(run("FREQ=YEARLY;BYMONTH=11;BYDAY=4TH", d(2025, 11, 1), d(2025, 1, 1), d(2027, 12, 31)), [d(2025, 11, 27), d(2026, 11, 26), d(2027, 11, 25)]);
         // 20th Monday and last Thursday of the year.
-        assert_eq!(
-            run("FREQ=YEARLY;BYDAY=1TU,-1TH;COUNT=3", d(1997, 9, 2), d(1997, 1, 1), d(2000, 1, 1)),
-            [d(1997, 12, 25), d(1998, 1, 6), d(1998, 12, 31)]
-        );
+        assert_eq!(run("FREQ=YEARLY;BYDAY=1TU,-1TH;COUNT=3", d(1997, 9, 2), d(1997, 1, 1), d(2000, 1, 1)), [d(1997, 12, 25), d(1998, 1, 6), d(1998, 12, 31)]);
     }
 
     #[test]
@@ -718,40 +697,25 @@ mod tests {
             run("FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-2", d(1997, 9, 29), d(1997, 9, 1), d(1998, 3, 31)),
             [d(1997, 9, 29), d(1997, 10, 30), d(1997, 11, 27), d(1997, 12, 30), d(1998, 1, 29), d(1998, 2, 26), d(1998, 3, 30)]
         );
-        assert_eq!(
-            run("FREQ=YEARLY;BYYEARDAY=1,-1;COUNT=4", d(1997, 9, 2), d(1997, 1, 1), d(2000, 1, 1)),
-            [d(1997, 12, 31), d(1998, 1, 1), d(1998, 12, 31), d(1999, 1, 1)]
-        );
+        assert_eq!(run("FREQ=YEARLY;BYYEARDAY=1,-1;COUNT=4", d(1997, 9, 2), d(1997, 1, 1), d(2000, 1, 1)), [d(1997, 12, 31), d(1998, 1, 1), d(1998, 12, 31), d(1999, 1, 1)]);
         // EXDATE suppresses an occurrence without extending COUNT.
         let rule = Rule::parse("FREQ=WEEKLY;COUNT=4").unwrap();
         let ex = [d(2026, 12, 8)];
-        assert_eq!(
-            rule.expand(d(2026, 12, 1), d(2026, 12, 1), d(2027, 1, 1), &ex, 1000, Some),
-            Some(vec![d(2026, 12, 1), d(2026, 12, 15), d(2026, 12, 22)])
-        );
+        assert_eq!(rule.expand(d(2026, 12, 1), d(2026, 12, 1), d(2027, 1, 1), &ex, 1000, Some), Some(vec![d(2026, 12, 1), d(2026, 12, 15), d(2026, 12, 22)]));
     }
 
     #[test]
     fn times_of_the_day_multiply_and_count_one_by_one() {
-        assert_eq!(
-            run("FREQ=DAILY;BYHOUR=9,17;BYMINUTE=0;COUNT=3", d(2026, 1, 1), d(2026, 1, 1), d(2026, 2, 1)),
-            [d(2026, 1, 1), dt(2026, 1, 1, 17, 0, 0), d(2026, 1, 2)]
-        );
+        assert_eq!(run("FREQ=DAILY;BYHOUR=9,17;BYMINUTE=0;COUNT=3", d(2026, 1, 1), d(2026, 1, 1), d(2026, 2, 1)), [d(2026, 1, 1), dt(2026, 1, 1, 17, 0, 0), d(2026, 1, 2)]);
         // The time DTSTART has, written out again, changes nothing.
-        assert_eq!(
-            run("FREQ=WEEKLY;BYHOUR=9;BYMINUTE=0;BYSECOND=0;COUNT=2", d(2026, 1, 1), d(2026, 1, 1), d(2026, 2, 1)),
-            [d(2026, 1, 1), d(2026, 1, 8)]
-        );
+        assert_eq!(run("FREQ=WEEKLY;BYHOUR=9;BYMINUTE=0;BYSECOND=0;COUNT=2", d(2026, 1, 1), d(2026, 1, 1), d(2026, 2, 1)), [d(2026, 1, 1), d(2026, 1, 8)]);
         // BYSETPOS picks among the times: the last Monday's last time.
         assert_eq!(
             run("FREQ=MONTHLY;BYDAY=MO;BYHOUR=9,17;BYSETPOS=-1;COUNT=2", d(2026, 1, 1), d(2026, 1, 1), d(2026, 6, 1)),
             [dt(2026, 1, 26, 17, 0, 0), dt(2026, 2, 23, 17, 0, 0)]
         );
         // COUNT with UNTIL: whichever ends first.
-        assert_eq!(
-            run("FREQ=DAILY;COUNT=10;UNTIL=20260103T235959", d(2026, 1, 1), d(2026, 1, 1), d(2026, 2, 1)),
-            [d(2026, 1, 1), d(2026, 1, 2), d(2026, 1, 3)]
-        );
+        assert_eq!(run("FREQ=DAILY;COUNT=10;UNTIL=20260103T235959", d(2026, 1, 1), d(2026, 1, 1), d(2026, 2, 1)), [d(2026, 1, 1), d(2026, 1, 2), d(2026, 1, 3)]);
         assert_eq!(run("FREQ=DAILY;COUNT=2;UNTIL=20260103", d(2026, 1, 1), d(2026, 1, 1), d(2026, 2, 1)), [d(2026, 1, 1), d(2026, 1, 2)]);
     }
 
@@ -768,24 +732,11 @@ mod tests {
         // Mixed plain + ordinal BYDAY unions both (every Monday and 2nd Tuesday).
         assert_eq!(
             run("FREQ=MONTHLY;BYDAY=MO,2TU;COUNT=6", d(2026, 1, 1), d(2026, 1, 1), d(2026, 6, 1)),
-            [
-                d(2026, 1, 5),
-                d(2026, 1, 12),
-                d(2026, 1, 13),
-                d(2026, 1, 19),
-                d(2026, 1, 26),
-                d(2026, 2, 2),
-            ]
+            [d(2026, 1, 5), d(2026, 1, 12), d(2026, 1, 13), d(2026, 1, 19), d(2026, 1, 26), d(2026, 2, 2),]
         );
         // -5MO in a 5-Monday month (August 2026) and -53MO in a 53-Monday leap year (2024).
-        assert_eq!(
-            run("FREQ=MONTHLY;BYDAY=-5MO", d(2026, 8, 1), d(2026, 8, 1), d(2026, 9, 1)),
-            [d(2026, 8, 3)]
-        );
-        assert_eq!(
-            run("FREQ=YEARLY;BYDAY=-53MO", d(2024, 1, 1), d(2024, 1, 1), d(2024, 12, 31)),
-            [d(2024, 1, 1)]
-        );
+        assert_eq!(run("FREQ=MONTHLY;BYDAY=-5MO", d(2026, 8, 1), d(2026, 8, 1), d(2026, 9, 1)), [d(2026, 8, 3)]);
+        assert_eq!(run("FREQ=YEARLY;BYDAY=-53MO", d(2024, 1, 1), d(2024, 1, 1), d(2024, 12, 31)), [d(2024, 1, 1)]);
         // A rule that ends before it starts isn't followed; the caller shows DTSTART once.
         for ended in ["FREQ=DAILY;UNTIL=20250101T000000Z", "FREQ=DAILY;UNTIL=20251231", "FREQ=DAILY;UNTIL=20260101T085959"] {
             assert_eq!(Rule::parse(ended).unwrap().expand(d(2026, 1, 1), d(2025, 1, 1), d(2027, 1, 1), &[], 1000, Some), None, "{ended}");
@@ -795,10 +746,7 @@ mod tests {
         // COUNT=0 produces no occurrences.
         assert!(run("FREQ=DAILY;COUNT=0", d(2026, 1, 1), d(2026, 1, 1), d(2026, 1, 10)).is_empty());
         // BYSETPOS on Period 0 WEEKLY with a mid-week DTSTART selects from DTSTART to week end.
-        assert_eq!(
-            run("FREQ=WEEKLY;WKST=MO;BYDAY=MO,WE,FR;BYSETPOS=1;COUNT=3", d(2026, 1, 7), d(2026, 1, 1), d(2026, 3, 1)),
-            [d(2026, 1, 7), d(2026, 1, 12), d(2026, 1, 19)]
-        );
+        assert_eq!(run("FREQ=WEEKLY;WKST=MO;BYDAY=MO,WE,FR;BYSETPOS=1;COUNT=3", d(2026, 1, 7), d(2026, 1, 1), d(2026, 3, 1)), [d(2026, 1, 7), d(2026, 1, 12), d(2026, 1, 19)]);
         // Date-only and floating UNTIL are inclusive through end-of-day / written wall time.
         assert_eq!(
             run("FREQ=DAILY;UNTIL=20260103", dt(2026, 1, 1, 18, 0, 0), dt(2026, 1, 1, 0, 0, 0), dt(2026, 1, 10, 0, 0, 0)),
@@ -809,18 +757,10 @@ mod tests {
             [dt(2026, 1, 1, 18, 0, 0), dt(2026, 1, 2, 18, 0, 0)]
         );
         // Long-ago DTSTART with COUNT and INTERVAL > 1 reaches the future window accurately.
-        assert_eq!(
-            run("FREQ=MONTHLY;INTERVAL=18;COUNT=5", d(2020, 1, 31), d(2023, 1, 1), d(2027, 1, 1)),
-            [d(2023, 1, 31), d(2024, 7, 31), d(2026, 1, 31)]
-        );
+        assert_eq!(run("FREQ=MONTHLY;INTERVAL=18;COUNT=5", d(2020, 1, 31), d(2023, 1, 1), d(2027, 1, 1)), [d(2023, 1, 31), d(2024, 7, 31), d(2026, 1, 31)]);
         // Combined BYMONTH, BYYEARDAY, BYMONTHDAY, BYDAY, BYSETPOS on YEARLY.
         assert_eq!(
-            run(
-                "FREQ=YEARLY;BYMONTH=1,3,12;BYYEARDAY=1,60,365;BYMONTHDAY=1,31;BYDAY=TH,SA,FR;BYSETPOS=1,-1",
-                d(2020, 1, 1),
-                d(2020, 1, 1),
-                d(2030, 1, 1),
-            ),
+            run("FREQ=YEARLY;BYMONTH=1,3,12;BYYEARDAY=1,60,365;BYMONTHDAY=1,31;BYDAY=TH,SA,FR;BYSETPOS=1,-1", d(2020, 1, 1), d(2020, 1, 1), d(2030, 1, 1),),
             [
                 d(2021, 1, 1),
                 d(2021, 12, 31),

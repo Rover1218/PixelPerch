@@ -48,9 +48,7 @@ pub fn group(prev: &HashMap<ProcId, u64>, cur: &[ProcRaw], elapsed_100ns: u64, c
     let mut by_key: HashMap<String, AppRow> = HashMap::new();
     for p in cur {
         let key = p.image.to_lowercase();
-        let cpu = prev
-            .get(&p.id)
-            .map_or(0.0, |&before| cpu_percent(before, p.cpu_100ns, elapsed_100ns, cpus));
+        let cpu = prev.get(&p.id).map_or(0.0, |&before| cpu_percent(before, p.cpu_100ns, elapsed_100ns, cpus));
         let protected = is_protected(&key) || p.id.pid == 0 || p.id.pid == 4;
         let row = by_key.entry(key.clone()).or_insert_with(|| AppRow {
             display: display_fallback(&p.image),
@@ -136,9 +134,7 @@ pub fn gpu_percent(instances: &[(String, f64)]) -> Option<f32> {
 /// Whether any engine on the adapter with this LUID low part is doing work.
 pub fn luid_busy(instances: &[(String, f64)], luid_low: u32) -> bool {
     let tag = format!("_0x{luid_low:08x}_");
-    instances
-        .iter()
-        .any(|(name, v)| *v > 0.0 && name.to_ascii_lowercase().contains(&tag))
+    instances.iter().any(|(name, v)| *v > 0.0 && name.to_ascii_lowercase().contains(&tag))
 }
 
 #[cfg(test)]
@@ -185,16 +181,7 @@ mod tests {
     }
 
     fn row(key: &str, cpu: f32, mem: u64) -> AppRow {
-        AppRow {
-            key: key.into(),
-            display: key.into(),
-            exe_path: None,
-            procs: vec![],
-            cpu,
-            mem,
-            protected: false,
-            admin: false,
-        }
+        AppRow { key: key.into(), display: key.into(), exe_path: None, procs: vec![], cpu, mem, protected: false, admin: false }
     }
 
     #[test]
@@ -232,10 +219,7 @@ mod tests {
 
     #[test]
     fn luid_busy_reads_engine_instances_for_that_adapter() {
-        let inst = [
-            ("pid_1_luid_0x00000000_0x0000D5A1_phys_0_eng_0_engtype_3D".to_string(), 0.0),
-            ("pid_2_luid_0x00000000_0x00011ABC_phys_0_eng_0_engtype_3D".to_string(), 4.0),
-        ];
+        let inst = [("pid_1_luid_0x00000000_0x0000D5A1_phys_0_eng_0_engtype_3D".to_string(), 0.0), ("pid_2_luid_0x00000000_0x00011ABC_phys_0_eng_0_engtype_3D".to_string(), 4.0)];
         assert!(!luid_busy(&inst, 0xD5A1));
         assert!(luid_busy(&inst, 0x11ABC));
     }

@@ -15,19 +15,37 @@ use crate::ui::painter::{Align, Painter, TextStyle};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum PopupKind {
-    Volume { level: f32, muted: bool },
+    Volume {
+        level: f32,
+        muted: bool,
+    },
     Mic(bool),
     Caps(bool),
     Brightness(u8),
-    Bluetooth { name: String, battery: Option<u8> },
+    Bluetooth {
+        name: String,
+        battery: Option<u8>,
+    },
     Error(String),
     /// The Widgets tab's timer ran out.
-    Timer { minutes: u32 },
+    Timer {
+        minutes: u32,
+    },
     /// A reminder from the Calendar tab.
-    Reminder { what: String, when: String },
-    Notification { app: String, title: String },
+    Reminder {
+        what: String,
+        when: String,
+    },
+    Notification {
+        app: String,
+        title: String,
+    },
     /// Something the Tools tab has done (or couldn't do).
-    Note { glyph: char, title: String, detail: String },
+    Note {
+        glyph: char,
+        title: String,
+        detail: String,
+    },
 }
 
 const ERROR_MS: u64 = 5000;
@@ -53,7 +71,7 @@ impl PopupKind {
             PopupKind::Volume { .. } | PopupKind::Brightness(_) | PopupKind::Mic(_) | PopupKind::Caps(_) => SizeClass::Level,
             PopupKind::Bluetooth { .. } | PopupKind::Error(_) | PopupKind::Timer { .. } | PopupKind::Reminder { .. } | PopupKind::Notification { .. } | PopupKind::Note { .. } => {
                 SizeClass::Popup
-            },
+            }
         }
     }
 

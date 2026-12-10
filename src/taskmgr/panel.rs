@@ -49,11 +49,7 @@ const GLYPH_OPEN: char = '\u{E8A7}';
 const GLYPH_APP: char = '\u{ECAA}';
 
 pub fn fmt_mem(bytes: u64) -> String {
-    if bytes < 1024 * MIB {
-        format!("{} MB", bytes / MIB)
-    } else {
-        format!("{:.1} GB", bytes as f64 / (1024 * MIB) as f64)
-    }
+    if bytes < 1024 * MIB { format!("{} MB", bytes / MIB) } else { format!("{:.1} GB", bytes as f64 / (1024 * MIB) as f64) }
 }
 
 pub fn fmt_rate(bps: u64) -> String {
@@ -119,15 +115,7 @@ pub struct TaskPanel {
 
 impl TaskPanel {
     pub fn new() -> TaskPanel {
-        TaskPanel {
-            sampler: None,
-            sample: None,
-            hist: Histories::default(),
-            sort: None,
-            icons: HashMap::new(),
-            end: EndState::Idle,
-            end_procs: Vec::new(),
-        }
+        TaskPanel { sampler: None, sample: None, hist: Histories::default(), sort: None, icons: HashMap::new(), end: EndState::Idle, end_procs: Vec::new() }
     }
 
     fn take_sample(&mut self, s: &SystemSample, ctx: &Ctx) {
@@ -149,9 +137,7 @@ impl TaskPanel {
     /// Moves End task along once per sample: finished, or time to offer force.
     fn advance_end(&mut self) {
         let ev = match &self.end {
-            EndState::Closing { .. } | EndState::OfferForce { .. } if !endtask::any_alive(&self.end_procs) => {
-                EndEvent::AllExited
-            }
+            EndState::Closing { .. } | EndState::OfferForce { .. } if !endtask::any_alive(&self.end_procs) => EndEvent::AllExited,
             _ => EndEvent::Tick,
         };
         self.end = end_step(&self.end, ev, now_ms());

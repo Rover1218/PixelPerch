@@ -5,13 +5,10 @@ use std::collections::HashSet;
 
 use windows::Win32::Foundation::{CloseHandle, FILETIME, HANDLE, HWND, LPARAM, WAIT_TIMEOUT, WPARAM};
 use windows::Win32::System::Threading::{
-    GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
-    TerminateProcess, WaitForSingleObject,
+    GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE, TerminateProcess, WaitForSingleObject,
 };
 use windows::Win32::UI::Shell::ShellExecuteW;
-use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, SW_SHOWNORMAL, WM_CLOSE,
-};
+use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, SW_SHOWNORMAL, WM_CLOSE};
 use windows::core::{BOOL, w};
 
 use super::calc::ProcId;
@@ -44,9 +41,7 @@ pub fn end_step(s: &EndState, ev: EndEvent, now_ms: u64) -> EndState {
         (_, EndEvent::Cancel) => Idle,
         (_, EndEvent::Request(key)) => Confirm { key },
         (Confirm { key }, EndEvent::Confirm) => Closing { key: key.clone(), since_ms: now_ms },
-        (Closing { key, since_ms }, EndEvent::Tick) if now_ms.saturating_sub(*since_ms) >= FORCE_AFTER_MS => {
-            OfferForce { key: key.clone() }
-        }
+        (Closing { key, since_ms }, EndEvent::Tick) if now_ms.saturating_sub(*since_ms) >= FORCE_AFTER_MS => OfferForce { key: key.clone() },
         (OfferForce { key }, EndEvent::Force) => Closing { key: key.clone(), since_ms: now_ms },
         (Closing { .. } | OfferForce { .. }, EndEvent::AllExited) => Done,
         (Done, EndEvent::Tick) => Idle,
@@ -66,8 +61,7 @@ pub fn target(s: &EndState) -> Option<&str> {
 fn open_same(id: ProcId, access: windows::Win32::System::Threading::PROCESS_ACCESS_RIGHTS) -> Option<HANDLE> {
     let h = unsafe { OpenProcess(access | PROCESS_QUERY_LIMITED_INFORMATION, false, id.pid) }.ok()?;
     let (mut created, mut a, mut b, mut c) = Default::default();
-    let same = unsafe { GetProcessTimes(h, &mut created, &mut a, &mut b, &mut c) }.is_ok()
-        && filetime(created) == id.create_time;
+    let same = unsafe { GetProcessTimes(h, &mut created, &mut a, &mut b, &mut c) }.is_ok() && filetime(created) == id.create_time;
     if same {
         Some(h)
     } else {
@@ -187,13 +181,7 @@ mod tests {
 
     #[test]
     fn cancel_returns_idle_from_any_state() {
-        let states = [
-            EndState::Idle,
-            EndState::Confirm { key: "a".into() },
-            closing(0),
-            EndState::OfferForce { key: "a".into() },
-            EndState::Done,
-        ];
+        let states = [EndState::Idle, EndState::Confirm { key: "a".into() }, closing(0), EndState::OfferForce { key: "a".into() }, EndState::Done];
         for s in states {
             assert_eq!(end_step(&s, EndEvent::Cancel, 1), EndState::Idle, "{s:?}");
         }

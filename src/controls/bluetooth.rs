@@ -11,12 +11,8 @@
 //! uses; other devices (mice, keyboards) connect by themselves when used.
 
 use windows::Devices::Enumeration::{DeviceInformation, DeviceInformationKind};
-use windows::Win32::Devices::DeviceAndDriverInstallation::{
-    CM_GET_DEVICE_INTERFACE_LIST_PRESENT, CM_Get_Device_Interface_List_SizeW, CM_Get_Device_Interface_ListW, CR_SUCCESS,
-};
-use windows::Win32::Devices::Bluetooth::{
-    BLUETOOTH_DEVICE_INFO, BLUETOOTH_DEVICE_SEARCH_PARAMS, BluetoothFindDeviceClose, BluetoothFindFirstDevice, BluetoothFindNextDevice,
-};
+use windows::Win32::Devices::DeviceAndDriverInstallation::{CM_GET_DEVICE_INTERFACE_LIST_PRESENT, CM_Get_Device_Interface_List_SizeW, CM_Get_Device_Interface_ListW, CR_SUCCESS};
+use windows::Win32::Devices::Bluetooth::{BLUETOOTH_DEVICE_INFO, BLUETOOTH_DEVICE_SEARCH_PARAMS, BluetoothFindDeviceClose, BluetoothFindFirstDevice, BluetoothFindNextDevice};
 use windows::Win32::Foundation::{CloseHandle, GENERIC_READ, GENERIC_WRITE, HANDLE};
 use windows::Win32::Storage::FileSystem::{CreateFileW, FILE_ATTRIBUTE_NORMAL, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING};
 use windows::Win32::System::IO::DeviceIoControl;
@@ -129,10 +125,8 @@ fn paired() -> Vec<(String, String, bool)> {
 /// Paired classic Bluetooth devices, connected first.
 pub fn devices() -> Vec<BtDevice> {
     let filters = audio_filters();
-    let mut list: Vec<BtDevice> = paired()
-        .into_iter()
-        .map(|(address, name, connected)| BtDevice { audio: filters.iter().any(|f| address_in_path(&address, f)), connected, address, name })
-        .collect();
+    let mut list: Vec<BtDevice> =
+        paired().into_iter().map(|(address, name, connected)| BtDevice { audio: filters.iter().any(|f| address_in_path(&address, f)), connected, address, name }).collect();
     list.sort_by(|a, b| b.connected.cmp(&a.connected).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
     list
 }
@@ -143,7 +137,8 @@ pub fn set_connected(address: &str, on: bool) -> Result<(), String> {
     let mut any = false;
     for path in audio_filters().iter().filter(|p| address_in_path(address, p)) {
         unsafe {
-            let Ok(h) = CreateFileW(&HSTRING::from(path.as_str()), (GENERIC_READ | GENERIC_WRITE).0, FILE_SHARE_READ | FILE_SHARE_WRITE, None, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, None)
+            let Ok(h) =
+                CreateFileW(&HSTRING::from(path.as_str()), (GENERIC_READ | GENERIC_WRITE).0, FILE_SHARE_READ | FILE_SHARE_WRITE, None, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, None)
             else {
                 continue;
             };
@@ -194,7 +189,13 @@ mod tests {
     fn live_paired_devices_are_listed() {
         let t = std::time::Instant::now();
         let list = devices();
-        println!("paired: {}, connected: {}, audio: {}, took {} ms", list.len(), list.iter().filter(|d| d.connected).count(), list.iter().filter(|d| d.audio).count(), t.elapsed().as_millis());
+        println!(
+            "paired: {}, connected: {}, audio: {}, took {} ms",
+            list.len(),
+            list.iter().filter(|d| d.connected).count(),
+            list.iter().filter(|d| d.audio).count(),
+            t.elapsed().as_millis()
+        );
         println!("Bluetooth on (Windows' switch): {:?}", super::super::radios::Radios::new().states().1);
     }
 

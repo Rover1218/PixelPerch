@@ -64,8 +64,7 @@ impl Host {
 
     fn draw_peek(&self, p: &Peek) {
         let active = self.tasks.active();
-        let titles: Vec<(String, bool)> =
-            p.windows.iter().map(|h| (self.tasks.window(*h).map(|w| w.title.clone()).unwrap_or_default(), Some(*h) == active)).collect();
+        let titles: Vec<(String, bool)> = p.windows.iter().map(|h| (self.tasks.window(*h).map(|w| w.title.clone()).unwrap_or_default(), Some(*h) == active)).collect();
         p.draw(&self.dev, &self.text, &self.theme, &titles);
     }
 

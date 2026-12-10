@@ -141,13 +141,7 @@ fn draw_titles(p: &mut Painter, r: RectF, s: &MediaSnapshot, accent: Rgba) {
 }
 
 /// Previous, play/pause and next, vertically centred in `r`.
-fn draw_controls(
-    p: &mut Painter,
-    r: RectF,
-    playing: bool,
-    glow: Option<(MusicAction, f32)>,
-    hits: &mut Vec<HitRegion>,
-) {
+fn draw_controls(p: &mut Painter, r: RectF, playing: bool, glow: Option<(MusicAction, f32)>, hits: &mut Vec<HitRegion>) {
     let theme = p.theme.clone();
     let c = theme.text;
     let cy = r.y + CONTROLS_CY;
@@ -452,11 +446,7 @@ impl Panel for MusicPanel {
         let phase = s.playing.then(|| wave_phase(now));
         draw_seek(p, RectF { x: area.x, y: seek_y, w: area.w, h: 0.0 }, frac, phase, accent);
         if duration > 0 {
-            hits.push(HitRegion {
-                rect: RectF { x: area.x, y: seek_y - 12.0, w: area.w, h: 24.0 },
-                action: Action::Music(MusicAction::Seek(0.0)),
-                drag: true,
-            });
+            hits.push(HitRegion { rect: RectF { x: area.x, y: seek_y - 12.0, w: area.w, h: 24.0 }, action: Action::Music(MusicAction::Seek(0.0)), drag: true });
         }
         let shown_ms = (frac.clamp(0.0, 1.0) as f64 * duration as f64) as u64;
         let times = RectF { x: area.x, y: seek_y + 9.0, w: area.w, h: 18.0 };
@@ -607,14 +597,7 @@ mod tests {
     #[test]
     fn skipping_restarts_the_bar_at_once() {
         for a in [MusicAction::Next, MusicAction::Prev] {
-            let mut s = MediaSnapshot {
-                playing: true,
-                position_ms: 90_000,
-                duration_ms: 200_000,
-                updated_at_ms: 1_000,
-                rate: 1.0,
-                ..Default::default()
-            };
+            let mut s = MediaSnapshot { playing: true, position_ms: 90_000, duration_ms: 200_000, updated_at_ms: 1_000, rate: 1.0, ..Default::default() };
             local_update(&mut s, a, 5_000);
             assert_eq!(estimate_position(&s, 5_000), 0);
         }

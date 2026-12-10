@@ -8,8 +8,7 @@ use std::sync::{Arc, Mutex, Weak};
 
 use windows::Foundation::TypedEventHandler;
 use windows::Media::Control::{
-    GlobalSystemMediaTransportControlsSession as Session,
-    GlobalSystemMediaTransportControlsSessionManager as Manager,
+    GlobalSystemMediaTransportControlsSession as Session, GlobalSystemMediaTransportControlsSessionManager as Manager,
     GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status,
 };
 use windows::Storage::Streams::DataReader;
@@ -230,26 +229,16 @@ fn refresh(weak: &Weak<Shared>) {
 
     let current = manager.GetCurrentSession().ok().and_then(|s| st.sessions.iter().position(|t| t.session == s));
     let current_id = current.map(|i| st.sessions[i].id.clone());
-    let states: Vec<SessionState> = st
-        .sessions
-        .iter()
-        .map(|t| SessionState { id: t.id.clone(), playing: t.playing, last_active_ms: t.last_active_ms })
-        .collect();
+    let states: Vec<SessionState> = st.sessions.iter().map(|t| SessionState { id: t.id.clone(), playing: t.playing, last_active_ms: t.last_active_ms }).collect();
     // Prefer exactly Windows' current session object when ids repeat (browser tabs).
-    let pick = pick_session(&states, current_id.as_deref())
-        .map(|i| if !states[i].playing && current.is_some() { current.unwrap_or(i) } else { i });
+    let pick = pick_session(&states, current_id.as_deref()).map(|i| if !states[i].playing && current.is_some() { current.unwrap_or(i) } else { i });
 
     let snap = pick.and_then(|i| snapshot(&mut st, i));
     if let Ok(mut shown) = shared.shown.lock() {
         *shown = match (&snap, pick) {
             (Some(s), Some(i)) => Shown {
                 session: Some(st.sessions[i].session.clone()),
-                start_ticks: st.sessions[i]
-                    .session
-                    .GetTimelineProperties()
-                    .and_then(|t| t.StartTime())
-                    .map(|t| t.duration)
-                    .unwrap_or(0),
+                start_ticks: st.sessions[i].session.GetTimelineProperties().and_then(|t| t.StartTime()).map(|t| t.duration).unwrap_or(0),
                 duration_ms: s.duration_ms,
             },
             _ => Shown::default(),
@@ -311,11 +300,7 @@ fn snapshot(st: &mut State, i: usize) -> Option<MediaSnapshot> {
             let end = tl.EndTime().map(|d| d.duration).unwrap_or(0);
             let pos = tl.Position().map(|d| d.duration).unwrap_or(0);
             let upd = tl.LastUpdatedTime().map(|d| d.universal_time).unwrap_or(0);
-            (
-                ((pos - start).max(0) / TICKS_PER_MS) as u64,
-                ((end - start).max(0) / TICKS_PER_MS) as u64,
-                datetime_to_tick_ms(upd),
-            )
+            (((pos - start).max(0) / TICKS_PER_MS) as u64, ((end - start).max(0) / TICKS_PER_MS) as u64, datetime_to_tick_ms(upd))
         }
         Err(_) => (0, 0, now_ms()),
     };
@@ -338,18 +323,7 @@ fn snapshot(st: &mut State, i: usize) -> Option<MediaSnapshot> {
             st.art_tries += 1;
         }
     }
-    Some(MediaSnapshot {
-        app_id,
-        title,
-        artist,
-        album,
-        playing,
-        position_ms,
-        duration_ms,
-        updated_at_ms,
-        rate,
-        art: st.art.clone(),
-    })
+    Some(MediaSnapshot { app_id, title, artist, album, playing, position_ms, duration_ms, updated_at_ms, rate, art: st.art.clone() })
 }
 
 fn read_thumbnail(props: &windows::Media::Control::GlobalSystemMediaTransportControlsSessionMediaProperties) -> Option<Vec<u8>> {

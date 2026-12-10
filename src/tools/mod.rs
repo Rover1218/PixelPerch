@@ -26,6 +26,12 @@ pub enum News {
     /// A screenshot was taken (or why it couldn't be).
     Shot(Result<Saved, String>),
     /// How far job number `job` is (0..=1).
-    Progress { job: u64, part: f32 },
-    Converted { job: u64, outcome: convert::Outcome },
+    Progress {
+        job: u64,
+        part: f32,
+    },
+    Converted {
+        job: u64,
+        outcome: convert::Outcome,
+    },
 }

@@ -36,11 +36,7 @@ pub fn smooth(values: &[f32], per_seg: usize) -> Vec<f32> {
         for j in 0..per_seg {
             let t = j as f32 / per_seg as f32;
             let (t2, t3) = (t * t, t * t * t);
-            let v = 0.5
-                * (2.0 * p1
-                    + (p2 - p0) * t
-                    + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2
-                    + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t3);
+            let v = 0.5 * (2.0 * p1 + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t3);
             out.push(v.clamp(0.0, 1.0));
         }
     }

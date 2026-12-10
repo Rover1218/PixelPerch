@@ -29,16 +29,8 @@ const AWAY_MS: u32 = 2 * 60_000;
 const SAVE_MS: u64 = 60_000;
 
 /// Windows' own surfaces, and the lock screen: no app is used.
-const NOT_APPS: [&str; 8] = [
-    "lockapp.exe",
-    "logonui.exe",
-    "searchhost.exe",
-    "searchapp.exe",
-    "startmenuexperiencehost.exe",
-    "shellexperiencehost.exe",
-    "textinputhost.exe",
-    "screenclippinghost.exe",
-];
+const NOT_APPS: [&str; 8] =
+    ["lockapp.exe", "logonui.exe", "searchhost.exe", "searchapp.exe", "startmenuexperiencehost.exe", "shellexperiencehost.exe", "textinputhost.exe", "screenclippinghost.exe"];
 /// Explorer's folders; its other windows are the desktop and the taskbar.
 const FOLDERS: [&str; 2] = ["CabinetWClass", "ExploreWClass"];
 

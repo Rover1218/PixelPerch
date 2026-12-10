@@ -43,9 +43,7 @@ fn main_hue(bgra: &[u8]) -> Option<(f32, f32)> {
         return None;
     }
     // With its neighbours, so a colour on the edge of two boxes isn't halved.
-    let around = |i: usize| {
-        [BOXES - 1, 0, 1].iter().map(|d| boxes[(i + d) % BOXES]).fold((0.0, 0.0, 0.0, 0.0), |a, b| (a.0 + b.0, a.1 + b.1, a.2 + b.2, a.3 + b.3))
-    };
+    let around = |i: usize| [BOXES - 1, 0, 1].iter().map(|d| boxes[(i + d) % BOXES]).fold((0.0, 0.0, 0.0, 0.0), |a, b| (a.0 + b.0, a.1 + b.1, a.2 + b.2, a.3 + b.3));
     let best = (0..BOXES).map(around).max_by(|a, b| a.0.total_cmp(&b.0))?;
     Some((best.1.atan2(best.2).to_degrees().rem_euclid(360.0), best.3 / best.0))
 }

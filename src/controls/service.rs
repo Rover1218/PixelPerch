@@ -106,8 +106,16 @@ pub fn coalesce(actions: Vec<ControlAction>) -> Vec<ControlAction> {
         let same = |b: &A| discriminant(&a) == discriminant(b);
         let switch = matches!(
             a,
-            A::SpeakerMute(_) | A::MicMute(_) | A::Wifi(_) | A::Bluetooth(_) | A::Airplane(_) | A::NightLight(_)
-                | A::Hotspot(_) | A::Nearby(_) | A::EnergySaver(_) | A::LiveCaptions(_)
+            A::SpeakerMute(_)
+                | A::MicMute(_)
+                | A::Wifi(_)
+                | A::Bluetooth(_)
+                | A::Airplane(_)
+                | A::NightLight(_)
+                | A::Hotspot(_)
+                | A::Nearby(_)
+                | A::EnergySaver(_)
+                | A::LiveCaptions(_)
         );
         if matches!(a, A::Volume(_) | A::Brightness(_)) {
             out.retain(|b| !same(b));
@@ -555,17 +563,38 @@ mod tests {
     #[test]
     fn a_wifi_list_that_fails_at_first_is_asked_again() {
         let mut calls = 0;
-        let got = read_again(|| { calls += 1; if calls < 3 { Err("not yet".to_string()) } else { Ok(7) } }, 5, Duration::ZERO);
+        let got = read_again(
+            || {
+                calls += 1;
+                if calls < 3 { Err("not yet".to_string()) } else { Ok(7) }
+            },
+            5,
+            Duration::ZERO,
+        );
         assert_eq!((got, calls), (Ok(7), 3));
     }
 
     #[test]
     fn a_wifi_list_gives_up_after_its_tries_or_at_once_when_location_is_off() {
         let mut calls = 0;
-        let got: Result<u8, String> = read_again(|| { calls += 1; Err("no".to_string()) }, 4, Duration::ZERO);
+        let got: Result<u8, String> = read_again(
+            || {
+                calls += 1;
+                Err("no".to_string())
+            },
+            4,
+            Duration::ZERO,
+        );
         assert_eq!((got, calls), (Err("no".to_string()), 4));
         let mut calls = 0;
-        let got: Result<u8, String> = read_again(|| { calls += 1; Err(LOCATION_OFF.to_string()) }, 4, Duration::ZERO);
+        let got: Result<u8, String> = read_again(
+            || {
+                calls += 1;
+                Err(LOCATION_OFF.to_string())
+            },
+            4,
+            Duration::ZERO,
+        );
         assert_eq!((got, calls), (Err(LOCATION_OFF.to_string()), 1));
     }
 
@@ -631,13 +660,8 @@ mod tests {
 
     #[test]
     fn a_fast_drag_applies_only_the_last_value() {
-        let got = coalesce(vec![
-            ControlAction::Volume(0.1),
-            ControlAction::MicMute(true),
-            ControlAction::Volume(0.4),
-            ControlAction::Brightness(0.2),
-            ControlAction::Brightness(0.9),
-        ]);
+        let got =
+            coalesce(vec![ControlAction::Volume(0.1), ControlAction::MicMute(true), ControlAction::Volume(0.4), ControlAction::Brightness(0.2), ControlAction::Brightness(0.9)]);
         assert_eq!(got, [ControlAction::MicMute(true), ControlAction::Volume(0.4), ControlAction::Brightness(0.9)]);
     }
 

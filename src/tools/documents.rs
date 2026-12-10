@@ -34,11 +34,7 @@ pub enum Engine {
 
 /// The one to use for `kind`; None: there is none, or it needs none.
 pub fn engine(kind: Kind) -> Option<Engine> {
-    if office::can(kind) {
-        Some(Engine::Office)
-    } else {
-        libre::can(kind).then_some(Engine::Libre)
-    }
+    if office::can(kind) { Some(Engine::Office) } else { libre::can(kind).then_some(Engine::Libre) }
 }
 
 /// A folder to work in; it goes when the work is done.
