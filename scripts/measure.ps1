@@ -13,13 +13,24 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $out = Join-Path $root 'docs\footprint.md'
 
-$p = Get-Process $ProcessName -ErrorAction SilentlyContinue | Select-Object -First 1
+# The app, not its watchdog: with the dock on, a second copy of the same exe
+# waits for it (--watchdog).
+$p = Get-CimInstance Win32_Process -Filter "Name='$ProcessName.exe'" |
+    Where-Object { $_.CommandLine -notmatch '--watchdog' } |
+    ForEach-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue } |
+    Select-Object -First 1
 if (-not $p) { throw "$ProcessName is not running" }
+# Counters call processes of one name "x", "x#1" and so on, in no fixed order.
+$instance = (Get-Counter "\Process($ProcessName*)\ID Process").CounterSamples |
+    Where-Object { $_.CookedValue -eq $p.Id } |
+    ForEach-Object { $_.InstanceName } |
+    Select-Object -First 1
+if (-not $instance) { throw "no counters for $ProcessName ($($p.Id))" }
 
 $cpus = [Environment]::ProcessorCount
 $cpuStart = $p.TotalProcessorTime
 $wallStart = Get-Date
-$counters = @("\Process($ProcessName)\Working Set - Private", "\Process($ProcessName)\Private Bytes")
+$counters = @("\Process($instance)\Working Set - Private", "\Process($instance)\Private Bytes")
 $samples = Get-Counter -Counter $counters -SampleInterval 1 -MaxSamples $Seconds
 $p.Refresh()
 $elapsed = ((Get-Date) - $wallStart).TotalSeconds
