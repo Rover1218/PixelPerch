@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="package/content/Assets/logo.png" width="88" alt="Lumo's logo">
+<img src="docs/pictures/lumo-logo.png" width="120" alt="Lumo's logo">
 
 # Lumo
 
