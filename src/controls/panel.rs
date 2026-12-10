@@ -9,7 +9,7 @@ use super::access::AccessItem;
 use super::project::{self, ProjectMode};
 use super::service::{ControlAction, ControlsState, DetailKind, Service};
 use super::system::KEYS_CAST;
-use crate::config::Rgba;
+use crate::config::{Rgba, Theme};
 use crate::events::AppEvent;
 use crate::layout::RectF;
 use crate::panels::{Ctx, Panel, PanelId};
@@ -300,6 +300,10 @@ const GLYPH_BATTERY_0: u32 = 0xE850;
 const GLYPH_CHARGING_0: u32 = 0xE85A;
 const GLYPH_CHARGING_9: char = '\u{E83E}';
 const GLYPH_CHARGING_FULL: char = '\u{EA93}';
+/// A charging battery is green, as on a phone; darker on a light theme,
+/// where the bright one would be faint.
+const CHARGING: Rgba = Rgba(0x34, 0xC7, 0x59, 0xFF);
+const CHARGING_ON_LIGHT: Rgba = Rgba(0x24, 0x8A, 0x3D, 0xFF);
 
 /// Whether a slider value goes out now: always on release, otherwise at
 /// most every `SEND_EVERY_MS`.
@@ -400,6 +404,18 @@ pub(crate) fn battery_glyph(pct: u8, charging: bool) -> char {
         (true, 10) => GLYPH_CHARGING_FULL,
         (true, 9) => GLYPH_CHARGING_9,
         (true, _) => pick(GLYPH_CHARGING_0),
+    }
+}
+
+/// The battery icon's colour: green while it charges, else the text's.
+pub(crate) fn battery_color(charging: bool, theme: &Theme) -> Rgba {
+    let Rgba(r, g, b, _) = theme.text;
+    // Dark text means a light theme.
+    let on_light = 0.299 * f32::from(r) + 0.587 * f32::from(g) + 0.114 * f32::from(b) < 128.0;
+    match (charging, on_light) {
+        (false, _) => theme.text,
+        (true, false) => CHARGING,
+        (true, true) => CHARGING_ON_LIGHT,
     }
 }
 
@@ -561,8 +577,7 @@ impl ControlsPanel {
         let theme = p.theme.clone();
         let mut x = r.x + 4.0;
         if let Some((pct, charging)) = st.battery {
-            let c = if charging { theme.accent } else { theme.text };
-            p.icon(battery_glyph(pct, charging), RectF { x, w: 22.0, ..r }, 13.0, c);
+            p.icon(battery_glyph(pct, charging), RectF { x, w: 22.0, ..r }, 13.0, battery_color(charging, &theme));
             let t = TextStyle { size: 12.0, weight: 600, color: theme.text, mono: true, ..TextStyle::default() };
             p.text(&format!("{pct}%"), RectF { x: x + 26.0, w: 44.0, ..r }, &t);
             x += 74.0;
@@ -1172,6 +1187,16 @@ mod tests {
         assert_eq!(battery_glyph(100, false), GLYPH_BATTERY_FULL);
         assert_eq!(battery_glyph(83, true), char::from_u32(GLYPH_CHARGING_0 + 8).unwrap());
         assert_eq!(battery_glyph(4, false), char::from_u32(GLYPH_BATTERY_0).unwrap());
+    }
+
+    #[test]
+    fn a_charging_battery_is_green_on_every_theme() {
+        let cfg = crate::config::Config::default();
+        for (name, theme) in &cfg.themes {
+            assert_eq!(battery_color(false, theme), theme.text, "{name}");
+            let want = if name == "light" { CHARGING_ON_LIGHT } else { CHARGING };
+            assert_eq!(battery_color(true, theme), want, "{name}");
+        }
     }
 
     #[test]

@@ -184,7 +184,7 @@ impl Panel for NotifPanel {
     fn draw(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
         match self.access {
             Access::NoIdentity => {
-                self.draw_message(p, RectF { h: area.h - 40.0, ..area }, "Notifications need your permission", "Windows asks once; PixelPerch then restarts");
+                self.draw_message(p, RectF { h: area.h - 40.0, ..area }, "Notifications need your permission", "Windows asks once; Lumo then restarts");
                 let accent = p.theme.accent;
                 let b = RectF { x: area.x + (area.w - 92.0) / 2.0, y: area.y + area.h / 2.0 + 24.0, w: 92.0, h: 30.0 };
                 p.round_rect(b, 15.0, accent);

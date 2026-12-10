@@ -69,7 +69,7 @@ pub fn height(feeds: usize) -> f32 {
 /// What the last link added came to, and in what colour.
 pub fn words(c: &Check) -> (String, Option<Rgba>) {
     match c {
-        Check::Idle => ("Only read: PixelPerch never changes your calendar.".into(), None),
+        Check::Idle => ("Only read: Lumo never changes your calendar.".into(), None),
         Check::Checking => ("Checking the link\u{2026}".into(), None),
         Check::Found { name, events } => (format!("Found {events} {} in {name} \u{2713}", if *events == 1 { "event" } else { "events" }), Some(GOOD)),
         Check::NotALink => ("That isn't a calendar link: copy the link first, then press Paste link.".into(), Some(TROUBLE)),

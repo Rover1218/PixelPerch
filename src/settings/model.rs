@@ -71,7 +71,7 @@ pub fn pages() -> Vec<Page> {
             title: "General",
             glyph: '\u{E713}',
             rows: vec![
-                row("Start with Windows", "Open PixelPerch when you sign in", toggle("general", "start_with_windows", |c| c.general.start_with_windows)),
+                row("Start with Windows", "Open Lumo when you sign in", toggle("general", "start_with_windows", |c| c.general.start_with_windows)),
                 row("Look for updates", "On GitHub, every 10 minutes; they are installed when you say so", toggle("general", "updates", |c| c.general.updates)),
                 row(
                     "Screen",
@@ -163,7 +163,7 @@ pub fn pages() -> Vec<Page> {
             glyph: '\u{E75B}',
             rows: vec![
                 row(
-                    "Use PixelPerch's taskbar",
+                    "Use Lumo's taskbar",
                     "Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.",
                     toggle("taskbar", "enabled", |c| c.taskbar.enabled),
                 ),

@@ -40,7 +40,7 @@ use crate::render::device::RenderDevice;
 use crate::update::Status;
 use crate::ui::painter::{Align, Painter, TextCache, TextStyle, draw_on};
 
-const CLASS: PCWSTR = w!("PixelPerchSettings");
+const CLASS: PCWSTR = w!("LumoSettings");
 const START_W: f32 = 940.0;
 const START_H: f32 = 660.0;
 const MIN_W: f32 = 780.0;
@@ -156,7 +156,7 @@ fn create(dev: &RenderDevice) -> Result<()> {
         let hwnd = CreateWindowExW(
             WS_EX_NOREDIRECTIONBITMAP,
             CLASS,
-            w!("PixelPerch Settings"),
+            w!("Lumo Settings"),
             WS_OVERLAPPEDWINDOW,
             CW_USEDEFAULT,
             CW_USEDEFAULT,
@@ -362,11 +362,21 @@ impl Win {
     fn draw_sidebar(&self, p: &mut Painter, h: f32, hits: &mut Vec<(RectF, Hit)>) {
         let accent = p.theme.accent;
         p.round_rect(RectF { x: 0.0, y: 0.0, w: SIDEBAR_W, h }, 0.0, faint(0x07));
-        // A tiny island as the logo.
-        p.round_rect(RectF { x: 22.0, y: 30.0, w: 34.0, h: 13.0 }, 6.5, Rgba(0, 0, 0, 0xFF));
+        // A tiny island as the logo, in the Lumo gradient (blue to purple to pink).
+        p.gradient_round_rect(
+            RectF { x: 22.0, y: 30.0, w: 34.0, h: 13.0 },
+            6.5,
+            &[
+                (0.0, Rgba(0x2F, 0x70, 0xFD, 0xFF)),
+                (0.28, Rgba(0x55, 0x31, 0xF1, 0xFF)),
+                (0.5, Rgba(0x91, 0x13, 0xF6, 0xFF)),
+                (0.72, Rgba(0xC2, 0x2A, 0xE9, 0xFF)),
+                (1.0, Rgba(0xFF, 0x61, 0xBD, 0xFF)),
+            ],
+        );
         p.circle(49.0, 36.5, 2.6, accent);
         let title = TextStyle { size: 17.0, weight: 700, color: WHITE, ..TextStyle::default() };
-        p.text("PixelPerch", RectF { x: 66.0, y: 24.0, w: 150.0, h: 24.0 }, &title);
+        p.text("Lumo", RectF { x: 66.0, y: 24.0, w: 150.0, h: 24.0 }, &title);
         let sub = TextStyle { size: 11.5, color: faint(0x88), ..TextStyle::default() };
         p.text("Settings", RectF { x: 66.0, y: 45.0, w: 150.0, h: 16.0 }, &sub);
         for (i, page) in self.pages.iter().enumerate() {
