@@ -71,9 +71,9 @@ pub struct Recent {
 }
 
 impl Recent {
-    /// A missing or unreadable file is an empty list.
+    /// A missing file is an empty list; a damaged one is put aside first.
     pub fn load(file: PathBuf) -> Recent {
-        let read = kept::read(&file).ok().and_then(|b| serde_json::from_slice::<Vec<Entry>>(&b).ok()).unwrap_or_default();
+        let read: Vec<Entry> = kept::load(&file);
         Recent { list: read.into_iter().filter_map(Entry::found).take(MOST).collect(), file: Some(file) }
     }
 
@@ -155,6 +155,7 @@ mod tests {
         assert!(Recent::load(file.clone()).list().is_empty());
         std::fs::write(&file, "{").unwrap();
         assert!(Recent::load(file).list().is_empty());
+        assert_eq!(std::fs::read_to_string(dir.join("search.bad")).unwrap(), "{", "a damaged file is put aside, not written over");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

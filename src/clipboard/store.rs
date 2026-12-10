@@ -151,12 +151,10 @@ impl ClipStore {
         kept::write(path, json)
     }
 
-    /// A missing or unreadable file gives an empty history.
+    /// A missing file gives an empty history; a damaged one is put aside
+    /// first, so the next save doesn't write over it.
     pub fn load(path: &Path, max: usize) -> ClipStore {
-        let items = kept::read(path)
-            .ok()
-            .and_then(|b| serde_json::from_slice::<Vec<ClipItem>>(&b).ok())
-            .unwrap_or_default()
+        let items = kept::load::<Vec<ClipItem>>(path)
             .into_iter()
             .filter_map(|i| match (&i.text, i.private) {
                 // Unreadable sealed text (another account) is dropped.
@@ -376,12 +374,14 @@ mod tests {
     }
 
     #[test]
-    fn corrupt_file_loads_empty() {
+    fn corrupt_file_loads_empty_and_is_put_aside() {
         let d = temp_dir("corrupt");
         let path = d.join("clipboard.json");
         std::fs::write(&path, "{not json").unwrap();
         assert!(ClipStore::load(&path, 10).items.is_empty());
+        assert_eq!(std::fs::read_to_string(d.join("clipboard.bad")).unwrap(), "{not json");
         assert!(ClipStore::load(&d.join("missing.json"), 10).items.is_empty());
+        assert!(!d.join("missing.bad").exists());
         let _ = std::fs::remove_dir_all(&d);
     }
 }
