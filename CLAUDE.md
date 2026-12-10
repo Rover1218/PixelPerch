@@ -334,11 +334,12 @@ When trying things in the running app on somebody's PC:
 
 ## Calendars by link
 
-`calendar/ics.rs` reads iCalendar files (repeats by the `rrule` crate; zones by
-chrono-tz, Outlook's Windows names through Windows' ICU); `calendar/feeds.rs`
-keeps the links sealed with DPAPI in `data\calendars.json`, fetches every 30
-minutes on its own thread and holds the events in memory only. The secret link
-is never logged or shown. Settings' page is `settings/calendars.rs`.
+`calendar/ics.rs` reads iCalendar files (repeats by `calendar/repeat.rs`; IANA
+and Outlook Windows zones through `calendar/zones.rs` using Windows' ICU);
+`calendar/feeds.rs` keeps the links sealed with DPAPI in `data\calendars.json`,
+fetches every 30 minutes on its own thread and holds the events in memory only.
+The secret link is never logged or shown. Settings' page is
+`settings/calendars.rs`.
 
 ## Where it stands
 

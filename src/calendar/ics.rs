@@ -1,12 +1,14 @@
 //! Reads a calendar file (iCalendar, RFC 5545) as served by Google Calendar,
 //! Outlook or Todoist: its events between two times, repeating ones laid out
-//! by the `rrule` crate. Times come out in local minutes since 1970, as
-//! reminders count them (see `remind::now`).
+//! by `repeat` and time zones resolved through `zones` (Windows' ICU). Times
+//! come out in local minutes since 1970, as reminders count them (see
+//! `remind::now`).
 
 use std::collections::HashSet;
 
 use chrono::{DateTime, Datelike, NaiveDate, NaiveDateTime, TimeZone, Utc};
-use rrule::{RRule, RRuleSet, Tz, Unvalidated};
+
+use super::{repeat, zones};
 
 /// The most times one repeating event is laid out.
 const MOST_TIMES: u16 = 1000;
@@ -116,7 +118,7 @@ impl Prop {
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Zone {
     Utc,
-    Named(chrono_tz::Tz),
+    Named(zones::Zone),
     Local,
 }
 
@@ -147,34 +149,27 @@ impl When {
         let t = match self.zone {
             Zone::Local => self.at,
             Zone::Utc => local(Utc.from_utc_datetime(&self.at)),
-            Zone::Named(z) => local(in_zone(&z, self.at)?.with_timezone(&Utc)),
+            Zone::Named(z) => local(in_zone(z, self.at)?),
         };
         Some(t.and_utc().timestamp().div_euclid(60))
     }
 
-    /// The same time for `rrule`, told in `zone` (a time as written is told
-    /// as if in UTC, and read back the same way).
-    fn for_rule(self, zone: Zone) -> Option<DateTime<Tz>> {
-        let tz = rule_zone(zone);
-        match self.zone {
-            Zone::Local => in_zone(&tz, self.at),
-            Zone::Utc => Some(Utc.from_utc_datetime(&self.at).with_timezone(&tz)),
-            Zone::Named(z) => Some(in_zone(&z, self.at)?.with_timezone(&tz)),
+    /// The same time expressed on the wall clock of `zone`.
+    fn in_wall_of(self, zone: Zone) -> Option<NaiveDateTime> {
+        match (self.zone, zone) {
+            (Zone::Local, Zone::Named(z)) => zones::to_wall(z, in_zone(z, self.at)?),
+            (Zone::Local | Zone::Utc, Zone::Utc | Zone::Local) => Some(self.at),
+            (Zone::Utc, Zone::Named(z)) => zones::to_wall(z, Utc.from_utc_datetime(&self.at)),
+            (Zone::Named(sz), Zone::Named(tz)) => zones::to_wall(tz, in_zone(sz, self.at)?),
+            (Zone::Named(sz), Zone::Utc | Zone::Local) => Some(in_zone(sz, self.at)?.naive_utc()),
         }
     }
 }
 
 /// The time `at` on the clocks of `zone`; one the clocks skip (the hour
 /// they go forward) is taken an hour later, as they show then.
-fn in_zone<Z: TimeZone>(zone: &Z, at: NaiveDateTime) -> Option<DateTime<Z>> {
-    zone.from_local_datetime(&at).earliest().or_else(|| zone.from_local_datetime(&(at + chrono::Duration::hours(1))).earliest())
-}
-
-fn rule_zone(z: Zone) -> Tz {
-    match z {
-        Zone::Named(t) => Tz::Tz(t),
-        Zone::Utc | Zone::Local => Tz::UTC,
-    }
+fn in_zone(zone: zones::Zone, at: NaiveDateTime) -> Option<DateTime<Utc>> {
+    zones::to_utc(zone, at).or_else(|| zones::to_utc(zone, at + chrono::Duration::hours(1)))
 }
 
 /// A zone by its IANA name, or by Windows' (Outlook writes those); an
@@ -182,19 +177,8 @@ fn rule_zone(z: Zone) -> Tz {
 fn zone_named(name: &str) -> Zone {
     // Some write a path before the name: "/mozilla.org/20050126_1/Europe/Berlin".
     let tails = std::iter::once(name).chain(name.match_indices('/').map(|(i, _)| &name[i + 1..]));
-    let iana = tails.filter(|t| !t.is_empty()).find_map(|t| t.parse::<chrono_tz::Tz>().ok());
-    iana.or_else(|| windows_zone(name)?.parse().ok()).map_or(Zone::Local, Zone::Named)
-}
-
-/// The IANA name of a Windows zone ("India Standard Time"), from the ICU
-/// that comes with Windows.
-fn windows_zone(name: &str) -> Option<String> {
-    use windows::Win32::Globalization::{U_ZERO_ERROR, ucal_getTimeZoneIDForWindowsID};
-    let wide: Vec<u16> = name.encode_utf16().collect();
-    let mut out = [0u16; 64];
-    let mut status = U_ZERO_ERROR;
-    let n = unsafe { ucal_getTimeZoneIDForWindowsID(wide.as_ptr(), wide.len() as i32, windows::core::PCSTR::null(), out.as_mut_ptr(), out.len() as i32, &mut status) };
-    (status.0 <= 0 && n > 0).then(|| String::from_utf16_lossy(&out[..(n as usize).min(out.len())]))
+    let iana = tails.filter(|t| !t.is_empty()).find_map(zones::named);
+    iana.or_else(|| zones::windows(name)).map_or(Zone::Local, Zone::Named)
 }
 
 /// An event as written in the file.
@@ -269,7 +253,7 @@ impl Raw {
         let starts = self.rule.as_deref().filter(|_| self.recurrence_id.is_none()).and_then(|r| self.repeats(r, from - length, to));
         match starts {
             Some(list) => list.into_iter().filter_map(event).collect(),
-            // Once (or a rule `rrule` can't follow).
+            // Once (or a rule `repeat` can't follow).
             None => event(self.start).into_iter().collect(),
         }
     }
@@ -279,33 +263,19 @@ impl Raw {
         if TOO_OFTEN.iter().any(|f| rule.to_ascii_uppercase().contains(f)) {
             return None;
         }
+        let parsed = repeat::Rule::parse(rule)?;
         let zone = self.start.zone;
-        let start = self.start.for_rule(zone)?;
-        let rule: RRule<Unvalidated> = until_in_utc(rule, zone).parse().ok()?;
-        let set = self.skipped.iter().filter_map(|s| s.for_rule(zone)).fold(RRuleSet::new(start).rrule(rule.validate(start).ok()?), RRuleSet::exdate);
-        // Wide of the window: local time is at most a day from UTC.
-        let edge = |m: i64| Some(Utc.timestamp_opt(m * 60, 0).single()?.with_timezone(&rule_zone(zone)));
-        let set = set.after(edge(from - DAY_MIN)?).before(edge(to + DAY_MIN)?);
-        Some(set.all(MOST_TIMES).dates.into_iter().map(|d| When { at: d.naive_local(), zone, date: self.start.date }).collect())
+        let edge = |m: i64| DateTime::from_timestamp(m.saturating_mul(60), 0).map(|t| t.naive_utc());
+        // Wide of the window: local time and the event's zone are each at most a day from UTC.
+        let from_dt = edge(from.saturating_sub(2 * DAY_MIN))?;
+        let to_dt = edge(to.saturating_add(2 * DAY_MIN))?;
+        let exdates: Vec<NaiveDateTime> = self.skipped.iter().filter_map(|s| s.in_wall_of(zone)).collect();
+        let dates = parsed.expand(self.start.at, from_dt, to_dt, &exdates, usize::from(MOST_TIMES), |dt| match zone {
+            Zone::Named(z) => in_zone(z, dt).map(|u| u.naive_utc()),
+            Zone::Utc | Zone::Local => Some(dt),
+        })?;
+        Some(dates.into_iter().map(|at| When { at, zone, date: self.start.date }).collect())
     }
-}
-
-/// The rule with its UNTIL in UTC, as `rrule` wants it: a day's end for a
-/// date, and a time as written or in a zone moved to UTC.
-fn until_in_utc(rule: &str, zone: Zone) -> String {
-    let part = |p: &str| {
-        let Some(v) = p.strip_prefix("UNTIL=").or_else(|| p.strip_prefix("until=")) else { return p.to_string() };
-        if v.ends_with(['Z', 'z']) {
-            return p.to_string();
-        }
-        let at = match NaiveDate::parse_from_str(v, "%Y%m%d") {
-            Ok(d) => d.and_hms_opt(23, 59, 59),
-            Err(_) => NaiveDateTime::parse_from_str(v, "%Y%m%dT%H%M%S").ok(),
-        };
-        let utc = at.and_then(|at| When { at, zone, date: false }.for_rule(Zone::Utc));
-        utc.map_or_else(|| p.to_string(), |u| format!("UNTIL={}", u.format("%Y%m%dT%H%M%SZ")))
-    };
-    rule.split(';').map(part).collect::<Vec<_>>().join(";")
 }
 
 /// Minutes in a DURATION such as `PT1H30M` or `P1D`; `None` for one that
@@ -530,5 +500,32 @@ mod tests {
     fn a_broken_rule_still_shows_the_event_once() {
         let e = all(&cal("BEGIN:VEVENT\r\nUID:a\r\nSUMMARY:x\r\nDTSTART:20261210T090000Z\r\nRRULE:FREQ=SOMETIMES\r\nEND:VEVENT\r\n"));
         assert_eq!(e.len(), 1);
+    }
+
+    #[test]
+    fn zoned_repeats_handle_dst_date_until_and_cross_zone_exdate() {
+        // NY fall-back: 01:30 on 1 Nov 2026 picks the earlier instant (05:30 UTC).
+        let repeated = all(&cal("BEGIN:VEVENT\r\nUID:r\r\nSUMMARY:x\r\nDTSTART;TZID=America/New_York:20261101T013000\r\nEND:VEVENT\r\n"));
+        assert_eq!(repeated[0].start, day(2026, 11, 1) + 5 * 60 + 30);
+
+        // Date-only UNTIL is inclusive through the end of that day in the event's zone,
+        // and a UTC EXDATE matches the corresponding NY wall time.
+        let e = all(&cal(
+            "BEGIN:VEVENT\r\nUID:z\r\nSUMMARY:Stand-up\r\nDTSTART;TZID=America/New_York:20260307T090000\r\n\
+             RRULE:FREQ=DAILY;UNTIL=20260310\r\nEXDATE:20260309T130000Z\r\nEND:VEVENT\r\n",
+        ));
+        let starts: Vec<i64> = e.iter().map(|e| e.start).collect();
+        // 7 Mar is 14:00Z (-5h); 8 Mar is 13:00Z (-4h); 9 Mar 13:00Z excluded; 10 Mar is 13:00Z (-4h).
+        assert_eq!(starts, [day(2026, 3, 7) + 14 * 60, day(2026, 3, 8) + 13 * 60, day(2026, 3, 10) + 13 * 60]);
+
+        // A rule that ends before it starts leaves its event once, as other calendars show it.
+        let once = all(&cal("BEGIN:VEVENT\r\nUID:u\r\nSUMMARY:x\r\nDTSTART:20261210T090000Z\r\nRRULE:FREQ=DAILY;UNTIL=20261201T090000Z\r\nEND:VEVENT\r\n"));
+        assert_eq!(once.iter().map(|e| e.start).collect::<Vec<_>>(), [day(2026, 12, 10) + 9 * 60]);
+    }
+
+    #[test]
+    fn a_rule_that_names_its_time_of_day_repeats() {
+        let e = all(&cal("BEGIN:VEVENT\r\nUID:h\r\nSUMMARY:x\r\nDTSTART:20261210T090000Z\r\nRRULE:FREQ=DAILY;COUNT=2;BYHOUR=9;BYMINUTE=0;BYSECOND=0\r\nEND:VEVENT\r\n"));
+        assert_eq!(e.iter().map(|e| e.start).collect::<Vec<_>>(), [day(2026, 12, 10) + 9 * 60, day(2026, 12, 11) + 9 * 60]);
     }
 }

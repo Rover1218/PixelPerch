@@ -5,4 +5,6 @@ pub mod feeds;
 pub mod ics;
 pub mod panel;
 pub mod remind;
+pub mod repeat;
 pub mod words;
+pub mod zones;
