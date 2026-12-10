@@ -1,11 +1,15 @@
-# Makes a release: raises the version, tests, builds the one file people
-# download and signs it for the updater.
+# Makes a release: raises the version, tests both copies, builds the one file
+# people download and signs it for the updater.
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Version 1.0.1 -Notes "What is new"
 #   ... the same with -Publish: commits, tags, pushes and puts it on GitHub
 #
 # Needs the private key made by make-keys.ps1, and for -Publish the GitHub
 # CLI (gh), signed in. Installed copies find the release within ten minutes.
+# Before anything is changed or built it stops if the key file is missing and,
+# with -Publish, if origin or the update feed in src\update\mod.rs isn't the
+# repository named in Cargo.toml, or if the tag is there already. gh is always
+# told which repository to use.
 param(
     [Parameter(Mandatory = $true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,
     [string]$Notes = '',
@@ -31,9 +35,24 @@ function Step([string]$what, [scriptblock]$do) {
 Remove-Item Env:PIXELPERCH_FEED -ErrorAction SilentlyContinue
 Push-Location $root
 try {
+    # The same file sign-update.ps1 reads. Only looked for, never read.
+    $keyFile = Join-Path $Keys 'update-key.txt'
+    if (-not (Test-Path -LiteralPath $keyFile -PathType Leaf)) { throw "The update key isn't there: looked for $keyFile" }
     if ($Publish) {
-        if (git status --porcelain) { throw 'There are changes that are not committed' }
+        # Releases go to the repository Cargo.toml names, and installed copies
+        # only look for updates in the one the feed names.
+        $repo = ([regex]'(?m)^repository = "https://github\.com/([^/"]+)/([^/"]+?)(?:\.git)?/?"').Match([IO.File]::ReadAllText("$root\Cargo.toml"))
+        if (-not $repo.Success) { throw 'Cargo.toml has no GitHub repository' }
+        $slug = "$($repo.Groups[1].Value)/$($repo.Groups[2].Value)"
+        $origin = "$(git remote get-url origin)".Trim()
+        $at = ([regex]'^(?:https://(?:[^/@]+@)?github\.com/|git@github\.com:|ssh://git@github\.com/)([^/]+)/(.+?)(?:\.git)?/?$').Match($origin)
+        if (-not $at.Success -or "$($at.Groups[1].Value)/$($at.Groups[2].Value)" -ne $slug) { throw "origin is $origin, not $slug" }
+        $feed = ([regex]'None => "https://github\.com/([^/"]+)/([^/"]+)/').Match([IO.File]::ReadAllText("$root\src\update\mod.rs"))
+        if (-not $feed.Success -or "$($feed.Groups[1].Value)/$($feed.Groups[2].Value)" -ne $slug) { throw "The update feed in src\update\mod.rs isn't $slug" }
         if (git tag --list "v$Version") { throw "v$Version is there already" }
+        if (git ls-remote --tags origin "refs/tags/v$Version") { throw "v$Version is there already on origin" }
+        if ($LASTEXITCODE -ne 0) { throw 'origin could not be asked about tags' }
+        if (git status --porcelain) { throw 'There are changes that are not committed' }
         Step 'GitHub' { & $Gh auth status }
     }
     # Only the package's own version, the first in the file.
@@ -41,6 +60,8 @@ try {
     $new = ([regex]'(?m)^version = "[^"]*"').Replace($toml, "version = `"$Version`"", 1)
     if ($new -ne $toml) { [IO.File]::WriteAllText("$root\Cargo.toml", $new) }
     Step 'Tests' { cargo test --quiet }
+    # The Store's copy, in the target folder store.ps1 uses.
+    Step 'Tests of the Store copy' { cargo test --quiet --features store --target-dir target\store }
     Step 'Build' { cargo build --release }
 
     $dist = Join-Path $root 'dist'
@@ -60,5 +81,5 @@ try {
     # Both files at once: "latest" must never have one without the other.
     $text = Join-Path $dist 'notes.md'
     [IO.File]::WriteAllText($text, $(if ($Notes) { $Notes } else { "PixelPerch $Version" }))
-    Step 'Release' { & $Gh release create "v$Version" $setup $offer --title "PixelPerch $Version" --notes-file $text --latest }
+    Step 'Release' { & $Gh release create "v$Version" $setup $offer --repo $slug --title "PixelPerch $Version" --notes-file $text --latest }
 } finally { Pop-Location }
