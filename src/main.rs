@@ -102,10 +102,12 @@ fn run() -> Result<()> {
         let hwnd = window::overlay::create()?;
         let (tx, rx) = events::EventSender::new(hwnd);
         let (cfg, cfg_err) = app::load_startup_config();
+        let mut app = app::App::new(cfg, tx, rx, mutex)?;
+        // The defaults stand in for a config.toml that can't be read; say so,
+        // or the settings are lost without a word until the file changes.
         if let Some(e) = cfg_err {
-            log::debug(&e.to_string());
+            app.on_event(events::AppEvent::ConfigError(e));
         }
-        let app = app::App::new(cfg, tx, rx, mutex)?;
         window::overlay::attach(hwnd, Box::new(app));
         if settings {
             let _ = PostMessageW(Some(hwnd), events::WM_APP_SHOW, WPARAM(1), LPARAM(0));
