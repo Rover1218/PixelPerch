@@ -7,7 +7,7 @@ param(
     [string]$Keys
 )
 $ErrorActionPreference = 'Stop'
-if (-not $Keys) { $Keys = Join-Path (Split-Path (Split-Path $PSScriptRoot)) 'PixelPerch-Keys' }
+if (-not $Keys) { $Keys = Join-Path (Split-Path (Split-Path $PSScriptRoot)) 'Lumo-Keys' }
 $size = (Get-Item $File).Length
 $hash = (Get-FileHash $File -Algorithm SHA256).Hash.ToLower()
 $blob = [Convert]::FromBase64String([IO.File]::ReadAllText((Join-Path $Keys 'update-key.txt')))

@@ -1,7 +1,8 @@
-# PixelPerch: notes for coding agents and contributors
+# Lumo (fork of PixelPerch): notes for coding agents and contributors
 
 A Dynamic-Island-style notch and a taskbar replacement ("the dock") for
-Windows 11. One Rust program of about 2 MB, no framework, no web view. The
+Windows 11. Forked from `Rover1218/PixelPerch` (`aasavchauhan/Lumo`). See
+[docs/roadmap.md](docs/roadmap.md) for Lumo's branch workflow and milestones.
 [README](README.md) says what it does for people; this file says how it works
 and what to watch out for. Keep it true: when you change something described
 here, change it here too.
@@ -23,11 +24,9 @@ powershell -ExecutionPolicy Bypass -File scripts\store.ps1      # the Microsoft 
 - `#[ignore]`d tests touch the real PC (they read windows, start Office or
   LibreOffice, play with the tray). Read one before running it. Those called
   `picture_...` only draw pictures and are safe.
-- On the owner's PC, Rust is in `E:\Rust` and everything the build writes
-  belongs on `E:`, never on `C:`. `install.ps1` and `release.ps1` set this up.
-  For cargo by hand, set:
-  `RUSTUP_HOME=E:\Rust\rustup`, `CARGO_HOME=E:\Rust\cargo`,
-  `TEMP` and `TMP` = `<repo>\.tmp`, and put `E:\Rust\cargo\bin` on `PATH`.
+- Standard Rust install (`$env:USERPROFILE\.cargo\bin`) is used on this PC
+  (VS Build Tools C++ workload required for `link.exe`). `install.ps1` and
+  `release.ps1` keep `E:\Rust` only as an upstream fallback.
 - `app\`, `.tmp\`, `dist\` and `target\` are not in git. `app\` is the owner's
   own installed copy, **with their settings and history in `app\data`**.
 
@@ -168,14 +167,14 @@ is installed only on a click.
 
 - `signed_text` in `update/offer.rs` and the text in `scripts\sign-update.ps1`
   must stay the same.
-- To try updates without GitHub, build with `PIXELPERCH_FEED` set to an address
+- To try updates without GitHub, build with `LUMO_FEED` set to an address
   such as `http://127.0.0.1:8765/` and serve the two files there. `release.ps1`
   clears that variable.
 
 ## Making a release
 
 1. Everything committed, tests green, on the branch that is pushed.
-2. The update key is in `..\PixelPerch-Keys\update-key.txt`, next to the
+2. The update key is in `..\Lumo-Keys\update-key.txt`, next to the
    repository, never inside it. **Never print, commit or upload it.** If it is
    lost, installed copies can't be updated any more. Don't run `make-keys.ps1`
    on a PC without it: that would make a different key.
@@ -185,7 +184,7 @@ is installed only on a click.
    both files. Without `-Publish` it only fills `dist\`.
 4. If it stops after the tag was pushed, create the release by hand with the
    files in `dist\`:
-   `gh release create vX.Y.Z dist\PixelPerch-Setup.exe dist\update.json --latest`.
+   `gh release create vX.Y.Z dist\Lumo-Setup.exe dist\update.json --latest`.
 5. A release must always have both files, under exactly these names.
 
 ## The Microsoft Store's copy
@@ -195,7 +194,7 @@ version is a GitHub release and one upload there (Partner Center, **Start
 update**, Packages), which only the owner can do.
 
 `cargo --features store`, built and packed by `scripts\store.ps1` into
-`dist\PixelPerch-Store-<version>.msix`. It is unsigned: the Store signs it. What
+`dist\Lumo-Store-<version>.msix`. It is unsigned: the Store signs it. What
 to fill in there is in `package\store\listing.md`; its pictures come from
 `python scripts\pictures.py store`. `src/store.rs` is the only new module;
 everywhere else, look for `STORE`. What is different, and why:
@@ -308,7 +307,7 @@ When trying things in the running app on somebody's PC:
   the first zero (`first_string` in `taskmgr/sys.rs`).
 - `WM_CLOSE` to the app's windows is not "quit". `WM_APP_QUIT` is.
 - A running exe can be renamed but not deleted. Updating relies on that;
-  `pixelperch.old` is removed at the next start.
+  `lumo.old` is removed at the next start.
 - The text painter centres vertically in its rectangle. Give text only the
   height of the lines it needs.
 - Text on a composition surface must sit at whole pixels, or it shakes from one

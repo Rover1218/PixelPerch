@@ -9,7 +9,7 @@ use windows::Win32::System::Registry::{
 use windows::core::{PCWSTR, w};
 
 const RUN_KEY: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Run");
-const VALUE: PCWSTR = w!("PixelPerch");
+const VALUE: PCWSTR = w!("Lumo");
 
 /// The Run value for `exe`: the quoted path (spaces are fine).
 pub fn run_command(exe: &Path) -> String {
@@ -76,7 +76,7 @@ mod tests {
 
     #[test]
     fn run_command_quotes_the_exe_path() {
-        assert_eq!(run_command(Path::new(r"E:\My Apps\pixelperch.exe")), r#""E:\My Apps\pixelperch.exe""#);
+        assert_eq!(run_command(Path::new(r"E:\My Apps\lumo.exe")), r#""E:\My Apps\lumo.exe""#);
     }
 
     #[test]
