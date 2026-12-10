@@ -22,7 +22,7 @@ PixelPerch sits at the top of your screen as a small pill with the time. Point
 at it and it opens: music, search, clipboard history, notes, reminders, quick
 settings and more. If you like, it also replaces the taskbar with a glass dock.
 
-- **Light.** The download is about 2 MB. It usually takes 15 to 40 MB of memory
+- **Light.** The download is about 2 MB. It usually takes 25 to 45 MB of memory
   and next to no processor time.
 - **Private.** No account and no tracking. What it keeps stays in one folder on
   your PC.

@@ -79,7 +79,7 @@ comments and order stay.
 | `taskbar/` | the dock |
 | `settings/` | the Settings window |
 | `setup/`, `update/` | installing, package identity, removing; updates |
-| `kept.rs`, `net.rs`, `log.rs`, `support.rs`, `autostart.rs` | small files in `data\`, web requests, debug output (never to disk), "this PC doesn't have that", starting with Windows |
+| `kept.rs`, `net.rs`, `log.rs`, `support.rs`, `autostart.rs`, `hex.rs` | small files in `data\`, web requests, debug output (never to disk), "this PC doesn't have that", starting with Windows, hex for sealed text and the update's signature |
 
 Every file starts with a `//!` comment saying what it is for. Read that first.
 
