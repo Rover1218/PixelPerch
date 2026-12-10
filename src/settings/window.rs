@@ -362,8 +362,18 @@ impl Win {
     fn draw_sidebar(&self, p: &mut Painter, h: f32, hits: &mut Vec<(RectF, Hit)>) {
         let accent = p.theme.accent;
         p.round_rect(RectF { x: 0.0, y: 0.0, w: SIDEBAR_W, h }, 0.0, faint(0x07));
-        // A tiny island as the logo.
-        p.round_rect(RectF { x: 22.0, y: 30.0, w: 34.0, h: 13.0 }, 6.5, Rgba(0, 0, 0, 0xFF));
+        // A tiny island as the logo, in the Lumo gradient (blue to purple to pink).
+        p.gradient_round_rect(
+            RectF { x: 22.0, y: 30.0, w: 34.0, h: 13.0 },
+            6.5,
+            &[
+                (0.0, Rgba(0x2F, 0x70, 0xFD, 0xFF)),
+                (0.28, Rgba(0x55, 0x31, 0xF1, 0xFF)),
+                (0.5, Rgba(0x91, 0x13, 0xF6, 0xFF)),
+                (0.72, Rgba(0xC2, 0x2A, 0xE9, 0xFF)),
+                (1.0, Rgba(0xFF, 0x61, 0xBD, 0xFF)),
+            ],
+        );
         p.circle(49.0, 36.5, 2.6, accent);
         let title = TextStyle { size: 17.0, weight: 700, color: WHITE, ..TextStyle::default() };
         p.text("Lumo", RectF { x: 66.0, y: 24.0, w: 150.0, h: 24.0 }, &title);

@@ -176,6 +176,30 @@ impl Painter<'_> {
         unsafe { self.ctx.FillRoundedRectangle(&rr, &self.brush) }
     }
 
+    /// A rounded rect filled with a horizontal linear gradient through `stops`.
+    /// Each stop is (position from 0.0 to 1.0, colour).
+    pub fn gradient_round_rect(&mut self, r: RectF, radius: f32, stops: &[(f32, Rgba)]) {
+        if stops.len() < 2 {
+            return;
+        }
+        let rt: &ID2D1RenderTarget = &self.ctx;
+        unsafe {
+            let gs: Vec<D2D1_GRADIENT_STOP> =
+                stops.iter().map(|&(pos, c)| D2D1_GRADIENT_STOP { position: pos, color: d2d_color(c) }).collect();
+            let Ok(collection) = rt.CreateGradientStopCollection(&gs, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP) else {
+                return;
+            };
+            let props = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES {
+                startPoint: Vector2 { x: r.x, y: r.y },
+                endPoint: Vector2 { x: r.x + r.w, y: r.y },
+            };
+            if let Ok(brush) = self.ctx.CreateLinearGradientBrush(&props, None, &collection) {
+                let rr = D2D1_ROUNDED_RECT { rect: d2d_rect(r), radiusX: radius, radiusY: radius };
+                self.ctx.FillRoundedRectangle(&rr, &brush);
+            }
+        }
+    }
+
     /// Clips drawing to `r` until `pop_clip`.
     pub fn push_clip(&mut self, r: RectF) {
         unsafe { self.ctx.PushAxisAlignedClip(&d2d_rect(r), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE) }
