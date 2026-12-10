@@ -1,7 +1,7 @@
 //! What the Settings window shows: pages of rows, each bound to one config
 //! key. Pure data plus the small maths the window needs.
 
-use crate::config::{Backdrop, BarApps, BarEdge, BarHide, BarMonitors, BarShape, BarSpeed, Config, Dodge, FollowMode, Idle, PANELS, Shape, SortBy, with_panel};
+use crate::config::{BarApps, BarEdge, BarHide, BarMonitors, BarShape, BarSpeed, Config, Dodge, FollowMode, Idle, PANELS, Shape, SortBy, with_panel};
 use crate::layout::OPEN_WIDTH_MIN;
 use crate::panels::PanelId;
 use crate::window::hotkeys::Hotkey;
@@ -377,11 +377,6 @@ pub fn slider_value(frac: f32, min: f32, max: f32, step: f32) -> f32 {
 /// config field is an integer.
 pub fn slider_toml(v: f32, step: f32) -> String {
     if step >= 1.0 && v.fract() == 0.0 { format!("{}", v as i64) } else { format!("{v:.1}") }
-}
-
-/// Is this theme a glass (see-through) one, for its preview card.
-pub fn is_glass(b: Backdrop) -> bool {
-    b == Backdrop::Glass
 }
 
 #[cfg(test)]

@@ -125,11 +125,6 @@ impl TrayHost {
         }
     }
 
-    /// Takes the window down and ends the thread.
-    pub fn stop(self) {
-        drop(self);
-    }
-
     pub fn hwnd(&self) -> HWND {
         HWND(self.hwnd as *mut _)
     }
@@ -485,7 +480,7 @@ mod tests {
         }
         std::thread::sleep(std::time::Duration::from_secs(3));
         let icons = host.snapshot();
-        host.stop();
+        drop(host);
         let settings = super::super::settings::read_settings();
         let count = |f: &dyn Fn(&Icon) -> bool| icons.iter().filter(|i| f(i)).count();
         println!(
@@ -530,7 +525,7 @@ mod tests {
         host.ask_silent();
         std::thread::sleep(Duration::from_secs(3));
         let after = lock(&host.shared.store).silent().len();
-        host.stop();
+        drop(host);
         println!("icons {all}, not clickable: {before} before asking, {after} after");
         assert!(before > 0 && after < before);
     }
@@ -551,7 +546,7 @@ mod tests {
         host.ensure_first();
         let nii = NOTIFYICONIDENTIFIER { cbSize: size_of::<NOTIFYICONIDENTIFIER>() as u32, hWnd: me, uID: 7, ..Default::default() };
         let got = unsafe { Shell_NotifyIconGetRect(&nii) };
-        host.stop();
+        drop(host);
         assert_eq!(got.ok(), Some(RECT { left: 11, top: 22, right: 43, bottom: 54 }));
     }
 }

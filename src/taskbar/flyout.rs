@@ -194,8 +194,6 @@ pub struct Flyout {
     pub kind: FlyoutKind,
     visual: IslandVisual,
     scale: f32,
-    /// Its size (DIP).
-    pub size: (f32, f32),
     /// Where it grows from and shrinks back to (px, from its corner).
     origin: Vector2,
 }
@@ -239,7 +237,7 @@ impl Flyout {
             Ok(visual)
         })();
         match built {
-            Ok(visual) => Ok(Flyout { hwnd, kind, visual, scale: s, size: size_dip, origin: Vector2 { x: ox, y: oy } }),
+            Ok(visual) => Ok(Flyout { hwnd, kind, visual, scale: s, origin: Vector2 { x: ox, y: oy } }),
             Err(e) => {
                 unsafe {
                     let _ = DestroyWindow(hwnd);

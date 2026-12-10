@@ -37,7 +37,6 @@ pub const WM_APP_QUIT: u32 = WM_APP + 11;
 #[derive(Debug)]
 pub enum AppEvent {
     ConfigChanged,
-    ShowRequested,
     /// config.toml failed to parse; the last good config stays active.
     ConfigError(crate::config::ConfigError),
     /// Master volume changed (0..=1).

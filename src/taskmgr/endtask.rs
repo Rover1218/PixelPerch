@@ -135,7 +135,8 @@ pub fn any_alive(procs: &[ProcId]) -> bool {
 }
 
 /// The ProcId of a running process (pid + creation time).
-pub fn proc_id(pid: u32) -> Option<ProcId> {
+#[cfg(test)]
+fn proc_id(pid: u32) -> Option<ProcId> {
     let h = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }.ok()?;
     let (mut created, mut a, mut b, mut c) = Default::default();
     let ok = unsafe { GetProcessTimes(h, &mut created, &mut a, &mut b, &mut c) }.is_ok();

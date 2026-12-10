@@ -522,7 +522,8 @@ mod tests {
 
     /// A small black window with nothing in it, in the corner of the screen.
     struct Stage {
-        dev: RenderDevice,
+        /// Kept alive so the test window's compositor objects stay valid.
+        _dev: RenderDevice,
         hwnd: HWND,
         at: RectI,
         _queue: windows::System::DispatcherQueueController,
@@ -541,7 +542,7 @@ mod tests {
             unsafe {
                 SetWindowPos(hwnd, Some(HWND_TOPMOST), at.left, at.top, W, H, SWP_SHOWWINDOW | SWP_NOACTIVATE).unwrap();
             }
-            (Stage { dev, hwnd, at, _queue }, v)
+            (Stage { _dev: dev, hwnd, at, _queue }, v)
         }
     }
 

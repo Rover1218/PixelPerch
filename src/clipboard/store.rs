@@ -45,6 +45,7 @@ pub struct ClipStore {
 }
 
 impl ClipStore {
+    #[cfg(test)]
     pub fn new(max_unpinned: usize) -> Self {
         ClipStore { items: Vec::new(), max_unpinned }
     }

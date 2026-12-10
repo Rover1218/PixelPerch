@@ -34,6 +34,7 @@ pub struct Shot {
 
 /// A screenshot on disk, and what goes on the clipboard.
 pub struct Saved {
+    #[cfg(test)]
     pub file: PathBuf,
     pub png: Vec<u8>,
     pub dib: Vec<u8>,
@@ -171,8 +172,13 @@ fn keep(shot: &Shot, dir: &Path) -> std::result::Result<Saved, String> {
     let (w, h) = (shot.at.width() as u32, shot.at.height() as u32);
     let png = picture::factory().and_then(|wic| picture::encode(&wic, w, h, &shot.px, Format::Png)).map_err(|e| e.to_string())?;
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    let file = super::convert::write_new(dir, &stem(), "png", &png).map_err(|e| e.to_string())?;
-    Ok(Saved { file, png, dib: dib_from_bgra(w, h, &shot.px) })
+    let _file = super::convert::write_new(dir, &stem(), "png", &png).map_err(|e| e.to_string())?;
+    Ok(Saved {
+        #[cfg(test)]
+        file: _file,
+        png,
+        dib: dib_from_bgra(w, h, &shot.px),
+    })
 }
 
 /// Keeps a screenshot in the background; `News::Shot` says how it went.

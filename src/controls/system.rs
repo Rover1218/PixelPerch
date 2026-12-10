@@ -25,7 +25,6 @@ use crate::taskmgr::sys::ProcReader;
 
 pub const VK_LWIN: u16 = 0x5B;
 pub const KEYS_CAST: &[u16] = &[VK_LWIN, b'K' as u16];
-pub const KEYS_PROJECT: &[u16] = &[VK_LWIN, b'P' as u16];
 const LIVE_CAPTIONS_EXE: &str = "LiveCaptions.exe";
 const CDP_KEY: windows::core::PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\CDP");
 const NEAR_SHARE: windows::core::PCWSTR = w!("NearShareChannelUserAuthzPolicy");

@@ -29,6 +29,7 @@ pub enum PanelId {
 }
 
 impl PanelId {
+    #[cfg(test)]
     pub fn config_name(self) -> &'static str {
         match self {
             PanelId::Music => "music",
@@ -194,7 +195,6 @@ pub trait Panel {
 pub struct Live {
     pub art: Option<windows::Win32::Graphics::Direct2D::ID2D1Bitmap1>,
     pub color: crate::config::Rgba,
-    pub playing: bool,
 }
 
 #[cfg(test)]

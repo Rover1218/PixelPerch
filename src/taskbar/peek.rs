@@ -325,8 +325,6 @@ impl Drop for Peek {
 mod tests {
     use super::*;
 
-    const SCREEN: RectI = RectI { left: 0, top: 0, right: 1920, bottom: 1080 };
-
     #[test]
     fn cards_run_along_the_dock_without_touching() {
         let (v, (w, h)) = cards(3, true);
