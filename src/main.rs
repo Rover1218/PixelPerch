@@ -98,13 +98,16 @@ fn run() -> Result<()> {
         }
 
         // A run that ended without restoring Windows' taskbar left a marker.
-        taskbar::explorer::recover_at_startup();
+        // With the dock on, it takes over the taskbar as it is, still hidden.
+        let (cfg, cfg_err) = app::load_startup_config();
+        if !taskbar::takes_over(&cfg.taskbar) {
+            taskbar::explorer::recover_at_startup();
+        }
         store::come_back_after_updates();
         let _queue = ui_thread()?;
 
         let hwnd = window::overlay::create()?;
         let (tx, rx) = events::EventSender::new(hwnd);
-        let (cfg, cfg_err) = app::load_startup_config();
         if let Some(e) = cfg_err {
             log::debug(&e.to_string());
         }

@@ -119,6 +119,12 @@ enum Mode {
 }
 
 /// `preview` wins over `enabled`, so a look never hides Windows' bar.
+/// Whether the dock will take Windows' taskbar's place: then a taskbar left
+/// hidden by the last run stays hidden for it, instead of blinking back first.
+pub fn takes_over(t: &TaskbarCfg) -> bool {
+    mode_of(t) == Some(Mode::Real)
+}
+
 fn mode_of(t: &TaskbarCfg) -> Option<Mode> {
     if t.preview {
         Some(Mode::Preview)
@@ -1256,6 +1262,13 @@ impl Drop for Host {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_real_dock_takes_over_at_startup() {
+        assert!(takes_over(&TaskbarCfg { enabled: true, ..TaskbarCfg::default() }));
+        assert!(!takes_over(&TaskbarCfg { enabled: true, preview: true, ..TaskbarCfg::default() }));
+        assert!(!takes_over(&TaskbarCfg::default()));
+    }
 
     #[test]
     fn right_click_on_start_opens_windows_quick_link_menu() {

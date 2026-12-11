@@ -4,6 +4,7 @@
 
 use windows::Win32::Foundation::CloseHandle;
 use windows::Win32::System::Threading::{INFINITE, OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject};
+use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_SHUTTINGDOWN};
 
 use super::explorer;
 use crate::log;
@@ -50,15 +51,31 @@ pub fn run(pid: u32) {
             Err(e) => log::debug(&format!("watchdog: can't watch {pid}: {e}")),
         }
     }
-    if let Some(m) = explorer::read_marker() {
+    let marker = explorer::read_marker();
+    let shutting_down = unsafe { GetSystemMetrics(SM_SHUTTINGDOWN) } != 0;
+    if let Some(m) = marker.filter(|_| should_restore(true, shutting_down)) {
         log::debug("watchdog: PixelPerch stopped with Windows' taskbar hidden; restoring it");
         explorer::restore(&m, &[]);
     }
 }
 
+/// Whether to give Windows' taskbar back once PixelPerch has stopped. Not
+/// while Windows shuts down or signs out: the next start takes over a taskbar
+/// still hidden, instead of showing it and hiding it again (a blink, #21).
+fn should_restore(hidden: bool, shutting_down: bool) -> bool {
+    hidden && !shutting_down
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn at_shutdown_the_taskbar_stays_hidden_for_the_next_start() {
+        assert!(should_restore(true, false));
+        assert!(!should_restore(true, true));
+        assert!(!should_restore(false, false));
+    }
 
     #[test]
     fn watchdog_flag_needs_a_pid() {
