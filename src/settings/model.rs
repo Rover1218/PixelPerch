@@ -468,6 +468,13 @@ pub fn toggle_panel(current: &[String], name: &str, on: bool) -> Vec<String> {
 }
 
 /// The slider value under `frac` (0..=1 along the track), snapped to `step`.
+/// The Open height to save with `rows` Task Manager rows, when the
+/// `current` one is too short to show them all.
+pub fn height_for_rows(rows: usize, current: f32) -> Option<f32> {
+    let need = crate::taskmgr::panel::open_height_for(rows);
+    (need > current).then_some(need)
+}
+
 pub fn slider_value(frac: f32, min: f32, max: f32, step: f32) -> f32 {
     let v = min + frac.clamp(0.0, 1.0) * (max - min);
     ((v - min) / step).round() * step + min
@@ -536,6 +543,13 @@ mod tests {
             keys,
             ["enabled", "shape", "edge", "autohide", "hide", "under", "monitors", "apps", "badges", "start_logo", "search", "mic", "language", "battery", "clock", "wheel_volume", "desktop", "desktop_line", "zoom", "speed", "height", "icons", "gap"]
         );
+    }
+
+    #[test]
+    fn more_task_manager_rows_raise_the_open_height_only_when_needed() {
+        assert_eq!(height_for_rows(12, 260.0), Some(crate::taskmgr::panel::open_height_for(12)));
+        assert_eq!(height_for_rows(4, 260.0), None);
+        assert_eq!(height_for_rows(8, 400.0), None);
     }
 
     #[test]
