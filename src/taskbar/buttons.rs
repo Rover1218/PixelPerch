@@ -1,15 +1,15 @@
 //! The app buttons: what a click does, the glass menus (right click on an
-//! app or the dock, and "more"), the windows flyout, and where a minimised
-//! window animates to.
+//! app or the dock, and "more"), the windows flyout, the Start menu's
+//! window, and where a minimised window animates to.
 
-use windows::Win32::Foundation::{LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 use windows::Win32::Graphics::Gdi::ScreenToClient;
 use windows::Win32::System::SystemInformation::GetTickCount64;
-use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VK_DOWN, VK_LWIN, VK_RETURN, VK_UP};
+use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VIRTUAL_KEY, VK_DOWN, VK_LWIN, VK_RETURN, VK_UP};
 use windows::Win32::UI::WindowsAndMessaging::{
-    KillTimer, SHELLHOOKINFO, SetTimer, WM_CAPTURECHANGED, WM_CLOSE, WM_KEYDOWN, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONUP,
-    WM_TIMER,
+    GetCursorPos, KillTimer, SHELLHOOKINFO, SetTimer, WM_CAPTURECHANGED, WM_CHAR, WM_CLOSE, WM_KEYDOWN, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE,
+    WM_MOUSEWHEEL, WM_RBUTTONUP, WM_TIMER,
 };
 
 use super::bar::{BarHit, ICON, TaskCell};
@@ -18,7 +18,9 @@ use super::flyout::{self, Flyout, FlyoutKind, MenuOf, RowHit};
 use super::geometry;
 use super::netwatch::NetIcon;
 use super::pins::{self, PinTarget};
+use super::power;
 use super::quick::{QuickAction, QuickSeed, QuickState};
+use super::start::{self, Keyed, StartAction, StartMenu};
 use super::tasks::{self, Group, TaskClick, TaskWindow, click_action};
 use super::tray::host::Icon;
 use super::{Host, NOTES, TIMER_FADE, WM_MOUSELEAVE, badges, icons, point, winwatch};
@@ -27,7 +29,9 @@ use crate::controls::system::{open, send_keys};
 use crate::events::AppEvent;
 use crate::layout::{RectF, RectI};
 use crate::log;
+use crate::net;
 use crate::panels::PanelId;
+use crate::search;
 use crate::settings::edit::{save_key, toml_array};
 use crate::ui::painter::{Align, TextStyle};
 use crate::window::tray::TrayCommand;
@@ -186,12 +190,14 @@ pub(super) struct OpenFlyout {
     pub quick: Option<QuickState>,
     /// Calendar & Clock flyout state.
     pub cal: Option<CalState>,
+    /// The Start menu.
+    pub start: Option<StartMenu>,
 }
 
 impl OpenFlyout {
     /// A flyout with nothing of its own in it yet.
     fn plain(flyout: Flyout, bar: usize, anchor: RectI) -> OpenFlyout {
-        OpenFlyout { flyout, bar, anchor, rows: Vec::new(), items: Vec::new(), hover: None, tracking: false, tray: Vec::new(), quick: None, cal: None }
+        OpenFlyout { flyout, bar, anchor, rows: Vec::new(), items: Vec::new(), hover: None, tracking: false, tray: Vec::new(), quick: None, cal: None, start: None }
     }
 
     /// The "^" flyout with `tray`'s icons.
@@ -631,6 +637,210 @@ impl Host {
         }
     }
 
+    /// Opens our own Start menu over dock `i`'s Start button, or closes it.
+    /// Windows' own opens when ours can't.
+    pub(super) fn toggle_start(&mut self, i: usize) {
+        let kind = FlyoutKind::Start;
+        if self.flyout.as_ref().is_some_and(|f| f.flyout.kind == kind) {
+            self.close_flyout();
+            return;
+        }
+        let last = self.last_close.as_ref().map(|(k, t)| (k, *t));
+        if !flyout::should_reopen(last, &kind, now_ms()) {
+            return;
+        }
+        let Some(anchor) = self.bars[i].part_on_screen(BarHit::Start) else { return windows_start() };
+        self.tip.hide();
+        self.close_peek();
+        let mon = self.bars[i].monitor.clone();
+        self.catalog.on_open(&self.tx, mon.scale);
+        let mut menu = StartMenu::new(start::height_for(mon.rect.height() as f32 / mon.scale, !self.side.is_vertical()));
+        match Flyout::open(&self.dev, &self.theme, kind, anchor, &mon, self.side, menu.size()) {
+            Ok(f) => {
+                let cat = &mut self.catalog;
+                let _ = f.draw(&self.dev, &self.text, &self.theme, |p| menu.draw(p, cat));
+                f.show();
+                // What is typed from now on comes here.
+                menu.field.focus(f.hwnd);
+                self.replace_flyout(OpenFlyout { start: Some(menu), ..OpenFlyout::plain(f, i, anchor) });
+                self.draw_start();
+            }
+            Err(e) => {
+                log::debug(&format!("taskbar start menu failed: {e}"));
+                windows_start();
+            }
+        }
+    }
+
+    pub(super) fn draw_start(&mut self) {
+        let Some(f) = self.flyout.as_mut() else { return };
+        let Some(m) = f.start.as_mut() else { return };
+        let cat = &mut self.catalog;
+        if let Err(e) = f.flyout.draw(&self.dev, &self.text, &self.theme, |p| m.draw(p, cat)) {
+            log::debug(&format!("taskbar start menu draw failed: {e}"));
+        }
+    }
+
+    /// Lights up what is under the pointer at (`px`, `py`), client px.
+    fn hover_start(&mut self, px: i32, py: i32) {
+        let Some(f) = self.flyout.as_mut() else { return };
+        let Some(m) = f.start.as_mut() else { return };
+        let (x, y) = f.flyout.to_dip(px, py);
+        if !f.tracking {
+            let mut t = TRACKMOUSEEVENT { cbSize: size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: TME_LEAVE, hwndTrack: f.flyout.hwnd, dwHoverTime: 0 };
+            unsafe {
+                let _ = TrackMouseEvent(&mut t);
+            }
+            f.tracking = true;
+        }
+        f.flyout.show_hover(m.hit_at(x, y).and_then(|h| h.hover), &self.theme);
+        if m.point_power(x, y) {
+            self.draw_start();
+        }
+    }
+
+    /// The same where the pointer is now: what is under it changed.
+    fn hover_start_again(&mut self, hwnd: HWND) {
+        let mut pt = POINT::default();
+        unsafe {
+            if GetCursorPos(&mut pt).is_err() || !ScreenToClient(hwnd, &mut pt).as_bool() {
+                return;
+            }
+        }
+        self.hover_start(pt.x, pt.y);
+    }
+
+    /// Does what was clicked or chosen in the Start menu.
+    fn run_start(&mut self, a: StartAction) {
+        let hwnd = self.flyout.as_ref().map(|f| f.flyout.hwnd);
+        match a {
+            StartAction::Focus => {}
+            StartAction::Open(f) => {
+                // Opened while the menu still has the focus: what opens may
+                // come to the front.
+                if search::open(&f.target) {
+                    self.catalog.opened(&f);
+                    self.close_flyout();
+                } else {
+                    if let Some(m) = self.flyout.as_mut().and_then(|o| o.start.as_mut()) {
+                        m.could_not_open(&f, &self.catalog);
+                    }
+                    self.draw_start();
+                }
+            }
+            StartAction::Settings => {
+                open("ms-settings:");
+                self.close_flyout();
+            }
+            StartAction::Explorer => {
+                open("explorer.exe");
+                self.close_flyout();
+            }
+            StartAction::ClearRecent => {
+                self.catalog.clear_recent();
+                if let Some(m) = self.flyout.as_mut().and_then(|o| o.start.as_mut()) {
+                    m.on_apps(&self.catalog);
+                }
+                self.draw_start();
+                if let Some(h) = hwnd {
+                    self.hover_start_again(h);
+                }
+            }
+            StartAction::Power | StartAction::Dismiss => {
+                if let Some(m) = self.flyout.as_mut().and_then(|o| o.start.as_mut()) {
+                    if a == StartAction::Power {
+                        m.toggle_power();
+                    } else {
+                        m.dismiss();
+                    }
+                }
+                self.draw_start();
+                if let Some(h) = hwnd {
+                    self.hover_start_again(h);
+                }
+            }
+            StartAction::Do(p) => {
+                self.close_flyout();
+                // Sleep returns only on waking: not on this thread.
+                net::spawn("power", move || power::run(p));
+            }
+        }
+    }
+
+    fn on_start_flyout(&mut self, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
+        let hwnd = self.flyout.as_ref()?.flyout.hwnd;
+        match msg {
+            WM_MOUSEMOVE => {
+                let (px, py) = point(lp);
+                self.hover_start(px, py);
+            }
+            WM_MOUSELEAVE => {
+                let f = self.flyout.as_mut()?;
+                f.tracking = false;
+                f.flyout.show_hover(None, &self.theme);
+                if f.start.as_mut()?.point_power(-1.0, -1.0) {
+                    self.draw_start();
+                }
+            }
+            WM_LBUTTONUP => {
+                let f = self.flyout.as_ref()?;
+                let (px, py) = point(lp);
+                let (x, y) = f.flyout.to_dip(px, py);
+                if let Some(a) = f.start.as_ref()?.hit_at(x, y).map(|h| h.action.clone()) {
+                    self.run_start(a);
+                }
+            }
+            WM_MOUSEWHEEL => {
+                let delta = (wp.0 >> 16) as i16 as i32;
+                if self.flyout.as_mut()?.start.as_mut()?.on_wheel(delta, &self.catalog) {
+                    self.draw_start();
+                    self.hover_start_again(hwnd);
+                }
+            }
+            WM_KEYDOWN => match self.flyout.as_mut()?.start.as_mut()?.on_key(VIRTUAL_KEY(wp.0 as u16), &self.catalog) {
+                Keyed::Ignored => return None,
+                Keyed::Redraw => self.draw_start(),
+                Keyed::Run(a) => self.run_start(a),
+                Keyed::Close => self.close_flyout(),
+            },
+            WM_CHAR => {
+                let c = char::from_u32(wp.0 as u32)?;
+                if self.flyout.as_mut()?.start.as_mut()?.type_char(c, &self.catalog) {
+                    self.draw_start();
+                    self.hover_start_again(hwnd);
+                }
+            }
+            WM_CLOSE => self.close_flyout(),
+            _ => return None,
+        }
+        Some(LRESULT(0))
+    }
+
+    /// News for the Start menu: the apps, their icons, files.
+    pub(super) fn on_start_news(&mut self, news: search::News) {
+        let menu = self.flyout.as_mut().and_then(|f| f.start.as_mut());
+        let open = menu.is_some();
+        let redraw = match news {
+            search::News::Files { asked, paths } => menu.is_some_and(|m| m.on_files(asked, paths, &self.catalog)),
+            search::News::Apps(_) => {
+                let changed = self.catalog.on_news(&self.dev, news);
+                match self.flyout.as_mut().and_then(|f| f.start.as_mut()) {
+                    Some(m) if changed => m.on_apps(&self.catalog),
+                    Some(_) => {}
+                    // Read ahead: nothing more is asked until it opens.
+                    None => self.catalog.on_close(),
+                }
+                changed
+            }
+            // Asked for a menu since closed: asked again when it opens.
+            search::News::Icon { .. } if !open => false,
+            search::News::Icon { .. } => self.catalog.on_news(&self.dev, news),
+        };
+        if redraw && open {
+            self.draw_start();
+        }
+    }
+
     pub(super) fn draw_quick(&mut self) {
         let Some(f) = self.flyout.as_mut() else { return };
         let Some(q) = f.quick.as_mut() else { return };
@@ -838,6 +1048,9 @@ impl Host {
                     let _ = ReleaseCapture();
                 }
             }
+            if old.start.is_some() && self.flyout.as_ref().is_some_and(|f| f.start.is_none()) {
+                self.catalog.on_close();
+            }
             self.fade(old.flyout);
         }
     }
@@ -857,6 +1070,9 @@ impl Host {
                 unsafe {
                     let _ = ReleaseCapture();
                 }
+            }
+            if f.start.is_some() {
+                self.catalog.on_close();
             }
             let was_tray = f.is_overflow();
             self.last_close = Some((f.flyout.kind.clone(), now_ms()));
@@ -891,6 +1107,9 @@ impl Host {
 
     /// Messages for the open flyout's window.
     pub(super) fn on_flyout(&mut self, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
+        if self.flyout.as_ref().is_some_and(|f| f.start.is_some()) {
+            return self.on_start_flyout(msg, wp, lp);
+        }
         if self.flyout.as_ref().is_some_and(|f| f.quick.is_some()) {
             return self.on_quick_flyout(msg, wp, lp);
         }
@@ -1242,6 +1461,11 @@ impl Host {
             || self.flyout.as_ref().is_some_and(|f| f.flyout.hwnd.0 as isize == h)
             || self.fading.iter().any(|f| f.hwnd.0 as isize == h)
     }
+}
+
+/// Windows' own Start menu, when ours can't open.
+pub(super) fn windows_start() {
+    send_keys(&[VK_LWIN.0]);
 }
 
 /// Opens Windows Terminal (`wt.exe`), falling back to PowerShell if absent.

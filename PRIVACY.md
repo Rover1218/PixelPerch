@@ -1,6 +1,6 @@
 # Privacy
 
-Last changed: 10 December 2026. This is for PixelPerch from the Microsoft Store
+Last changed: 11 December 2026. This is for PixelPerch from the Microsoft Store
 and from GitHub.
 
 **In short:** PixelPerch has no account, no advertising and no tracking. Its
@@ -21,6 +21,7 @@ PC.
 | Files you put on the shelf | to drag them out again | only where they are, not the files |
 | Screenshots you take, wallpapers you pick | to show and use them | until you delete them |
 | The last things you opened from Search | to offer them again | the last 10 |
+| The apps you opened from the dock's Start menu | to offer them again | the last 10 |
 
 All of it is in the app's own data folder on your PC, and so are your settings,
 with the place you typed for the weather.
@@ -28,7 +29,7 @@ with the place you typed for the weather.
 Copies from password managers are left out unless you switch them on; then
 they are encrypted for your Windows account. In the copy from the Microsoft
 Store, all text that is kept (clipboard, notes, reminders, screen time, the
-shelf and Search) is encrypted for your Windows account. Pictures and settings
+shelf, Search and the Start menu) is encrypted for your Windows account. Pictures and settings
 are ordinary files in both.
 
 ## What goes online
@@ -56,7 +57,8 @@ but not who you are.
   with theirs; the clipboard history has its own switch in Settings.
 - Take back the access to notifications in Windows' Settings, under Privacy &
   security, Notifications.
-- Delete single entries or everything in each tab, or delete the data folder.
+- Delete single entries or everything in each tab, the Start menu's recent apps
+  with **Clear**, or delete the data folder.
 - Uninstalling the copy from the Store deletes its data, screenshots too: copy
   the ones you want to keep first. The one from GitHub asks whether to.
 

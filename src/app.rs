@@ -1101,6 +1101,11 @@ impl App {
     }
 
     pub fn on_event(&mut self, e: AppEvent) {
+        // Only the dock's Start menu wants these.
+        let e = match e {
+            AppEvent::Start(news) => return taskbar::on_start(news),
+            e => e,
+        };
         taskbar::on_event(&e);
         // The Quick Controls tab shows these too.
         if matches!(e, AppEvent::Volume { .. } | AppEvent::MicMuted(_) | AppEvent::Brightness(_)) {
@@ -1185,7 +1190,8 @@ impl App {
             | AppEvent::BluetoothConnected { .. }
             | AppEvent::TrayChanged
             | AppEvent::NetStatus(_)
-            | AppEvent::AudioOutputName(_) => {}
+            | AppEvent::AudioOutputName(_)
+            | AppEvent::Start(_) => {}
         }
     }
 

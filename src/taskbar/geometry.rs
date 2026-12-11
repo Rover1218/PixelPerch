@@ -115,6 +115,21 @@ pub fn flyout_rect(anchor: RectI, w: i32, h: i32, monitor: RectI, gap: i32, side
     RectI { left, top, right: left + w, bottom: top + h }
 }
 
+/// The Start menu: as `flyout_rect`, but from the start of the dock, its
+/// first edge in line with the Start button's (left on a bottom or top
+/// dock, top on a side one).
+pub fn start_rect(anchor: RectI, w: i32, h: i32, monitor: RectI, gap: i32, side: Side) -> RectI {
+    let fit_x = |x: i32| x.min(monitor.right - w).max(monitor.left);
+    let fit_y = |y: i32| y.min(monitor.bottom - h).max(monitor.top);
+    let (left, top) = match side {
+        Side::Bottom => (fit_x(anchor.left), (anchor.top - gap - h).max(monitor.top)),
+        Side::Top => (fit_x(anchor.left), fit_y(anchor.bottom + gap)),
+        Side::Left => (fit_x(anchor.right + gap), fit_y(anchor.top)),
+        Side::Right => (fit_x(anchor.left - gap - w), fit_y(anchor.top)),
+    };
+    RectI { left, top, right: left + w, bottom: top + h }
+}
+
 /// A popup that belongs to one button (its label, its previews): next to it
 /// as `flyout_rect`, but centred on it along the dock, `gap` from the screen's
 /// ends.
@@ -189,6 +204,22 @@ mod tests {
         let mon = RectI { left: 0, top: 0, right: 1920, bottom: 1080 };
         let anchor = RectI { left: 0, top: 900, right: 60, bottom: 1000 };
         assert_eq!(flyout_rect(anchor, 400, 300, mon, 12, Side::Left), RectI { left: 72, top: 700, right: 472, bottom: 1000 });
+    }
+
+    #[test]
+    fn the_start_menu_lines_up_with_the_start_button() {
+        let m = RectI { left: 0, top: 0, right: 1920, bottom: 1080 };
+        let bottom = RectI { left: 700, top: 1032, right: 745, bottom: 1080 };
+        assert_eq!(start_rect(bottom, 400, 600, m, 10, Side::Bottom), RectI { left: 700, top: 422, right: 1100, bottom: 1022 });
+        let top = RectI { left: 700, top: 0, right: 745, bottom: 48 };
+        assert_eq!(start_rect(top, 400, 600, m, 10, Side::Top).top, 58);
+        let left = RectI { left: 10, top: 300, right: 58, bottom: 345 };
+        assert_eq!(start_rect(left, 400, 600, m, 10, Side::Left), RectI { left: 68, top: 300, right: 468, bottom: 900 });
+        let right = RectI { left: 1862, top: 300, right: 1910, bottom: 345 };
+        assert_eq!(start_rect(right, 400, 600, m, 10, Side::Right).right, 1852);
+        // Kept on the screen.
+        assert_eq!(start_rect(RectI { top: 900, bottom: 945, ..left }, 400, 600, m, 10, Side::Left).top, 480);
+        assert_eq!(start_rect(RectI { left: 1700, right: 1745, ..bottom }, 400, 600, m, 10, Side::Bottom).left, 1520);
     }
 
     #[test]

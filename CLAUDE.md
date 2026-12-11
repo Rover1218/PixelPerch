@@ -121,6 +121,16 @@ Every file starts with a `//!` comment saying what it is for. Read that first.
   Messages that come then are queued (`Deferred`). Keep to that pattern, or it
   panics, and a panic ends the app (`panic = "abort"`).
 - **Pins** are imported from Windows once, then kept in the config.
+- **The Start menu** (`start.rs`, `power.rs`) is ours, from the Start button
+  and, in Real mode, the Windows key (`[taskbar] start_menu`, on at first; off
+  gives Windows' own). The key is never held back: the hook in `numkeys.rs`
+  presses VK 0xE8 as Win goes down, so Windows' Start stays shut, and posts
+  `WM_APP_START` when Win comes up with nothing pressed meanwhile. Apps and
+  files come through the Search tab's `Shell` and `Files` (`AppEvent::Start`);
+  their threads end when the menu closes. Opened apps go into
+  `data\start.json`. Power choices only ask Windows, never force: an app with
+  unsaved work can still say no. After a key press the menu may only come to
+  the front after input of nothing (`Flyout::show`).
 - `[taskbar] preview = true` draws the dock over Windows' taskbar without
   hiding it. Use that to look at changes.
 
@@ -359,3 +369,5 @@ suggestions: fix what is reported, and build something new only when asked.
 - Converting while the user's own Office is open, and icons of administrator
   programs that identify themselves only by GUID.
 - Windows on ARM: the x64 build should run emulated; nobody has tried.
+- The dock's Start menu in the running app: the Windows key, the focus after
+  it, and the power choices. Sleep is left out on PCs with only Modern Standby.

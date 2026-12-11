@@ -21,13 +21,14 @@ enum Ask {
     Icon { of: String, px: i32 },
 }
 
-/// Answers with `News::Apps` and `News::Icon`.
+/// Answers with `News::Apps` and `News::Icon`, as `wrap` makes them an
+/// event (the Search tab and the dock's Start menu each have their own).
 pub struct Shell(Sender<Ask>);
 
 impl Shell {
-    pub fn start(tx: EventSender) -> Shell {
+    pub fn start(tx: EventSender, wrap: fn(News) -> AppEvent) -> Shell {
         let (ask, asked) = channel();
-        let spawned = std::thread::Builder::new().name("search-shell".into()).spawn(move || run(&asked, &tx));
+        let spawned = std::thread::Builder::new().name("search-shell".into()).spawn(move || run(&asked, &tx, wrap));
         if let Err(e) = spawned {
             log::debug(&format!("app search thread failed: {e}"));
         }
@@ -43,20 +44,20 @@ impl Shell {
     }
 }
 
-fn run(asked: &Receiver<Ask>, tx: &EventSender) {
+fn run(asked: &Receiver<Ask>, tx: &EventSender, wrap: fn(News) -> AppEvent) {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
     }
     while let Ok(ask) = asked.recv() {
         match ask {
             Ask::Apps => match apps() {
-                Ok(list) => tx.send(AppEvent::Search(News::Apps(list))),
+                Ok(list) => tx.send(wrap(News::Apps(list))),
                 Err(e) => log::debug(&format!("listing apps failed: {e}")),
             },
             // Without an icon the row keeps its plain glyph.
             Ask::Icon { of, px } => {
                 if let Ok((w, h, pixels)) = icon_pixels(&of, px) {
-                    tx.send(AppEvent::Search(News::Icon { of, size: (w, h), pixels }));
+                    tx.send(wrap(News::Icon { of, size: (w, h), pixels }));
                 }
             }
         }

@@ -408,6 +408,9 @@ pub struct TaskbarCfg {
     pub apps: BarApps,
     /// Unread notifications counted on the app icons.
     pub badges: bool,
+    /// Our own Start menu, from the Start button and the Windows key. Off:
+    /// Windows' own.
+    pub start_menu: bool,
     /// Icons grow under the pointer.
     pub zoom: bool,
     /// How fast it moves.
@@ -449,6 +452,7 @@ impl Default for TaskbarCfg {
             hide: BarHide::Maximized,
             apps: BarApps::All,
             badges: true,
+            start_menu: true,
             zoom: true,
             speed: BarSpeed::Normal,
             desktop: false,
@@ -749,6 +753,13 @@ mod tests {
     fn a_config_that_still_sets_the_dock_search_loads() {
         let t = parse("[taskbar]\nenabled = true\nsearch = false\n").unwrap().taskbar;
         assert_eq!(t, TaskbarCfg { enabled: true, ..TaskbarCfg::default() });
+    }
+
+    #[test]
+    fn the_dock_opens_its_own_start_menu_unless_told_otherwise() {
+        assert!(TaskbarCfg::default().start_menu);
+        let t = parse("[taskbar]\nstart_menu = false\n").unwrap().taskbar;
+        assert_eq!(t, TaskbarCfg { start_menu: false, ..TaskbarCfg::default() });
     }
 
     #[test]

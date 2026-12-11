@@ -1,8 +1,8 @@
 //! A glass popup beside the dock: the windows of an app with several, the
-//! dock's menus, the hidden tray icons, Quick Settings and the calendar. It
-//! springs out of the button that opened it, takes focus, and closes
-//! (fading) as soon as it loses focus, or on Esc. The host owns it and draws
-//! its content.
+//! dock's menus, the hidden tray icons, Quick Settings, the calendar and
+//! the Start menu. It springs out of the button that opened it, takes
+//! focus, and closes (fading) as soon as it loses focus, or on Esc. The
+//! host owns it and draws its content.
 
 use std::sync::Once;
 
@@ -10,11 +10,11 @@ use windows::Foundation::Numerics::Vector2;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DWMWA_USE_HOSTBACKDROPBRUSH, DwmSetWindowAttribute};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::UI::Input::KeyboardAndMouse::VK_ESCAPE;
+use windows::Win32::UI::Input::KeyboardAndMouse::{INPUT, INPUT_MOUSE, SendInput, VK_ESCAPE};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CS_DBLCLKS, CreateWindowExW, DefWindowProcW, DestroyWindow, HWND_TOPMOST, IDC_ARROW, LoadCursorW, PostMessageW, RegisterClassExW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-    SWP_SHOWWINDOW, SetForegroundWindow, SetWindowPos, WA_INACTIVE, WM_ACTIVATE, WM_CLOSE, WM_KEYDOWN, WNDCLASSEXW, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
-    WS_POPUP,
+    CS_DBLCLKS, CreateWindowExW, DefWindowProcW, DestroyWindow, GWLP_USERDATA, GetWindowLongPtrW, HWND_TOPMOST, IDC_ARROW, LoadCursorW, PostMessageW, RegisterClassExW,
+    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, SwitchToThisWindow, WA_INACTIVE, WM_ACTIVATE, WM_CLOSE,
+    WM_KEYDOWN, WNDCLASSEXW, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 use windows::core::{BOOL, PCWSTR, Result, w};
 
@@ -50,6 +50,9 @@ pub const MENU_SEP_H: f32 = 9.0;
 /// The hover highlight, as on the dock.
 const HOVER_RADIUS: f32 = 8.0;
 const HOVER_ALPHA: u8 = 0x24;
+/// Marks a flyout that handles Esc itself (the Start menu empties its
+/// search box first).
+const OWN_ESC: isize = 1;
 
 /// What a flyout shows.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -60,6 +63,8 @@ pub enum FlyoutKind {
     TrayOverflow,
     QuickSettings,
     Calendar,
+    /// Our own Start menu.
+    Start,
 }
 
 /// Which menu a flyout is.
@@ -203,7 +208,7 @@ fn register_class() {
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     let close = match msg {
         WM_ACTIVATE => (wp.0 & 0xFFFF) as u32 == WA_INACTIVE,
-        WM_KEYDOWN => wp.0 as u16 == VK_ESCAPE.0,
+        WM_KEYDOWN => wp.0 as u16 == VK_ESCAPE.0 && unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } != OWN_ESC,
         _ => false,
     };
     if close {
@@ -231,13 +236,23 @@ pub struct Flyout {
     origin: Vector2,
 }
 
+/// Where a `w`×`h` px flyout goes beside `anchor`: the Start menu from the
+/// dock's start, the others from their button's far side.
+fn place(kind: &FlyoutKind, anchor: RectI, w: i32, h: i32, mon: &MonitorInfo, side: Side) -> RectI {
+    let gap = (GAP * mon.scale).round() as i32;
+    match kind {
+        FlyoutKind::Start => geometry::start_rect(anchor, w, h, mon.rect, gap, side),
+        _ => geometry::flyout_rect(anchor, w, h, mon.rect, gap, side),
+    }
+}
+
 impl Flyout {
     /// A hidden flyout beside `anchor` (screen px). `show` puts it up.
     pub fn open(dev: &RenderDevice, theme: &Theme, kind: FlyoutKind, anchor: RectI, mon: &MonitorInfo, side: Side, size_dip: (f32, f32)) -> Result<Flyout> {
         register_class();
         let s = mon.scale;
         let (w, h) = ((size_dip.0 * s).round() as i32, (size_dip.1 * s).round() as i32);
-        let r = geometry::flyout_rect(anchor, w, h, mon.rect, (GAP * s).round() as i32, side);
+        let r = place(&kind, anchor, w, h, mon, side);
         let (ox, oy) = pop_origin(r, anchor);
         let hwnd = unsafe {
             CreateWindowExW(
@@ -260,6 +275,9 @@ impl Flyout {
             let on = BOOL(1);
             unsafe {
                 let _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_HOSTBACKDROPBRUSH, (&on as *const BOOL).cast(), size_of::<BOOL>() as u32);
+                if kind == FlyoutKind::Start {
+                    SetWindowLongPtrW(hwnd, GWLP_USERDATA, OWN_ESC);
+                }
             }
             let mut visual = IslandVisual::new(dev, hwnd)?;
             visual.set_pace(super::pace());
@@ -285,7 +303,7 @@ impl Flyout {
         let s = mon.scale;
         self.scale = s;
         let (w, h) = ((size_dip.0 * s).round() as i32, (size_dip.1 * s).round() as i32);
-        let r = geometry::flyout_rect(anchor, w, h, mon.rect, (GAP * s).round() as i32, side);
+        let r = place(&self.kind, anchor, w, h, mon, side);
         let (ox, oy) = pop_origin(r, anchor);
         self.origin = Vector2 { x: ox, y: oy };
         unsafe {
@@ -308,7 +326,16 @@ impl Flyout {
         }
         unsafe {
             let _ = SetWindowPos(self.hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_SHOWWINDOW | SWP_NOMOVE | SWP_NOSIZE);
-            let _ = SetForegroundWindow(self.hwnd);
+            if !SetForegroundWindow(self.hwnd).as_bool() {
+                // Only the program that had the last input may come to the
+                // front, and the Windows key went to another. Input of
+                // nothing (a pointer moved by nothing) makes it ours.
+                let nothing = INPUT { r#type: INPUT_MOUSE, ..Default::default() };
+                SendInput(&[nothing], size_of::<INPUT>() as i32);
+                if !SetForegroundWindow(self.hwnd).as_bool() {
+                    SwitchToThisWindow(self.hwnd, true);
+                }
+            }
         }
     }
 

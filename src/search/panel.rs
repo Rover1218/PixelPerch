@@ -4,21 +4,17 @@ use std::collections::{HashMap, HashSet};
 
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 use windows::Win32::UI::Input::KeyboardAndMouse::{VIRTUAL_KEY, VK_DOWN, VK_LEFT, VK_NEXT, VK_PRIOR, VK_RIGHT, VK_UP};
-use windows::Win32::UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow};
 
 use super::index::Files;
 use super::recent::Recent;
 use super::shell::{Shell, show_in_folder};
-use super::{AppItem, Found, News, Target, rank};
+use super::{AppItem, Found, News, Target, icon_source, open, rank};
 use crate::config::{Rgba, data_dir};
-use crate::controls::system;
 use crate::events::AppEvent;
 use crate::layout::RectF;
 use crate::log;
-use crate::net::url_encode;
 use crate::panels::{Ctx, Panel, PanelId};
 use crate::render::image::upload_pbgra;
-use crate::taskbar::pins;
 use crate::ui::field::Field;
 use crate::ui::hit::{Action, HitRegion};
 use crate::ui::painter::{Align, Painter, TextStyle};
@@ -38,7 +34,6 @@ const ICON_PX: i32 = 32;
 const MOST_ICONS: usize = 300;
 const DETAIL_W: f32 = 190.0;
 const SHOW_W: f32 = 26.0;
-const WEB: &str = "https://www.google.com/search?q=";
 
 const GLYPH_SEARCH: char = '\u{E721}';
 const GLYPH_APP: char = '\u{ECAA}';
@@ -117,15 +112,6 @@ fn moved_across(selected: usize, key: VIRTUAL_KEY, rows: usize, count: usize) ->
     }
 }
 
-/// Whose icon a result shows; settings and the web have a glyph.
-fn icon_of(t: &Target) -> Option<String> {
-    match t {
-        Target::App(id) => Some(format!("shell:AppsFolder\\{id}")),
-        Target::File(path) => Some(path.clone()),
-        Target::Page(_) | Target::Web(_) => None,
-    }
-}
-
 fn glyph_of(t: &Target) -> char {
     match t {
         Target::App(_) => GLYPH_APP,
@@ -133,21 +119,6 @@ fn glyph_of(t: &Target) -> char {
         Target::File(_) => GLYPH_FILE,
         Target::Web(_) => GLYPH_WEB,
     }
-}
-
-/// False when it couldn't be opened.
-fn open(t: &Target) -> bool {
-    unsafe {
-        // What opens may come to the front.
-        let _ = AllowSetForegroundWindow(ASFW_ANY);
-    }
-    match t {
-        Target::App(id) => return pins::launch_app(id),
-        Target::File(path) => return pins::launch(path),
-        Target::Page(address) => system::open(address),
-        Target::Web(words) => system::open(&format!("{WEB}{}", url_encode(words))),
-    }
-    true
 }
 
 impl SearchPanel {
@@ -189,7 +160,7 @@ impl SearchPanel {
             self.icons.clear();
             self.icons_asked.clear();
         }
-        for of in self.found.iter().filter_map(|f| icon_of(&f.target)) {
+        for of in self.found.iter().filter_map(|f| icon_source(&f.target)) {
             if self.icons_asked.insert(of.clone()) {
                 shell.icon(&of, ICON_PX);
             }
@@ -295,7 +266,7 @@ impl SearchPanel {
     fn draw_icon(&self, p: &mut Painter, r: RectF, f: &Found) -> f32 {
         let icon = RectF { x: r.x + 9.0, y: r.y + (r.h - ICON) / 2.0, w: ICON, h: ICON };
         let color = p.theme.subtext;
-        match icon_of(&f.target).and_then(|of| self.icons.get(&of)) {
+        match icon_source(&f.target).and_then(|of| self.icons.get(&of)) {
             Some(bmp) => p.scaled_image(bmp, icon),
             None => p.icon(glyph_of(&f.target), icon, 14.0, color),
         }
@@ -318,10 +289,10 @@ impl Panel for SearchPanel {
     }
 
     fn on_open(&mut self, ctx: &mut Ctx) {
-        let shell = self.shell.get_or_insert_with(|| Shell::start(ctx.tx.clone()));
+        let shell = self.shell.get_or_insert_with(|| Shell::start(ctx.tx.clone(), AppEvent::Search));
         // Apps may have been installed since; the old list serves meanwhile.
         shell.apps();
-        self.index.get_or_insert_with(|| Files::start(ctx.tx.clone()));
+        self.index.get_or_insert_with(|| Files::start(ctx.tx.clone(), AppEvent::Search));
         if !self.recent.is_loaded() {
             self.recent = Recent::load(data_dir().join("search.json"));
         }

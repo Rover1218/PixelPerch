@@ -258,6 +258,7 @@ pub fn pages() -> Vec<Page> {
                     },
                 ),
                 row("Unread badges", "Counts an app's new notifications on its icon", toggle("taskbar", "badges", |c| c.taskbar.badges)),
+                row("Own Start menu", "From the Start button and the Windows key; off opens Windows' own", toggle("taskbar", "start_menu", |c| c.taskbar.start_menu)),
                 row("Microphone on the dock", "Shows when it's muted or in use; a click opens its settings", toggle("taskbar", "mic", |c| c.taskbar.mic)),
                 row("Wi-Fi on the dock", "Shows network status; click opens Quick Settings", toggle("taskbar", "wifi", |c| c.taskbar.wifi)),
                 row("Sound on the dock", "Shows volume; click opens Quick Settings, scroll adjusts volume", toggle("taskbar", "sound", |c| c.taskbar.sound)),
@@ -421,7 +422,27 @@ mod tests {
             .collect();
         assert_eq!(
             keys,
-            ["enabled", "shape", "edge", "autohide", "hide", "monitors", "apps", "badges", "mic", "wifi", "sound", "clock", "desktop", "zoom", "speed", "height", "icons", "gap"]
+            [
+                "enabled",
+                "shape",
+                "edge",
+                "autohide",
+                "hide",
+                "monitors",
+                "apps",
+                "badges",
+                "start_menu",
+                "mic",
+                "wifi",
+                "sound",
+                "clock",
+                "desktop",
+                "zoom",
+                "speed",
+                "height",
+                "icons",
+                "gap"
+            ]
         );
     }
 

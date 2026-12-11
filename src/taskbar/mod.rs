@@ -29,7 +29,9 @@ pub mod numkeys;
 pub mod peek;
 mod peekbar;
 pub mod pins;
+pub mod power;
 pub mod quick;
+pub mod start;
 pub mod tasks;
 mod tip;
 pub mod tray;
@@ -60,8 +62,9 @@ use windows::Win32::System::SystemServices::{GUID_ACDC_POWER_SOURCE, GUID_BATTER
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, TME_HOVER, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VK_LWIN, VK_SHIFT};
 
 use windows::Win32::UI::WindowsAndMessaging::{
-    DEVICE_NOTIFY_WINDOW_HANDLE, HSHELL_GETMINRECT, HWND_BROADCAST, KillTimer, PBT_POWERSETTINGCHANGE, PostMessageW, RegisterWindowMessageW, SPI_SETWORKAREA, SetTimer, WM_CLOSE,
-    WM_SETTINGCHANGE, WM_LBUTTONUP, WM_MBUTTONUP, WM_CAPTURECHANGED, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_POWERBROADCAST, WM_RBUTTONUP, WM_TIMER,
+    DEVICE_NOTIFY_WINDOW_HANDLE, GetCursorPos, HSHELL_GETMINRECT, HWND_BROADCAST, KillTimer, PBT_POWERSETTINGCHANGE, PostMessageW, RegisterWindowMessageW, SPI_SETWORKAREA,
+    SetTimer, WM_CLOSE, WM_SETTINGCHANGE, WM_LBUTTONUP, WM_MBUTTONUP, WM_CAPTURECHANGED, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_POWERBROADCAST,
+    WM_RBUTTONUP, WM_TIMER,
 };
 
 use windows::core::w;
@@ -71,7 +74,7 @@ use crate::controls::audio::Audio;
 use crate::controls::panel::volume_glyph;
 use crate::controls::service::ControlsState;
 use crate::controls::system::send_keys;
-use crate::events::{AppEvent, EventSender, WM_APP_ANIM_DONE, WM_APP_NUMBER, WM_APP_TASKS};
+use crate::events::{AppEvent, EventSender, WM_APP_ANIM_DONE, WM_APP_NUMBER, WM_APP_START, WM_APP_TASKS};
 use crate::layout::RectI;
 use crate::log;
 use crate::monitors::{self, MonitorInfo};
@@ -169,6 +172,10 @@ enum Deferred {
     Notifications(Vec<NotifItem>),
     /// Win and a digit (the app, and whether for a new window).
     Number(usize, bool),
+    /// The Windows key alone.
+    StartKey,
+    /// Apps, icons or files for the Start menu.
+    Start(crate::search::News),
 }
 
 thread_local! {
@@ -259,8 +266,10 @@ struct Host {
     press: Option<drag::Press>,
     /// Something dragged over the dock from elsewhere.
     over: drop::DragOver,
-    /// Win+1 to 9, while ours replaces Windows' taskbar.
+    /// Win+1 to 9 and Win alone, while ours replaces Windows' taskbar.
     number_keys: Option<numkeys::NumberKeys>,
+    /// The Start menu's apps and what was opened from it.
+    catalog: start::Catalog,
 }
 
 /// Runs `f` on the host unless it is already running; `None` when busy.
@@ -314,6 +323,12 @@ fn run(job: Deferred) {
         Deferred::Explorer => slot.iter_mut().for_each(Host::check_explorer),
         Deferred::Notifications(all) => slot.iter_mut().for_each(|h| h.on_notifications(&all)),
         Deferred::Number(n, new) => slot.iter_mut().for_each(|h| h.on_number(n, new)),
+        Deferred::StartKey => slot.iter_mut().for_each(Host::on_start_key),
+        Deferred::Start(news) => {
+            if let Some(h) = slot.as_mut() {
+                h.on_start_news(news);
+            }
+        }
     });
 }
 
@@ -331,6 +346,7 @@ fn sync_slot(slot: &mut Option<Host>, cfg: &Config, dev: &RenderDevice, tx: &Eve
         let pins_changed = h.cfg.pinned != cfg.taskbar.pinned;
         let (was_sound, was_mic) = (h.cfg.sound, h.cfg.mic);
         h.cfg = cfg.taskbar.clone();
+        numkeys::set_start_key(h.mode == Mode::Real && h.cfg.start_menu);
         PACE.with(|p| p.set(h.cfg.speed.pace()));
         h.bars.iter_mut().for_each(|b| {
             b.visual.set_pace(h.cfg.speed.pace());
@@ -390,6 +406,12 @@ pub fn on_event(e: &AppEvent) {
     }
 }
 
+/// Apps, icons or files for the Start menu (they can't wait in `on_event`,
+/// which only borrows).
+pub fn on_start(news: crate::search::News) {
+    run(Deferred::Start(news));
+}
+
 /// The foreground window changed.
 pub fn on_foreground() {
     run(Deferred::Foreground);
@@ -435,6 +457,10 @@ pub fn route(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
         }
         if msg == WM_APP_NUMBER {
             QUEUE.with_borrow_mut(|q| q.push_back(Deferred::Number(wp.0, lp.0 != 0)));
+            return Some(LRESULT(0));
+        }
+        if msg == WM_APP_START {
+            QUEUE.with_borrow_mut(|q| q.push_back(Deferred::StartKey));
             return Some(LRESULT(0));
         }
         if is_explorer_news(msg, wp) {
@@ -506,6 +532,7 @@ impl Host {
             press: None,
             over: drop::DragOver::default(),
             number_keys: None,
+            catalog: start::Catalog::default(),
         };
         if mode == Mode::Real {
             // The watchdog first: from the moment Windows' bar is hidden,
@@ -929,6 +956,11 @@ impl Host {
             self.front = front;
             self.bars.iter().for_each(Bar::raise_strip);
             self.recheck_tray_settings();
+            // The Start menu goes when another window comes to the front:
+            // one that never got the focus isn't told it lost it.
+            if front.is_some_and(|h| !self.is_ours(h)) && self.flyout.as_ref().is_some_and(|f| f.start.is_some()) {
+                self.close_flyout();
+            }
         }
     }
 
@@ -998,13 +1030,38 @@ impl Host {
         self.watch_numbers();
     }
 
-    /// Win+1 to 9 are reported to the first bar too.
+    /// Win+1 to 9 and Win alone are reported to the first bar too.
     fn watch_numbers(&mut self) {
         let Some(b) = self.bars.first().filter(|_| self.mode == Mode::Real) else { return };
         match &self.number_keys {
             Some(k) => k.report_to(b.hwnd),
             None => self.number_keys = numkeys::NumberKeys::start(b.hwnd).map_err(|e| log::debug(&format!("taskbar: {e}"))).ok(),
         }
+        numkeys::set_start_key(self.cfg.start_menu);
+    }
+
+    /// The Windows key alone: our Start menu, on the screen of the pointer
+    /// (a tucked dock comes out for it).
+    fn on_start_key(&mut self) {
+        if !self.cfg.start_menu {
+            // Switched off since the key was pressed.
+            return buttons::windows_start();
+        }
+        if self.flyout.as_ref().is_some_and(|f| f.start.is_some()) {
+            return self.close_flyout();
+        }
+        let Some(i) = self.bar_at_pointer().or_else(|| self.tray_bar()) else { return buttons::windows_start() };
+        if self.bars[i].hiding.place() != Place::Out {
+            self.call_out(i);
+        }
+        self.toggle_start(i);
+    }
+
+    /// The dock on the screen the pointer is on.
+    fn bar_at_pointer(&self) -> Option<usize> {
+        let mut pt = POINT::default();
+        unsafe { GetCursorPos(&mut pt) }.ok()?;
+        self.bars.iter().position(|b| b.monitor.rect.contains(pt.x, pt.y))
     }
 
     fn on_notifications(&mut self, all: &[NotifItem]) {
@@ -1181,6 +1238,7 @@ impl Host {
             WM_TIMER if wp.0 == peekbar::TIMER_PEEK => self.on_peek_timer(i),
             WM_TIMER if wp.0 == TIMER_LENS => self.on_lens_timer(i),
             WM_APP_NUMBER => self.on_number(wp.0, lp.0 != 0),
+            WM_APP_START => self.on_start_key(),
             // The end of a drag isn't a click.
             WM_LBUTTONUP if self.end_press() => {}
             WM_CAPTURECHANGED => {
@@ -1229,6 +1287,7 @@ impl Host {
                     Some(BarHit::More) => self.more_menu(i),
                     Some(h @ (BarHit::Wifi | BarHit::Volume | BarHit::Battery)) => self.toggle_quick_settings(i, h),
                     Some(BarHit::Clock) => self.toggle_calendar(i),
+                    Some(BarHit::Start) if self.cfg.start_menu => self.toggle_start(i),
                     Some(h) => click(h),
                     None => {}
                 }
@@ -1290,6 +1349,10 @@ impl Host {
         self.hover = new;
         self.wheel_vol = 0;
         self.tip.hide();
+        if part == Some(BarHit::Start) && self.cfg.start_menu {
+            // The apps may be read before the click.
+            self.catalog.prefetch(&self.tx);
+        }
         if new.is_some() {
             // Hover tracking ends with each hover: armed again per part.
             let mut t = TRACKMOUSEEVENT { cbSize: size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: TME_HOVER | TME_LEAVE, hwndTrack: self.bars[i].hwnd, dwHoverTime: 0 };
@@ -1328,6 +1391,7 @@ impl Drop for Host {
     /// ends the watchdog.
     fn drop(&mut self) {
         self.net_watch = None;
+        numkeys::set_start_key(false);
         self.number_keys = None;
         // Apps' icons go back to Windows' bar alone before it returns.
         self.tray = None;

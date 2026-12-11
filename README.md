@@ -111,6 +111,7 @@ takes its colour from your desktop picture and changes with it.
 | Alt+Space | Search. Enter opens, Ctrl+Enter shows the file's folder, Esc closes |
 | Ctrl+Print Screen | Screenshot: drag over an area or click a window; Enter takes the whole screen, Esc nothing |
 | Space on a file in Explorer | Preview |
+| Windows key | The dock's Start menu, while the dock is on |
 | Win+1 to Win+9 | The dock's apps, while the dock is on |
 
 Search and screenshots can have other keys, or none, in Settings. Alt+Space
@@ -187,6 +188,9 @@ desktop with a cable, is grey and comes last.
 Off at first. Switch it on in **Settings, Taskbar**, and it takes the place of
 Windows' taskbar:
 
+- a Start menu of its own: one box searches apps, settings and files, your
+  recent apps come first, then every app from A to Z, and lock, sleep, restart
+  and shut down are a click away
 - your pinned apps, running apps, and live previews of their windows
 - tray icons, battery, microphone, and a clock if you want one
 - unread notifications counted on the apps
@@ -194,8 +198,10 @@ Windows' taskbar:
 - hanging from the edge like the island, or floating
 - hidden while a window is maximised, always, or never
 
-Drag apps to reorder them. Drop a file on an app to open it there. To get
-Windows' own taskbar back, right-click PixelPerch's tray icon. If PixelPerch
+Drag apps to reorder them. Drop a file on an app to open it there. The Windows
+key opens the dock's Start menu too; switch off **Own Start menu** in
+**Settings, Taskbar** for Windows' own. To get Windows' own taskbar back,
+right-click PixelPerch's tray icon. If PixelPerch
 ever stops unexpectedly, Windows' taskbar comes back by itself.
 
 ## File preview
@@ -251,6 +257,7 @@ the Store has a folder of its own, which **Settings, Data & about** opens.
 | Screenshots, until you delete them | `screenshots\` |
 | Wallpapers you picked, and a copy of your own one | `wallpapers\` |
 | The last things opened from Search | `search.json` |
+| The apps last opened from the dock's Start menu | `start.json` |
 | Notes | `notes.json` |
 | Reminders, until a week after their time | `reminders.json` |
 | The links of the calendars you follow, always encrypted (their events are not kept) | `calendars.json` |

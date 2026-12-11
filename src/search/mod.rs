@@ -10,7 +10,14 @@ pub mod shell;
 
 use std::collections::HashMap;
 
+use windows::Win32::UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow};
+
+use crate::controls::system;
+use crate::net::url_encode;
+use crate::taskbar::pins;
 use pages::PAGES;
+
+const WEB: &str = "https://www.google.com/search?q=";
 
 /// An app from Windows' Applications folder.
 #[derive(Clone, Debug, PartialEq)]
@@ -88,6 +95,30 @@ pub fn score(name: &str, query: &str) -> Option<u32> {
     }
     // One or two letters inside a word match nearly everything.
     (query.chars().count() > 2 && asked.iter().all(|q| name.contains(q))).then_some(50)
+}
+
+/// Whose icon a result shows; settings and the web have a glyph.
+pub fn icon_source(t: &Target) -> Option<String> {
+    match t {
+        Target::App(id) => Some(format!("shell:AppsFolder\\{id}")),
+        Target::File(path) => Some(path.clone()),
+        Target::Page(_) | Target::Web(_) => None,
+    }
+}
+
+/// Opens what a result stands for; false when it couldn't be opened.
+pub fn open(t: &Target) -> bool {
+    unsafe {
+        // What opens may come to the front.
+        let _ = AllowSetForegroundWindow(ASFW_ANY);
+    }
+    match t {
+        Target::App(id) => return pins::launch_app(id),
+        Target::File(path) => return pins::launch(path),
+        Target::Page(address) => system::open(address),
+        Target::Web(words) => system::open(&format!("{WEB}{}", url_encode(words))),
+    }
+    true
 }
 
 /// A path's last part, and the folder it is in.

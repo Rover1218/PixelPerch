@@ -141,13 +141,13 @@ unsafe fn read_rows(rows: &IRowset, accessor: HACCESSOR) -> Result<Vec<String>> 
 }
 
 /// Asks the index from its own thread; of questions asked in a hurry only
-/// the last is answered.
+/// the last is answered, as `wrap` makes it an event.
 pub struct Files(Sender<(u64, String)>);
 
 impl Files {
-    pub fn start(tx: EventSender) -> Files {
+    pub fn start(tx: EventSender, wrap: fn(News) -> AppEvent) -> Files {
         let (ask, asked) = channel();
-        let spawned = std::thread::Builder::new().name("search-files".into()).spawn(move || run(&asked, &tx));
+        let spawned = std::thread::Builder::new().name("search-files".into()).spawn(move || run(&asked, &tx, wrap));
         if let Err(e) = spawned {
             log::debug(&format!("file search thread failed: {e}"));
         }
@@ -160,7 +160,7 @@ impl Files {
     }
 }
 
-fn run(asked: &Receiver<(u64, String)>, tx: &EventSender) {
+fn run(asked: &Receiver<(u64, String)>, tx: &EventSender, wrap: fn(News) -> AppEvent) {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
     }
@@ -171,7 +171,7 @@ fn run(asked: &Receiver<(u64, String)>, tx: &EventSender) {
             None => Some(Vec::new()),
             Some(sql) => look(&mut index, &sql).inspect_err(|e| log::debug(&format!("file search failed: {e}"))).ok(),
         };
-        tx.send(AppEvent::Search(News::Files { asked: number, paths }));
+        tx.send(wrap(News::Files { asked: number, paths }));
     }
 }
 

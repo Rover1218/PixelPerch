@@ -34,6 +34,9 @@ pub const WM_APP_PICKER: u32 = WM_APP + 10;
 /// End the app (once nothing of it is running any more).
 pub const WM_APP_QUIT: u32 = WM_APP + 11;
 
+/// The Windows key was pressed alone: the dock's Start menu.
+pub const WM_APP_START: u32 = WM_APP + 12;
+
 #[derive(Debug)]
 pub enum AppEvent {
     ConfigChanged,
@@ -97,6 +100,8 @@ pub enum AppEvent {
     OpenControls,
     /// Found by the Search tab's background threads.
     Search(crate::search::News),
+    /// The same for the dock's Start menu.
+    Start(crate::search::News),
     /// A file was loaded for the preview.
     Preview(crate::preview::News),
     /// For the Tools tab.
