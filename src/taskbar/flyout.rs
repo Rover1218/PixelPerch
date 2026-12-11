@@ -321,7 +321,8 @@ impl Flyout {
     /// Shows it, springing out of its button, and takes focus so a click
     /// elsewhere closes it.
     pub fn show(&self) {
-        if let Err(e) = self.visual.pop(self.origin, true) {
+        let open = if self.kind == FlyoutKind::QuickSettings { self.visual.pop_quick(self.origin) } else { self.visual.pop(self.origin, true) };
+        if let Err(e) = open {
             crate::log::debug(&format!("taskbar flyout animation failed: {e}"));
         }
         unsafe {
@@ -349,6 +350,7 @@ impl Flyout {
             crate::log::debug(&format!("taskbar flyout animation failed: {e}"));
         }
     }
+
 
     /// Lights up `r` (DIP), or fades the light out.
     pub fn show_hover(&mut self, r: Option<RectF>, theme: &Theme) {
@@ -382,6 +384,67 @@ impl Drop for Flyout {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[ignore = "shows a non-activating test flyout and reads only its pixels"]
+    fn live_quick_tile_wheel_replaces_the_composed_frame() {
+        use crate::config::Backdrop;
+        use crate::events::EventSender;
+        use crate::taskbar::quick::{QuickAction, QuickSeed, QuickState};
+        use std::time::{Duration, Instant};
+        use windows::Win32::Foundation::RECT;
+        use windows::Win32::UI::WindowsAndMessaging::{DispatchMessageW, GetWindowRect, MSG, PM_REMOVE, PeekMessageW};
+
+        let _queue = crate::ui_thread().unwrap();
+        let dev = RenderDevice::new().unwrap();
+        let theme = Theme { backdrop: Backdrop::Solid, tint: Rgba(25, 26, 29, 255), ..Theme::default() };
+        let text = TextCache::default();
+        let monitor = crate::monitors::cursor_monitor().unwrap();
+        let x = (monitor.rect.left + monitor.rect.right) / 2;
+        let y = (monitor.rect.top + monitor.rect.bottom) / 2;
+        let anchor = RectI { left: x, right: x + 48, top: y, bottom: y + 20 };
+        let (tx, _) = EventSender::new(HWND::default());
+        let mut quick = QuickState::open(tx, QuickSeed { wifi: Some(true), ..QuickSeed::default() });
+        let f = Flyout::open(&dev, &theme, FlyoutKind::QuickSettings, anchor, &monitor, Side::Bottom, quick.size_dip()).unwrap();
+        let draw = |q: &mut QuickState| f.draw(&dev, &text, &theme, |p| q.draw(p)).unwrap();
+        draw(&mut quick);
+        unsafe { SetWindowPos(f.hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW | SWP_NOACTIVATE).unwrap() };
+        let mut bounds = RECT::default();
+        unsafe { GetWindowRect(f.hwnd, &mut bounds).unwrap() };
+        let crop = RectI { left: bounds.left + 10, top: bounds.top + 10, right: bounds.right - 10, bottom: bounds.bottom - 10 };
+        let capture = || {
+            let end = Instant::now() + Duration::from_millis(120);
+            while Instant::now() < end {
+                unsafe {
+                    let mut m = MSG::default();
+                    while PeekMessageW(&mut m, None, 0, 0, PM_REMOVE).as_bool() {
+                        DispatchMessageW(&m);
+                    }
+                }
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            crate::tools::capture::grab(crop).unwrap().px
+        };
+        let first = capture();
+        assert!(quick.click(&QuickAction::Page(1)).0);
+        draw(&mut quick);
+        let second = capture();
+        assert_ne!(first, second);
+        let dot = quick.hits.iter().find(|h| h.action == QuickAction::Page(1)).unwrap().rect;
+        let (x, y) = (dot.x + dot.w / 2.0, dot.y + dot.h / 2.0);
+        assert!(quick.move_pointer(Some((x, y))));
+        draw(&mut quick);
+        assert_ne!(capture(), second);
+
+        for _ in 0..3 {
+            assert_eq!(quick.on_wheel_at(x, y, 120), (true, None));
+            draw(&mut quick);
+            assert!(capture() == first, "the first page retained pixels from the second");
+            assert_eq!(quick.on_wheel_at(x, y, -120), (true, None));
+            draw(&mut quick);
+            assert!(capture() == second, "the second page retained pixels from the first");
+        }
+    }
 
     #[test]
     fn flyout_reopens_only_after_a_real_close() {

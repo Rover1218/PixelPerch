@@ -468,6 +468,7 @@ impl IslandVisual {
         Ok(())
     }
 
+
     /// Lights up `r` (physical px, window coordinates); `None` fades the
     /// highlight out. It never travels after the pointer: going to another
     /// part, that part is lit at once and the one left fades where it is.
@@ -556,6 +557,19 @@ impl IslandVisual {
             self.root.StartAnimation(&HSTRING::from("Scale"), &spring3(c, self.pace, small)?)?;
             self.root.StartAnimation(&HSTRING::from("Opacity"), &fade(c, self.pace, 0.0, POP_OUT_MS)?)
         }
+    }
+
+    /// Quick Settings is readable while the opening motion finishes.
+    pub fn pop_quick(&self, origin: Vector2) -> Result<()> {
+        let c = &self.dev_compositor;
+        self.root.SetCenterPoint(Vector3 { x: origin.x, y: origin.y, z: 0.0 })?;
+        self.root.SetScale(Vector3 { x: 0.98, y: 0.98, z: 1.0 })?;
+        self.root.SetOpacity(0.88)?;
+        let scale = c.CreateVector3KeyFrameAnimation()?;
+        scale.InsertKeyFrame(1.0, Vector3 { x: 1.0, y: 1.0, z: 1.0 })?;
+        scale.SetDuration(span(100))?;
+        self.root.StartAnimation(&HSTRING::from("Scale"), &scale)?;
+        self.root.StartAnimation(&HSTRING::from("Opacity"), &fade(c, 1.0, 1.0, 100)?)
     }
 
     /// Sets the content layer's opacity at once (stops any running fade).

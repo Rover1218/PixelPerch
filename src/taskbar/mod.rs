@@ -297,6 +297,7 @@ struct Host {
     battery: Option<(u8, bool)>,
     /// Windows' quick settings had focus as the battery was pressed.
     quick_was_open: bool,
+    quick_brightness: Option<f32>,
     /// Battery and power source notifications, on the first bar.
     power: Vec<HPOWERNOTIFY>,
     /// Running windows and pins, grouped into buttons.
@@ -599,6 +600,7 @@ impl Host {
             net_status: netwatch::NetStatus::default(),
             battery: crate::controls::system::battery(),
             quick_was_open: false,
+            quick_brightness: None,
             power: Vec::new(),
             tasks: TaskList::new(),
             front: None,
@@ -983,11 +985,17 @@ impl Host {
     }
 
     fn on_brightness(&mut self, b: u8) {
+        self.quick_brightness = Some(f32::from(b) / 100.0);
         if let Some(f) = self.flyout.as_mut()
             && let Some(q) = f.quick.as_mut()
-            && q.on_brightness_event(b)
         {
-            self.draw_quick();
+            let before = q.size_dip();
+            if q.on_brightness_event(b) {
+                if q.size_dip() != before {
+                    self.resize_quick();
+                }
+                self.draw_quick();
+            }
         }
     }
 
@@ -997,6 +1005,7 @@ impl Host {
         {
             let before = q.size_dip();
             if q.on_controls(s) {
+                self.quick_brightness = q.state.brightness;
                 if q.size_dip() != before {
                     self.resize_quick();
                 }

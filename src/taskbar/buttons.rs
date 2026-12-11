@@ -72,6 +72,7 @@ const GLYPH_MUTE: char = '\u{E74F}';
 const GLYPH_BATTERY: char = '\u{E83F}';
 const GLYPH_CLOCK: char = '\u{E823}';
 const TIMER_CALENDAR: usize = 9;
+const TIMER_QUICK_REFRESH: usize = 14;
 const CALENDAR_TICK_MS: u32 = 1000;
 const KEYS_RUN: &[u16] = &[VK_LWIN.0, b'R' as u16];
 const KEYS_DESKTOP: &[u16] = &[VK_LWIN.0, b'D' as u16];
@@ -643,6 +644,7 @@ impl Host {
         let kind = FlyoutKind::QuickSettings;
         if self.flyout.as_ref().is_some_and(|f| f.flyout.kind == kind) {
             self.close_flyout();
+            self.last_close = None;
             return;
         }
         let last = self.last_close.as_ref().map(|(k, t)| (k, *t));
@@ -656,15 +658,28 @@ impl Host {
             NetIcon::Airplane => (Some(false), None),
             _ => (None, None),
         };
-        let seed = QuickSeed { volume: self.volume, mic_muted: self.mic, wifi, wifi_name, battery: self.battery };
+        let seed = QuickSeed { volume: self.volume, mic_muted: self.mic, wifi, wifi_name, battery: self.battery, brightness: self.quick_brightness };
         let mut quick = QuickState::open(self.tx.clone(), seed);
         let size = quick.size_dip();
         match Flyout::open(&self.dev, &self.theme, kind, anchor, &self.bars[i].monitor, self.side, size) {
             Ok(f) => {
-                let _ = f.draw(&self.dev, &self.text, &self.theme, |p| quick.draw(p));
-                f.show();
+                if let Err(e) = f.draw(&self.dev, &self.text, &self.theme, |p| quick.draw(p)) {
+                    log::debug(&format!("taskbar quick initial draw failed: {e}"));
+                    self.tx.send(AppEvent::OpenControls);
+                    return;
+                }
+                let hwnd = f.hwnd;
                 let open = OpenFlyout { quick: Some(quick), ..OpenFlyout::plain(f, i, anchor) };
                 self.replace_flyout(open);
+                if let Some(f) = self.flyout.as_mut() {
+                    f.flyout.show();
+                    // Let the compositor present the panel before querying devices.
+                    if unsafe { SetTimer(Some(hwnd), TIMER_QUICK_REFRESH, 1, None) } == 0
+                        && let Some(q) = f.quick.as_mut()
+                    {
+                        q.start_refresh();
+                    }
+                }
             }
             Err(e) => {
                 log::debug(&format!("taskbar quick settings failed: {e}"));
@@ -912,6 +927,8 @@ impl Host {
         let Some(f) = self.flyout.as_mut() else { return };
         let Some(q) = f.quick.as_mut() else { return };
         if let Err(e) = f.flyout.draw(&self.dev, &self.text, &self.theme, |p| q.draw(p)) {
+            q.hits.clear();
+            q.reset_pointer();
             log::debug(&format!("taskbar quick settings draw failed: {e}"));
         }
     }
@@ -1140,23 +1157,32 @@ impl Host {
 
     /// Puts `open` up in place of any flyout showing (which fades away).
     pub(super) fn replace_flyout(&mut self, open: OpenFlyout) {
+        let opening_quick = open.quick.is_some();
+        if opening_quick {
+            self.drop_faded();
+        }
         if let Some(mut old) = self.flyout.replace(open) {
+            let closing_quick = old.quick.is_some();
             if old.cal.is_some() {
                 unsafe {
                     let _ = KillTimer(Some(old.flyout.hwnd), TIMER_CALENDAR);
                 }
             }
-            if let Some(q) = old.quick.as_mut()
-                && q.dragging.take().is_some()
-            {
+            if let Some(mut q) = old.quick.take() {
                 unsafe {
-                    let _ = ReleaseCapture();
+                    let _ = KillTimer(Some(old.flyout.hwnd), TIMER_QUICK_REFRESH);
+                    if q.dragging.take().is_some() {
+                        let _ = ReleaseCapture();
+                    }
                 }
             }
             if old.start.is_some() && self.flyout.as_ref().is_some_and(|f| f.start.is_none()) {
                 self.catalog.on_close();
             }
-            self.fade(old.flyout);
+            // An entering Quick Settings panel is translucent until its pop animation settles.
+            if !opening_quick && !closing_quick {
+                self.fade(old.flyout);
+            }
         }
     }
 
@@ -1169,11 +1195,12 @@ impl Host {
                     let _ = KillTimer(Some(f.flyout.hwnd), TIMER_CALENDAR);
                 }
             }
-            if let Some(q) = f.quick.as_mut()
-                && q.dragging.take().is_some()
-            {
+            if let Some(mut q) = f.quick.take() {
                 unsafe {
-                    let _ = ReleaseCapture();
+                    let _ = KillTimer(Some(f.flyout.hwnd), TIMER_QUICK_REFRESH);
+                    if q.dragging.take().is_some() {
+                        let _ = ReleaseCapture();
+                    }
                 }
             }
             if f.start.is_some() {
@@ -1314,13 +1341,20 @@ impl Host {
 
     fn on_quick_flyout(&mut self, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
         match msg {
+            WM_TIMER if wp.0 == TIMER_QUICK_REFRESH => {
+                let f = self.flyout.as_mut()?;
+                unsafe {
+                    let _ = KillTimer(Some(f.flyout.hwnd), TIMER_QUICK_REFRESH);
+                }
+                f.quick.as_mut()?.start_refresh();
+            }
             WM_LBUTTONDOWN => {
                 let f = self.flyout.as_mut()?;
                 let hwnd = f.flyout.hwnd;
                 let (px, py) = point(lp);
                 let (x, y) = f.flyout.to_dip(px, py);
                 let q = f.quick.as_mut()?;
-                if let Some(QuickAction::Slider(s, track)) = q.hit_at(x, y).map(|h| h.action.clone()) {
+                if let Some(QuickAction::Slider(s, track)) = q.press_at(x, y) {
                     q.dragging = Some((s, track));
                     unsafe {
                         SetCapture(hwnd);
@@ -1334,7 +1368,7 @@ impl Host {
             }
             WM_MOUSEMOVE => {
                 let (px, py) = point(lp);
-                let (is_drag, dock_vol) = {
+                let (redraw, dock_vol) = {
                     let f = self.flyout.as_mut()?;
                     let (x, y) = f.flyout.to_dip(px, py);
                     if !f.tracking {
@@ -1348,12 +1382,10 @@ impl Host {
                     if q.dragging.is_some() {
                         (true, q.drag_to(x, false))
                     } else {
-                        let hover = q.hit_at(x, y).and_then(|h| h.hover);
-                        f.flyout.show_hover(hover, &self.theme);
-                        (false, None)
+                        (q.move_pointer(Some((x, y))), None)
                     }
                 };
-                if is_drag {
+                if redraw {
                     self.draw_quick();
                     if let Some(v) = dock_vol {
                         self.apply_dock_volume(v);
@@ -1363,13 +1395,16 @@ impl Host {
             WM_MOUSELEAVE => {
                 let f = self.flyout.as_mut()?;
                 f.tracking = false;
-                f.flyout.show_hover(None, &self.theme);
+                if f.quick.as_mut()?.move_pointer(None) {
+                    self.draw_quick();
+                }
             }
             WM_CAPTURECHANGED => {
                 if let Some(f) = self.flyout.as_mut()
                     && let Some(q) = f.quick.as_mut()
                 {
                     q.dragging = None;
+                    q.reset_pointer();
                 }
             }
             WM_LBUTTONUP => {
@@ -1400,7 +1435,7 @@ impl Host {
                     let (px, py) = point(lp);
                     let (x, y) = f.flyout.to_dip(px, py);
                     let q = f.quick.as_mut()?;
-                    let Some(act) = q.hit_at(x, y).map(|h| h.action.clone()) else {
+                    let Some(act) = q.release_at(x, y) else {
                         return Some(LRESULT(0));
                     };
                     let (r, rs, dv) = q.click(&act);
@@ -1447,13 +1482,13 @@ impl Host {
 
     pub(super) fn resize_quick(&mut self) {
         let Some(f) = self.flyout.as_mut() else { return };
-        let Some(q) = f.quick.as_ref() else { return };
+        let Some(q) = f.quick.as_mut() else { return };
+        q.reset_pointer();
         let size = q.size_dip();
         let mon = self.bars[f.bar].monitor.clone();
         if let Err(e) = f.flyout.resize(&self.dev, f.anchor, &mon, self.side, size) {
             log::debug(&format!("taskbar quick resize failed: {e}"));
         }
-        f.flyout.show_hover(None, &self.theme);
     }
 
     fn on_cal_flyout(&mut self, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {

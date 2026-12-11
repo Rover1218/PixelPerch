@@ -5,6 +5,7 @@
 use std::cell::Cell;
 use std::mem::discriminant;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
 
@@ -66,6 +67,7 @@ pub enum DetailKind {
 /// Everything the tab shows. `None` means the PC doesn't have that control.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ControlsState {
+    pub(crate) source: u64,
     pub volume: Option<(f32, bool)>,
     pub outputs: Vec<Output>,
     pub mic_muted: Option<bool>,
@@ -148,23 +150,43 @@ const LOOK_MS: u64 = 100;
 const RESCAN_SECS: u64 = 10;
 
 pub struct Service {
+    id: u64,
     cmd: Sender<ControlAction>,
     sent: Cell<u64>,
 }
 
-impl Service {
-    pub fn start(tx: EventSender) -> Service {
-        let (cmd, rx) = channel();
+pub struct PendingService {
+    id: u64,
+    tx: EventSender,
+    rx: Receiver<ControlAction>,
+}
+
+impl PendingService {
+    pub fn start(self) {
         let spawned = std::thread::Builder::new().name("controls".into()).spawn(move || {
             unsafe {
                 let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
             }
-            run(&tx, &rx);
+            run(self.id, &self.tx, &self.rx);
         });
         if let Err(e) = spawned {
             log::debug(&format!("controls thread failed to start: {e}"));
         }
-        Service { cmd, sent: Cell::new(0) }
+    }
+}
+
+impl Service {
+    pub fn prepare(tx: EventSender) -> (Service, PendingService) {
+        static NEXT_SERVICE_ID: AtomicU64 = AtomicU64::new(1);
+        let id = NEXT_SERVICE_ID.fetch_add(1, Ordering::Relaxed);
+        let (cmd, rx) = channel();
+        (Service { id, cmd, sent: Cell::new(0) }, PendingService { id, tx, rx })
+    }
+
+    pub fn start(tx: EventSender) -> Service {
+        let (service, pending) = Self::prepare(tx);
+        pending.start();
+        service
     }
 
     pub fn act(&self, a: ControlAction) {
@@ -176,12 +198,17 @@ impl Service {
     #[cfg(test)]
     pub fn mock() -> (Service, Receiver<ControlAction>) {
         let (cmd, rx) = channel();
-        (Service { cmd, sent: Cell::new(0) }, rx)
+        (Service { id: 0, cmd, sent: Cell::new(0) }, rx)
     }
 
-    /// `s` is from before the last click: a newer one is on its way.
-    pub fn is_old(&self, s: &ControlsState) -> bool {
-        s.answered < self.sent.get()
+    pub fn accepts(&self, s: &ControlsState) -> bool {
+        s.source == self.id && s.answered >= self.sent.get()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn stamp(&self, mut state: ControlsState) -> ControlsState {
+        state.source = self.id;
+        state
     }
 }
 
@@ -334,7 +361,7 @@ impl List {
 }
 
 /// Runs until the panel drops its `Service` (the channel disconnects).
-fn run(tx: &EventSender, rx: &Receiver<ControlAction>) {
+fn run(id: u64, tx: &EventSender, rx: &Receiver<ControlAction>) {
     let mut d = Devices {
         audio: Audio::new().ok(),
         display: Display::new(),
@@ -358,7 +385,7 @@ fn run(tx: &EventSender, rx: &Receiver<ControlAction>) {
     };
     d.brightness = d.display.brightness();
     let mut answered = 0;
-    let mut last = read(&mut d, answered, None);
+    let mut last = read(id, &mut d, answered, None);
     tx.send(AppEvent::Controls(last.clone()));
     loop {
         let wait = if d.asked.is_some() { WAITING_MS } else { REFRESH_MS };
@@ -368,7 +395,7 @@ fn run(tx: &EventSender, rx: &Receiver<ControlAction>) {
             Err(RecvTimeoutError::Timeout) => {
                 d.brightness = d.display.brightness().or(d.brightness);
                 d.refresh_list(false);
-                let now = read(&mut d, answered, None);
+                let now = read(id, &mut d, answered, None);
                 if now != last {
                     tx.send(AppEvent::Controls(now.clone()));
                     last = now;
@@ -386,7 +413,7 @@ fn run(tx: &EventSender, rx: &Receiver<ControlAction>) {
                 error = Some(e);
             }
         }
-        last = read(&mut d, answered, error);
+        last = read(id, &mut d, answered, error);
         tx.send(AppEvent::Controls(last.clone()));
     }
 }
@@ -513,9 +540,10 @@ fn until(name: &str, on: bool, state: impl Fn() -> Option<bool>) -> Result<(), S
     Ok(())
 }
 
-fn read(d: &mut Devices, answered: u64, error: Option<String>) -> ControlsState {
+fn read(source: u64, d: &mut Devices, answered: u64, error: Option<String>) -> ControlsState {
     let (wifi, bluetooth) = d.radios.states();
     ControlsState {
+        source,
         volume: d.audio.as_ref().and_then(|a| a.volume()),
         outputs: d.audio.as_ref().map(|a| a.list_outputs()).unwrap_or_default(),
         mic_muted: d.audio.as_ref().and_then(|a| a.mic_muted()),
@@ -566,6 +594,15 @@ fn list_error_shown(err: Option<String>, wifi: Option<bool>) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn clicks_queue_before_the_controls_worker_starts() {
+        let (tx, _) = EventSender::new(windows::Win32::Foundation::HWND::default());
+        let (service, pending) = Service::prepare(tx);
+        service.act(ControlAction::Volume(0.6));
+        assert_eq!(pending.rx.try_recv(), Ok(ControlAction::Volume(0.6)));
+        assert!(!service.accepts(&service.stamp(ControlsState::default())));
+    }
 
     #[test]
     fn a_wifi_list_that_fails_at_first_is_asked_again() {
@@ -683,15 +720,28 @@ mod tests {
     }
 
     #[test]
+    fn snapshots_cannot_cross_between_controls_sessions() {
+        let (tx, _) = EventSender::new(windows::Win32::Foundation::HWND::default());
+        let (previous, _) = Service::prepare(tx.clone());
+        let (current, _) = Service::prepare(tx);
+        let previous_reply = previous.stamp(ControlsState { answered: 200, ..ControlsState::default() });
+        let current_reply = current.stamp(ControlsState::default());
+        assert!(previous.accepts(&previous_reply));
+        assert!(current.accepts(&current_reply));
+        assert!(!current.accepts(&previous_reply));
+        assert!(!previous.accepts(&current_reply));
+    }
+
+    #[test]
     fn a_state_from_before_the_last_click_is_old() {
         let (cmd, _rx) = channel();
-        let s = Service { cmd, sent: Cell::new(0) };
+        let s = Service { id: 0, cmd, sent: Cell::new(0) };
         let state = |answered| ControlsState { answered, ..Default::default() };
-        assert!(!s.is_old(&state(0)));
+        assert!(s.accepts(&state(0)));
         s.act(ControlAction::NightLight(true));
         s.act(ControlAction::NightLight(false));
-        assert!(s.is_old(&state(1)));
-        assert!(!s.is_old(&state(2)));
+        assert!(!s.accepts(&state(1)));
+        assert!(s.accepts(&state(2)));
     }
 
     #[test]

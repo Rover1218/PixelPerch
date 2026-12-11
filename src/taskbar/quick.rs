@@ -7,9 +7,9 @@ use windows::Win32::System::SystemInformation::GetTickCount64;
 use crate::config::Rgba;
 use crate::controls::panel::{
     CtlAction, DetailRow, RowControl, Slider, TILES_PER_PAGE, TileId, TileKind, TileSpec, TileState, battery_color, battery_glyph, detail_empty, detail_help, detail_kind_of,
-    detail_link, detail_rows, detail_title, draw_switch, flip, merged, pages, percent, present_first, should_send, tiles, volume_glyph,
+    detail_link, detail_rows, detail_title, draw_switch, flip, merged, pages, percent, should_send, tiles, volume_glyph,
 };
-use crate::controls::service::{ControlAction, ControlsState, DetailKind, Service};
+use crate::controls::service::{ControlAction, ControlsState, DetailKind, PendingService, Service};
 use crate::controls::system::KEYS_CAST;
 use crate::events::EventSender;
 use crate::layout::RectF;
@@ -23,7 +23,8 @@ const TILE_BTN_H: f32 = 44.0;
 const TILE_LABEL_H: f32 = 18.0;
 const TILE_CELL_H: f32 = TILE_BTN_H + TILE_LABEL_H;
 const TILE_RADIUS: f32 = 10.0;
-const DOTS_H: f32 = 14.0;
+const DOTS_H: f32 = 28.0;
+const PAGE_TARGET_W: f32 = 36.0;
 const SLIDER_ROW_H: f32 = 34.0;
 const SLIDER_BTN: f32 = 28.0;
 const FOOTER_H: f32 = 32.0;
@@ -34,6 +35,7 @@ const OUTPUTS_H: f32 = 316.0;
 const DETAIL_ROW_H: f32 = 42.0;
 const OUTPUT_ROW_H: f32 = 36.0;
 const WHEEL_STEP: f32 = 42.0;
+const WHEEL_DELTA: i32 = 120;
 
 const DANGER: Rgba = Rgba(0xFF, 0x45, 0x3A, 0xFF);
 const ON_ICON: Rgba = Rgba(0x10, 0x10, 0x12, 0xFF);
@@ -53,6 +55,7 @@ pub struct QuickSeed {
     pub wifi: Option<bool>,
     pub wifi_name: Option<String>,
     pub battery: Option<(u8, bool)>,
+    pub brightness: Option<f32>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -88,15 +91,19 @@ pub struct QuickHit {
 
 pub struct QuickState {
     service: Service,
+    start: Option<PendingService>,
     pub state: ControlsState,
     pub page: QuickPage,
     pub tile_page: usize,
     pub dragging: Option<(Slider, RectF)>,
     last_send: Option<u64>,
-    wheel_slider: i32,
+    wheel_slider: Option<(Slider, i32)>,
+    wheel_tiles: i32,
     pub scroll: f32,
     pending: Option<String>,
     pub hits: Vec<QuickHit>,
+    pointer: Option<(f32, f32)>,
+    pressed: Option<QuickAction>,
 }
 
 fn fade(c: Rgba, a: u8) -> Rgba {
@@ -108,11 +115,11 @@ fn tick_ms() -> u64 {
 }
 
 /// Flyout size (DIP) for the active Quick Settings view.
-pub fn flyout_size(page: QuickPage, has_brightness: bool, has_pages: bool) -> (f32, f32) {
+fn flyout_size(page: QuickPage) -> (f32, f32) {
     match page {
         QuickPage::Main => {
-            let tiles_h = 2.0 * TILE_CELL_H + GAP + if has_pages { DOTS_H + 4.0 } else { 0.0 };
-            let sliders_h = if has_brightness { 2.0 * SLIDER_ROW_H + 6.0 } else { SLIDER_ROW_H };
+            let tiles_h = 2.0 * TILE_CELL_H + GAP + DOTS_H + 4.0;
+            let sliders_h = 2.0 * SLIDER_ROW_H + 6.0;
             let h = PAD + tiles_h + 10.0 + sliders_h + 12.0 + 1.0 + 6.0 + FOOTER_H + 10.0;
             (WIDTH, h)
         }
@@ -128,19 +135,46 @@ pub fn slider_frac(track: RectF, x: f32) -> f32 {
 
 impl QuickState {
     pub fn open(tx: EventSender, seed: QuickSeed) -> Self {
-        let service = Service::start(tx);
-        let state = ControlsState { volume: seed.volume, mic_muted: seed.mic_muted, wifi: seed.wifi, wifi_name: seed.wifi_name, battery: seed.battery, ..ControlsState::default() };
-        QuickState { service, state, page: QuickPage::Main, tile_page: 0, dragging: None, last_send: None, wheel_slider: 0, scroll: 0.0, pending: None, hits: Vec::new() }
+        let (service, start) = Service::prepare(tx);
+        let state = ControlsState {
+            volume: seed.volume,
+            mic_muted: seed.mic_muted,
+            wifi: seed.wifi,
+            wifi_name: seed.wifi_name,
+            battery: seed.battery,
+            brightness: seed.brightness,
+            ..ControlsState::default()
+        };
+        QuickState {
+            service,
+            start: Some(start),
+            state,
+            page: QuickPage::Main,
+            tile_page: 0,
+            dragging: None,
+            last_send: None,
+            wheel_slider: None,
+            wheel_tiles: 0,
+            scroll: 0.0,
+            pending: None,
+            hits: Vec::new(),
+            pointer: None,
+            pressed: None,
+        }
+    }
+
+    pub fn start_refresh(&mut self) {
+        if let Some(start) = self.start.take() {
+            start.start();
+        }
     }
 
     pub fn size_dip(&self) -> (f32, f32) {
-        let all = present_first(tiles(&self.state));
-        let has_pages = pages(all.len()) > 1;
-        flyout_size(self.page, self.state.brightness.is_some(), has_pages)
+        flyout_size(self.page)
     }
 
     pub fn on_controls(&mut self, incoming: ControlsState) -> bool {
-        if self.service.is_old(&incoming) {
+        if !self.service.accepts(&incoming) {
             return false;
         }
         self.pending = None;
@@ -184,6 +218,36 @@ impl QuickState {
         self.hits.iter().rev().find(|h| h.rect.contains(x, y))
     }
 
+    fn hovered_rect(&self) -> Option<RectF> {
+        if self.dragging.is_some() {
+            return None;
+        }
+        let (x, y) = self.pointer?;
+        self.hit_at(x, y)?.hover
+    }
+
+    pub fn move_pointer(&mut self, point: Option<(f32, f32)>) -> bool {
+        let before = self.hovered_rect();
+        self.pointer = point;
+        self.hovered_rect() != before
+    }
+
+    pub fn press_at(&mut self, x: f32, y: f32) -> Option<QuickAction> {
+        let action = self.hit_at(x, y).map(|h| h.action.clone());
+        self.pressed = action.clone();
+        action
+    }
+
+    pub fn release_at(&mut self, x: f32, y: f32) -> Option<QuickAction> {
+        let action = self.pressed.take()?;
+        (self.hit_at(x, y)?.action == action).then_some(action)
+    }
+
+    pub fn reset_pointer(&mut self) {
+        self.pointer = None;
+        self.pressed = None;
+    }
+
     /// Updates a dragged slider; returns `Some((level, muted))` when volume changed.
     pub fn drag_to(&mut self, x: f32, done: bool) -> Option<(f32, bool)> {
         let (slider, track) = self.dragging?;
@@ -217,31 +281,65 @@ impl QuickState {
         dock_vol
     }
 
-    pub fn on_wheel(&mut self, delta: i32) -> bool {
+    fn on_wheel(&mut self, delta: i32) -> bool {
+        if delta == 0 || self.dragging.is_some() {
+            return false;
+        }
         match self.page {
             QuickPage::Main => {
-                let n = pages(tiles(&self.state).len());
-                let next = if delta < 0 { (self.tile_page + 1).min(n - 1) } else { self.tile_page.saturating_sub(1) };
-                let changed = next != self.tile_page;
-                self.tile_page = next;
-                changed
+                let last = pages(tiles(&self.state).len()) - 1;
+                if (delta > 0 && self.tile_page == 0) || (delta < 0 && self.tile_page == last) {
+                    self.wheel_tiles = 0;
+                    return false;
+                }
+                self.wheel_tiles += delta;
+                let steps = self.wheel_tiles / WHEEL_DELTA;
+                self.wheel_tiles %= WHEEL_DELTA;
+                let next = self.tile_page.saturating_add_signed(-(steps as isize)).min(last);
+                self.select_tile_page(next)
             }
             QuickPage::Detail(_) | QuickPage::Outputs => {
-                self.scroll = (self.scroll - delta as f32 / 120.0 * WHEEL_STEP).max(0.0);
+                let next = (self.scroll - delta as f32 / WHEEL_DELTA as f32 * WHEEL_STEP).max(0.0);
+                if next == self.scroll {
+                    return false;
+                }
+                self.reset_pointer();
+                self.scroll = next;
                 true
             }
         }
     }
 
+    fn select_tile_page(&mut self, page: usize) -> bool {
+        if self.page != QuickPage::Main || page >= pages(tiles(&self.state).len()) || page == self.tile_page {
+            return false;
+        }
+        self.reset_pointer();
+        self.tile_page = page;
+        self.wheel_tiles = 0;
+        true
+    }
+
     /// Handles mouse-wheel at (`x`, `y`) DIP: adjusts a hovered slider on the
     /// main page, otherwise flips tile pages or scrolls the list.
     pub fn on_wheel_at(&mut self, x: f32, y: f32, delta: i32) -> (bool, Option<(f32, bool)>) {
+        if delta == 0 || self.dragging.is_some() {
+            return (false, None);
+        }
+        let (w, h) = self.size_dip();
+        if !(0.0..w).contains(&x) || !(0.0..h).contains(&y) {
+            self.wheel_slider = None;
+            self.wheel_tiles = 0;
+            return (false, None);
+        }
         if self.page == QuickPage::Main
             && let Some(QuickAction::Slider(slider, _)) = self.hit_at(x, y).map(|h| h.action.clone())
         {
-            self.wheel_slider += delta;
-            let steps = self.wheel_slider / 120;
-            self.wheel_slider -= steps * 120;
+            self.wheel_tiles = 0;
+            let remainder = self.wheel_slider.filter(|(previous, _)| *previous == slider).map_or(0, |(_, rest)| rest);
+            let total = remainder + delta;
+            let steps = total / WHEEL_DELTA;
+            self.wheel_slider = Some((slider, total % WHEEL_DELTA));
             if steps == 0 {
                 return (false, None);
             }
@@ -266,11 +364,14 @@ impl QuickState {
                 }
             };
         }
+        self.wheel_slider = None;
         (self.on_wheel(delta), None)
     }
 
     /// Handles a click on `action`. Returns `(needs_redraw, needs_resize, dock_volume_update)`.
     pub fn click(&mut self, action: &QuickAction) -> (bool, bool, Option<(f32, bool)>) {
+        self.wheel_tiles = 0;
+        self.wheel_slider = None;
         match action {
             QuickAction::Slider(_, _) => (false, false, None),
             QuickAction::Toggle(id) => {
@@ -288,10 +389,7 @@ impl QuickState {
                 }
                 None => (false, false, None),
             },
-            QuickAction::Page(i) => {
-                self.tile_page = *i;
-                (true, false, None)
-            }
+            QuickAction::Page(i) => (self.select_tile_page(*i), false, None),
             QuickAction::SpeakerMute => {
                 let Some(v) = self.state.volume.as_mut() else { return (false, false, None) };
                 v.1 = !v.1;
@@ -405,12 +503,16 @@ impl QuickState {
             QuickPage::Detail(kind) => self.draw_detail(p, area, kind),
             QuickPage::Outputs => self.draw_outputs(p, area),
         }
+        if let Some(rect) = self.hovered_rect() {
+            p.round_rect(rect, 8.0, fade(p.theme.text, 0x24));
+        }
     }
 
     fn draw_main(&mut self, p: &mut Painter, area: RectF) {
         let theme = p.theme.clone();
         let st = &self.state;
-        let all = present_first(tiles(st));
+        // Device replies may enable a tile, but must not move it.
+        let all = tiles(st);
         let n_pages = pages(all.len());
         let page = self.tile_page.min(n_pages - 1);
         let tile_w = (area.w - 2.0 * GAP) / 3.0;
@@ -422,32 +524,43 @@ impl QuickState {
         y += 2.0 * TILE_CELL_H + GAP;
         if n_pages > 1 {
             y += 4.0;
-            let total_w = n_pages as f32 * 14.0;
+            let total_w = n_pages as f32 * PAGE_TARGET_W;
             let x0 = area.x + (area.w - total_w) / 2.0;
             for i in 0..n_pages {
-                let cx = x0 + i as f32 * 14.0 + 7.0;
-                let cy = y + DOTS_H / 2.0;
-                let c = if i == page { theme.text } else { fade(theme.subtext, 0x66) };
-                p.circle(cx, cy, if i == page { 3.5 } else { 2.8 }, c);
-                let hit = RectF { x: cx - 7.0, y: cy - 7.0, w: 14.0, h: 14.0 };
-                self.hits.push(QuickHit { rect: hit, hover: Some(hit), action: QuickAction::Page(i) });
+                let hit = RectF { x: x0 + i as f32 * PAGE_TARGET_W, y, w: PAGE_TARGET_W, h: DOTS_H };
+                let cx = hit.x + hit.w / 2.0;
+                let cy = hit.y + hit.h / 2.0;
+                if i == page {
+                    p.round_rect(RectF { x: cx - 7.0, y: cy - 3.0, w: 14.0, h: 6.0 }, 3.0, theme.text);
+                } else {
+                    p.circle(cx, cy, 3.0, theme.subtext);
+                }
+                let hover = RectF { x: hit.x + 4.0, y: hit.y + 4.0, w: hit.w - 8.0, h: hit.h - 8.0 };
+                self.hits.push(QuickHit { rect: hit, hover: Some(hover), action: QuickAction::Page(i) });
             }
             y += DOTS_H;
         }
         y += 10.0;
 
-        if let Some(b) = st.brightness {
+        {
             let row = RectF { x: area.x, y, w: area.w, h: SLIDER_ROW_H };
             let ico = RectF { x: row.x, y: row.y + (row.h - SLIDER_BTN) / 2.0, w: SLIDER_BTN, h: SLIDER_BTN };
             p.round_rect(ico, SLIDER_BTN / 2.0, fade(theme.text, 0x14));
-            p.icon(GLYPH_SUN, ico, 13.0, theme.text);
+            let fg = if st.brightness.is_some() { theme.text } else { fade(theme.subtext, 0x90) };
+            p.icon(GLYPH_SUN, ico, 13.0, fg);
             let pct_w = 34.0;
             let track = RectF { x: ico.x + ico.w + 10.0, y: row.y + (row.h - 16.0) / 2.0, w: row.w - ico.w - 10.0 - pct_w - 6.0, h: 16.0 };
-            p.slider(track, b, theme.accent);
-            let grab = RectF { y: track.y - 6.0, h: track.h + 12.0, ..track };
-            self.hits.push(QuickHit { rect: grab, hover: None, action: QuickAction::Slider(Slider::Brightness, track) });
             let pt = TextStyle { size: 11.5, color: theme.subtext, align: Align::Right, mono: true, ..TextStyle::default() };
-            p.text(&percent(b), RectF { x: row.x + row.w - pct_w, y: row.y, w: pct_w, h: row.h }, &pt);
+            let label = st.brightness.map(percent);
+            if let Some(b) = st.brightness {
+                p.slider(track, b, theme.accent);
+                let grab = RectF { y: track.y - 6.0, h: track.h + 12.0, ..track };
+                self.hits.push(QuickHit { rect: grab, hover: None, action: QuickAction::Slider(Slider::Brightness, track) });
+            } else {
+                let rail = RectF { y: track.y + track.h / 2.0 - 2.0, h: 4.0, ..track };
+                p.round_rect(rail, 2.0, fade(theme.subtext, 0x40));
+            }
+            p.text(label.as_deref().unwrap_or("—"), RectF { x: row.x + row.w - pct_w, y: row.y, w: pct_w, h: row.h }, &pt);
             y += SLIDER_ROW_H + 6.0;
         }
 
@@ -463,7 +576,7 @@ impl QuickState {
             if has {
                 self.hits.push(QuickHit { rect: mute_btn, hover: Some(mute_btn), action: QuickAction::SpeakerMute });
             }
-            let out_btn_w = if st.outputs.is_empty() { 0.0 } else { SLIDER_BTN + 4.0 };
+            let out_btn_w = SLIDER_BTN + 4.0;
             let pct_w = 34.0;
             let track = RectF { x: mute_btn.x + mute_btn.w + 10.0, y: row.y + (row.h - 16.0) / 2.0, w: row.w - mute_btn.w - 10.0 - pct_w - 6.0 - out_btn_w, h: 16.0 };
             let col = if has && !muted { theme.accent } else { theme.subtext };
@@ -476,10 +589,11 @@ impl QuickState {
             let pct_x = row.x + row.w - out_btn_w - pct_w;
             let pct_label = has.then(|| percent(level));
             p.text(pct_label.as_deref().unwrap_or("—"), RectF { x: pct_x, y: row.y, w: pct_w, h: row.h }, &pt);
-            if !st.outputs.is_empty() {
-                let ob = RectF { x: row.x + row.w - SLIDER_BTN, y: row.y + (row.h - SLIDER_BTN) / 2.0, w: SLIDER_BTN, h: SLIDER_BTN };
-                p.round_rect(ob, SLIDER_BTN / 2.0, fade(theme.text, 0x10));
-                p.icon(GLYPH_CHEVRON, ob, 10.0, theme.text);
+            let ob = RectF { x: row.x + row.w - SLIDER_BTN, y: row.y + (row.h - SLIDER_BTN) / 2.0, w: SLIDER_BTN, h: SLIDER_BTN };
+            let has_outputs = !st.outputs.is_empty();
+            p.round_rect(ob, SLIDER_BTN / 2.0, fade(theme.text, if has_outputs { 0x10 } else { 0x08 }));
+            p.icon(GLYPH_CHEVRON, ob, 10.0, if has_outputs { theme.text } else { fade(theme.subtext, 0x90) });
+            if has_outputs {
                 self.hits.push(QuickHit { rect: ob, hover: Some(ob), action: QuickAction::ShowOutputs });
             }
             y += SLIDER_ROW_H + 12.0;
@@ -519,10 +633,14 @@ impl QuickState {
             DetailKind::Bluetooth => Some((TileId::Bluetooth, st.bluetooth)),
             _ => None,
         };
-        if let Some((id, Some(on))) = radio {
+        if let Some((id, value)) = radio {
             let sw = RectF { x: head.x + head.w - 44.0, y: head.y + 6.0, w: 40.0, h: 20.0 };
-            draw_switch(p, sw, on);
-            self.hits.push(QuickHit { rect: sw, hover: None, action: QuickAction::Toggle(id) });
+            if let Some(on) = value {
+                draw_switch(p, sw, on);
+                self.hits.push(QuickHit { rect: sw, hover: None, action: QuickAction::Toggle(id) });
+            } else {
+                p.round_rect(sw, sw.h / 2.0, fade(theme.subtext, 0x24));
+            }
         }
 
         let foot = RectF { y: area.y + area.h - DETAIL_FOOT_H, h: DETAIL_FOOT_H, ..area };
@@ -569,8 +687,21 @@ impl QuickState {
             y += DETAIL_ROW_H + 4.0;
         }
         p.pop_clip();
-        let tail: Vec<QuickHit> = self.hits.split_off(first_hit);
-        self.hits.extend(tail.into_iter().filter(|h| h.rect.y + h.rect.h > list.y && h.rect.y < list.y + list.h));
+        self.clip_list_hits(first_hit, list);
+    }
+
+    fn clip_list_hits(&mut self, first: usize, list: RectF) {
+        let clip = |r: RectF| {
+            let y = r.y.max(list.y);
+            let h = (r.y + r.h).min(list.y + list.h) - y;
+            (h > 0.0).then_some(RectF { y, h, ..r })
+        };
+        let tail = self.hits.split_off(first);
+        self.hits.extend(tail.into_iter().filter_map(|mut hit| {
+            hit.rect = clip(hit.rect)?;
+            hit.hover = hit.hover.and_then(clip);
+            Some(hit)
+        }));
     }
 
     fn draw_outputs(&mut self, p: &mut Painter, area: RectF) {
@@ -618,8 +749,7 @@ impl QuickState {
             y += OUTPUT_ROW_H + 4.0;
         }
         p.pop_clip();
-        let tail: Vec<QuickHit> = self.hits.split_off(first_hit);
-        self.hits.extend(tail.into_iter().filter(|h| h.rect.y + h.rect.h > list.y && h.rect.y < list.y + list.h));
+        self.clip_list_hits(first_hit, list);
     }
 }
 
@@ -726,33 +856,183 @@ mod tests {
     }
 
     #[test]
-    fn flyout_size_grows_for_brightness_and_detail_pages() {
-        let bare = flyout_size(QuickPage::Main, false, false);
-        let with_bright = flyout_size(QuickPage::Main, true, false);
-        let with_pages = flyout_size(QuickPage::Main, true, true);
-        assert!(with_bright.1 > bare.1);
-        assert!(with_pages.1 > with_bright.1);
-        assert_eq!(flyout_size(QuickPage::Detail(DetailKind::Wifi), false, false), (WIDTH, DETAIL_H));
-        assert_eq!(flyout_size(QuickPage::Outputs, false, false), (WIDTH, OUTPUTS_H));
+    fn device_updates_do_not_move_controls_in_the_open_panel() {
+        use crate::ui::painter::shot;
+        use windows::Win32::Foundation::HWND;
+        let (tx, _) = EventSender::new(HWND::default());
+        let mut q = QuickState::open(tx, QuickSeed { volume: Some((0.6, false)), ..QuickSeed::default() });
+        let dev = shot::device();
+        let paint = |q: &mut QuickState| {
+            let (w, h) = q.size_dip();
+            shot::drawn(&dev, (w as u32, h as u32), 1.0, (0, 0), Rgba(0, 0, 0, 0), |p| q.draw(p));
+            let locate = |test: fn(&QuickAction) -> bool| {
+                let r = q.hits.iter().find(|h| test(&h.action)).unwrap().rect;
+                (r.x, r.y, r.w, r.h)
+            };
+            (
+                (w, h),
+                locate(|a| matches!(a, QuickAction::Slider(Slider::Volume, _))),
+                locate(|a| matches!(a, QuickAction::More(TileId::Accessibility))),
+                locate(|a| matches!(a, QuickAction::Settings)),
+            )
+        };
+        let initial = paint(&mut q);
+        assert!(!q.hits.iter().any(|h| matches!(h.action, QuickAction::Slider(Slider::Brightness, _) | QuickAction::ShowOutputs)));
+        assert!(q.on_controls(q.service.stamp(ControlsState {
+            brightness: Some(0.7),
+            volume: Some((0.6, false)),
+            wifi: Some(true),
+            bluetooth: Some(false),
+            airplane: Some(false),
+            outputs: vec![crate::controls::audio::Output { id: "1".into(), name: "Speakers".into(), default: true }],
+            ..ControlsState::default()
+        })));
+        assert_eq!(paint(&mut q), initial);
+        assert!(q.hits.iter().any(|h| matches!(h.action, QuickAction::Slider(Slider::Brightness, _))));
+        assert!(q.hits.iter().any(|h| matches!(h.action, QuickAction::ShowOutputs)));
+        assert_eq!(flyout_size(QuickPage::Detail(DetailKind::Wifi)), (WIDTH, DETAIL_H));
+        assert_eq!(flyout_size(QuickPage::Outputs), (WIDTH, OUTPUTS_H));
+    }
+
+    #[test]
+    fn clicking_either_dot_repaints_the_corresponding_tiles_and_hits() {
+        use crate::ui::painter::shot;
+        use windows::Win32::Foundation::HWND;
+        let (tx, _) = EventSender::new(HWND::default());
+        let mut q = QuickState::open(tx, QuickSeed { wifi: Some(true), ..QuickSeed::default() });
+        let dev = shot::device();
+        let render = |q: &mut QuickState| {
+            let (w, h) = q.size_dip();
+            shot::drawn(&dev, (w as u32, h as u32), 1.0, (0, 0), Rgba(0, 0, 0, 0), |p| q.draw(p))
+        };
+        let click_dot = |q: &mut QuickState, index| {
+            let hit = q.hits.iter().find(|h| h.action == QuickAction::Page(index)).unwrap().rect;
+            assert!(hit.w >= 32.0 && hit.h >= 24.0);
+            let action = q.hit_at(hit.x + 3.0, hit.y + 3.0).unwrap().action.clone();
+            assert_eq!(action, QuickAction::Page(index));
+            assert_eq!(q.click(&action), (true, false, None));
+        };
+        let first = render(&mut q);
+        assert!(q.hits.iter().any(|h| h.action == QuickAction::More(TileId::Wifi)));
+        assert!(!q.hits.iter().any(|h| h.action == QuickAction::More(TileId::Cast)));
+        click_dot(&mut q, 1);
+        let second = render(&mut q);
+        assert_eq!(q.tile_page, 1);
+        assert_eq!(first.len(), second.len());
+        let tile_pixels = WIDTH as usize * (PAD + 2.0 * TILE_CELL_H + GAP) as usize * 4;
+        assert_ne!(&first[..tile_pixels], &second[..tile_pixels]);
+        assert!(q.hits.iter().any(|h| h.action == QuickAction::More(TileId::Cast)));
+        assert!(!q.hits.iter().any(|h| h.action == QuickAction::More(TileId::Wifi)));
+        assert_eq!(q.click(&QuickAction::Page(99)), (false, false, None));
+        assert_eq!(q.tile_page, 1);
+        click_dot(&mut q, 0);
+        assert_eq!(render(&mut q), first);
+        assert_eq!(q.tile_page, 0);
+    }
+
+    #[test]
+    fn scrolling_quick_tiles_matches_complete_click_frames_in_both_directions() {
+        use crate::ui::painter::shot;
+        use windows::Win32::Foundation::HWND;
+        let (tx, _) = EventSender::new(HWND::default());
+        let mut q = QuickState::open(tx, QuickSeed { wifi: Some(true), ..QuickSeed::default() });
+        let dev = shot::device();
+        let render = |q: &mut QuickState| {
+            let (w, h) = q.size_dip();
+            shot::drawn(&dev, (w as u32, h as u32), 1.0, (0, 0), Rgba(0, 0, 0, 0), |p| q.draw(p))
+        };
+        let first = render(&mut q);
+        assert!(q.click(&QuickAction::Page(1)).0);
+        let second = render(&mut q);
+        assert_ne!(first, second);
+        assert!(q.click(&QuickAction::Page(0)).0);
+        assert_eq!(render(&mut q), first);
+
+        let more = q.hits.iter().find(|h| h.action == QuickAction::More(TileId::Wifi)).unwrap().rect;
+        let (x, y) = (more.x + more.w / 2.0, more.y + more.h / 2.0);
+        assert_eq!(q.on_wheel_at(x, y, 0), (false, None));
+        assert_eq!(q.on_wheel_at(-1.0, y, -120), (false, None));
+        assert_eq!(q.on_wheel_at(x, flyout_size(QuickPage::Main).1, -120), (false, None));
+        assert_eq!(q.tile_page, 0);
+        assert_eq!(q.on_wheel_at(x, y, -40), (false, None));
+        assert_eq!(q.on_wheel_at(x, y, -40), (false, None));
+        assert_eq!(q.tile_page, 0);
+        assert_eq!(q.on_wheel_at(x, y, -40), (true, None));
+        assert_eq!(render(&mut q), second);
+        assert!(!q.hits.iter().any(|h| h.action == QuickAction::More(TileId::Wifi)));
+        assert!(q.hits.iter().any(|h| h.action == QuickAction::More(TileId::Cast)));
+        assert_eq!(q.on_wheel_at(x, y, -240), (false, None));
+        assert_eq!(q.on_wheel_at(x, y, 120), (true, None));
+        assert_eq!(render(&mut q), first);
+        assert_eq!(q.hit_at(x, y).unwrap().action, QuickAction::More(TileId::Wifi));
+
+        for _ in 0..3 {
+            assert_eq!(q.on_wheel_at(x, y, -120), (true, None));
+            assert_eq!(render(&mut q), second);
+            assert_eq!(q.on_wheel_at(x, y, 120), (true, None));
+            assert_eq!(render(&mut q), first);
+        }
+    }
+
+    #[test]
+    fn old_hover_and_press_are_discarded_when_wheel_changes_page() {
+        use crate::ui::painter::shot;
+        use windows::Win32::Foundation::HWND;
+        let (tx, _) = EventSender::new(HWND::default());
+        let mut q = QuickState::open(tx, QuickSeed { wifi: Some(true), ..QuickSeed::default() });
+        let dev = shot::device();
+        let render = |q: &mut QuickState| {
+            let (w, h) = q.size_dip();
+            let scale = 1.25;
+            shot::drawn(&dev, ((w * scale).round() as u32, (h * scale).round() as u32), scale, (8, 5), Rgba(0, 0, 0, 0), |p| q.draw(p))
+        };
+        let first = render(&mut q);
+        assert!(q.click(&QuickAction::Page(1)).0);
+        let second = render(&mut q);
+        assert!(q.click(&QuickAction::Page(0)).0);
+        assert_eq!(render(&mut q), first);
+        let hit = q.hits.iter().find(|h| h.action == QuickAction::More(TileId::Wifi)).unwrap().rect;
+        let (x, y) = (hit.x + hit.w / 2.0, hit.y + hit.h / 2.0);
+        assert!(q.move_pointer(Some((x, y))));
+        assert_ne!(render(&mut q), first);
+        assert_eq!(q.press_at(x, y), Some(QuickAction::More(TileId::Wifi)));
+
+        assert_eq!(q.on_wheel_at(x, y, -120), (true, None));
+        assert_eq!(render(&mut q), second);
+        assert_eq!(q.release_at(x, y), None);
+        assert_eq!(q.on_wheel_at(x, y, 120), (true, None));
+        assert_eq!(render(&mut q), first);
     }
 
     #[test]
     fn quick_settings_draws_hits_for_tiles_sliders_and_settings() {
         let (service, rx) = Service::mock();
-        let seed = QuickSeed { volume: Some((0.5, false)), mic_muted: Some(false), wifi: Some(true), wifi_name: Some("Home".into()), battery: Some((80, false)) };
+        let seed =
+            QuickSeed { volume: Some((0.5, false)), mic_muted: Some(false), wifi: Some(true), wifi_name: Some("Home".into()), battery: Some((80, false)), brightness: Some(0.6) };
         let mut q = QuickState {
             service,
-            state: ControlsState { volume: seed.volume, mic_muted: seed.mic_muted, wifi: seed.wifi, wifi_name: seed.wifi_name, battery: seed.battery, ..ControlsState::default() },
+            start: None,
+            state: ControlsState {
+                volume: seed.volume,
+                mic_muted: seed.mic_muted,
+                wifi: seed.wifi,
+                wifi_name: seed.wifi_name,
+                battery: seed.battery,
+                brightness: seed.brightness,
+                ..ControlsState::default()
+            },
             page: QuickPage::Main,
             tile_page: 0,
             dragging: None,
             last_send: None,
-            wheel_slider: 0,
+            wheel_slider: None,
+            wheel_tiles: 0,
             scroll: 0.0,
             pending: None,
             hits: Vec::new(),
+            pointer: None,
+            pressed: None,
         };
-        q.state.brightness = Some(0.6);
         q.state.outputs = vec![crate::controls::audio::Output { id: "1".into(), name: "Speakers".into(), default: true }];
         let (w, h) = q.size_dip();
         crate::ui::painter::shot::drawn(&crate::ui::painter::shot::device(), (w as u32, h as u32), 1.0, (0, 0), Rgba(0, 0, 0, 0), |p| {
@@ -782,8 +1062,12 @@ mod tests {
 
         // Scrolling over the volume slider steps volume without hitting live OS devices.
         let vol_rect = q.hits.iter().find(|h| matches!(h.action, QuickAction::Slider(Slider::Volume, _))).unwrap().rect;
-        let (redraw, dock_vol) = q.on_wheel_at(vol_rect.x + 10.0, vol_rect.y + 4.0, 120);
-        assert!(redraw && dock_vol == Some((0.52, false)));
+        let bright = q.hits.iter().find(|h| matches!(h.action, QuickAction::Slider(Slider::Brightness, _))).unwrap().rect;
+        let (bx, by) = (bright.x + 10.0, bright.y + 4.0);
+        let (vx, vy) = (vol_rect.x + 10.0, vol_rect.y + 4.0);
+        assert_eq!(q.on_wheel_at(bx, by, 60), (false, None));
+        assert_eq!(q.on_wheel_at(vx, vy, 60), (false, None));
+        assert_eq!(q.on_wheel_at(vx, vy, 60), (true, Some((0.52, false))));
         assert_eq!(rx.try_iter().collect::<Vec<_>>(), vec![ControlAction::Volume(0.52)]);
     }
 }

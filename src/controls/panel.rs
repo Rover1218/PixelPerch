@@ -994,7 +994,7 @@ impl Panel for ControlsPanel {
     fn on_event(&mut self, e: &AppEvent, _ctx: &mut Ctx) -> bool {
         match e {
             AppEvent::Controls(s) => {
-                if self.service.as_ref().is_some_and(|v| v.is_old(s)) {
+                if !self.service.as_ref().is_some_and(|v| v.accepts(s)) {
                     return false;
                 }
                 self.pending = None;
