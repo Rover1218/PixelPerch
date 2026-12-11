@@ -84,7 +84,7 @@ const RECHECK_LOOKS: u32 = 6;
 /// Asks again for keys another program had.
 const TIMER_KEYS: usize = 10;
 /// A second look at the work area: Windows can finish moving it a little later.
-const TIMER_AREA: usize = 12;
+const TIMER_AREA: usize = 13;
 const AREA_AGAIN_MS: u32 = 400;
 /// Room between a bar along the top and the island below it (DIP): more
 /// than a dock grows under the pointer.
