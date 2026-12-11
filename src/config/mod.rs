@@ -408,8 +408,8 @@ pub struct TaskbarCfg {
     pub apps: BarApps,
     /// Unread notifications counted on the app icons.
     pub badges: bool,
-    /// Our own Start menu, from the Start button and the Windows key. Off:
-    /// Windows' own.
+    /// Our own Start menu, from the Start button and (when no other app
+    /// claims it) the Windows key. Off: Windows' own.
     pub start_menu: bool,
     /// Icons grow under the pointer.
     pub zoom: bool,

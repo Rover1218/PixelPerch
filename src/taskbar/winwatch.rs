@@ -10,12 +10,13 @@ use windows::Win32::Storage::Packaging::Appx::GetApplicationUserModelId;
 use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
+use windows::Win32::UI::Input::KeyboardAndMouse::{INPUT, INPUT_MOUSE, SendInput};
 use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
 use windows::Win32::UI::WindowsAndMessaging::{
-    DeregisterShellHookWindow, EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED, EnumWindows, FindWindowExW, GA_ROOT, GW_OWNER, GWL_EXSTYLE, GetAncestor, GetClassNameW,
-    GetForegroundWindow, GetPropW, GetWindow, GetWindowLongPtrW, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, OBJID_WINDOW, PostMessageW,
-    IsIconic, RegisterShellHookWindow, RegisterWindowMessageW, SW_MINIMIZE, SW_RESTORE, SetForegroundWindow, ShowWindow, SwitchToThisWindow, WINEVENT_OUTOFCONTEXT,
-    WINEVENT_SKIPOWNPROCESS, WM_CLOSE, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+    ASFW_ANY, AllowSetForegroundWindow, DeregisterShellHookWindow, EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED, EnumWindows, FindWindowExW, GA_ROOT, GA_ROOTOWNER, GW_OWNER,
+    GWL_EXSTYLE, GetAncestor, GetClassNameW, GetForegroundWindow, GetLastActivePopup, GetPropW, GetWindow, GetWindowLongPtrW, GetWindowTextLengthW, GetWindowTextW,
+    GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, OBJID_WINDOW, PostMessageW, RegisterShellHookWindow, RegisterWindowMessageW, SW_MINIMIZE, SW_RESTORE,
+    SetForegroundWindow, ShowWindowAsync, SwitchToThisWindow, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_CLOSE, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
 };
 use windows::core::{BOOL, PWSTR, w};
 
@@ -157,15 +158,35 @@ pub fn task_handles() -> Vec<isize> {
     out
 }
 
-/// Brings a window forward, restoring it if minimised. The dock just took
-/// the user's click, so Windows lets us set the foreground.
+/// Which window counts as in front right now: prefers the live foreground
+/// window unless one of our own flyouts/bars currently holds focus.
+pub fn effective_active(recorded: Option<isize>, live_fg: Option<isize>, fg_is_ours: bool) -> Option<isize> {
+    if fg_is_ours { recorded } else { live_fg }
+}
+
+/// Brings a window forward, restoring it if minimised. Satisfies Windows'
+/// foreground lock and activates an owned modal dialog when one is open.
 pub fn activate(h: isize) {
     let hwnd = HWND(h as *mut _);
     unsafe {
-        if IsIconic(hwnd).as_bool() {
-            let _ = ShowWindow(hwnd, SW_RESTORE);
+        if !IsWindow(Some(hwnd)).as_bool() {
+            return;
         }
-        if !SetForegroundWindow(hwnd).as_bool() {
+        let popup = GetLastActivePopup(hwnd);
+        let target = if !popup.is_invalid() && IsWindowVisible(popup).as_bool() { popup } else { hwnd };
+        let iconic = IsIconic(hwnd).as_bool();
+        if iconic {
+            let _ = ShowWindowAsync(hwnd, SW_RESTORE);
+        }
+        let _ = AllowSetForegroundWindow(ASFW_ANY);
+        if !SetForegroundWindow(target).as_bool() {
+            let nothing = INPUT { r#type: INPUT_MOUSE, ..Default::default() };
+            SendInput(&[nothing], size_of::<INPUT>() as i32);
+            if !SetForegroundWindow(target).as_bool() {
+                SwitchToThisWindow(target, true);
+            }
+        }
+        if iconic && IsIconic(hwnd).as_bool() {
             SwitchToThisWindow(hwnd, true);
         }
     }
@@ -177,7 +198,7 @@ pub fn is_minimized(h: isize) -> bool {
 
 pub fn minimize(h: isize) {
     unsafe {
-        let _ = ShowWindow(HWND(h as *mut _), SW_MINIMIZE);
+        let _ = ShowWindowAsync(HWND(h as *mut _), SW_MINIMIZE);
     }
 }
 
@@ -192,6 +213,18 @@ pub fn close(h: isize) {
 pub fn foreground() -> Option<isize> {
     let h = unsafe { GetForegroundWindow() };
     (!h.is_invalid()).then_some(h.0 as isize)
+}
+
+/// The live active task window (or its root owner), falling back to
+/// `recorded` when one of our own windows has focus.
+pub fn active_task(recorded: Option<isize>, is_ours: impl Fn(isize) -> bool) -> Option<isize> {
+    let fg = foreground();
+    let ours = fg.is_some_and(is_ours);
+    let root = fg.filter(|_| !ours).map(|h| {
+        let r = unsafe { GetAncestor(HWND(h as *mut _), GA_ROOTOWNER) };
+        if r.is_invalid() { h } else { r.0 as isize }
+    });
+    effective_active(recorded, root, ours)
 }
 
 unsafe extern "system" fn on_cloak(_hook: HWINEVENTHOOK, _event: u32, hwnd: HWND, id_object: i32, id_child: i32, _thread: u32, _time: u32) {
@@ -280,5 +313,12 @@ mod tests {
         // certain to have none.
         assert_eq!(process_aumid(0), None);
         assert_eq!(process_aumid(u32::MAX), None);
+    }
+
+    #[test]
+    fn live_foreground_overrides_stale_shell_hook_unless_ours_is_open() {
+        assert_eq!(effective_active(Some(1), Some(2), false), Some(2));
+        assert_eq!(effective_active(Some(1), None, false), None);
+        assert_eq!(effective_active(Some(1), Some(99), true), Some(1));
     }
 }

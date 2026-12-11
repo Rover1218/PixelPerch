@@ -2,16 +2,20 @@
 //! config as paths or `shell:AppsFolder\<app id>` entries.
 
 use windows::Win32::Foundation::PROPERTYKEY;
-use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CLSIDFromString, CoCreateInstance, CoTaskMemFree, IPersistFile, STGM_READ};
+use windows::Win32::System::Com::{
+    CLSCTX_INPROC_SERVER, CLSCTX_LOCAL_SERVER, CLSIDFromString, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoAllowSetForegroundWindow, CoCreateInstance, CoInitializeEx,
+    CoTaskMemFree, CoUninitialize, IPersistFile, STGM_READ,
+};
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_BINARY, RegGetValueW};
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
 use windows::Win32::UI::Shell::{
-    IShellItem, IShellItem2, IShellLinkW, KF_FLAG_DEFAULT, SEE_MASK_FLAG_NO_UI, SEE_MASK_INVOKEIDLIST, SHCreateItemFromIDList, SHCreateItemFromParsingName, SHELLEXECUTEINFOW,
-    SHGetIDListFromObject, SHGetKnownFolderPath, SIGDN_DESKTOPABSOLUTEPARSING, ShellExecuteExW, ShellLink,
+    AO_NONE, ApplicationActivationManager, IApplicationActivationManager, IShellItem, IShellItem2, IShellLinkW, KF_FLAG_DEFAULT, SEE_MASK_FLAG_NO_UI, SEE_MASK_INVOKEIDLIST,
+    SHCreateItemFromIDList, SHCreateItemFromParsingName, SHELLEXECUTEINFOW, SHGetIDListFromObject, SHGetKnownFolderPath, SIGDN_DESKTOPABSOLUTEPARSING, ShellExecuteExW,
+    ShellExecuteW, ShellLink,
 };
-use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
-use windows::core::{HSTRING, Interface, PWSTR, w};
+use windows::Win32::UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow, SW_SHOWNORMAL};
+use windows::core::{HSTRING, Interface, PCWSTR, PWSTR, w};
 
 use super::tasks::{PinKeys, TaskWindow};
 use super::winwatch::PKEY_APP_USER_MODEL_ID;
@@ -200,6 +204,7 @@ pub fn valid_app_id(id: &str) -> bool {
 /// so nothing is ever parsed as a command line.
 fn invoke_item(parsing: &str) -> bool {
     unsafe {
+        let _ = AllowSetForegroundWindow(ASFW_ANY);
         let item: windows::core::Result<IShellItem> = SHCreateItemFromParsingName(&HSTRING::from(parsing), None);
         let Ok(item) = item else { return false };
         let Ok(pidl) = SHGetIDListFromObject(&item) else { return false };
@@ -216,22 +221,84 @@ fn invoke_item(parsing: &str) -> bool {
     }
 }
 
+fn activate_app_id(id: &str) -> bool {
+    unsafe {
+        let _ = AllowSetForegroundWindow(ASFW_ANY);
+        let Ok(mgr) = CoCreateInstance::<_, IApplicationActivationManager>(&ApplicationActivationManager, None, CLSCTX_LOCAL_SERVER) else {
+            return false;
+        };
+        let _ = CoAllowSetForegroundWindow(&mgr, None);
+        mgr.ActivateApplication(&HSTRING::from(id), PCWSTR::null(), AO_NONE).is_ok()
+    }
+}
+
+fn open_path(path: &str) -> bool {
+    if path.chars().any(char::is_control) {
+        return false;
+    }
+    if invoke_item(path) {
+        return true;
+    }
+    unsafe {
+        let _ = AllowSetForegroundWindow(ASFW_ANY);
+        let h = ShellExecuteW(None, w!("open"), &HSTRING::from(path), None, None, SW_SHOWNORMAL);
+        (h.0 as isize) > 32
+    }
+}
+
 /// Opens an app by its id (packaged or desktop) from the Applications
 /// folder.
 pub fn launch_app(id: &str) -> bool {
-    valid_app_id(id) && invoke_item(&format!("{APPS_FOLDER_SHELL}{id}"))
+    if !valid_app_id(id) {
+        return false;
+    }
+    invoke_item(&format!("{APPS_FOLDER_SHELL}{id}"))
+        || activate_app_id(id)
+        || (id.starts_with('{') && open_path(&expand_known_folder(id, known_folder)))
+        || program_of_app(id).is_some_and(|p| open_path(&p))
 }
 
 /// Opens a pin (or a new window of an app). False when it couldn't.
 pub fn launch(entry: &str) -> bool {
     let ok = match pin_target(entry) {
         PinTarget::App(id) => launch_app(&id),
-        PinTarget::Path(p) => !p.chars().any(char::is_control) && invoke_item(&p),
+        PinTarget::Path(p) => open_path(&p),
     };
     if !ok {
         crate::log::debug("taskbar: an app failed to open");
     }
     ok
+}
+
+struct StaGuard(bool);
+
+impl Drop for StaGuard {
+    fn drop(&mut self) {
+        if self.0 {
+            unsafe {
+                CoUninitialize();
+            }
+        }
+    }
+}
+
+/// Opens `primary` (falling back to `fallback`) on an STA worker thread so
+/// Shell / COM activation never blocks the dock UI thread.
+pub fn launch_async(primary: String, fallback: Option<String>) {
+    unsafe {
+        let _ = AllowSetForegroundWindow(ASFW_ANY);
+    }
+    let spawned = std::thread::Builder::new().name("dock-launch".into()).spawn(move || {
+        let _com = StaGuard(unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).is_ok() });
+        if !launch(&primary)
+            && let Some(fb) = fallback.filter(|s| !s.is_empty() && *s != primary)
+        {
+            launch(&fb);
+        }
+    });
+    if let Err(e) = spawned {
+        crate::log::debug(&format!("dock launch thread failed: {e}"));
+    }
 }
 
 /// The pin entry for a running window's app: its app id when it has a

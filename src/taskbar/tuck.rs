@@ -20,10 +20,13 @@ use crate::{log, monitors};
 pub(super) const TIMER_EDGE: usize = 3;
 /// Looks whether the pointer has left a dock that is out over a window.
 pub(super) const TIMER_AWAY: usize = 4;
+/// Safety deadline so a tucking slide never leaves the strip click-through.
+pub(super) const TIMER_TUCK: usize = 11;
 /// How long the pointer must push before the dock comes (a pointer only
 /// passing along the edge doesn't call it).
-const EDGE_MS: u32 = 100;
+const EDGE_MS: u32 = 60;
 const AWAY_MS: u32 = 180;
+const TUCK_TIMEOUT_MS: u32 = 400;
 
 /// The desktop (there are small helper windows of its class too).
 fn is_whole_desktop(hwnd: HWND) -> bool {
@@ -114,8 +117,9 @@ impl Host {
     /// menu of it is open.
     fn in_use(&self, i: usize) -> bool {
         let b = &self.bars[i];
-        (b.hiding.place() == Place::Out && pointer_in(b.current_dock()))
+        (b.hiding.place() == Place::Out && pointer_in(b.hover_zone()))
             || (b.hiding.watching() && pointer_in(b.strip()))
+            || self.press.as_ref().is_some_and(|p| p.bar() == i)
             || self.flyout.as_ref().is_some_and(|f| f.bar == i)
             || self.peek.as_ref().is_some_and(|p| p.bar == i)
     }
@@ -141,6 +145,9 @@ impl Host {
             return;
         }
         let done = if next.place() == Place::Out {
+            unsafe {
+                let _ = KillTimer(Some(self.bars[i].hwnd), TIMER_TUCK);
+            }
             // Drawn before it slides in: it may be out of date.
             let ready = self.bars[i].open_up();
             self.redraw(i);
@@ -152,7 +159,16 @@ impl Host {
             if self.flyout.as_ref().is_some_and(|f| f.bar == i) {
                 self.close_flyout();
             }
-            self.bars[i].put_away(was.place())
+            let r = self.bars[i].put_away(was.place());
+            unsafe {
+                if self.bars[i].is_tucking() {
+                    let ms = (TUCK_TIMEOUT_MS as f32 * self.cfg.speed.pace()).ceil() as u32;
+                    SetTimer(Some(self.bars[i].hwnd), TIMER_TUCK, ms.max(100), None);
+                } else {
+                    let _ = KillTimer(Some(self.bars[i].hwnd), TIMER_TUCK);
+                }
+            }
+            r
         };
         if let Err(e) = done {
             log::debug(&format!("taskbar hide failed: {e}"));
@@ -163,8 +179,20 @@ impl Host {
     /// the first touch: a hand is never quite still, and starting again with
     /// every move would keep the dock away for as long as it pushes.
     pub(super) fn on_edge_touch(&mut self, i: usize) {
+        let mut p = POINT::default();
+        if unsafe { GetCursorPos(&mut p) }.is_ok() {
+            self.on_edge_point(i, p.x, p.y);
+        }
+    }
+
+    pub(super) fn on_edge_point(&mut self, i: usize, x: i32, y: i32) {
         let b = &mut self.bars[i];
-        if !b.edge_touched && b.hiding.place() == Place::Tucked && pointer_in(b.strip()) {
+        if b.hiding.place() != Place::Tucked || !b.strip().contains(x, y) {
+            return;
+        }
+        if b.is_tucking() {
+            self.call_out(i);
+        } else if !b.edge_touched {
             b.edge_touched = unsafe { SetTimer(Some(b.hwnd), TIMER_EDGE, EDGE_MS, None) } != 0;
         }
     }
@@ -175,7 +203,25 @@ impl Host {
             let _ = KillTimer(Some(self.bars[i].hwnd), TIMER_EDGE);
         }
         self.bars[i].edge_touched = false;
-        if pointer_in(self.bars[i].strip()) {
+        if self.bars[i].hiding.place() == Place::Tucked && pointer_in(self.bars[i].wake_strip()) {
+            self.call_out(i);
+        }
+    }
+
+    /// Ensures a tuck slide never leaves the strip click-through if the
+    /// compositor animation notification was missed or superseded.
+    pub(super) fn on_tuck_timer(&mut self, i: usize) {
+        unsafe {
+            let _ = KillTimer(Some(self.bars[i].hwnd), TIMER_TUCK);
+        }
+        if let Err(e) = self.bars[i].finish_tuck() {
+            log::debug(&format!("taskbar tuck settle failed: {e}"));
+        }
+        self.wake_if_at_edge(i);
+    }
+
+    pub(super) fn wake_if_at_edge(&mut self, i: usize) {
+        if self.bars[i].hiding.place() == Place::Tucked && pointer_in(self.bars[i].strip()) {
             self.call_out(i);
         }
     }

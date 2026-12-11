@@ -4,13 +4,15 @@
 //! takes them first. Every other key passes straight through.
 //!
 //! The same hook lets the Windows key alone open the dock's Start menu
-//! (`[taskbar] start_menu`). The key itself is never held back: as it goes
-//! down, a key Windows gives no meaning is pressed, so Windows' Start stays
-//! shut when it comes up; with nothing else pressed meanwhile, ours opens.
-//! Win+E and the like work as before.
+//! (`[taskbar] start_menu`) when no other app claims it. The key itself
+//! passes straight through to other hooks and Windows as it goes down
+//! and when it comes up: only if no other hook consumed it, no other
+//! app sent an input meanwhile, and no other window took the front,
+//! Windows' Start is kept shut on release and ours opens. Win+E and the
+//! like work as before.
 
 use std::cell::Cell;
-use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, AtomicUsize, Ordering};
 use std::sync::mpsc::Sender;
 use std::thread::JoinHandle;
 
@@ -18,11 +20,12 @@ use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP, SendInput, VIRTUAL_KEY, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
+    GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, SendInput, VIRTUAL_KEY, VK_CONTROL, VK_LWIN, VK_MENU,
+    VK_RWIN, VK_SHIFT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, GetMessageW, HC_ACTION, KBDLLHOOKSTRUCT, LLKHF_INJECTED, LLKHF_UP, MSG, PM_NOREMOVE, PeekMessageW, PostMessageW, PostThreadMessageW, SetWindowsHookExW,
-    UnhookWindowsHookEx, WH_KEYBOARD_LL, WM_QUIT,
+    CallNextHookEx, GetForegroundWindow, GetMessageW, HC_ACTION, KBDLLHOOKSTRUCT, LLKHF_INJECTED, LLKHF_UP, MSG, PM_NOREMOVE, PeekMessageW, PostMessageW, PostThreadMessageW,
+    SetWindowsHookExW, UnhookWindowsHookEx, WH_KEYBOARD_LL, WM_QUIT,
 };
 
 use crate::events::{WM_APP_NUMBER, WM_APP_START};
@@ -56,33 +59,38 @@ struct WinAlone {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum StartKey {
     Nothing,
-    /// The Windows key went down: keep Windows' Start from opening.
-    Hold,
-    /// It came up with nothing pressed meanwhile: open ours.
-    Open,
+    /// A new Windows key press started.
+    Begin,
+    /// It came up with nothing pressed meanwhile: pass it on first, and
+    /// open ours only if no other app takes it.
+    Check,
 }
 
 /// A key held down repeats sooner than this (ms). A press seen later is a
 /// new one, even when its release never came (Win+L, a UAC prompt).
 const REPEAT_MS: u32 = 1500;
 
+fn is_win(vk: u32) -> bool {
+    vk == u32::from(VK_LWIN.0) || vk == u32::from(VK_RWIN.0)
+}
+
 impl WinAlone {
-    /// A real key `vk` went down, or `up`, at `at`.
-    fn key(&mut self, vk: u32, up: bool, at: u32) -> StartKey {
-        let win = vk == u32::from(VK_LWIN.0) || vk == u32::from(VK_RWIN.0);
-        match (win, up) {
-            (true, false) if self.down && at.wrapping_sub(self.at) < REPEAT_MS => {
+    /// A real key `vk` went down, or `up`, at `at`; `already_down` is
+    /// whether Windows already counts `vk` as held right now.
+    fn key(&mut self, vk: u32, up: bool, at: u32, already_down: bool) -> StartKey {
+        match (is_win(vk), up) {
+            (true, false) if self.down && already_down && at.wrapping_sub(self.at) < REPEAT_MS => {
                 self.at = at;
                 StartKey::Nothing
             }
             (true, false) => {
                 *self = WinAlone { down: true, alone: true, at };
-                StartKey::Hold
+                StartKey::Begin
             }
             (true, true) => {
                 let alone = self.down && self.alone;
                 *self = WinAlone::default();
-                if alone { StartKey::Open } else { StartKey::Nothing }
+                if alone { StartKey::Check } else { StartKey::Nothing }
             }
             (false, false) => {
                 self.alone = false;
@@ -91,12 +99,31 @@ impl WinAlone {
             (false, true) => StartKey::Nothing,
         }
     }
+
+    /// An injected key from another program arrived while tracking Win.
+    fn external(&mut self, vk: u32, up: bool) {
+        if !self.down {
+            return;
+        }
+        if is_win(vk) && up {
+            // An earlier hook swallowed the real release and sent its own.
+            *self = WinAlone::default();
+        } else {
+            self.alone = false;
+        }
+    }
 }
 
 /// The window told about a press (`WM_APP_NUMBER`, `WM_APP_START`).
 static TARGET: AtomicIsize = AtomicIsize::new(0);
 /// Whether the Windows key alone opens our Start menu.
 static START_KEY: AtomicBool = AtomicBool::new(false);
+/// Incremented on each new Windows key press; cancels older pending checks.
+static START_SEQ: AtomicUsize = AtomicUsize::new(0);
+/// Incremented whenever another program injects a key.
+static EXTERNAL_SEQ: AtomicUsize = AtomicUsize::new(0);
+/// The foreground window when the Windows key went down (0 when none).
+static FG_AT_DOWN: AtomicIsize = AtomicIsize::new(0);
 
 thread_local! {
     /// The Windows key, on the hook's own thread.
@@ -108,11 +135,27 @@ pub fn set_start_key(on: bool) {
     START_KEY.store(on, Ordering::Relaxed);
 }
 
+pub fn start_seq() -> usize {
+    START_SEQ.load(Ordering::Relaxed)
+}
+
+pub fn external_seq() -> usize {
+    EXTERNAL_SEQ.load(Ordering::Relaxed)
+}
+
+pub fn fg_at_down() -> Option<isize> {
+    let h = FG_AT_DOWN.load(Ordering::Relaxed);
+    (h != 0).then_some(h)
+}
+
 /// The digit taken and still held, whose repeats do nothing.
 static HELD: AtomicU32 = AtomicU32::new(0);
 /// A key Windows gives no meaning: pressed while Win is down, it keeps
 /// Start from opening when Win is let go (the digit itself never arrives).
 const VK_NOTHING: VIRTUAL_KEY = VIRTUAL_KEY(0xE8);
+/// Marks inputs we send ourselves so the hook tells them apart from
+/// another program's shortcuts or Start-key helpers.
+const OWN_INPUT: usize = 0x5050_4552;
 
 /// The hook and its thread; dropping it gives the keys back to Windows.
 pub struct NumberKeys {
@@ -179,11 +222,30 @@ fn mods() -> Mods {
     Mods { win: down(VK_LWIN) || down(VK_RWIN), shift: down(VK_SHIFT), other: down(VK_CONTROL) || down(VK_MENU) }
 }
 
+fn foreground_hwnd() -> isize {
+    let h = unsafe { GetForegroundWindow() };
+    if h.is_invalid() { 0 } else { h.0 as isize }
+}
+
+fn key_input(vk: VIRTUAL_KEY, flags: KEYBD_EVENT_FLAGS) -> INPUT {
+    INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, dwFlags: flags, dwExtraInfo: OWN_INPUT, ..Default::default() } } }
+}
+
 fn press_nothing() {
-    let key = |flags: KEYBD_EVENT_FLAGS| INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VK_NOTHING, dwFlags: flags, ..Default::default() } } };
+    let inputs = [key_input(VK_NOTHING, KEYBD_EVENT_FLAGS(0)), key_input(VK_NOTHING, KEYEVENTF_KEYUP)];
     unsafe {
-        SendInput(&[key(KEYBD_EVENT_FLAGS(0)), key(KEYEVENTF_KEYUP)], size_of::<INPUT>() as i32);
+        SendInput(&inputs, size_of::<INPUT>() as i32);
     }
+}
+
+/// Keeps Windows' Start menu shut when a lone Win release is swallowed, and
+/// releases `vk` so Windows never leaves the modifier stuck down. Returns
+/// `false` if Windows refused the injected inputs (e.g. UIPI over an admin
+/// window); in that case the caller must not swallow the real release.
+fn suppress_start_on_up(vk: u32) -> bool {
+    let win = VIRTUAL_KEY(vk as u16);
+    let inputs = [key_input(VK_NOTHING, KEYBD_EVENT_FLAGS(0)), key_input(VK_NOTHING, KEYEVENTF_KEYUP), key_input(win, KEYEVENTF_KEYUP | KEYEVENTF_EXTENDEDKEY)];
+    unsafe { SendInput(&inputs, size_of::<INPUT>() as i32) == inputs.len() as u32 }
 }
 
 fn post(msg: u32, wp: WPARAM, lp: LPARAM) {
@@ -199,26 +261,50 @@ unsafe extern "system" fn hook_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESUL
     if code == HC_ACTION as i32 {
         // SAFETY: for HC_ACTION, lParam points to the key's KBDLLHOOKSTRUCT.
         let k = unsafe { &*(lp.0 as *const KBDLLHOOKSTRUCT) };
-        // Keys we press ourselves (and others' made-up ones) aren't the user's.
-        let real = k.flags.0 & LLKHF_INJECTED.0 == 0;
-        if real {
-            let said = WIN.with(|w| {
-                let mut s = w.get();
-                let said = s.key(k.vkCode, k.flags.0 & LLKHF_UP.0 != 0, k.time);
-                w.set(s);
-                said
-            });
-            match said {
-                _ if !START_KEY.load(Ordering::Relaxed) => {}
-                StartKey::Hold => press_nothing(),
-                StartKey::Open => post(WM_APP_START, WPARAM(0), LPARAM(0)),
-                StartKey::Nothing => {}
+        let injected = k.flags.0 & LLKHF_INJECTED.0 != 0;
+        let up = k.flags.0 & LLKHF_UP.0 != 0;
+        if injected {
+            if k.dwExtraInfo != OWN_INPUT {
+                EXTERNAL_SEQ.fetch_add(1, Ordering::Relaxed);
+                WIN.with(|w| {
+                    let mut s = w.get();
+                    s.external(k.vkCode, up);
+                    w.set(s);
+                });
             }
+            return unsafe { CallNextHookEx(None, code, wp, lp) };
         }
-        let digit = (u32::from(b'1')..=u32::from(b'9')).contains(&k.vkCode) && real;
+        let already_down = is_win(k.vkCode) && !up && down(VIRTUAL_KEY(k.vkCode as u16));
+        let said = WIN.with(|w| {
+            let mut s = w.get();
+            let said = s.key(k.vkCode, up, k.time, already_down);
+            w.set(s);
+            said
+        });
+        match said {
+            StartKey::Begin => {
+                START_SEQ.fetch_add(1, Ordering::Relaxed);
+                FG_AT_DOWN.store(foreground_hwnd(), Ordering::Relaxed);
+            }
+            StartKey::Check if START_KEY.load(Ordering::Relaxed) => {
+                let next = unsafe { CallNextHookEx(None, code, wp, lp) };
+                if next.0 != 0 {
+                    return next;
+                }
+                if suppress_start_on_up(k.vkCode) {
+                    let seq = START_SEQ.load(Ordering::Relaxed);
+                    let ext = EXTERNAL_SEQ.load(Ordering::Relaxed);
+                    post(WM_APP_START, WPARAM(seq), LPARAM(ext as isize));
+                    return LRESULT(1);
+                }
+                return next;
+            }
+            StartKey::Check | StartKey::Nothing => {}
+        }
+        let digit = (u32::from(b'1')..=u32::from(b'9')).contains(&k.vkCode);
         if digit {
             let held = HELD.load(Ordering::Relaxed) == k.vkCode;
-            if k.flags.0 & LLKHF_UP.0 != 0 {
+            if up {
                 if held {
                     // Its press never arrived anywhere; nor does this.
                     HELD.store(0, Ordering::Relaxed);
@@ -261,33 +347,51 @@ mod tests {
     const E: u32 = b'E' as u32;
 
     #[test]
-    fn the_windows_key_alone_opens_the_start_menu_and_with_another_does_not() {
+    fn the_windows_key_alone_checks_start_and_with_another_does_not() {
         let mut w = WinAlone::default();
-        assert_eq!(w.key(LWIN, false, 0), StartKey::Hold);
+        assert_eq!(w.key(LWIN, false, 0, false), StartKey::Begin);
         // Held down, it repeats.
-        assert_eq!(w.key(LWIN, false, 500), StartKey::Nothing);
-        assert_eq!(w.key(LWIN, false, 530), StartKey::Nothing);
-        assert_eq!(w.key(LWIN, true, 600), StartKey::Open);
+        assert_eq!(w.key(LWIN, false, 500, true), StartKey::Nothing);
+        assert_eq!(w.key(LWIN, false, 530, true), StartKey::Nothing);
+        assert_eq!(w.key(LWIN, true, 600, true), StartKey::Check);
         // Win+E.
-        assert_eq!(w.key(LWIN, false, 1000), StartKey::Hold);
-        assert_eq!(w.key(E, false, 1100), StartKey::Nothing);
-        assert_eq!(w.key(E, true, 1150), StartKey::Nothing);
-        assert_eq!(w.key(LWIN, true, 1200), StartKey::Nothing);
+        assert_eq!(w.key(LWIN, false, 1000, false), StartKey::Begin);
+        assert_eq!(w.key(E, false, 1100, false), StartKey::Nothing);
+        assert_eq!(w.key(E, true, 1150, false), StartKey::Nothing);
+        assert_eq!(w.key(LWIN, true, 1200, true), StartKey::Nothing);
         // A key let go of that was pressed before changes nothing.
-        assert_eq!(w.key(LWIN, false, 2000), StartKey::Hold);
-        assert_eq!(w.key(E, true, 2050), StartKey::Nothing);
-        assert_eq!(w.key(LWIN, true, 2100), StartKey::Open);
+        assert_eq!(w.key(LWIN, false, 2000, false), StartKey::Begin);
+        assert_eq!(w.key(E, true, 2050, false), StartKey::Nothing);
+        assert_eq!(w.key(LWIN, true, 2100, true), StartKey::Check);
     }
 
     #[test]
     fn a_press_whose_release_never_came_is_followed_by_a_new_one() {
         let mut w = WinAlone::default();
         // Win+L: the release goes to the lock screen.
-        w.key(LWIN, false, 0);
-        w.key(u32::from(b'L'), false, 100);
-        assert_eq!(w.key(LWIN, false, 60_000), StartKey::Hold);
-        assert_eq!(w.key(LWIN, true, 60_100), StartKey::Open);
+        w.key(LWIN, false, 0, false);
+        w.key(u32::from(b'L'), false, 100, false);
+        assert_eq!(w.key(LWIN, false, 60_000, false), StartKey::Begin);
+        assert_eq!(w.key(LWIN, true, 60_100, true), StartKey::Check);
+        // An earlier hook swallowed the release, so the next tap is not a repeat.
+        assert_eq!(w.key(LWIN, false, 60_200, false), StartKey::Begin);
+        assert_eq!(w.key(LWIN, false, 60_400, false), StartKey::Begin);
         // A release without a press seen.
-        assert_eq!(WinAlone::default().key(LWIN, true, 5), StartKey::Nothing);
+        assert_eq!(WinAlone::default().key(LWIN, true, 5, false), StartKey::Nothing);
+    }
+
+    #[test]
+    fn an_external_injected_key_yields_the_start_key_to_that_app() {
+        let mut w = WinAlone::default();
+        assert_eq!(w.key(LWIN, false, 0, false), StartKey::Begin);
+        // Another app injected a key to suppress Windows' Start menu.
+        w.external(0xE8, false);
+        assert_eq!(w.key(LWIN, true, 80, true), StartKey::Nothing);
+
+        // An earlier hook swallowed the real release and injected Win up.
+        assert_eq!(w.key(LWIN, false, 1000, false), StartKey::Begin);
+        w.external(LWIN, true);
+        assert_eq!(w.key(LWIN, true, 1050, false), StartKey::Nothing);
+        assert_eq!(w.key(LWIN, false, 1200, false), StartKey::Begin);
     }
 }

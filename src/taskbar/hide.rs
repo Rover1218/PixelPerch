@@ -112,6 +112,18 @@ impl Hiding {
     }
 }
 
+/// The area that counts as "on the dock" while it is out: the dock itself
+/// plus any gap between it and the screen edge (so moving from the edge onto
+/// a floating island dock never drops it).
+pub fn hover_zone(dock: RectI, screen: RectI, side: Side) -> RectI {
+    match side {
+        Side::Left => RectI { left: screen.left.min(dock.left), ..dock },
+        Side::Right => RectI { right: screen.right.max(dock.right), ..dock },
+        Side::Top => RectI { top: screen.top.min(dock.top), ..dock },
+        Side::Bottom => RectI { bottom: screen.bottom.max(dock.bottom), ..dock },
+    }
+}
+
 /// The strip of a tucked dock's window (physical px): `t` thick, against the
 /// screen's edge. At the bottom it is the whole edge, as with Windows' own
 /// taskbar; at the others it is only as long as the dock, as windows have
@@ -228,5 +240,15 @@ mod tests {
         assert_eq!(strip_rect(bottom, SCREEN, 2, Side::Bottom), RectI { top: 1078, ..SCREEN });
         let top = RectI { left: 700, top: 0, right: 1200, bottom: 50 };
         assert_eq!(strip_rect(top, SCREEN, 2, Side::Top), RectI { bottom: 2, ..top });
+    }
+
+    #[test]
+    fn hover_zone_bridges_an_island_docks_gap_to_the_edge() {
+        let bottom = RectI { left: 700, top: 1020, right: 1200, bottom: 1070 };
+        let zone = hover_zone(bottom, SCREEN, Side::Bottom);
+        assert_eq!(zone, RectI { bottom: 1080, ..bottom });
+        assert!(zone.contains(900, 1075), "crossing the gap stays in use");
+        let right = RectI { left: 1860, top: 310, right: 1910, bottom: 770 };
+        assert_eq!(hover_zone(right, SCREEN, Side::Right), RectI { right: 1920, ..right });
     }
 }

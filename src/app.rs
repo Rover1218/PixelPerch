@@ -8,7 +8,7 @@
 use std::sync::mpsc::Receiver;
 
 use windows::Foundation::Numerics::Vector2;
-use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::System::SystemInformation::GetTickCount64;
 use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VIRTUAL_KEY, VK_LWIN};
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -41,8 +41,8 @@ use crate::tools::{
     picker::{self, Picked, Picker},
 };
 use crate::ui::hit::{Action, HitRegion, drag_action, drag_out, hit_test};
-use crate::ui::painter::{Painter, TextCache, TextStyle, draw_on};
-use crate::ui::tabs::{draw_tabs, draw_update};
+use crate::ui::painter::{Painter, TextCache, TextStyle, draw_on, draw_part};
+use crate::ui::tabs::{TAB_ROW_HEIGHT, draw_tabs, draw_update};
 use crate::update::{self, Finished, Status};
 use crate::window::tray::{Tray, TrayCommand};
 use crate::window::hotkeys::{Hotkeys, JOBS, Job, Refused};
@@ -78,6 +78,8 @@ const TIMER_DWELL: usize = 12;
 /// Shows closed content right after fade-out while the shrink spring finishes.
 const TIMER_CONTENT: usize = 13;
 const CONTENT_SWAP_MS: u32 = 80;
+/// Opens the next tab once the click on it has been shown (`select_tab`).
+const TIMER_SWITCH: usize = 14;
 /// Asks again for keys another program had.
 const TIMER_KEYS: usize = 10;
 const DAILY_MS: u32 = 30 * 60_000;
@@ -106,6 +108,12 @@ const FADE_IN_DELAY_MS: i64 = 50;
 /// Tab hover highlight on the open island.
 const TAB_HOVER_ALPHA: u8 = 0x1A;
 const TAB_HOVER_RADIUS: f32 = 8.0;
+/// Switching tabs: what is below the tab row fades out at once, and the next
+/// tab's comes in once it has gone (ms), each going this far aside (DIP), the
+/// way the tabs lie.
+const SWITCH_OUT_MS: i64 = 90;
+const SWITCH_IN_MS: i64 = 180;
+const SWITCH_SLIDE: f32 = 12.0;
 
 pub struct App {
     pub cfg: ConfigHolder,
@@ -134,6 +142,8 @@ pub struct App {
     content_shown: bool,
     panels: Vec<Box<dyn Panel>>,
     active: usize,
+    /// A tab switch on its way.
+    switch: Option<Switch>,
     hits: Vec<HitRegion>,
     /// A slider or seek bar being dragged while the button is down: its
     /// rect (DIP) and its action.
@@ -212,6 +222,68 @@ fn can_interact_with_panel(size: SizeClass, content_shown: bool) -> bool {
 /// Whether a closed island can expand onto a requested tab right now.
 fn can_open_tab(paused: bool, presence: Presence) -> bool {
     !paused && presence != Presence::Hidden
+}
+
+/// A tab switch on its way. The click shows at once: the tab row is drawn
+/// again, and what was below it fades out. The next tab opens right after
+/// (that may take a moment), and is drawn once the old picture has gone.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct Switch {
+    /// The tab whose picture fades out.
+    from: usize,
+    /// The tab coming.
+    to: usize,
+    /// When that picture has gone (tick, ms).
+    gone_at: u64,
+}
+
+/// What a click on tab `idx` does, with tab `active` open.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Pick {
+    /// It is the tab there is, or the one coming.
+    Stay,
+    /// Off to it.
+    Go,
+    /// Off to it instead of the one that was coming.
+    Instead,
+    /// Back to the open tab, before it was even closed.
+    Back,
+}
+
+fn pick(active: usize, switch: Option<Switch>, idx: usize) -> Pick {
+    match switch {
+        None if idx == active => Pick::Stay,
+        None => Pick::Go,
+        Some(s) if idx == s.to => Pick::Stay,
+        Some(s) if idx == s.from && active == s.from => Pick::Back,
+        Some(_) => Pick::Instead,
+    }
+}
+
+/// Which way tab `to` lies from tab `from`: what leaves goes the other way,
+/// what comes in comes from there, as if the tabs lay side by side.
+fn way(from: usize, to: usize) -> f32 {
+    match to.cmp(&from) {
+        std::cmp::Ordering::Greater => 1.0,
+        std::cmp::Ordering::Less => -1.0,
+        std::cmp::Ordering::Equal => 0.0,
+    }
+}
+
+/// Where the open island's tab row ends on the surface (px): whole pixels,
+/// in the gap between its dots and the first thing a tab draws.
+fn tab_split(scale: f32) -> f32 {
+    (TAB_ROW_HEIGHT * scale).round()
+}
+
+/// The tab row with tab `selected` lit, and the update button when there is
+/// one; returns the area below it.
+fn draw_tab_row(p: &mut Painter, full: RectF, order: &[PanelId], selected: usize, hits: &mut Vec<HitRegion>) -> RectF {
+    let area = draw_tabs(p, full, order, order[selected], hits);
+    if matches!(update::status(), Status::Ready(_)) {
+        draw_update(p, full, order.len(), hits);
+    }
+    area
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -339,6 +411,7 @@ impl App {
             content_shown: true,
             panels,
             active: 0,
+            switch: None,
             hits: Vec::new(),
             dragging: None,
             press: None,
@@ -475,11 +548,12 @@ impl App {
     /// The search key: opens the Search tab ready to type, or closes it.
     fn toggle_search(&mut self) {
         let Some(idx) = self.panels.iter().position(|p| p.id() == PanelId::Search) else { return };
-        if self.size == SizeClass::Expanded && self.active == idx && self.panels[idx].holds_open() {
+        if self.size == SizeClass::Expanded && self.shown_tab() == idx && self.panels[idx].holds_open() {
             self.collapse();
             return;
         }
-        if self.show_tab(PanelId::Search) {
+        // On its way there, it opens ready to type (`open_tab`).
+        if self.show_tab(PanelId::Search) && self.switch.is_none() {
             self.panel_action(&Action::Search(SearchAction::Focus));
         }
     }
@@ -556,7 +630,10 @@ impl App {
         }
         let s = self.monitor.scale;
         let (x, y) = ((x - self.target_rect.left) as f32 / s, (y - self.target_rect.top) as f32 / s);
-        self.with_active(|p, _| p.on_hover(x, y));
+        // The shelf, open or about to be.
+        if let Some(p) = self.panels.iter_mut().find(|p| p.id() == PanelId::Shelf) {
+            p.on_hover(x, y);
+        }
     }
 
     /// Opens the island on a tab; false when it can't open now.
@@ -571,7 +648,12 @@ impl App {
             self.stood_in = false;
             self.expand();
         }
-        self.size == SizeClass::Expanded && self.panels[self.active].id() == id
+        self.size == SizeClass::Expanded && self.panels[self.shown_tab()].id() == id
+    }
+
+    /// The tab that is open, or about to be.
+    fn shown_tab(&self) -> usize {
+        self.switch.map_or(self.active, |s| s.to)
     }
 
     /// Looks for the picture of the day now and then while that is on.
@@ -724,9 +806,23 @@ impl App {
 
     /// The content surface is always expanded-size; the island clip reveals part of it.
     fn resize_content(&mut self) -> Result<()> {
+        let (w, h) = self.content_px();
+        self.visual.resize_content(&self.dev, w, h)
+    }
+
+    /// The content surface's size (px).
+    fn content_px(&self) -> (f32, f32) {
         let (w, h) = island_size_dip(&self.cfg.current.island, SizeClass::Expanded);
         let s = self.monitor.scale;
-        self.visual.resize_content(&self.dev, (w * s).ceil(), (h * s).ceil())
+        ((w * s).ceil(), (h * s).ceil())
+    }
+
+    /// Where the content is drawn (DIP): inside the body, as a hanging
+    /// notch's shoulders take the outer columns.
+    fn body_rect(&self) -> RectF {
+        let (cw, ch) = island_size_dip(&self.cfg.current.island, self.size);
+        let sh = crate::layout::shoulder_snapped_dip(&self.cfg.current.island, self.size, self.monitor.scale);
+        RectF { x: sh, y: 0.0, w: cw - 2.0 * sh, h: ch }
     }
 
     /// Moves/resizes the island to `size` on the current monitor.
@@ -792,12 +888,19 @@ impl App {
 
     /// Redraws the content surface for the current state.
     fn redraw(&mut self) {
-        let theme = self.cfg.current.active_theme().clone();
-        let (cw, ch) = island_size_dip(&self.cfg.current.island, self.size);
-        // Draw inside the body: a hanging notch's shoulders take the outer columns.
-        let sh = crate::layout::shoulder_snapped_dip(&self.cfg.current.island, self.size, self.monitor.scale);
-        let full = RectF { x: sh, y: 0.0, w: cw - 2.0 * sh, h: ch };
         let size = self.size;
+        // Below the open island's tab row, what a tab draws can switch on its own.
+        let split = if size == SizeClass::Expanded { tab_split(self.monitor.scale) } else { 0.0 };
+        if let Err(e) = self.visual.set_split(split) {
+            log::debug(&format!("split failed: {e}"));
+        }
+        if size == SizeClass::Expanded
+            && let Some(s) = self.switch
+        {
+            return self.redraw_tabs(s.to);
+        }
+        let theme = self.cfg.current.active_theme().clone();
+        let full = self.body_rect();
         let active = self.active;
         let order: Vec<PanelId> = self.panels.iter().map(|p| p.id()).collect();
         let popup_kind = self.popups.peek().cloned();
@@ -809,10 +912,7 @@ impl App {
         let res = draw_on(self.visual.content_surface(), &self.dev.dwrite, &self.text, &theme, self.monitor.scale, |p| {
             match size {
                 SizeClass::Expanded => {
-                    let area = draw_tabs(p, full, &order, order[active], &mut hits);
-                    if matches!(update::status(), Status::Ready(_)) {
-                        draw_update(p, full, order.len(), &mut hits);
-                    }
+                    let area = draw_tab_row(p, full, &order, active, &mut hits);
                     panels[active].draw(p, area, &mut hits);
                 }
                 SizeClass::Slim => {
@@ -860,6 +960,25 @@ impl App {
         }
         self.hits = hits;
         self.update_tick();
+    }
+
+    /// While tabs switch, only the tab row is drawn again (tab `selected`
+    /// lit): below it, the old tab's picture stays as it was, fading out.
+    /// Only the tabs can be clicked meanwhile.
+    fn redraw_tabs(&mut self, selected: usize) {
+        let theme = self.cfg.current.active_theme().clone();
+        let full = self.body_rect();
+        let order: Vec<PanelId> = self.panels.iter().map(|p| p.id()).collect();
+        let s = self.monitor.scale;
+        let band = RECT { left: 0, top: 0, right: self.content_px().0 as i32, bottom: tab_split(s) as i32 };
+        let mut hits = Vec::new();
+        let res = draw_part(self.visual.content_surface(), band, &self.dev.dwrite, &self.text, &theme, s, |p| {
+            draw_tab_row(p, full, &order, selected, &mut hits);
+        });
+        if let Err(e) = res {
+            log::debug(&format!("tab row redraw failed: {e}"));
+        }
+        self.hits = hits;
     }
 
     /// Runs the redraw timer only while the open panel needs it, at its rate.
@@ -975,6 +1094,7 @@ impl App {
         unsafe {
             let _ = KillTimer(Some(self.hwnd()), TIMER_TICK);
         }
+        self.drop_switch();
         self.with_active(|p, ctx| p.on_close(ctx));
         self.begin_closed_transition(self.rest_size());
     }
@@ -994,7 +1114,7 @@ impl App {
         let open = self.size == SizeClass::Expanded;
         match (controls_action(can), tab) {
             // A second click closes it, like Windows' own quick settings.
-            (ControlsAction::Notch, Some(idx)) if open && self.active == idx => self.collapse(),
+            (ControlsAction::Notch, Some(idx)) if open && self.shown_tab() == idx => self.collapse(),
             (ControlsAction::Notch, Some(_)) if open => self.select_tab(PanelId::Controls),
             (ControlsAction::Notch, Some(idx)) => {
                 // Collapsed: open straight onto the tab (expand opens it).
@@ -1016,22 +1136,98 @@ impl App {
         (self.active, self.stood_in) = first_tab(self.active, at(PanelId::Music), at(PanelId::Calendar), playing, self.stood_in);
     }
 
+    /// Goes to tab `id` (see `Switch`). Opening a tab can take a moment (its
+    /// files, icons): the click shows first, so it never seems ignored.
     fn select_tab(&mut self, id: PanelId) {
         if !can_select_tab(self.size) || !self.content_shown {
             return;
         }
         self.stood_in = false;
         let Some(idx) = self.panels.iter().position(|p| p.id() == id) else { return };
-        if idx == self.active {
+        match pick(self.active, self.switch, idx) {
+            Pick::Stay => return,
+            Pick::Go => {
+                self.cancel_pointer_interaction();
+                self.half_char = None;
+                let dx = -way(self.active, idx) * SWITCH_SLIDE * self.monitor.scale;
+                if let Err(e) = self.visual.panel_out(dx, SWITCH_OUT_MS) {
+                    log::debug(&format!("tab switch failed: {e}"));
+                }
+                self.switch = Some(Switch { from: self.active, to: idx, gone_at: Self::now_ms() + SWITCH_OUT_MS as u64 });
+            }
+            Pick::Instead => {
+                if let Some(s) = &mut self.switch {
+                    s.to = idx;
+                }
+            }
+            Pick::Back => {
+                self.drop_switch();
+                if let Err(e) = self.visual.panel_back(SWITCH_IN_MS) {
+                    log::debug(&format!("tab switch failed: {e}"));
+                }
+                self.redraw();
+                return;
+            }
+        }
+        // A timer comes after Windows has shown what was just drawn; a
+        // posted message would come before.
+        unsafe {
+            SetTimer(Some(self.hwnd()), TIMER_SWITCH, 1, None);
+        }
+        self.redraw();
+    }
+
+    /// The next tab opens, and is drawn once the old picture has gone.
+    fn on_switch(&mut self) {
+        unsafe {
+            let _ = KillTimer(Some(self.hwnd()), TIMER_SWITCH);
+        }
+        let Some(s) = self.switch else { return };
+        if self.active != s.to {
+            self.open_tab(s.to);
+        }
+        let now = Self::now_ms();
+        if now < s.gone_at {
+            unsafe {
+                SetTimer(Some(self.hwnd()), TIMER_SWITCH, (s.gone_at - now) as u32, None);
+            }
             return;
         }
-        self.cancel_pointer_interaction();
-        self.half_char = None;
+        self.switch = None;
+        let dx = way(s.from, s.to) * SWITCH_SLIDE * self.monitor.scale;
+        if let Err(e) = self.visual.panel_in(dx, SWITCH_IN_MS) {
+            log::debug(&format!("tab switch failed: {e}"));
+        }
+        self.redraw();
+    }
+
+    /// Closes the open tab and opens tab `idx`.
+    fn open_tab(&mut self, idx: usize) {
         self.with_active(|p, ctx| p.on_close(ctx));
         self.active = idx;
         self.with_active(|p, ctx| p.on_open(ctx));
-        if should_redraw_surface(self.content_shown, self.rest_changed()) {
-            self.redraw();
+        // Clicked to search, or its key pressed: type at once.
+        if self.panels[idx].id() == PanelId::Search {
+            self.with_active(|p, ctx| p.on_action(&Action::Search(SearchAction::Focus), ctx));
+        }
+    }
+
+    /// A tab switch stops where it is: the open tab stays open (to close
+    /// with the island), and its picture fades out with the rest.
+    fn drop_switch(&mut self) {
+        self.switch = None;
+        unsafe {
+            let _ = KillTimer(Some(self.hwnd()), TIMER_SWITCH);
+        }
+    }
+
+    /// A tab switch ends at once, the next tab open: the panels or the
+    /// surface are about to change. The caller draws it whole.
+    fn finish_switch(&mut self) {
+        let Some(s) = self.switch else { return };
+        self.drop_switch();
+        if self.active != s.to {
+            self.open_tab(s.to);
         }
     }
 
@@ -1086,8 +1282,11 @@ impl App {
         let redraw = match &hit.action {
             Action::SelectTab(id) => {
                 self.select_tab(*id);
-                // Clicked to search: type at once.
-                *id == PanelId::Search && self.panels[self.active].id() == PanelId::Search && self.with_active(|p, ctx| p.on_action(&Action::Search(SearchAction::Focus), ctx))
+                // Clicked to search: type at once (on the way there, `open_tab` does).
+                *id == PanelId::Search
+                    && self.switch.is_none()
+                    && self.panels[self.active].id() == PanelId::Search
+                    && self.with_active(|p, ctx| p.on_action(&Action::Search(SearchAction::Focus), ctx))
             }
             Action::Update => {
                 self.install_update();
@@ -1258,6 +1457,8 @@ impl App {
     }
 
     fn apply_config(&mut self) {
+        // Before the tabs may change places.
+        self.finish_switch();
         self.set_island_theme();
         crate::calendar::feeds::set_notes(self.cfg.current.calendar.notes);
         let cfg = &self.cfg.current;
@@ -1330,6 +1531,7 @@ impl App {
             self.monitor = m;
         }
         self.kill_content_swap();
+        self.finish_switch();
         self.content_shown = true;
         self.clear_hover_highlight();
         if let Err(e) = self.resize_content().and_then(|_| self.place(self.size, false)) {
@@ -1399,6 +1601,7 @@ impl App {
         if unsafe { GetCursorPos(&mut pt) }.is_err() {
             return;
         }
+        taskbar::on_cursor(pt.x, pt.y);
         if self.dragging.is_some() || self.pressed_in || self.picker.is_some() {
             return;
         }
@@ -1616,6 +1819,10 @@ impl App {
                 }
                 Some(LRESULT(0))
             }
+            WM_TIMER if wparam.0 == TIMER_SWITCH => {
+                self.on_switch();
+                Some(LRESULT(0))
+            }
             WM_TIMER if wparam.0 == TIMER_DWELL => {
                 unsafe {
                     let _ = KillTimer(Some(self.hwnd()), TIMER_DWELL);
@@ -1654,7 +1861,8 @@ impl App {
                     self.drag_to(x, false);
                 }
                 self.press = hit_test(&self.hits, x, y).and_then(|h| drag_out(&h.action)).map(|a| (x, y, a));
-                if self.dragging.is_none() && self.with_active(|p, ctx| p.on_press(x, y, ctx)) {
+                // Not into a tab that is leaving, or not shown yet.
+                if self.dragging.is_none() && self.switch.is_none() && self.with_active(|p, ctx| p.on_press(x, y, ctx)) {
                     unsafe {
                         SetCapture(self.hwnd());
                     }
@@ -1753,7 +1961,7 @@ impl App {
             }
             // Alt let go after Alt+Space: no menu to go into.
             WM_SYSKEYUP | WM_SYSCHAR if self.size == SizeClass::Expanded => Some(LRESULT(0)),
-            WM_MOUSEWHEEL if can_interact_with_panel(self.size, self.content_shown) => {
+            WM_MOUSEWHEEL if can_interact_with_panel(self.size, self.content_shown) && self.switch.is_none() => {
                 let delta = ((wparam.0 >> 16) & 0xFFFF) as i16 as i32;
                 // The wheel tells where on the screen, everything else where in the window.
                 let (sx, sy) = ((lparam.0 & 0xFFFF) as i16 as i32, ((lparam.0 >> 16) & 0xFFFF) as i16 as i32);
@@ -2063,6 +2271,47 @@ mod tests {
     fn tabs_only_switch_while_expanded() {
         for size in SizeClass::ALL {
             assert_eq!(can_select_tab(size), size == SizeClass::Expanded, "{size:?}");
+        }
+    }
+
+    #[test]
+    fn a_click_on_a_tab_goes_there_and_another_click_changes_its_mind() {
+        let going = |from, to| Some(Switch { from, to, gone_at: 0 });
+        assert_eq!(pick(2, None, 2), Pick::Stay);
+        assert_eq!(pick(2, None, 5), Pick::Go);
+        // On the way from 2 to 5, before 2 has closed, and after.
+        for active in [2, 5] {
+            assert_eq!(pick(active, going(2, 5), 5), Pick::Stay, "{active}");
+            assert_eq!(pick(active, going(2, 5), 7), Pick::Instead, "{active}");
+        }
+        assert_eq!(pick(2, going(2, 5), 2), Pick::Back, "2 is still open: it only comes back");
+        assert_eq!(pick(5, going(2, 5), 2), Pick::Instead, "5 has opened: 2 opens again");
+        // On the way to 7 instead, with 5 open already.
+        assert_eq!(pick(5, going(2, 7), 5), Pick::Instead);
+    }
+
+    #[test]
+    fn tabs_slide_the_way_they_lie() {
+        assert_eq!(way(1, 4), 1.0);
+        assert_eq!(way(4, 1), -1.0);
+        assert_eq!(way(3, 3), 0.0);
+    }
+
+    #[test]
+    fn the_tab_row_and_what_a_tab_draws_meet_where_nothing_is() {
+        let dev = crate::ui::painter::shot::device();
+        let order = crate::panels::panel_order(&Config::default().panels);
+        for scale in [1.0, 1.25, 1.5, 1.75, 2.0, 2.5] {
+            let split = tab_split(scale);
+            let w = (560.0 * scale) as u32;
+            let mut area = RectF::default();
+            let px = crate::ui::painter::shot::drawn(&dev, (w, (80.0 * scale) as u32), scale, (0, 0), Rgba(0, 0, 0, 0), |p| {
+                area = draw_tabs(p, RectF { x: 12.0, y: 0.0, w: 536.0, h: 260.0 }, &order, order[0], &mut Vec::new());
+            });
+            let lowest = px.chunks_exact(4).enumerate().filter(|(_, c)| c[3] != 0).map(|(i, _)| i as u32 / w).max();
+            assert!(lowest.is_some_and(|y| (y as f32) < split), "{scale}: tabs down to row {lowest:?}, split at {split}");
+            // The first a tab draws (the wallpapers' head) is 4 DIP above its area.
+            assert!((area.y - 4.0) * scale >= split, "{scale}: {area:?}, split at {split}");
         }
     }
 

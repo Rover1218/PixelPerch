@@ -18,6 +18,12 @@ pub(super) struct Press {
     dragging: bool,
 }
 
+impl Press {
+    pub(super) fn bar(&self) -> usize {
+        self.bar
+    }
+}
+
 /// The button a pointer at `pos` (along the dock) is on, the ends reaching
 /// to infinity.
 pub fn slot_at(cells: &[RectF], pos: f32, vertical: bool) -> Option<usize> {
@@ -44,7 +50,7 @@ impl Host {
 
     /// The pointer moved with the button down; whether a drag is on.
     pub(super) fn on_drag(&mut self, i: usize, x: i32, y: i32) -> bool {
-        let far = unsafe { GetSystemMetrics(SM_CXDRAG) }.max(4) * 2;
+        let far = (unsafe { GetSystemMetrics(SM_CXDRAG) } * 2).max(12);
         let Some(p) = self.press.as_mut().filter(|p| p.bar == i) else { return false };
         if !p.dragging {
             if (x - p.at.0).abs().max((y - p.at.1).abs()) < far {

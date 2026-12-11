@@ -484,6 +484,21 @@ impl Bar {
         hide::strip_rect(self.dock.unwrap_or(self.rect), self.monitor.rect, STRIP_PX, self.side)
     }
 
+    /// Slightly wider strip checked after dwell so a tiny bounce off the
+    /// screen edge doesn't drop the trigger.
+    pub fn wake_strip(&self) -> RectI {
+        hide::strip_rect(self.dock.unwrap_or(self.rect), self.monitor.rect, STRIP_PX * 3, self.side)
+    }
+
+    /// Dock plus any gap to the screen edge (for an island dock).
+    pub fn hover_zone(&self) -> RectI {
+        hide::hover_zone(self.current_dock(), self.monitor.rect, self.side)
+    }
+
+    pub fn is_tucking(&self) -> bool {
+        self.tucking
+    }
+
     /// From its place to just past its edge (px).
     fn way_out(&self) -> Vector2 {
         let t = ((self.thick + self.gap) * self.monitor.scale).ceil();
@@ -530,6 +545,7 @@ impl Bar {
     fn jump_to(&mut self, dock: RectI) -> Result<()> {
         self.dock = Some(dock);
         self.shrinking = false;
+        self.tucking = false;
         self.set_window(dock)?;
         let (r, sh) = (self.radius_px(), self.shoulder_px());
         self.visual.set_shape(size_of_rect(dock), ZERO, r, self.hang, sh, false)
@@ -556,12 +572,24 @@ impl Bar {
         self.visual.set_shape(size_of_rect(dock), ZERO, r, hang, sh, true)
     }
 
+    /// Finishes a tuck animation that didn't receive `WM_APP_ANIM_DONE` in time.
+    pub fn finish_tuck(&mut self) -> Result<()> {
+        if std::mem::take(&mut self.tucking) {
+            self.shrinking = false;
+            match self.dock {
+                Some(d) => self.jump_to(d)?,
+                None => self.set_window(self.rect)?,
+            }
+        }
+        Ok(())
+    }
+
     /// After a shrink's animation: the window follows the dock. Returns
     /// whether it moved (and so needs a redraw).
     pub fn finish_shrink(&mut self) -> Result<bool> {
-        if std::mem::take(&mut self.tucking) {
-            self.shrinking = false;
-            return self.dock.map_or(Ok(false), |d| self.jump_to(d).map(|_| false));
+        if self.tucking {
+            self.finish_tuck()?;
+            return Ok(false);
         }
         if !std::mem::take(&mut self.shrinking) {
             return Ok(false);

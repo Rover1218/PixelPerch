@@ -8,13 +8,13 @@ use std::collections::HashMap;
 
 use windows::Foundation::Numerics::{Matrix3x2, Vector2};
 use windows::UI::Composition::CompositionDrawingSurface;
-use windows::Win32::Foundation::POINT;
+use windows::Win32::Foundation::{POINT, RECT};
 use windows::Win32::Graphics::Direct2D::Common::{D2D_RECT_F, D2D_SIZE_F, D2D1_COLOR_F};
 use windows::Win32::Graphics::Direct2D::{
     D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC, D2D1_CAP_STYLE_ROUND, D2D1_DRAW_TEXT_OPTIONS_CLIP, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
     D2D1_ELLIPSE, D2D1_LINE_JOIN_ROUND, D2D1_ROUNDED_RECT, D2D1_STROKE_STYLE_PROPERTIES, ID2D1Bitmap1, ID2D1DeviceContext, ID2D1DeviceContext5, ID2D1SvgDocument,
     ID2D1LinearGradientBrush, ID2D1PathGeometry, ID2D1RenderTarget, ID2D1SolidColorBrush, D2D1_EXTEND_MODE_CLAMP, D2D1_GAMMA_2_2, D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES,
-    D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES,
+    D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES, D2D1_ANTIALIAS_MODE_ALIASED,
 };
 use windows::Win32::Graphics::Direct2D::Common::{D2D1_FIGURE_BEGIN_FILLED, D2D1_FIGURE_BEGIN_HOLLOW, D2D1_FIGURE_END_CLOSED, D2D1_FIGURE_END_OPEN, D2D1_GRADIENT_STOP};
 use windows::Win32::Graphics::DirectWrite::{
@@ -101,15 +101,54 @@ fn place(ctx: &ID2D1DeviceContext, scale: f32, offset: POINT) {
 /// Begins drawing on a composition surface, runs `f`, ends drawing.
 /// The surface is cleared to transparent first.
 pub fn draw_on<F: FnOnce(&mut Painter)>(surface: &CompositionDrawingSurface, dwrite: &IDWriteFactory, cache: &TextCache, theme: &Theme, scale: f32, f: F) -> Result<()> {
+    draw(surface, None, dwrite, cache, theme, scale, f)
+}
+
+/// The same for the pixels in `part` only: the rest of the surface keeps
+/// what it shows.
+pub fn draw_part<F: FnOnce(&mut Painter)>(
+    surface: &CompositionDrawingSurface,
+    part: RECT,
+    dwrite: &IDWriteFactory,
+    cache: &TextCache,
+    theme: &Theme,
+    scale: f32,
+    f: F,
+) -> Result<()> {
+    draw(surface, Some(part), dwrite, cache, theme, scale, f)
+}
+
+fn draw<F: FnOnce(&mut Painter)>(
+    surface: &CompositionDrawingSurface,
+    part: Option<RECT>,
+    dwrite: &IDWriteFactory,
+    cache: &TextCache,
+    theme: &Theme,
+    scale: f32,
+    f: F,
+) -> Result<()> {
     unsafe {
         let interop: ICompositionDrawingSurfaceInterop = surface.cast()?;
         let mut offset = POINT::default();
-        let ctx: ID2D1DeviceContext = interop.BeginDraw(None, &mut offset)?;
+        let ctx: ID2D1DeviceContext = interop.BeginDraw(part.as_ref().map(std::ptr::from_ref), &mut offset)?;
+        if let Some(r) = part {
+            // `offset` is where the part begins. Clearing stays inside it:
+            // around it may be another surface's pixels.
+            let (x, y) = (offset.x as f32, offset.y as f32);
+            let at = D2D_RECT_F { left: x, top: y, right: x + (r.right - r.left) as f32, bottom: y + (r.bottom - r.top) as f32 };
+            ctx.SetDpi(96.0, 96.0);
+            ctx.SetTransform(&Matrix3x2 { m11: 1.0, m22: 1.0, ..Default::default() });
+            ctx.PushAxisAlignedClip(&at, D2D1_ANTIALIAS_MODE_ALIASED);
+            offset = POINT { x: offset.x - r.left, y: offset.y - r.top };
+        }
         place(&ctx, scale, offset);
         ctx.Clear(Some(&D2D1_COLOR_F::default()));
         let brush = ctx.CreateSolidColorBrush(&d2d_color(theme.text), None)?;
         let mut p = Painter { ctx, theme, dwrite, cache, brush };
         f(&mut p);
+        if part.is_some() {
+            p.ctx.PopAxisAlignedClip();
+        }
         interop.EndDraw()
     }
 }

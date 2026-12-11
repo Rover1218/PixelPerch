@@ -53,6 +53,13 @@ while closed: what it needs starts in `on_open` and stops in `on_close`. Two
 work from the start: reminders are waited for (only while there are any), and
 screen time is counted. Both end when their tab is switched off (`Drop`).
 
+Switching tabs (`select_tab`, `Switch` in `app.rs`), the click shows at once:
+only the tab row is drawn again (`draw_part`), and what is below it fades out
+on its own visual. The old tab closes and the next opens on a timer just
+after, so a slow `on_open` never makes the click seem ignored; the next tab
+is drawn and comes in once the old picture has gone. Meanwhile only the tabs
+take clicks.
+
 To add a tab: a variant in `PanelId` (names, title, glyph), a line in
 `make_panel` (`app.rs`), its `Action` variant (`ui/hit.rs`), its place in
 `PANELS` (`config/mod.rs`), a `picture_` test, and the README. People who have a
@@ -122,10 +129,12 @@ Every file starts with a `//!` comment saying what it is for. Read that first.
   panics, and a panic ends the app (`panic = "abort"`).
 - **Pins** are imported from Windows once, then kept in the config.
 - **The Start menu** (`start.rs`, `power.rs`) is ours, from the Start button
-  and, in Real mode, the Windows key (`[taskbar] start_menu`, on at first; off
-  gives Windows' own). The key is never held back: the hook in `numkeys.rs`
-  presses VK 0xE8 as Win goes down, so Windows' Start stays shut, and posts
-  `WM_APP_START` when Win comes up with nothing pressed meanwhile. Apps and
+  and, in Real mode when no other app claims it, the Windows key (`[taskbar]
+  start_menu`, on at first; off gives Windows' own). The hook in `numkeys.rs`
+  lets the Windows key pass through to other hooks and Windows; only if no
+  other hook consumes the lone release, no external input arrives, and the
+  front window stays put after a brief settle timer does `numkeys.rs` keep
+  Windows' Start shut (VK 0xE8 + release on key-up) and open ours. Apps and
   files come through the Search tab's `Shell` and `Files` (`AppEvent::Start`);
   their threads end when the menu closes. Opened apps go into
   `data\start.json`. Power choices only ask Windows, never force: an app with
@@ -316,6 +325,10 @@ When trying things in the running app on somebody's PC:
   spring started right after starts from the plain value, not the key frame.
   The ignored `live_highlight_*` and `live_shape_*` tests there show a small
   window and read its pixels.
+- What a message handler changes on the compositor reaches the screen only
+  once the thread is back in its message loop. A message it posts is handled
+  before that; a `WM_TIMER`, even of 1 ms, after. So slow work that must not
+  hold up what was just drawn goes on a timer (`TIMER_SWITCH`).
 - Bash heredocs here drop a backslash before `,`, `;` and `u` in some scripts:
   write code with backslashes through the editor, not `cat <<EOF` or `python -c`.
 - A popup pushed while the island is open, hidden or paused is dropped. One that

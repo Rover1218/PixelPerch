@@ -8,7 +8,11 @@
 //!     ├── hl_layer (ContainerVisual, pinned to the window like content)
 //!     │   └── lights (SpriteVisuals: the rounded hover highlight, and the
 //!     │               ones it left behind, still fading where they were)
-//!     └── content  (SpriteVisual: D2D drawing surface)
+//!     └── content  (ContainerVisual, pinned: what is drawn, fading as one)
+//!         ├── top   (SpriteVisual: the D2D drawing surface's top rows, the
+//!         │          open island's tabs; none otherwise)
+//!         └── panel (SpriteVisual: the same surface below them, which
+//!                    fades and slides on its own when tabs switch)
 //! └── shoulders (two corner pieces for the hanging notch; see shoulder.rs)
 //! ```
 //!
@@ -21,7 +25,7 @@ use windows::UI::Color;
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
 use windows::UI::Composition::{
     AnimationIterationBehavior, CompositionBatchTypes, CompositionBrush, CompositionColorBrush, CompositionDrawingSurface, CompositionPropertySet,
-    CompositionRoundedRectangleGeometry, CompositionStretch, Compositor, ContainerVisual, ScalarKeyFrameAnimation, SpriteVisual, Vector2KeyFrameAnimation,
+    CompositionRoundedRectangleGeometry, CompositionStretch, Compositor, ContainerVisual, InsetClip, ScalarKeyFrameAnimation, SpriteVisual, Vector2KeyFrameAnimation,
     Vector3KeyFrameAnimation,
 };
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
@@ -46,7 +50,18 @@ pub struct IslandVisual {
     geometry: CompositionRoundedRectangleGeometry,
     backdrop: SpriteVisual,
     tint: SpriteVisual,
-    content: SpriteVisual,
+    content: ContainerVisual,
+    /// The surface's rows above `split`, and those below (`panel_clip`).
+    /// Together they show it whole, as long as the panel is at rest.
+    top: SpriteVisual,
+    panel: SpriteVisual,
+    panel_clip: InsetClip,
+    /// Where the open island's tab row ends (px); 0 shows it all as panel.
+    split: f32,
+    /// The surface's size (px).
+    content_size: Vector2,
+    /// The panel has faded or moved since it was last put at rest.
+    panel_moved: bool,
     /// The glass highlight under the hovered part (dock icons, menu rows,
     /// previews, the island's tabs) first, then the ones it left behind,
     /// still fading where they were, the oldest last.
@@ -129,6 +144,10 @@ fn at_once1(c: &Compositor, v: f32) -> Result<ScalarKeyFrameAnimation> {
     a.InsertKeyFrame(1.0, v)?;
     a.SetDuration(AT_ONCE)?;
     Ok(a)
+}
+
+fn span(ms: i64) -> TimeSpan {
+    TimeSpan { duration: ms * 10_000 }
 }
 
 /// A spring's period, `pace` times the usual.
@@ -242,7 +261,14 @@ impl IslandVisual {
         backdrop.SetRelativeSizeAdjustment(full)?;
         let tint = c.CreateSpriteVisual()?;
         tint.SetRelativeSizeAdjustment(full)?;
-        let content = c.CreateSpriteVisual()?;
+        let content = c.CreateContainerVisual()?;
+        let top = c.CreateSpriteVisual()?;
+        let panel = c.CreateSpriteVisual()?;
+        let panel_clip = c.CreateInsetClip()?;
+        panel.SetClip(&panel_clip)?;
+        let parts = content.Children()?;
+        parts.InsertAtTop(&top)?;
+        parts.InsertAtTop(&panel)?;
         let hl_layer = c.CreateContainerVisual()?;
         let lights = [Light::new(c, &hl_layer)?, Light::new(c, &hl_layer)?, Light::new(c, &hl_layer)?];
         let kids = island.Children()?;
@@ -259,7 +285,8 @@ impl IslandVisual {
         brush.SetStretch(CompositionStretch::None)?;
         brush.SetHorizontalAlignmentRatio(0.0)?;
         brush.SetVerticalAlignmentRatio(0.0)?;
-        content.SetBrush(&brush)?;
+        top.SetBrush(&brush)?;
+        panel.SetBrush(&brush)?;
 
         // Keep the content where the island is going while the island's
         // offset animates, so the clip reveals/hides it instead of sliding it.
@@ -280,6 +307,12 @@ impl IslandVisual {
             backdrop,
             tint,
             content,
+            top,
+            panel,
+            panel_clip,
+            split: 0.0,
+            content_size: Vector2 { x: 0.0, y: 0.0 },
+            panel_moved: false,
             lights,
             hl_on: false,
             hl_last: None,
@@ -526,17 +559,23 @@ impl IslandVisual {
     }
 
     /// Sets the content layer's opacity at once (stops any running fade).
-    pub fn set_content_opacity(&self, v: f32) -> Result<()> {
+    /// A tab switch it was in is over: the panel is whole again.
+    pub fn set_content_opacity(&mut self, v: f32) -> Result<()> {
+        self.panel_at_rest()?;
         self.content.StopAnimation(&HSTRING::from("Opacity"))?;
         self.content.SetOpacity(v)
     }
 
     /// Fades the content layer to `to` over `duration_ms`, after `delay_ms`.
-    pub fn fade_content(&self, to: f32, duration_ms: i64, delay_ms: i64) -> Result<()> {
+    /// Coming in, it comes whole: a tab switch it was in is over.
+    pub fn fade_content(&mut self, to: f32, duration_ms: i64, delay_ms: i64) -> Result<()> {
+        if to > 0.0 {
+            self.panel_at_rest()?;
+        }
         let a = self.dev_compositor.CreateScalarKeyFrameAnimation()?;
         a.InsertKeyFrame(1.0, to)?;
-        a.SetDuration(TimeSpan { duration: duration_ms * 10_000 })?;
-        a.SetDelayTime(TimeSpan { duration: delay_ms * 10_000 })?;
+        a.SetDuration(span(duration_ms))?;
+        a.SetDelayTime(span(delay_ms))?;
         self.content.StartAnimation(&HSTRING::from("Opacity"), &a)
     }
 
@@ -589,8 +628,82 @@ impl IslandVisual {
         brush.SetStretch(CompositionStretch::None)?;
         brush.SetHorizontalAlignmentRatio(0.0)?;
         brush.SetVerticalAlignmentRatio(0.0)?;
-        self.content.SetBrush(&brush)?;
-        self.content.SetSize(Vector2 { x: w, y: h })
+        self.top.SetBrush(&brush)?;
+        self.panel.SetBrush(&brush)?;
+        self.content_size = Vector2 { x: w, y: h };
+        self.top.SetSize(Vector2 { x: w, y: self.split.min(h) })?;
+        self.panel.SetSize(self.content_size)?;
+        self.content.SetSize(self.content_size)
+    }
+
+    /// The surface's rows above `px` are the open island's tab row, and stay
+    /// while what is below switches (`panel_out`, `panel_in`); 0: no tab row.
+    /// Where they meet nothing is drawn, so no seam can show.
+    pub fn set_split(&mut self, px: f32) -> Result<()> {
+        if px == self.split {
+            return Ok(());
+        }
+        self.split = px;
+        self.panel_clip.SetTopInset(px)?;
+        self.top.SetSize(Vector2 { x: self.content_size.x, y: px.min(self.content_size.y) })
+    }
+
+    /// Switching tabs, the part below the tab row leaves at once: it fades
+    /// out over `ms`, going `dx` px aside.
+    pub fn panel_out(&mut self, dx: f32, ms: i64) -> Result<()> {
+        self.panel_moved = true;
+        let c = &self.dev_compositor;
+        // Off slowly at first, then away.
+        let ease = c.CreateCubicBezierEasingFunction(Vector2 { x: 0.4, y: 0.0 }, Vector2 { x: 1.0, y: 1.0 })?;
+        let go = c.CreateScalarKeyFrameAnimation()?;
+        go.InsertKeyFrameWithEasingFunction(1.0, dx, &ease)?;
+        go.SetDuration(span(ms))?;
+        let fade = c.CreateScalarKeyFrameAnimation()?;
+        fade.InsertKeyFrame(1.0, 0.0)?;
+        fade.SetDuration(span(ms))?;
+        self.panel.StartAnimation(&HSTRING::from("Offset.X"), &go)?;
+        self.panel.StartAnimation(&HSTRING::from("Opacity"), &fade)
+    }
+
+    /// The next tab's comes in, from `dx` px aside and from nothing, over `ms`.
+    pub fn panel_in(&mut self, dx: f32, ms: i64) -> Result<()> {
+        self.panel_home(Some(dx), ms)
+    }
+
+    /// A switch called off: the panel comes back from where it had got to.
+    pub fn panel_back(&mut self, ms: i64) -> Result<()> {
+        self.panel_home(None, ms)
+    }
+
+    fn panel_home(&mut self, from: Option<f32>, ms: i64) -> Result<()> {
+        self.panel_moved = true;
+        let c = &self.dev_compositor;
+        // Quick at first, settling gently.
+        let ease = c.CreateCubicBezierEasingFunction(Vector2 { x: 0.0, y: 0.0 }, Vector2 { x: 0.2, y: 1.0 })?;
+        let go = c.CreateScalarKeyFrameAnimation()?;
+        let fade = c.CreateScalarKeyFrameAnimation()?;
+        if let Some(dx) = from {
+            go.InsertKeyFrame(0.0, dx)?;
+            fade.InsertKeyFrame(0.0, 0.0)?;
+        }
+        go.InsertKeyFrameWithEasingFunction(1.0, 0.0, &ease)?;
+        fade.InsertKeyFrameWithEasingFunction(1.0, 1.0, &ease)?;
+        go.SetDuration(span(ms))?;
+        fade.SetDuration(span(ms))?;
+        self.panel.StartAnimation(&HSTRING::from("Offset.X"), &go)?;
+        self.panel.StartAnimation(&HSTRING::from("Opacity"), &fade)
+    }
+
+    /// The panel whole and in its place, at once.
+    fn panel_at_rest(&mut self) -> Result<()> {
+        if !std::mem::take(&mut self.panel_moved) {
+            return Ok(());
+        }
+        let c = &self.dev_compositor;
+        self.panel.SetOpacity(1.0)?;
+        self.panel.SetOffset(Vector3::default())?;
+        self.panel.StartAnimation(&HSTRING::from("Opacity"), &at_once1(c, 1.0)?)?;
+        self.panel.StartAnimation(&HSTRING::from("Offset.X"), &at_once1(c, 0.0)?)
     }
 
     pub fn content_surface(&self) -> &CompositionDrawingSurface {
@@ -927,6 +1040,89 @@ mod tests {
         wait(200);
         v.slide(Vector2 { x: 0.0, y: 0.0 }, 1.0, false).unwrap();
         wait(40);
+    }
+
+    /// Switching tabs: the tab row stays as it is while what is below it
+    /// fades out and in again, and drawing the row anew keeps the rest.
+    #[test]
+    #[ignore = "shows a window and reads its pixels"]
+    fn live_the_tab_row_stays_while_the_panel_switches() {
+        use crate::ui::painter::{TextCache, draw_on, draw_part};
+        use windows::Win32::Foundation::RECT;
+        use windows::Win32::Graphics::DirectWrite::{DWRITE_FACTORY_TYPE_SHARED, DWriteCreateFactory, IDWriteFactory};
+        const GREEN: Rgba = Rgba(0, 255, 0, 255);
+        const BLUE: Rgba = Rgba(0, 0, 255, 255);
+        const ROW: i32 = 20;
+        let (stage, mut v) = Stage::new();
+        let black = solid(Rgba(0, 0, 0, 255));
+        v.set_theme(&black).unwrap();
+        v.set_shape(Vector2 { x: W as f32, y: H as f32 }, Vector2 { x: 0.0, y: 0.0 }, 0.0, None, 0.0, false).unwrap();
+        v.set_split(ROW as f32).unwrap();
+        let dw: IDWriteFactory = unsafe { DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED).unwrap() };
+        let cache = TextCache::default();
+        let band = |y: i32, h: i32| RectF { x: 0.0, y: y as f32, w: W as f32, h: h as f32 };
+        draw_on(v.content_surface(), &dw, &cache, &black, 1.0, |p| {
+            p.round_rect(band(0, ROW), 0.0, RED);
+            p.round_rect(band(ROW, H - ROW), 0.0, GREEN);
+        })
+        .unwrap();
+        wait(300);
+        // The colours in the row and below it, by a column: (r, g, b).
+        let look = |x: i32| {
+            let shot = crate::tools::capture::grab(stage.at).unwrap();
+            let at = |y: i32| {
+                let p = &shot.px[((y * W + x) * 4) as usize..][..4];
+                (p[2], p[1], p[0])
+            };
+            (at(ROW / 2), at(ROW + 20))
+        };
+        let row_at = |y: i32| {
+            let shot = crate::tools::capture::grab(stage.at).unwrap();
+            let p = &shot.px[((y * W + 200) * 4) as usize..][..4];
+            (p[2], p[1], p[0])
+        };
+        // Whole, with no seam where the two parts meet.
+        assert_eq!([row_at(ROW - 1), row_at(ROW)], [(255, 0, 0), (0, 255, 0)]);
+
+        // Only the row drawn again: the rest stays.
+        draw_part(v.content_surface(), RECT { left: 0, top: 0, right: W, bottom: ROW }, &dw, &cache, &black, 1.0, |p| p.round_rect(band(0, H), 0.0, BLUE)).unwrap();
+        wait(150);
+        assert_eq!(look(200), ((0, 0, 255), (0, 255, 0)));
+
+        // Out: the row stays lit throughout; below, it fades, not at once.
+        let watch = |v: &mut IslandVisual, ms: u64, go: &dyn Fn(&mut IslandVisual)| {
+            go(v);
+            let start = Instant::now();
+            let mut seen = Vec::new();
+            while start.elapsed() < Duration::from_millis(ms) {
+                seen.push((start.elapsed().as_millis(), look(200)));
+                wait(3);
+            }
+            seen
+        };
+        let seen = watch(&mut v, 250, &|v| v.panel_out(-12.0, 90).unwrap());
+        assert!(seen.iter().all(|s| s.1.0 == (0, 0, 255)), "row: {seen:?}");
+        assert!(seen.iter().any(|s| s.1.1.1 > 30 && s.1.1.1 < 225), "no fade seen: {seen:?}");
+        assert!(seen.iter().filter(|s| s.0 > 140).all(|s| s.1.1 == (0, 0, 0)), "not gone: {seen:?}");
+
+        // In: from nothing, aside, to whole and in place.
+        let seen = watch(&mut v, 400, &|v| v.panel_in(12.0, 180).unwrap());
+        assert!(seen.iter().all(|s| s.1.0 == (0, 0, 255)), "row: {seen:?}");
+        assert!(seen.first().is_some_and(|s| s.1.1.1 < 128), "came in at once: {seen:?}");
+        assert_eq!(look(1), ((0, 0, 255), (0, 255, 0)), "not back in place");
+
+        // Called off halfway: back from there. And shown anew: whole at once.
+        let seen = watch(&mut v, 300, &|v| {
+            v.panel_out(-12.0, 90).unwrap();
+            wait(40);
+            v.panel_back(180).unwrap();
+        });
+        assert!(seen.last().is_some_and(|s| s.1.1 == (0, 255, 0)), "not back: {seen:?}");
+        v.panel_out(-12.0, 90).unwrap();
+        wait(200);
+        v.set_content_opacity(1.0).unwrap();
+        wait(60);
+        assert_eq!(look(1), ((0, 0, 255), (0, 255, 0)), "not whole again");
     }
 
     #[test]

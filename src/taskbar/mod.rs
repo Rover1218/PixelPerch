@@ -100,7 +100,10 @@ const TIMER_EXPLORER: usize = 5;
 const TIMER_LENS: usize = 7;
 /// A second look at the windows; see `look_again`.
 const TIMER_LOOK: usize = 8;
+/// Waits briefly after Win comes up to see whether another app handled it.
+const TIMER_START_KEY: usize = 10;
 const LOOK_MS: u32 = 500;
+const START_SETTLE_MS: u32 = 80;
 const EXPLORER_MS: u32 = 500;
 const EXPLORER_LOOKS: u32 = 20;
 const WM_MOUSELEAVE: u32 = 0x02A3;
@@ -172,10 +175,25 @@ enum Deferred {
     Notifications(Vec<NotifItem>),
     /// Win and a digit (the app, and whether for a new window).
     Number(usize, bool),
-    /// The Windows key alone.
-    StartKey,
+    /// The Windows key alone, with its press sequence and external-input snapshot.
+    StartKey(usize, usize),
+    /// The cursor is at (`x`, `y`) while a dock is tucked.
+    Cursor(i32, i32),
     /// Apps, icons or files for the Start menu.
     Start(crate::search::News),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct PendingStart {
+    seq: usize,
+    ext_seq: usize,
+    fg: Option<isize>,
+}
+
+/// Only opens our Start menu when it is on, no newer Win press arrived,
+/// no other app sent an input meanwhile, and the front window stayed put.
+fn should_open_start_key(start_menu: bool, p: PendingStart, now_seq: usize, now_ext_seq: usize, now_fg: Option<isize>) -> bool {
+    start_menu && p.seq == now_seq && p.ext_seq == now_ext_seq && p.fg == now_fg
 }
 
 thread_local! {
@@ -185,6 +203,8 @@ thread_local! {
     static QUEUE: RefCell<VecDeque<Deferred>> = const { RefCell::new(VecDeque::new()) };
     /// Whether our bar is replacing Windows' (readable while busy).
     static ENABLED: Cell<bool> = const { Cell::new(false) };
+    /// Whether any dock is currently tucked (readable without borrowing `HOST`).
+    static ANY_TUCKED: Cell<bool> = const { Cell::new(false) };
     /// The shell hook's message id (0 until registered; readable while busy).
     static SHELL_MSG: Cell<u32> = const { Cell::new(0) };
     /// The notifications as last reported, for a dock started later.
@@ -268,6 +288,8 @@ struct Host {
     over: drop::DragOver,
     /// Win+1 to 9 and Win alone, while ours replaces Windows' taskbar.
     number_keys: Option<numkeys::NumberKeys>,
+    /// Waiting briefly to see if another app handles a lone Windows key.
+    pending_start: Option<PendingStart>,
     /// The Start menu's apps and what was opened from it.
     catalog: start::Catalog,
 }
@@ -280,6 +302,7 @@ fn enter<R>(f: impl FnOnce(&mut Option<Host>) -> R) -> Option<R> {
     BUSY.set(true);
     let r = HOST.with_borrow_mut(f);
     ENABLED.set(HOST.with_borrow(|h| h.as_ref().is_some_and(|h| h.mode == Mode::Real)));
+    ANY_TUCKED.set(HOST.with_borrow(|h| h.as_ref().is_some_and(|h| h.bars.iter().any(|b| b.hiding.place() == Place::Tucked))));
     BUSY.set(false);
     while let Some(job) = QUEUE.with_borrow_mut(|q| q.pop_front()) {
         run(job);
@@ -323,7 +346,8 @@ fn run(job: Deferred) {
         Deferred::Explorer => slot.iter_mut().for_each(Host::check_explorer),
         Deferred::Notifications(all) => slot.iter_mut().for_each(|h| h.on_notifications(&all)),
         Deferred::Number(n, new) => slot.iter_mut().for_each(|h| h.on_number(n, new)),
-        Deferred::StartKey => slot.iter_mut().for_each(Host::on_start_key),
+        Deferred::StartKey(seq, ext_seq) => slot.iter_mut().for_each(|h| h.on_start_key(seq, ext_seq)),
+        Deferred::Cursor(x, y) => slot.iter_mut().for_each(|h| h.on_cursor(x, y)),
         Deferred::Start(news) => {
             if let Some(h) = slot.as_mut() {
                 h.on_start_news(news);
@@ -347,6 +371,9 @@ fn sync_slot(slot: &mut Option<Host>, cfg: &Config, dev: &RenderDevice, tx: &Eve
         let (was_sound, was_mic) = (h.cfg.sound, h.cfg.mic);
         h.cfg = cfg.taskbar.clone();
         numkeys::set_start_key(h.mode == Mode::Real && h.cfg.start_menu);
+        if !h.cfg.start_menu {
+            h.cancel_pending_start();
+        }
         PACE.with(|p| p.set(h.cfg.speed.pace()));
         h.bars.iter_mut().for_each(|b| {
             b.visual.set_pace(h.cfg.speed.pace());
@@ -417,6 +444,14 @@ pub fn on_foreground() {
     run(Deferred::Foreground);
 }
 
+/// Cursor check forwarded from the island's existing poll: wakes a tucked
+/// dock even if a topmost or elevated window sits above its 2 px strip.
+pub fn on_cursor(x: i32, y: i32) {
+    if ANY_TUCKED.get() {
+        run(Deferred::Cursor(x, y));
+    }
+}
+
 /// Monitors were added, removed, moved or rescaled.
 pub fn on_displays_changed() {
     run(Deferred::Displays);
@@ -460,7 +495,7 @@ pub fn route(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
             return Some(LRESULT(0));
         }
         if msg == WM_APP_START {
-            QUEUE.with_borrow_mut(|q| q.push_back(Deferred::StartKey));
+            QUEUE.with_borrow_mut(|q| q.push_back(Deferred::StartKey(wp.0, lp.0 as usize)));
             return Some(LRESULT(0));
         }
         if is_explorer_news(msg, wp) {
@@ -532,6 +567,7 @@ impl Host {
             press: None,
             over: drop::DragOver::default(),
             number_keys: None,
+            pending_start: None,
             catalog: start::Catalog::default(),
         };
         if mode == Mode::Real {
@@ -675,6 +711,7 @@ impl Host {
         if let Some(t) = &self.tray {
             t.ensure_first();
         }
+        self.bars.iter().for_each(Bar::raise_strip);
         self.keep_space();
     }
 
@@ -952,9 +989,18 @@ impl Host {
         self.refresh_hiding();
         // Also called as the front window moves: the rest is only for a new one.
         let front = winwatch::foreground();
+        self.bars.iter().for_each(Bar::raise_strip);
+        if self.pending_start.is_some_and(|p| p.fg != front) {
+            self.cancel_pending_start();
+        }
         if front != self.front {
             self.front = front;
-            self.bars.iter().for_each(Bar::raise_strip);
+            if let Some(h) = front
+                && !self.is_ours(h)
+                && self.tasks.window(h).is_some()
+            {
+                self.update_tasks(|t| t.set_active(Some(h)));
+            }
             self.recheck_tray_settings();
             // The Start menu goes when another window comes to the front:
             // one that never got the focus isn't told it lost it.
@@ -965,6 +1011,7 @@ impl Host {
     }
 
     fn on_displays_changed(&mut self) {
+        self.cancel_pending_start();
         let all = monitors::enumerate();
         let wanted = geometry::wanted_monitors(&all, self.cfg.monitors);
         let ids: Vec<String> = self.bars.iter().map(|b| b.monitor.id.clone()).collect();
@@ -1040,15 +1087,48 @@ impl Host {
         numkeys::set_start_key(self.cfg.start_menu);
     }
 
-    /// The Windows key alone: our Start menu, on the screen of the pointer
-    /// (a tucked dock comes out for it).
-    fn on_start_key(&mut self) {
+    /// The Windows key alone: waits briefly in case another app claims it,
+    /// then opens our Start menu on the screen of the pointer.
+    fn on_start_key(&mut self, seq: usize, ext_seq: usize) {
         if !self.cfg.start_menu {
             // Switched off since the key was pressed.
             return buttons::windows_start();
         }
         if self.flyout.as_ref().is_some_and(|f| f.start.is_some()) {
+            self.cancel_pending_start();
             return self.close_flyout();
+        }
+        let p = PendingStart { seq, ext_seq, fg: numkeys::fg_at_down() };
+        if !should_open_start_key(self.cfg.start_menu, p, numkeys::start_seq(), numkeys::external_seq(), winwatch::foreground()) {
+            return;
+        }
+        let Some(b) = self.bars.first() else { return buttons::windows_start() };
+        self.pending_start = Some(p);
+        unsafe {
+            SetTimer(Some(b.hwnd), TIMER_START_KEY, START_SETTLE_MS, None);
+        }
+    }
+
+    fn cancel_pending_start(&mut self) {
+        if self.pending_start.take().is_some()
+            && let Some(b) = self.bars.first()
+        {
+            unsafe {
+                let _ = KillTimer(Some(b.hwnd), TIMER_START_KEY);
+            }
+        }
+    }
+
+    fn on_start_timer(&mut self, hwnd: HWND) {
+        unsafe {
+            let _ = KillTimer(Some(hwnd), TIMER_START_KEY);
+        }
+        let Some(p) = self.pending_start.take() else { return };
+        if self.flyout.as_ref().is_some_and(|f| f.start.is_some()) {
+            return;
+        }
+        if !should_open_start_key(self.cfg.start_menu, p, numkeys::start_seq(), numkeys::external_seq(), winwatch::foreground()) {
+            return;
         }
         let Some(i) = self.bar_at_pointer().or_else(|| self.tray_bar()) else { return buttons::windows_start() };
         if self.bars[i].hiding.place() != Place::Out {
@@ -1193,10 +1273,23 @@ impl Host {
         if !self.bars[i].visual.is_current_anim(seq) {
             return;
         }
+        let was_tucking = self.bars[i].is_tucking();
         match self.bars[i].finish_shrink() {
             Ok(true) => self.redraw(i),
             Ok(false) => {}
             Err(e) => log::debug(&format!("taskbar resize failed: {e}")),
+        }
+        if was_tucking && !self.bars[i].is_tucking() {
+            unsafe {
+                let _ = KillTimer(Some(self.bars[i].hwnd), tuck::TIMER_TUCK);
+            }
+            self.wake_if_at_edge(i);
+        }
+    }
+
+    fn on_cursor(&mut self, x: i32, y: i32) {
+        for i in 0..self.bars.len() {
+            self.on_edge_point(i, x, y);
         }
     }
 
@@ -1230,27 +1323,31 @@ impl Host {
             self.check_explorer();
             return Some(LRESULT(0));
         }
-        // A click leaves the previews to what it opens.
-        if matches!(msg, WM_LBUTTONUP | WM_MBUTTONUP | WM_RBUTTONUP) {
+        // A click leaves the previews to what it opens; `WM_LBUTTONUP` handles
+        // multi-window dock clicks before closing its own preview.
+        if matches!(msg, WM_MBUTTONUP | WM_RBUTTONUP) {
             self.close_peek();
         }
         match msg {
             WM_TIMER if wp.0 == peekbar::TIMER_PEEK => self.on_peek_timer(i),
             WM_TIMER if wp.0 == TIMER_LENS => self.on_lens_timer(i),
             WM_APP_NUMBER => self.on_number(wp.0, lp.0 != 0),
-            WM_APP_START => self.on_start_key(),
+            WM_APP_START => self.on_start_key(wp.0, lp.0 as usize),
             // The end of a drag isn't a click.
-            WM_LBUTTONUP if self.end_press() => {}
+            WM_LBUTTONUP if self.end_press() => self.close_peek(),
             WM_CAPTURECHANGED => {
                 self.end_press();
             }
             WM_TIMER if wp.0 == TIMER_LOOK => self.on_look_timer(hwnd),
+            WM_TIMER if wp.0 == TIMER_START_KEY => self.on_start_timer(hwnd),
             WM_TIMER if wp.0 == TIMER_EXPLORER => self.on_explorer_timer(hwnd),
             WM_TIMER if wp.0 == tuck::TIMER_EDGE => self.on_edge_timer(i),
+            WM_TIMER if wp.0 == tuck::TIMER_TUCK => self.on_tuck_timer(i),
             WM_TIMER if wp.0 == tuck::TIMER_AWAY => self.on_away_timer(i),
             WM_MOUSEMOVE if self.bars[i].hiding.place() != Place::Out => self.on_edge_touch(i),
-            // Clicks and wheel on the edge aren't input on the tucked dock's buttons.
-            WM_LBUTTONUP | WM_LBUTTONDBLCLK | WM_MBUTTONUP | WM_RBUTTONUP | WM_MOUSEWHEEL if self.bars[i].hiding.place() != Place::Out => {}
+            WM_LBUTTONUP if self.bars[i].hiding.place() == Place::Tucked => self.call_out(i),
+            // Clicks and wheel on a tucked or gone dock aren't input on its buttons.
+            WM_LBUTTONDOWN | WM_LBUTTONUP | WM_LBUTTONDBLCLK | WM_MBUTTONUP | WM_RBUTTONUP | WM_MOUSEWHEEL if self.bars[i].hiding.place() != Place::Out => {}
             WM_LBUTTONDOWN => {
                 let (x, y) = point(lp);
                 self.on_press(i, x, y);
@@ -1277,7 +1374,11 @@ impl Host {
                 self.tip.hide();
                 let (x, y) = point(lp);
                 let shift = unsafe { GetKeyState(VK_SHIFT.0 as i32) < 0 };
-                match self.bars[i].hit(x, y) {
+                let hit = self.bars[i].hit(x, y);
+                if !matches!(hit, Some(BarHit::Task(_))) || shift {
+                    self.close_peek();
+                }
+                match hit {
                     Some(BarHit::Tray(k)) => self.click_tray(k, msg),
                     Some(BarHit::Chevron) => self.toggle_overflow(i),
                     Some(h @ BarHit::Task(g)) => {
@@ -1442,5 +1543,16 @@ mod tests {
         assert!(!same_bars(&base, &TaskbarCfg { edge: crate::config::BarEdge::Left, ..base.clone() }));
         // Turning auto-hide on or off moves windows, not the docks.
         assert!(same_bars(&base, &TaskbarCfg { autohide: false, ..base.clone() }));
+    }
+
+    #[test]
+    fn start_menu_only_opens_when_nothing_else_reacted_to_the_windows_key() {
+        let p = PendingStart { seq: 3, ext_seq: 7, fg: Some(100) };
+        assert!(should_open_start_key(true, p, 3, 7, Some(100)));
+        assert!(!should_open_start_key(false, p, 3, 7, Some(100)));
+        assert!(!should_open_start_key(true, p, 4, 7, Some(100)), "newer Win press");
+        assert!(!should_open_start_key(true, p, 3, 8, Some(100)), "external shortcut input");
+        assert!(!should_open_start_key(true, p, 3, 7, Some(200)), "another window took the front");
+        assert!(!should_open_start_key(true, p, 3, 7, None), "foreground window closed");
     }
 }

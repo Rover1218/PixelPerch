@@ -301,7 +301,8 @@ impl Host {
         let Some(i) = self.tray_bar() else { return };
         let Some(g) = self.bar_groups(i).get(n).cloned() else { return };
         self.close_peek();
-        match tasks::number_action(&g, self.tasks.active()) {
+        let active = winwatch::active_task(self.tasks.active(), |h| self.is_ours(h));
+        match tasks::number_action(&g, active) {
             _ if new_window => self.launch_group(&g),
             TaskClick::Launch | TaskClick::Choose => self.launch_group(&g),
             TaskClick::Activate(h) => winwatch::activate(h),
@@ -360,14 +361,26 @@ impl Host {
     /// A left click on app `g` (anchor: its button on screen, for the
     /// windows flyout). With `shift`, starts a new window like Windows' taskbar.
     pub(super) fn click_task(&mut self, i: usize, g: usize, anchor: Option<RectI>, shift: bool) {
-        let Some(group) = self.bar_groups(i).get(g).cloned() else { return };
+        let Some(group) = self.bar_groups(i).get(g).cloned() else {
+            self.close_peek();
+            return;
+        };
         if shift {
+            self.close_peek();
             return self.launch_group(&group);
         }
-        match click_action(&group, self.tasks.active()) {
-            TaskClick::Launch => self.launch_group(&group),
-            TaskClick::Activate(h) => winwatch::activate(h),
+        let active = winwatch::active_task(self.tasks.active(), |h| self.is_ours(h));
+        match click_action(&group, active) {
+            TaskClick::Launch => {
+                self.close_peek();
+                self.launch_group(&group);
+            }
+            TaskClick::Activate(h) => {
+                self.close_peek();
+                winwatch::activate(h);
+            }
             TaskClick::Minimize(h) => {
+                self.close_peek();
                 if winwatch::is_minimized(h) {
                     winwatch::activate(h);
                 } else {
@@ -376,29 +389,29 @@ impl Host {
             }
             TaskClick::Choose => {
                 if self.peek.as_ref().is_some_and(|p| p.bar == i && p.key == group.key) {
-                    if let TaskClick::Activate(h) = tasks::number_action(&group, self.tasks.active()) {
+                    if let TaskClick::Activate(h) = tasks::number_action(&group, active) {
                         self.close_peek();
                         winwatch::activate(h);
+                    } else {
+                        self.close_peek();
                     }
-                } else if let Some(a) = anchor
-                    && !(g < self.bars[i].shown_tasks() && self.show_peek(i, g))
-                {
-                    self.toggle_windows_flyout(i, &group.key, a);
+                } else {
+                    self.close_peek();
+                    if let Some(a) = anchor
+                        && !(g < self.bars[i].shown_tasks() && self.show_peek(i, g))
+                    {
+                        self.toggle_windows_flyout(i, &group.key, a);
+                    }
                 }
             }
         }
     }
 
-    /// Opens the app (a new window when it's running).
+    /// Opens the app (a new window when it's running) without blocking the UI thread.
     pub(super) fn launch_group(&self, g: &Group) {
         let Some(e) = self.launch_entry(g) else { return };
-        if !pins::launch(&e)
-            && let Some(w) = self.first_window(g)
-            && !w.exe.is_empty()
-            && w.exe != e
-        {
-            pins::launch(&w.exe);
-        }
+        let fallback = self.first_window(g).map(|w| w.exe.clone()).filter(|exe| !exe.is_empty() && *exe != e);
+        pins::launch_async(e, fallback);
     }
 
     /// Right click on app `g`: launch/new window, pin or unpin, and close its windows.
@@ -640,6 +653,7 @@ impl Host {
     /// Opens our own Start menu over dock `i`'s Start button, or closes it.
     /// Windows' own opens when ours can't.
     pub(super) fn toggle_start(&mut self, i: usize) {
+        self.cancel_pending_start();
         let kind = FlyoutKind::Start;
         if self.flyout.as_ref().is_some_and(|f| f.flyout.kind == kind) {
             self.close_flyout();
