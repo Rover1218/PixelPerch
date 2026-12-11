@@ -9,6 +9,7 @@ use super::access::AccessItem;
 use super::project::{self, ProjectMode};
 use super::service::{ControlAction, ControlsState, DetailKind, Service};
 use super::system::KEYS_CAST;
+use crate::i18n::tr;
 use crate::config::{Rgba, Theme};
 use crate::events::AppEvent;
 use crate::layout::RectF;
@@ -99,13 +100,13 @@ fn wifi_rows(st: &ControlsState, pending: Option<&str>) -> Vec<DetailRow> {
         .enumerate()
         .map(|(i, n)| {
             let sub = match (pending == Some(n.ssid.as_str()), n.connected, n.secure) {
-                (true, _, _) => "Working on it…",
-                (_, true, true) => "Connected, secured",
-                (_, true, false) => "Connected",
-                (_, false, true) => "Secured",
-                (_, false, false) => "Open",
+                (true, _, _) => tr("Working on it…"),
+                (_, true, true) => tr("Connected, secured"),
+                (_, true, false) => tr("Connected"),
+                (_, false, true) => tr("Secured"),
+                (_, false, false) => tr("Open network"),
             };
-            let button = if n.connected { "Disconnect" } else { "Connect" };
+            let button = if n.connected { tr("Disconnect") } else { tr("Connect") };
             let glyph = WIFI_BARS[usize::from(n.bars.min(4))];
             row(glyph, &n.ssid, Some(sub.into()), n.connected, RowControl::Button(button), Some(CtlAction::WifiRow(i)))
         })
@@ -118,15 +119,18 @@ fn bt_rows(st: &ControlsState, pending: Option<&str>) -> Vec<DetailRow> {
         .enumerate()
         .map(|(i, d)| {
             let sub = if pending == Some(d.address.as_str()) {
-                "Working on it…"
+                tr("Working on it…")
             } else if d.connected {
-                "Connected"
+                tr("Connected")
             } else {
-                "Paired"
+                tr("Paired")
             };
             let glyph = if d.audio { '\u{E7F6}' } else { '\u{E702}' };
-            let (control, action) =
-                if d.audio { (RowControl::Button(if d.connected { "Disconnect" } else { "Connect" }), Some(CtlAction::BtRow(i))) } else { (RowControl::None, None) };
+            let (control, action) = if d.audio {
+                (RowControl::Button(if d.connected { tr("Disconnect") } else { tr("Connect") }), Some(CtlAction::BtRow(i)))
+            } else {
+                (RowControl::None, None)
+            };
             row(glyph, &d.name, Some(sub.into()), d.connected, control, action)
         })
         .collect()
@@ -135,13 +139,13 @@ fn bt_rows(st: &ControlsState, pending: Option<&str>) -> Vec<DetailRow> {
 fn access_rows(st: &ControlsState) -> Vec<DetailRow> {
     let a = &st.access;
     [
-        (AccessItem::Magnifier, '\u{E71E}', "Magnifier", a.magnifier),
-        (AccessItem::ColorFilters, '\u{E790}', "Color filters", a.color_filters),
-        (AccessItem::Narrator, '\u{ED1E}', "Narrator", a.narrator),
-        (AccessItem::MonoAudio, '\u{E767}', "Mono audio", a.mono_audio),
-        (AccessItem::LiveCaptions, '\u{ED1E}', "Live captions", a.live_captions),
-        (AccessItem::StickyKeys, '\u{E765}', "Sticky keys", a.sticky_keys),
-        (AccessItem::VoiceAccess, '\u{E720}', "Voice access", a.voice_access),
+        (AccessItem::Magnifier, '\u{E71E}', tr("Magnifier"), a.magnifier),
+        (AccessItem::ColorFilters, '\u{E790}', tr("Color filters"), a.color_filters),
+        (AccessItem::Narrator, '\u{ED1E}', tr("Narrator"), a.narrator),
+        (AccessItem::MonoAudio, '\u{E767}', tr("Mono audio"), a.mono_audio),
+        (AccessItem::LiveCaptions, '\u{ED1E}', tr("Live captions"), a.live_captions),
+        (AccessItem::StickyKeys, '\u{E765}', tr("Sticky keys"), a.sticky_keys),
+        (AccessItem::VoiceAccess, '\u{E720}', tr("Voice access"), a.voice_access),
     ]
     .into_iter()
     .filter_map(|(item, glyph, title, on)| {
@@ -183,21 +187,21 @@ pub fn detail_rows(kind: DetailKind, st: &ControlsState, pending: Option<&str>) 
 
 pub(crate) fn detail_title(kind: DetailKind) -> &'static str {
     match kind {
-        DetailKind::Wifi => "Wi-Fi",
-        DetailKind::Bluetooth => "Bluetooth",
-        DetailKind::Accessibility => "Accessibility",
-        DetailKind::Project => "Project",
-        DetailKind::Cast => "Cast",
+        DetailKind::Wifi => tr("Wi-Fi"),
+        DetailKind::Bluetooth => tr("Bluetooth"),
+        DetailKind::Accessibility => tr("Accessibility"),
+        DetailKind::Project => tr("Project"),
+        DetailKind::Cast => tr("Cast"),
     }
 }
 
 /// (link text, Windows page) for the page's footer.
 pub(crate) fn detail_link(kind: DetailKind) -> (&'static str, &'static str) {
     match kind {
-        DetailKind::Wifi => ("More Wi-Fi settings", "ms-settings:network-wifi"),
-        DetailKind::Bluetooth => ("More Bluetooth settings", "ms-settings:bluetooth"),
-        DetailKind::Accessibility => ("More accessibility settings", "ms-settings:easeofaccess"),
-        DetailKind::Project | DetailKind::Cast => ("More display settings", "ms-settings:display"),
+        DetailKind::Wifi => (tr("More Wi-Fi settings"), "ms-settings:network-wifi"),
+        DetailKind::Bluetooth => (tr("More Bluetooth settings"), "ms-settings:bluetooth"),
+        DetailKind::Accessibility => (tr("More accessibility settings"), "ms-settings:easeofaccess"),
+        DetailKind::Project | DetailKind::Cast => (tr("More display settings"), "ms-settings:display"),
     }
 }
 
@@ -205,16 +209,16 @@ pub(crate) fn detail_link(kind: DetailKind) -> (&'static str, &'static str) {
 pub(crate) fn detail_empty(kind: DetailKind, st: &ControlsState) -> &'static str {
     match kind {
         DetailKind::Bluetooth if !st.list_ready && st.list_slow => {
-            "Windows hasn't found your Bluetooth devices. If its own Bluetooth page keeps searching too, Windows can look for the problem."
+            tr("Windows hasn't found your Bluetooth devices. If its own Bluetooth page keeps searching too, Windows can look for the problem.")
         }
-        DetailKind::Wifi if !st.list_ready => "Looking… Windows may ask for your location first",
-        _ if !st.list_ready => "Looking…",
-        DetailKind::Wifi if st.wifi == Some(false) => "Wi-Fi is off",
-        DetailKind::Wifi => "No networks found",
-        DetailKind::Bluetooth if st.bluetooth == Some(false) => "Bluetooth is off",
-        DetailKind::Bluetooth => "No paired devices",
-        DetailKind::Cast => "No wireless displays found",
-        DetailKind::Accessibility | DetailKind::Project => "Not available",
+        DetailKind::Wifi if !st.list_ready => tr("Looking… Windows may ask for your location first"),
+        _ if !st.list_ready => tr("Looking…"),
+        DetailKind::Wifi if st.wifi == Some(false) => tr("Wi-Fi is off"),
+        DetailKind::Wifi => tr("No networks found"),
+        DetailKind::Bluetooth if st.bluetooth == Some(false) => tr("Bluetooth is off"),
+        DetailKind::Bluetooth => tr("No paired devices"),
+        DetailKind::Cast => tr("No wireless displays found"),
+        DetailKind::Accessibility | DetailKind::Project => tr("Not available"),
     }
 }
 
@@ -223,7 +227,7 @@ const TROUBLESHOOT: &str = "ms-settings:troubleshoot";
 
 /// A button under the empty page's text: (label, Windows page).
 pub(crate) fn detail_help(kind: DetailKind, st: &ControlsState) -> Option<(&'static str, &'static str)> {
-    (kind == DetailKind::Bluetooth && !st.list_ready && st.list_slow).then_some(("Troubleshoot", TROUBLESHOOT))
+    (kind == DetailKind::Bluetooth && !st.list_ready && st.list_slow).then_some((tr("Troubleshoot"), TROUBLESHOOT))
 }
 
 pub(crate) fn detail_kind_of(id: TileId) -> Option<DetailKind> {
@@ -330,24 +334,24 @@ fn switch(v: Option<bool>) -> TileState {
 /// The tiles in Windows' order (Microphone last), as the state shows them.
 pub fn tiles(st: &ControlsState) -> Vec<TileSpec> {
     let t = |id, glyph, label: &str, state, kind| TileSpec { id, glyph, label: label.to_string(), state, kind };
-    let wifi_label = st.wifi_name.as_deref().filter(|_| st.wifi == Some(true)).unwrap_or("Wi-Fi");
+    let wifi_label = st.wifi_name.as_deref().filter(|_| st.wifi == Some(true)).unwrap_or(tr("Wi-Fi"));
     let mic = match st.mic_muted {
         Some(m) => switch(Some(!m)),
         None => TileState::Missing,
     };
     vec![
         t(TileId::Wifi, '\u{E701}', wifi_label, switch(st.wifi), TileKind::Split),
-        t(TileId::Bluetooth, '\u{E702}', "Bluetooth", switch(st.bluetooth), TileKind::Split),
-        t(TileId::Airplane, '\u{E709}', "Airplane mode", switch(st.airplane), TileKind::Switch),
-        t(TileId::Accessibility, '\u{E776}', "Accessibility", TileState::Off, TileKind::Open(true)),
-        t(TileId::EnergySaver, '\u{EC0A}', "Energy saver", switch(st.energy_saver), TileKind::Switch),
-        t(TileId::LiveCaptions, '\u{ED1E}', "Live captions", switch(Some(st.live_captions)), TileKind::Switch),
-        t(TileId::NightLight, '\u{E708}', "Night light", switch(st.night_light), TileKind::Switch),
-        t(TileId::Hotspot, '\u{E704}', "Mobile hotspot", switch(st.hotspot), TileKind::Switch),
-        t(TileId::Nearby, '\u{E72D}', "Nearby sharing", switch(st.nearby), TileKind::Switch),
-        t(TileId::Cast, '\u{EC15}', "Cast", TileState::Off, TileKind::Open(true)),
-        t(TileId::Project, '\u{EBC6}', "Project", TileState::Off, TileKind::Open(true)),
-        t(TileId::Mic, if st.mic_muted == Some(true) { '\u{EC54}' } else { '\u{E720}' }, "Microphone", mic, TileKind::Switch),
+        t(TileId::Bluetooth, '\u{E702}', tr("Bluetooth"), switch(st.bluetooth), TileKind::Split),
+        t(TileId::Airplane, '\u{E709}', tr("Airplane mode"), switch(st.airplane), TileKind::Switch),
+        t(TileId::Accessibility, '\u{E776}', tr("Accessibility"), TileState::Off, TileKind::Open(true)),
+        t(TileId::EnergySaver, '\u{EC0A}', tr("Energy saver"), switch(st.energy_saver), TileKind::Switch),
+        t(TileId::LiveCaptions, '\u{ED1E}', tr("Live captions"), switch(Some(st.live_captions)), TileKind::Switch),
+        t(TileId::NightLight, '\u{E708}', tr("Night light"), switch(st.night_light), TileKind::Switch),
+        t(TileId::Hotspot, '\u{E704}', tr("Mobile hotspot"), switch(st.hotspot), TileKind::Switch),
+        t(TileId::Nearby, '\u{E72D}', tr("Nearby sharing"), switch(st.nearby), TileKind::Switch),
+        t(TileId::Cast, '\u{EC15}', tr("Cast"), TileState::Off, TileKind::Open(true)),
+        t(TileId::Project, '\u{EBC6}', tr("Project"), TileState::Off, TileKind::Open(true)),
+        t(TileId::Mic, if st.mic_muted == Some(true) { '\u{EC54}' } else { '\u{E720}' }, tr("Microphone"), mic, TileKind::Switch),
     ]
 }
 
@@ -497,14 +501,14 @@ impl ControlsPanel {
         if has {
             hits.push(HitRegion { rect: btn, action: Action::Ctl(CtlAction::SpeakerMute), drag: false });
         }
-        heading(p, r, btn, "Volume", has.then(|| percent(level)).as_deref());
+        heading(p, r, btn, tr("Volume"), has.then(|| percent(level)).as_deref());
         let bar = RectF { x: r.x + 14.0, y: btn.y + btn.h + 6.0, w: r.w - 28.0, h: 16.0 };
         draw_slider(p, bar, level, has && !muted, Slider::Volume, has, hits);
         let chip = RectF { x: r.x + 10.0, y: bar.y + bar.h + 6.0, w: r.w - 20.0, h: 24.0 };
         if chip.y + chip.h > r.y + r.h {
             return;
         }
-        let name = st.outputs.iter().find(|o| o.default).map_or("No output device", |o| o.name.as_str());
+        let name = st.outputs.iter().find(|o| o.default).map_or(tr("No output device"), |o| o.name.as_str());
         p.round_rect(chip, 12.0, fade(theme.text, 0x10));
         p.icon(GLYPH_SPEAKERS, RectF { w: 26.0, ..chip }, 11.0, theme.subtext);
         let t = TextStyle { size: 11.5, color: theme.subtext, ..TextStyle::default() };
@@ -523,13 +527,13 @@ impl ControlsPanel {
         let ico = RectF { x: r.x + 10.0, y: r.y + 10.0, w: 28.0, h: 28.0 };
         p.round_rect(ico, 14.0, fade(theme.text, 0x18));
         p.icon(GLYPH_SUN, ico, 13.0, if has { theme.text } else { theme.subtext });
-        heading(p, r, ico, "Brightness", has.then(|| percent(level)).as_deref());
+        heading(p, r, ico, tr("Brightness"), has.then(|| percent(level)).as_deref());
         let bar = RectF { x: r.x + 14.0, y: ico.y + ico.h + 6.0, w: r.w - 28.0, h: 16.0 };
         if has {
             draw_slider(p, bar, level, true, Slider::Brightness, true, hits);
         } else {
             let t = TextStyle { size: 11.5, color: theme.subtext, ..TextStyle::default() };
-            p.text("Not adjustable on this screen", bar, &t);
+            p.text(tr("Not adjustable on this screen"), bar, &t);
         }
     }
 
@@ -539,7 +543,7 @@ impl ControlsPanel {
         let head = RectF { x: r.x + 8.0, y: r.y + 6.0, w: r.w - 16.0, h: 26.0 };
         p.icon(GLYPH_BACK, RectF { w: 24.0, ..head }, 11.0, theme.text);
         let t = TextStyle { size: 12.5, weight: 700, color: theme.text, ..TextStyle::default() };
-        p.text("Sound output", RectF { x: head.x + 28.0, w: head.w - 28.0, ..head }, &t);
+        p.text(tr("Sound output"), RectF { x: head.x + 28.0, w: head.w - 28.0, ..head }, &t);
         hits.push(HitRegion { rect: head, action: Action::Ctl(CtlAction::ShowOutputs), drag: false });
         let mut y = head.y + head.h + 4.0;
         for (i, o) in st.outputs.iter().enumerate() {
@@ -571,7 +575,7 @@ impl ControlsPanel {
         }
         if let Some(e) = &st.error {
             let t = TextStyle { size: 11.0, color: DANGER, ..TextStyle::default() };
-            p.text(e, RectF { x, w: r.x + r.w - x - 30.0, ..r }, &t);
+            p.text(tr(e), RectF { x, w: r.x + r.w - x - 30.0, ..r }, &t);
         }
         let gear = RectF { x: r.x + r.w - 26.0, w: 26.0, ..r };
         p.icon(GLYPH_GEAR, gear, 13.0, theme.subtext);
@@ -660,12 +664,13 @@ impl ControlsPanel {
         let foot = RectF { y: area.y + area.h - FOOT_H, h: FOOT_H, ..area };
         let (link, _) = detail_link(kind);
         let lt = TextStyle { size: 12.0, color: theme.text, ..TextStyle::default() };
-        let lr = RectF { x: foot.x + 4.0, w: 220.0, ..foot };
+        let lr = RectF { x: foot.x + 4.0, w: (p.text_width(link, &lt).ceil() + 4.0).min(foot.w * 0.6), ..foot };
         p.text(link, lr, &lt);
         hits.push(HitRegion { rect: lr, action: Action::Ctl(CtlAction::MoreSettings), drag: false });
         if let Some(e) = &st.error {
             let et = TextStyle { size: 11.0, color: DANGER, align: Align::Right, ..TextStyle::default() };
-            p.text(e, RectF { x: foot.x + 200.0, w: foot.w - 236.0, ..foot }, &et);
+            let x = lr.x + lr.w + 12.0;
+            p.text(tr(e), RectF { x, w: foot.x + foot.w - 36.0 - x, ..foot }, &et);
         }
         if matches!(kind, DetailKind::Wifi | DetailKind::Bluetooth | DetailKind::Cast) {
             let rr = RectF { x: foot.x + foot.w - 26.0, w: 26.0, ..foot };
@@ -680,9 +685,11 @@ impl ControlsPanel {
             let Some((label, _)) = detail_help(kind, st) else { return p.text(detail_empty(kind, st), list, &et) };
             let words = RectF { x: list.x + 24.0, w: list.w - 48.0, h: list.h - HELP_H - 8.0, ..list };
             p.text(detail_empty(kind, st), words, &et);
-            let b = RectF { x: list.x + (list.w - HELP_W) / 2.0, y: words.y + words.h, w: HELP_W, h: HELP_H };
+            let help = TextStyle { size: 12.0, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
+            let w = (p.text_width(label, &help).ceil() + 32.0).clamp(HELP_W, list.w);
+            let b = RectF { x: list.x + (list.w - w) / 2.0, y: words.y + words.h, w, h: HELP_H };
             p.round_rect(b, HELP_H / 2.0, fade(theme.text, 0x18));
-            p.text(label, b, &TextStyle { size: 12.0, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() });
+            p.text(label, b, &help);
             hits.push(HitRegion { rect: b, action: Action::Ctl(CtlAction::Help), drag: false });
             return;
         }
@@ -754,7 +761,7 @@ fn draw_row(p: &mut Painter, r: RectF, row: &DetailRow, hits: &mut Vec<HitRegion
     let right_w = match row.control {
         RowControl::None => 0.0,
         RowControl::Switch(_) => 52.0,
-        RowControl::Button(_) => 96.0,
+        RowControl::Button(label) => button_w(p, label, r) + 8.0,
     };
     let text_x = r.x + 44.0;
     let text_w = r.w - 44.0 - right_w - 8.0;
@@ -779,9 +786,10 @@ fn draw_row(p: &mut Painter, r: RectF, row: &DetailRow, hits: &mut Vec<HitRegion
             r
         }
         RowControl::Button(label) => {
-            let b = RectF { x: r.x + r.w - 96.0, y: r.y + r.h / 2.0 - 13.0, w: 88.0, h: 26.0 };
+            let w = button_w(p, label, r);
+            let b = RectF { x: r.x + r.w - w - 8.0, y: r.y + r.h / 2.0 - 13.0, w, h: 26.0 };
             p.round_rect(b, 8.0, fade(theme.text, 0x1C));
-            let bt = TextStyle { size: 11.5, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
+            let bt = button_style(theme.text);
             p.text(label, b, &bt);
             b
         }
@@ -795,6 +803,15 @@ fn card(p: &mut Painter, r: RectF) {
 }
 
 /// "Volume ............ 40%" beside a card's round icon.
+fn button_style(c: Rgba) -> TextStyle {
+    TextStyle { size: 11.5, weight: 600, color: c, align: Align::Center, ..TextStyle::default() }
+}
+
+/// A row's button: wide enough for its word, at least 88.
+fn button_w(p: &Painter, label: &str, r: RectF) -> f32 {
+    (p.text_width(label, &button_style(p.theme.text)).ceil() + 24.0).clamp(88.0, (r.w * 0.4).max(88.0))
+}
+
 fn heading(p: &mut Painter, card: RectF, icon: RectF, label: &str, value: Option<&str>) {
     let theme = p.theme.clone();
     let row = RectF { x: icon.x + icon.w + 8.0, w: card.x + card.w - icon.x - icon.w - 22.0, ..icon };
@@ -885,7 +902,7 @@ impl Panel for ControlsPanel {
     fn draw(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
         let Some(st) = self.state.clone() else {
             let t = TextStyle { size: 12.5, color: p.theme.subtext, align: Align::Center, ..TextStyle::default() };
-            return p.text("Loading controls…", area, &t);
+            return p.text(tr("Loading controls…"), area, &t);
         };
         if let Some(kind) = self.detail {
             return self.draw_detail(p, area, kind, &st, hits);

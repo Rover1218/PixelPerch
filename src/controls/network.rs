@@ -31,12 +31,12 @@ pub fn hotspot() -> Option<bool> {
 }
 
 pub fn set_hotspot(on: bool) -> Result<(), String> {
-    let m = tethering().ok_or_else(|| "Mobile hotspot isn't available on this connection".to_string())?;
+    let m = tethering().ok_or_else(|| k!("Mobile hotspot isn't available on this connection").to_string())?;
     let op = if on { m.StartTetheringAsync() } else { m.StopTetheringAsync() };
     let r = op.and_then(|op| op.join()).map_err(|e| e.message().to_string())?;
     match r.Status() {
         Ok(TetheringOperationStatus::Success) => Ok(()),
-        _ => Err("Windows didn't change the mobile hotspot".into()),
+        _ => Err(k!("Windows didn't change the mobile hotspot").into()),
     }
 }
 

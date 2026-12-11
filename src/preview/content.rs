@@ -12,6 +12,7 @@ use crate::log;
 use crate::render::picture;
 use crate::search::split_path;
 use crate::taskbar::icons::{icon_pixels, thumbnail_pixels};
+use crate::i18n::{tr, trf};
 
 /// The longest side a picture is kept at (px), and an icon's.
 const PICTURE_PX: u32 = 2048;
@@ -54,7 +55,7 @@ pub struct Loaded {
 pub fn size_text(bytes: u64) -> String {
     const UNITS: [&str; 4] = ["KB", "MB", "GB", "TB"];
     if bytes < 1024 {
-        return format!("{bytes} bytes");
+        return trf("{} bytes", &[&bytes]);
     }
     let mut v = bytes as f64 / 1024.0;
     let mut unit = 0;
@@ -132,10 +133,10 @@ fn changed(m: &Metadata) -> Option<String> {
 
 fn folder_fact(path: &str) -> String {
     match std::fs::read_dir(path).map(|d| d.take(10_000).count()) {
-        Ok(1) => "Folder with 1 item".into(),
-        Ok(10_000) => "Folder with 10,000 items or more".into(),
-        Ok(n) => format!("Folder with {n} items"),
-        Err(_) => "Folder".into(),
+        Ok(1) => tr("Folder with 1 item").into(),
+        Ok(10_000) => tr("Folder with 10,000 items or more").into(),
+        Ok(n) => trf("Folder with {} items", &[&n]),
+        Err(_) => tr("Folder").into(),
     }
 }
 
@@ -143,7 +144,7 @@ fn folder_fact(path: &str) -> String {
 pub fn load(path: &str) -> Loaded {
     let name = Some(split_path(path.trim_end_matches('\\')).0).filter(|n| !n.is_empty()).unwrap_or(path).to_string();
     let Ok(m) = std::fs::metadata(path) else {
-        return Loaded { path: path.into(), name, facts: "Can't be read".into(), body: other_body(path) };
+        return Loaded { path: path.into(), name, facts: tr("Can't be read").into(), body: other_body(path) };
     };
     let mut facts = Vec::new();
     let body = if m.is_dir() {
@@ -151,7 +152,7 @@ pub fn load(path: &str) -> Loaded {
         other_body(path)
     } else if elsewhere(m.file_attributes()) {
         facts.push(size_text(m.len()));
-        facts.push("not on this PC yet".into());
+        facts.push(tr("not on this PC yet").into());
         // Asking for its thumbnail could download it.
         icon_body(path)
     } else {

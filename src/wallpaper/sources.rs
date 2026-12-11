@@ -36,17 +36,18 @@ pub enum Section {
     Photos,
 }
 
-/// Every section with its name in config.toml and on its chip.
+/// Every section with its name in config.toml and on its chip (English:
+/// `tr` where shown).
 pub const SECTIONS: [(Section, &str, &str); 9] = [
-    (Section::Calm, "calm", "Calm"),
-    (Section::Anime, "anime", "Anime"),
-    (Section::Ghibli, "ghibli", "Ghibli"),
-    (Section::Nature, "nature", "Nature"),
-    (Section::Space, "space", "Space"),
-    (Section::City, "city", "City"),
-    (Section::Minimal, "minimal", "Minimal"),
-    (Section::Today, "today", "Today"),
-    (Section::Photos, "photos", "Photos"),
+    (Section::Calm, "calm", k!("Calm")),
+    (Section::Anime, "anime", k!("Anime")),
+    (Section::Ghibli, "ghibli", k!("Ghibli")),
+    (Section::Nature, "nature", k!("Nature")),
+    (Section::Space, "space", k!("Space")),
+    (Section::City, "city", k!("City")),
+    (Section::Minimal, "minimal", k!("Minimal")),
+    (Section::Today, "today", k!("Today")),
+    (Section::Photos, "photos", k!("Photos")),
 ];
 
 impl Section {

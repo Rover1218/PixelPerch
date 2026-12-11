@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::Duration;
 
+use crate::i18n::tr;
 use crate::config::data_dir;
 use crate::setup::install;
 use crate::events::{AppEvent, EventSender};
@@ -158,11 +159,11 @@ fn look(ready: &Option<Offer>) -> Result<Status, String> {
 /// Starts the fetched setup; it waits for this program to end, takes its
 /// place and starts it again.
 pub fn install() -> Result<(), String> {
-    let Status::Ready(offer) = status() else { return Err("There is no update".into()) };
+    let Status::Ready(offer) = status() else { return Err(tr("There is no update").into()) };
     // Once more: it has been lying there.
     let Some(file) = fetched(&offer) else {
         check_now();
-        return Err("The update is being fetched again".into());
+        return Err(tr("The update is being fetched again").into());
     };
     // Outside our folder, which it works on.
     let setup = std::env::temp_dir().join(SETUP);

@@ -32,9 +32,10 @@ const SETTLE_STEP: Duration = Duration::from_millis(50);
 
 /// Copies of the user's own wallpaper start with this.
 const YOURS: &str = "yours-";
-const OFFLINE: &str = "The picture service didn't answer";
-const NOT_SET: &str = "Windows didn't take the picture";
-const NOT_KEPT: &str = "Couldn't keep a copy of your own wallpaper, so nothing was changed";
+// What went wrong, in English: the tab translates them where it shows them.
+const OFFLINE: &str = k!("The picture service didn't answer");
+const NOT_SET: &str = k!("Windows didn't take the picture");
+const NOT_KEPT: &str = k!("Couldn't keep a copy of your own wallpaper, so nothing was changed");
 
 /// A wallpaper in the tab.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -263,9 +264,9 @@ fn full_file(net: &Net, id: &str, size: (u32, u32)) -> Result<PathBuf, String> {
     let part = file.with_extension("part");
     save_cut(&bytes, size, &part).map_err(|e| {
         log::debug(&format!("cutting a wallpaper failed: {:#010x}", e.code().0));
-        "Couldn't save the picture".to_string()
+        k!("Couldn't save the picture").to_string()
     })?;
-    std::fs::rename(&part, &file).map_err(|e| format!("Couldn't save the picture: {e}"))?;
+    std::fs::rename(&part, &file).map_err(|e| crate::i18n::trf("Couldn't save the picture: {}", &[&e]))?;
     Ok(file)
 }
 
@@ -402,7 +403,7 @@ fn put_up(net: &Net, id: &str, size: (u32, u32)) -> Result<Kept, String> {
 fn put_back() -> Result<(), String> {
     let kept = read_kept()?;
     if kept.yours.is_empty() {
-        return Err("There is no wallpaper of your own to go back to".into());
+        return Err(k!("There is no wallpaper of your own to go back to").into());
     }
     let slots = own_slots(&kept, &desk_now(), &dir());
     desk::set_each(&slots).map_err(|_| NOT_SET.to_string())?;

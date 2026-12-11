@@ -1,6 +1,7 @@
 //! Putting the app in its folder, taking its place in an update, and
 //! removing it. Only for this account: nothing here needs an administrator.
 
+use crate::i18n::{tr, trf};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -61,7 +62,7 @@ pub fn folder_in(picked: &Path) -> PathBuf {
 /// Ends the running app, wherever it was started from.
 fn quit_running() -> Result<(), String> {
     let Ok(app) = (unsafe { FindWindowW(CLASS_NAME, None) }) else { return Ok(()) };
-    end(app).map_err(|e| format!("PixelPerch is still running and couldn't be closed: {e}"))
+    end(app).map_err(|e| trf("PixelPerch is still running and couldn't be closed: {}", &[&e]))
 }
 
 fn end(app: HWND) -> windows::core::Result<()> {
@@ -141,13 +142,13 @@ pub fn tidy(dir: &Path) {
 /// This program, as the app or as a setup. Read and written, not copied: the
 /// mark of a download would go along.
 fn this_as(app: bool) -> Result<Vec<u8>, String> {
-    let bytes = std::env::current_exe().and_then(std::fs::read).map_err(|e| format!("This file can't be read: {e}"))?;
+    let bytes = std::env::current_exe().and_then(std::fs::read).map_err(|e| trf("This file can't be read: {}", &[&e]))?;
     identity::belonging(&bytes, app)
 }
 
 pub fn install(dir: &Path, notifications: bool) -> Result<Option<Outcome>, String> {
     let program = this_as(true)?;
-    let unfit = |e: io::Error| format!("It couldn't be put in that folder: {e}");
+    let unfit = |e: io::Error| trf("It couldn't be put in that folder: {}", &[&e]);
     stage(&program, dir).map_err(unfit)?;
     quit_running()?;
     if let Err(e) = swap(dir) {
@@ -172,7 +173,7 @@ pub fn install(dir: &Path, notifications: bool) -> Result<Option<Outcome>, Strin
 /// the old one starts again.
 pub fn update(dir: &Path) -> Result<(), String> {
     if !dir.join(EXE).is_file() {
-        return Err("there is no app to update".into());
+        return Err(tr("there is no app to update").into());
     }
     let done = this_as(true).and_then(|program| {
         stage(&program, dir).map_err(|e| e.to_string())?;
@@ -199,7 +200,7 @@ fn start(dir: &Path) -> Result<(), String> {
     } else {
         Command::new(&exe)
     };
-    run.current_dir(dir).spawn().map(|_| ()).map_err(|e| format!("It couldn't be started: {e}"))
+    run.current_dir(dir).spawn().map(|_| ()).map_err(|e| trf("It couldn't be started: {}", &[&e]))
 }
 
 fn write(name: &str, text: &str) -> windows::core::Result<()> {
@@ -238,7 +239,7 @@ fn shortcut(dir: &Path) -> windows::core::Result<()> {
         link.SetPath(&HSTRING::from(dir.join(EXE).as_path()))?;
         link.SetArguments(w!("--settings"))?;
         link.SetWorkingDirectory(&HSTRING::from(dir))?;
-        link.SetDescription(w!("Dynamic Island and dock"))?;
+        link.SetDescription(&HSTRING::from(tr("Dynamic Island and dock")))?;
         link.cast::<IPersistFile>()?.Save(&HSTRING::from(file.as_path()), true)
     }
 }
@@ -262,13 +263,13 @@ pub fn start_setup(exe: &Path, what: &str, dir: &Path) -> Result<(), String> {
 /// Takes everything back; settings and history only if `data`.
 pub fn uninstall(dir: &Path, data: bool) -> Result<(), String> {
     if !dir.join(EXE).is_file() {
-        return Err("PixelPerch isn't in that folder any more".into());
+        return Err(tr("PixelPerch isn't in that folder any more").into());
     }
     quit_running()?;
     // All or nothing: its watchdog, or a scanner, can still hold it.
     if let Err(e) = patiently(|| free(&dir.join(EXE))) {
         let _ = start(dir);
-        return Err(format!("PixelPerch is still in use: {e}"));
+        return Err(trf("PixelPerch is still in use: {}", &[&e]));
     }
     identity::unregister();
     if let Err(e) = crate::autostart::remove() {
@@ -277,7 +278,7 @@ pub fn uninstall(dir: &Path, data: bool) -> Result<(), String> {
     if let Some(link) = shortcut_file() {
         let _ = std::fs::remove_file(link);
     }
-    remove_files(dir, data).map_err(|e| format!("Some files are still in use: {e}"))?;
+    remove_files(dir, data).map_err(|e| trf("Some files are still in use: {}", &[&e]))?;
     let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, APPS_KEY) };
     Ok(())
 }

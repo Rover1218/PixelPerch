@@ -90,7 +90,7 @@ impl To {
             To::Flac => "FLAC",
             To::Docx => "Word",
             To::Rtf => "RTF",
-            To::Txt => "Text",
+            To::Txt => crate::i18n::tr("Text"),
             To::Xlsx => "Excel",
             To::Csv => "CSV",
             To::Pptx => "PowerPoint",
@@ -226,12 +226,13 @@ impl Drop for Unfinished {
 }
 
 /// Says `what`, and notes why.
+/// Logs why, in English; gives `what` (a key) in the current language.
 pub fn cannot(what: &str, e: impl std::fmt::Display) -> String {
     log::debug(&format!("convert: {what}: {e}"));
-    what.to_string()
+    crate::i18n::tr(what).to_string()
 }
 
-const UNREADABLE: &str = "Windows can't read that picture";
+const UNREADABLE: &str = k!("Windows can't read that picture");
 
 /// The picture upright, at full size.
 fn read(wic: &windows::Win32::Graphics::Imaging::IWICImagingFactory, file: &str) -> Result<(u32, u32, Vec<u8>), String> {
@@ -240,7 +241,7 @@ fn read(wic: &windows::Win32::Graphics::Imaging::IWICImagingFactory, file: &str)
 
 /// A picture file's new bytes.
 fn picture_bytes(files: &[String], to: To, stop: &AtomicBool, progress: &dyn Fn(f32)) -> Result<Vec<u8>, String> {
-    let wic = picture::factory().map_err(|e| cannot("Windows' picture support is missing", e))?;
+    let wic = picture::factory().map_err(|e| cannot(k!("Windows' picture support is missing"), e))?;
     let format = match to {
         To::Jpg | To::Pdf => picture::Format::Jpeg,
         To::Bmp => picture::Format::Bmp,
@@ -249,11 +250,11 @@ fn picture_bytes(files: &[String], to: To, stop: &AtomicBool, progress: &dyn Fn(
     };
     let encode = |file: &String| -> Result<Page, String> {
         let (w, h, px) = read(&wic, file)?;
-        let jpeg = picture::encode(&wic, w, h, &px, format).map_err(|e| cannot("That picture couldn't be written", e))?;
+        let jpeg = picture::encode(&wic, w, h, &px, format).map_err(|e| cannot(k!("That picture couldn't be written"), e))?;
         Ok(Page { jpeg, size: (w, h) })
     };
     if to != To::Pdf {
-        return files.first().ok_or_else(|| UNREADABLE.to_string()).and_then(encode).map(|p| p.jpeg);
+        return files.first().ok_or_else(|| crate::i18n::tr(UNREADABLE).to_string()).and_then(encode).map(|p| p.jpeg);
     }
     let mut pages = Vec::new();
     for (i, f) in files.iter().enumerate() {
@@ -268,7 +269,7 @@ fn picture_bytes(files: &[String], to: To, stop: &AtomicBool, progress: &dyn Fn(
     Ok(pdf::write(&pages))
 }
 
-const NO_ROOM: &str = "That folder can't be written to";
+const NO_ROOM: &str = k!("That folder can't be written to");
 
 /// A name Windows takes: sheets may be called things files may not.
 fn cleaned(name: &str) -> String {
@@ -325,13 +326,13 @@ fn place(made: &[Made], dir: &Path, stem: &str, ending: &str, stop: &AtomicBool)
 /// One new file from `files` (several pictures become one PDF).
 fn make(files: &[String], kind: Kind, to: To, stop: &AtomicBool, progress: &(dyn Fn(f32) + Sync)) -> Result<String, String> {
     let first = Path::new(&files[0]);
-    let (dir, stem) = first.parent().zip(first.file_stem()).ok_or("That file has no name")?;
+    let (dir, stem) = first.parent().zip(first.file_stem()).ok_or(crate::i18n::tr("That file has no name"))?;
     let stem = stem.to_string_lossy();
     if kind.is_document() {
-        let work = WorkDir::new().map_err(|e| cannot("There is no room to work in", e))?;
+        let work = WorkDir::new().map_err(|e| cannot(k!("There is no room to work in"), e))?;
         let made = documents::make(first, kind, to, &work, stop, progress)?;
         if stop.load(Ordering::Relaxed) || made.is_empty() {
-            return Err(if made.is_empty() { "Nothing came out of that file".into() } else { String::new() });
+            return Err(if made.is_empty() { crate::i18n::tr("Nothing came out of that file").into() } else { String::new() });
         }
         let placed = place(&made, dir, &stem, to.ending(), stop).map(|p| p.to_string_lossy().into_owned());
         return placed.map_err(|e| if e.kind() == ErrorKind::Interrupted { String::new() } else { cannot(NO_ROOM, e) });

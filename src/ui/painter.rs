@@ -27,6 +27,7 @@ use windows::Win32::UI::Shell::SHCreateMemStream;
 use windows::core::{HSTRING, Interface, Result, w};
 
 use crate::config::{Rgba, Theme};
+use crate::i18n::Lang;
 use crate::layout::RectF;
 
 /// Drawings are this many units wide and high.
@@ -65,10 +66,11 @@ enum Family {
     Mono,
 }
 
-/// Text formats are cached by (size, weight, family, align, single line).
+/// Text formats are cached by (size, weight, family, align, single line,
+/// language): the language's locale picks the glyphs DirectWrite falls back to.
 #[derive(Default)]
 pub struct TextCache {
-    formats: RefCell<HashMap<(u32, u16, Family, Align, bool), IDWriteTextFormat>>,
+    formats: RefCell<HashMap<(u32, u16, Family, Align, bool, Lang), IDWriteTextFormat>>,
 }
 
 fn d2d_color(c: Rgba) -> D2D1_COLOR_F {
@@ -159,7 +161,8 @@ impl Painter<'_> {
     }
 
     fn format(&self, size: f32, weight: u16, fam: Family, align: Align, single: bool) -> Option<IDWriteTextFormat> {
-        let key = ((size * 10.0) as u32, weight, fam, align, single);
+        let lang = crate::i18n::current();
+        let key = ((size * 10.0) as u32, weight, fam, align, single, lang);
         if let Some(f) = self.cache.formats.borrow().get(&key) {
             return Some(f.clone());
         }
@@ -169,7 +172,18 @@ impl Painter<'_> {
             Family::Mono => w!("Consolas"),
         };
         unsafe {
-            let f = self.dwrite.CreateTextFormat(family, None, DWRITE_FONT_WEIGHT(weight as i32), DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size, w!("en-us")).ok()?;
+            let f = self
+                .dwrite
+                .CreateTextFormat(
+                    family,
+                    None,
+                    DWRITE_FONT_WEIGHT(weight as i32),
+                    DWRITE_FONT_STYLE_NORMAL,
+                    DWRITE_FONT_STRETCH_NORMAL,
+                    size,
+                    &HSTRING::from(lang.locale()),
+                )
+                .ok()?;
             let _ = f.SetTextAlignment(match align {
                 Align::Left => DWRITE_TEXT_ALIGNMENT_LEADING,
                 Align::Center => DWRITE_TEXT_ALIGNMENT_CENTER,
@@ -194,6 +208,22 @@ impl Painter<'_> {
         self.set(c);
         let rr = D2D1_ROUNDED_RECT { rect: d2d_rect(r), radiusX: radius, radiusY: radius };
         unsafe { self.ctx.FillRoundedRectangle(&rr, &self.brush) }
+    }
+
+    /// The outline of a rounded rectangle, `width` thick, just inside `r`.
+    pub fn round_rect_stroke(&mut self, r: RectF, radius: f32, width: f32, c: Rgba) {
+        self.set(c);
+        let half = width / 2.0;
+        let rr = D2D1_ROUNDED_RECT { rect: d2d_rect(r.inset(half)), radiusX: (radius - half).max(0.0), radiusY: (radius - half).max(0.0) };
+        unsafe { self.ctx.DrawRoundedRectangle(&rr, &self.brush, width, None) }
+    }
+
+    /// A rounded rectangle lit from above: `c` at `alpha` at the top fading
+    /// to clear at the bottom, as light on glass.
+    pub fn sheen(&mut self, r: RectF, radius: f32, c: Rgba, alpha: u8) {
+        let Some(brush) = self.gradient(c, alpha, Vector2 { x: r.x, y: r.y }, Vector2 { x: r.x, y: r.y + r.h }) else { return };
+        let rr = D2D1_ROUNDED_RECT { rect: d2d_rect(r), radiusX: radius, radiusY: radius };
+        unsafe { self.ctx.FillRoundedRectangle(&rr, &brush) }
     }
 
     /// Clips drawing to `r` until `pop_clip`.

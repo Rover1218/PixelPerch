@@ -69,22 +69,23 @@ impl PanelId {
         }
     }
 
+    /// The tab's name, in English: translate it with `tr` where it is shown.
     pub fn title(self) -> &'static str {
         match self {
-            PanelId::Music => "Music",
-            PanelId::Ai => "AI",
-            PanelId::Calendar => "Calendar",
-            PanelId::Notes => "Notes",
-            PanelId::Widgets => "Widgets",
-            PanelId::Wallpapers => "Wallpapers",
-            PanelId::Search => "Search",
-            PanelId::Tools => "Tools",
-            PanelId::Shelf => "File shelf",
-            PanelId::TaskMgr => "Task Manager",
-            PanelId::ScreenTime => "Screen time",
-            PanelId::Clipboard => "Clipboard",
-            PanelId::Notifications => "Notifications",
-            PanelId::Controls => "Quick Controls",
+            PanelId::Music => k!("Music"),
+            PanelId::Ai => k!("AI"),
+            PanelId::Calendar => k!("Calendar"),
+            PanelId::Notes => k!("Notes"),
+            PanelId::Widgets => k!("Widgets"),
+            PanelId::Wallpapers => k!("Wallpapers"),
+            PanelId::Search => k!("Search"),
+            PanelId::Tools => k!("Tools"),
+            PanelId::Shelf => k!("File shelf"),
+            PanelId::TaskMgr => k!("Task Manager"),
+            PanelId::ScreenTime => k!("Screen time"),
+            PanelId::Clipboard => k!("Clipboard"),
+            PanelId::Notifications => k!("Notifications"),
+            PanelId::Controls => k!("Quick Controls"),
         }
     }
 

@@ -92,13 +92,13 @@ pub fn set(item: AccessItem, on: bool, procs: &mut ProcReader) -> Result<(), Str
             // The shortcut only works when it's allowed in Settings.
             if read_dword(COLOR_KEY, w!("HotkeyEnabled")) != Some(1) {
                 system::open("ms-settings:easeofaccess-colorfilter");
-                return Err("Turn on the color filter shortcut in Settings once".into());
+                return Err(k!("Turn on the color filter shortcut in Settings once").into());
             }
             system::send_keys(KEYS_COLOR_FILTERS);
         }
         AccessItem::MonoAudio => registry::write_number(MONO_KEY, MONO_VALUE, u32::from(on))?,
         AccessItem::StickyKeys => {
-            let mut sk = sticky().ok_or_else(|| "Sticky keys aren't available".to_string())?;
+            let mut sk = sticky().ok_or_else(|| k!("Sticky keys aren't available").to_string())?;
             sk.dwFlags = windows::Win32::UI::Accessibility::STICKYKEYS_FLAGS(sticky_flags(sk.dwFlags.0, on));
             unsafe { SystemParametersInfoW(SPI_SETSTICKYKEYS, sk.cbSize, Some((&mut sk as *mut STICKYKEYS).cast()), SPIF_UPDATEINIFILE | SPIF_SENDCHANGE) }
                 .map_err(|e| e.message().to_string())?;

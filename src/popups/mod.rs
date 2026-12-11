@@ -9,6 +9,7 @@ pub mod volume_keys;
 use std::collections::VecDeque;
 use std::mem::discriminant;
 
+use crate::i18n::{tr, trf};
 use crate::config::Rgba;
 use crate::layout::{RectF, SizeClass};
 use crate::ui::painter::{Align, Painter, TextStyle};
@@ -158,10 +159,12 @@ pub struct PopupContent {
     pub detail: String,
     /// 0..=1 for level popups (volume, brightness).
     pub level: Option<f32>,
+    /// Muted: its level bar is dimmed.
+    pub muted: bool,
 }
 
 fn on_off(b: bool) -> String {
-    if b { "On".into() } else { "Off".into() }
+    if b { tr("On").into() } else { tr("Off").into() }
 }
 
 pub fn popup_content(k: &PopupKind) -> PopupContent {
@@ -174,29 +177,30 @@ pub fn popup_content(k: &PopupKind) -> PopupContent {
                 (_, l) if l < 0.67 => '\u{E994}',
                 _ => '\u{E995}',
             };
-            let detail = if *muted { "Muted".into() } else { format!("{}%", (level * 100.0).round() as u32) };
-            (glyph, "Volume".into(), detail, Some(*level))
+            let detail = if *muted { tr("Muted").into() } else { format!("{}%", (level * 100.0).round() as u32) };
+            (glyph, tr("Volume").into(), detail, Some(*level))
         }
         PopupKind::Mic(muted) => {
             let glyph = if *muted { '\u{EC54}' } else { '\u{E720}' };
-            (glyph, "Microphone".into(), if *muted { "Muted".into() } else { "On".into() }, None)
+            (glyph, tr("Microphone").into(), if *muted { tr("Muted").into() } else { tr("On").into() }, None)
         }
-        PopupKind::Caps(on) => ('\u{E765}', "Caps Lock".into(), on_off(*on), None),
-        PopupKind::Brightness(b) => ('\u{E706}', "Brightness".into(), format!("{b}%"), Some(*b as f32 / 100.0)),
+        PopupKind::Caps(on) => ('\u{E765}', tr("Caps Lock").into(), on_off(*on), None),
+        PopupKind::Brightness(b) => ('\u{E706}', tr("Brightness").into(), format!("{b}%"), Some(*b as f32 / 100.0)),
         PopupKind::Bluetooth { name, battery } => {
             let detail = match battery {
-                Some(b) => format!("Connected · {b}%"),
-                None => "Connected".into(),
+                Some(b) => format!("{} · {b}%", tr("Connected")),
+                None => tr("Connected").into(),
             };
             ('\u{E702}', name.clone(), detail, None)
         }
-        PopupKind::Error(msg) => ('\u{E783}', "Settings error".into(), msg.clone(), None),
-        PopupKind::Timer { minutes } => ('\u{E916}', "Time's up".into(), format!("Your {minutes} minute timer"), None),
+        PopupKind::Error(msg) => ('\u{E783}', tr("Settings error").into(), msg.clone(), None),
+        PopupKind::Timer { minutes } => ('\u{E916}', tr("Time's up").into(), trf("Your {} minute timer", &[minutes]), None),
         PopupKind::Reminder { what, when } => ('\u{E787}', what.clone(), when.clone(), None),
         PopupKind::Notification { app, title, .. } => ('\u{EA8F}', app.clone(), title.clone(), None),
         PopupKind::Note { glyph, title, detail } => (*glyph, title.clone(), detail.clone(), None),
     };
-    PopupContent { glyph, title, detail, level }
+    let muted = matches!(k, PopupKind::Volume { muted: true, .. });
+    PopupContent { glyph, title, detail, level, muted }
 }
 
 /// The small pill: an icon, then a bar and its number, or a name and a word.
@@ -206,12 +210,13 @@ fn draw_small(p: &mut Painter, r: RectF, c: &PopupContent) {
     p.icon(c.glyph, icon, 15.0, theme.text);
     let word = TextStyle { size: 12.5, weight: 600, color: theme.text, align: Align::Right, ..TextStyle::default() };
     let (left, right) = (icon.x + icon.w + 10.0, r.x + r.w - 16.0);
-    let word_w = 46.0;
+    // Room for the word, however long it is in this language.
+    let word_w = (p.text_width(&c.detail, &word).ceil() + 2.0).clamp(46.0, (right - left) / 2.0);
     p.text(&c.detail, RectF { x: right - word_w, y: r.y, w: word_w, h: r.h }, &word);
     let rest = RectF { x: left, y: r.y, w: right - word_w - 8.0 - left, h: r.h };
     match c.level {
         Some(level) => {
-            let color = if c.detail == "Muted" { theme.subtext } else { theme.accent };
+            let color = if c.muted { theme.subtext } else { theme.accent };
             p.progress(RectF { y: r.y + (r.h - 5.0) / 2.0, h: 5.0, ..rest }, level, color);
         }
         None => p.text(&c.title, rest, &TextStyle { align: Align::Left, ..word }),

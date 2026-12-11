@@ -33,6 +33,8 @@ pub const WM_APP_PICKER: u32 = WM_APP + 10;
 
 /// End the app (once nothing of it is running any more).
 pub const WM_APP_QUIT: u32 = WM_APP + 11;
+/// Windows' news for a dock registered as an app bar.
+pub const WM_APP_APPBAR: u32 = WM_APP + 12;
 
 /// The Windows key was pressed alone: the dock's Start menu.
 pub const WM_APP_START: u32 = WM_APP + 12;

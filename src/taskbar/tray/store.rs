@@ -89,6 +89,12 @@ impl<I: Clone> TrayStore<I> {
         self.icons.iter().filter(|t| t.callback == 0 && self.adopted.contains(&t.id)).map(|t| t.id).collect()
     }
 
+    /// Drops the icons whose window isn't `alive`; whether there were any.
+    pub fn remove_dead(&mut self, alive: impl Fn(u32) -> bool) -> bool {
+        let dead: Vec<u32> = self.icons.iter().map(|t| t.hwnd).filter(|h| !alive(*h)).collect();
+        dead.into_iter().fold(false, |any, h| self.remove_window(h) || any)
+    }
+
     /// Drops the icons of a window that is gone; whether there were any.
     pub fn remove_window(&mut self, hwnd: u32) -> bool {
         let before = self.icons.len();
@@ -207,5 +213,15 @@ mod tests {
         assert!(s.remove_window(1));
         assert!(!s.remove_window(1));
         assert_eq!(s.icons().len(), 1);
+    }
+
+    #[test]
+    fn icons_of_windows_that_are_gone_are_dropped() {
+        let mut s: TrayStore<u8> = TrayStore::default();
+        s.apply(&parse_tray(&nid(0, 956, 0, 1, 1, 0, 0, "", 0, 0, 0, None)).unwrap(), None, "x.exe");
+        s.apply(&parse_tray(&nid(0, 956, 0, 2, 1, 0, 0, "", 0, 0, 0, None)).unwrap(), None, "y.exe");
+        assert!(s.remove_dead(|h| h != 2));
+        assert_eq!(s.icons().iter().map(|t| t.hwnd).collect::<Vec<_>>(), [1]);
+        assert!(!s.remove_dead(|h| h != 2), "nothing more to drop");
     }
 }

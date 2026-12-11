@@ -25,10 +25,11 @@ pub fn presence(fullscreen: bool, maximized: bool, cfg: &IslandCfg) -> Presence 
 }
 
 /// The size the island takes while closed; `live` is whether something
-/// (music) is going on.
-pub fn rest_size(presence: Presence, live: bool, idle: Idle) -> SizeClass {
+/// (music) is going on, and `music_line` keeps the thin line through it.
+pub fn rest_size(presence: Presence, live: bool, idle: Idle, music_line: bool) -> SizeClass {
     match (presence, live, idle) {
         (Presence::Slim, _, _) | (_, false, Idle::Line) => SizeClass::Slim,
+        (_, true, _) if music_line => SizeClass::Slim,
         (_, false, Idle::Clock) => SizeClass::Idle,
         _ => SizeClass::Collapsed,
     }
@@ -106,11 +107,20 @@ mod tests {
 
     #[test]
     fn with_nothing_going_on_the_empty_pill_goes() {
-        assert_eq!(rest_size(Presence::Normal, false, Idle::Clock), SizeClass::Idle);
-        assert_eq!(rest_size(Presence::Normal, false, Idle::Line), SizeClass::Slim);
-        assert_eq!(rest_size(Presence::Normal, false, Idle::Pill), SizeClass::Collapsed);
-        assert_eq!(rest_size(Presence::Normal, true, Idle::Line), SizeClass::Collapsed);
-        assert_eq!(rest_size(Presence::Slim, true, Idle::Clock), SizeClass::Slim);
+        assert_eq!(rest_size(Presence::Normal, false, Idle::Clock, false), SizeClass::Idle);
+        assert_eq!(rest_size(Presence::Normal, false, Idle::Line, false), SizeClass::Slim);
+        assert_eq!(rest_size(Presence::Normal, false, Idle::Pill, false), SizeClass::Collapsed);
+        assert_eq!(rest_size(Presence::Normal, true, Idle::Line, false), SizeClass::Collapsed);
+        assert_eq!(rest_size(Presence::Slim, true, Idle::Clock, false), SizeClass::Slim);
+    }
+
+    #[test]
+    fn music_can_keep_the_thin_line() {
+        assert_eq!(rest_size(Presence::Normal, true, Idle::Line, true), SizeClass::Slim);
+        assert_eq!(rest_size(Presence::Normal, true, Idle::Clock, true), SizeClass::Slim);
+        // Without music the idle choice still decides.
+        assert_eq!(rest_size(Presence::Normal, false, Idle::Clock, true), SizeClass::Idle);
+        assert_eq!(rest_size(Presence::Normal, true, Idle::Line, false), SizeClass::Collapsed);
     }
 
     #[test]

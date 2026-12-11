@@ -1,6 +1,7 @@
 //! The Project page: PC screen only, Duplicate, Extend, Second screen only
 //! (the same four choices as Win+P).
 
+use crate::i18n::tr;
 use windows::Win32::Devices::Display::{
     DISPLAYCONFIG_MODE_INFO, DISPLAYCONFIG_PATH_INFO, DISPLAYCONFIG_TOPOLOGY_ID, GetDisplayConfigBufferSizes, QDC_DATABASE_CURRENT, QueryDisplayConfig, SDC_APPLY,
     SET_DISPLAY_CONFIG_FLAGS, SetDisplayConfig,
@@ -34,10 +35,10 @@ pub fn mode_of(bits: u32) -> Option<ProjectMode> {
 
 pub fn label(m: ProjectMode) -> &'static str {
     match m {
-        ProjectMode::PcOnly => "PC screen only",
-        ProjectMode::Duplicate => "Duplicate",
-        ProjectMode::Extend => "Extend",
-        ProjectMode::SecondOnly => "Second screen only",
+        ProjectMode::PcOnly => tr("PC screen only"),
+        ProjectMode::Duplicate => tr("Duplicate"),
+        ProjectMode::Extend => tr("Extend"),
+        ProjectMode::SecondOnly => tr("Second screen only"),
     }
 }
 
@@ -61,7 +62,7 @@ pub fn current() -> Option<ProjectMode> {
 pub fn set(m: ProjectMode) -> Result<(), String> {
     let flags = SET_DISPLAY_CONFIG_FLAGS(topology_bits(m)) | SDC_APPLY;
     let r = unsafe { SetDisplayConfig(None, None, flags) };
-    if r == 0 { Ok(()) } else { Err("Windows couldn't switch the display mode".into()) }
+    if r == 0 { Ok(()) } else { Err(k!("Windows couldn't switch the display mode").into()) }
 }
 
 #[cfg(test)]

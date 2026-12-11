@@ -42,13 +42,18 @@ pub struct Seen {
     pub maximised: bool,
     /// Snapped to a side or corner.
     pub snapped: bool,
+    /// Has a resizable border or a title bar, even one it draws itself.
+    pub framed: bool,
     pub class: String,
 }
 
 /// What covers a screen showing `windows` (front one first) whose dock
 /// lies on `dock`.
 pub fn cover_of(windows: &[Seen], screen: RectI, dock: RectI, mode: BarHide) -> Cover {
-    let fills = |w: &Seen| !w.maximised && is_fullscreen(w.rect, screen, &w.class);
+    // A maximised window only wants room, even one that is exactly the
+    // screen (apps drawing their own title bar are, over a tucked dock);
+    // one with no frame at all that is exactly the screen is a borderless game.
+    let fills = |w: &Seen| is_fullscreen(w.rect, screen, &w.class) && (!w.maximised || (!w.framed && w.rect == screen));
     // What is behind the desktop can't be seen.
     let windows = windows.split(|w| is_desktop(&w.class)).next().unwrap_or_default();
     if windows.first().is_some_and(fills) {
@@ -145,7 +150,7 @@ mod tests {
     const DOCK: RectI = RectI { left: 0, top: 310, right: 50, bottom: 770 };
 
     fn win(rect: RectI, maximised: bool, snapped: bool) -> Seen {
-        Seen { rect, maximised, snapped, class: "App".into() }
+        Seen { rect, maximised, snapped, framed: true, class: "App".into() }
     }
 
     fn cover(windows: &[Seen], mode: BarHide) -> Cover {
@@ -160,6 +165,25 @@ mod tests {
         assert_eq!(cover(&[small.clone()], BarHide::Maximized), Cover::Clear);
         assert_eq!(cover(&[small, max.clone()], BarHide::Maximized), Cover::Window);
         assert_eq!(cover(&[max], BarHide::Off), Cover::Clear);
+    }
+
+    #[test]
+    fn a_borderless_game_maximised_to_exactly_the_screen_removes_the_dock_in_every_mode() {
+        // No frame at all: it is the whole screen, as a game is.
+        let game = Seen { framed: false, ..win(SCREEN, true, false) };
+        for mode in [BarHide::Off, BarHide::Maximized, BarHide::Always] {
+            assert_eq!(cover(&[game.clone()], mode), Cover::Fullscreen, "{mode:?}");
+        }
+    }
+
+    #[test]
+    fn an_app_drawing_its_own_title_bar_maximised_over_a_tucked_dock_only_wants_room() {
+        // VS Code and the like keep a resizable frame but hang nothing over
+        // the edges: exactly the screen once the dock tucks. Counting that as
+        // fullscreen sent the dock away and back, over and over.
+        let code = win(SCREEN, true, false);
+        assert_eq!(cover(&[code.clone()], BarHide::Maximized), Cover::Window);
+        assert_eq!(cover(&[code], BarHide::Off), Cover::Clear);
     }
 
     #[test]

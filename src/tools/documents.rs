@@ -142,21 +142,21 @@ fn by_office(kind: Kind, file: &Path, to: To, out: &Path, stop: &AtomicBool, pro
             halt.store(true, Ordering::Relaxed);
             office::end(pid.load(Ordering::Relaxed));
             let _ = rx.recv_timeout(GOING);
-            return Err(if stopped { String::new() } else { "Office took too long".into() });
+            return Err(if stopped { String::new() } else { crate::i18n::tr("Office took too long").into() });
         }
         match rx.recv_timeout(LOOK) {
-            Ok(done) => return done.map_err(|e| cannot("Office couldn't convert that file", e)),
+            Ok(done) => return done.map_err(|e| cannot(k!("Office couldn't convert that file"), e)),
             Err(RecvTimeoutError::Timeout) => progress(so_far(since.elapsed())),
-            Err(e) => return Err(cannot("Office couldn't be started", e)),
+            Err(e) => return Err(cannot(k!("Office couldn't be started"), e)),
         }
     }
 }
 
 /// Makes `to` out of `file`, into `work`. An empty error means it was stopped.
 pub fn make(file: &Path, kind: Kind, to: To, work: &WorkDir, stop: &AtomicBool, progress: &dyn Fn(f32)) -> Result<Vec<Made>, String> {
-    let own = copy(file, &work.at("in")).map_err(|e| cannot("That file can't be read", e))?;
+    let own = copy(file, &work.at("in")).map_err(|e| cannot(k!("That file can't be read"), e))?;
     if locked(&own) {
-        return Err(pages::LOCKED.into());
+        return Err(crate::i18n::tr(pages::LOCKED).into());
     }
     let pictures = matches!(to, To::Jpg | To::Png);
     let drawn = |pdf: &Path, progress: &dyn Fn(f32)| {
@@ -173,12 +173,12 @@ pub fn make(file: &Path, kind: Kind, to: To, work: &WorkDir, stop: &AtomicBool, 
     let (first, share) = if pictures { (To::Pdf, 0.7) } else { (to, 1.0) };
     let part = |p: f32| progress(p * share);
     let out = work.at("out");
-    let made = match engine(kind).ok_or("This needs Microsoft Office or LibreOffice")? {
+    let made = match engine(kind).ok_or(crate::i18n::tr("This needs Microsoft Office or LibreOffice"))? {
         Engine::Office => by_office(kind, &own, first, &out, stop, &part)?,
         Engine::Libre => libre::make(kind, &own, first, &out, &work.at("settings"), stop, LIMIT, &|t| part(so_far(t)))?,
     };
     if made.iter().any(|(f, _)| std::fs::metadata(f).map_or(true, |m| m.len() == 0)) {
-        return Err(cannot("Nothing came out of that file", "a file is missing or empty"));
+        return Err(cannot(k!("Nothing came out of that file"), "a file is missing or empty"));
     }
     match made.first() {
         Some((pdf, _)) if pictures => drawn(pdf, &|p| progress(share + p * (1.0 - share))),

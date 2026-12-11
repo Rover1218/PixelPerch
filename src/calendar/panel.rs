@@ -1,6 +1,7 @@
 //! The Calendar tab: the picked day and its reminders at the left, its month
 //! at the right.
 
+use crate::i18n::{tr, trf};
 use windows::Win32::Graphics::DirectWrite::{DWRITE_TEXT_METRICS, IDWriteTextLayout};
 use windows::Win32::System::Diagnostics::Debug::MessageBeep;
 use windows::Win32::UI::WindowsAndMessaging::MB_ICONINFORMATION;
@@ -144,7 +145,7 @@ impl CalendarPanel {
         p.text(&d.day.to_string(), RectF { y: r.y - 4.0, w: nw, ..r }, &number);
         let side = RectF { x: r.x + nw + 10.0, w: r.w - nw - 10.0, ..r };
         p.text(&d.text("dddd"), RectF { h: 20.0, ..side }, &line(14.5, 600, theme.accent));
-        p.text(&format!("{}  ·  W{}", distance(d, today), d.week()), RectF { y: r.y + 19.0, h: 17.0, ..side }, &line(12.0, 400, theme.subtext));
+        p.text(&format!("{}  ·  {}", distance(d, today), trf("W{}", &[&d.week()])), RectF { y: r.y + 19.0, h: 17.0, ..side }, &line(12.0, 400, theme.subtext));
         p.text(&clock_text().0, RectF { y: r.y + 35.0, h: 19.0, ..side }, &line(13.5, 600, theme.text));
     }
 
@@ -155,9 +156,9 @@ impl CalendarPanel {
         if of_day.is_empty() && events.is_empty() {
             let st = TextStyle { size: 12.0, color: theme.subtext, ..TextStyle::default() };
             let next = self.reminders.next().next().map(|n| (when_text(n.at, remind::now()), n.what.clone()));
-            p.text("Nothing on this day", RectF { h: 20.0, ..r }, &st);
+            p.text(tr("Nothing on this day"), RectF { h: 20.0, ..r }, &st);
             if let Some((when, what)) = next {
-                p.text(&format!("Next: {when}"), RectF { y: r.y + 28.0, h: 17.0, ..r }, &TextStyle { weight: 600, ..st });
+                p.text(&trf("Next: {}", &[&when]), RectF { y: r.y + 28.0, h: 17.0, ..r }, &TextStyle { weight: 600, ..st });
                 p.text(&what, RectF { y: r.y + 45.0, h: 18.0, ..r }, &TextStyle { color: theme.text, ..st });
             }
             return;
@@ -186,7 +187,7 @@ impl CalendarPanel {
         let hidden = items.len() - shown;
         if hidden > 0 {
             let st = TextStyle { size: 11.0, color: theme.subtext, ..TextStyle::default() };
-            p.text(&format!("{hidden} more, scroll here"), RectF { x: r.x + 20.0, y, w: r.w - 20.0, h: MORE_H }, &st);
+            p.text(&trf("{} more, scroll here", &[&hidden]), RectF { x: r.x + 20.0, y, w: r.w - 20.0, h: MORE_H }, &st);
         }
     }
 
@@ -205,8 +206,8 @@ impl CalendarPanel {
         }
         Some(match words::read(&self.field.text, self.picked, now) {
             Ok((_, at)) => (format!("{}  ·  Enter", when_text(at, now)), true),
-            Err(Why::NoTime) => ("Add a time, like 6pm or tomorrow".into(), false),
-            Err(Why::Past) => ("That time is over".into(), false),
+            Err(Why::NoTime) => (tr("Add a time, like 6pm or tomorrow").into(), false),
+            Err(Why::Past) => (tr("That time is over").into(), false),
         })
     }
 
@@ -221,9 +222,12 @@ impl CalendarPanel {
             hits.push(HitRegion { rect: cell, action: Action::Cal(CalAction::Move(by)), drag: false });
         }
         if self.month != Month::of(today) || self.picked != today {
-            let b = RectF { x: back.x - 58.0, y: r.y + 2.0, w: 54.0, h: r.h - 4.0 };
+            let st = TextStyle { size: 11.5, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
+            // As wide as its word needs, at least as before.
+            let w = (p.text_width(tr("Today"), &st).ceil() + 20.0).max(54.0);
+            let b = RectF { x: back.x - 4.0 - w, y: r.y + 2.0, w, h: r.h - 4.0 };
             p.round_rect(b, b.h / 2.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x1F));
-            p.text("Today", b, &TextStyle { size: 11.5, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() });
+            p.text(tr("Today"), b, &st);
             hits.push(HitRegion { rect: b, action: Action::Cal(CalAction::Today), drag: false });
         }
     }
@@ -289,8 +293,8 @@ impl Item<'_> {
 fn event_time(e: &Event, day: Day) -> String {
     let midnight = day.number() * DAY_MIN;
     match () {
-        _ if e.all_day => "All day".into(),
-        _ if e.start < midnight => format!("Until {}", time_of((e.end - midnight).clamp(0, DAY_MIN - 1) as u16)),
+        _ if e.all_day => tr("All day").into(),
+        _ if e.start < midnight => trf("Until {}", &[&time_of((e.end - midnight).clamp(0, DAY_MIN - 1) as u16)]),
         _ => time_of((e.start - midnight) as u16),
     }
 }

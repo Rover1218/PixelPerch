@@ -6,6 +6,7 @@ use windows::Win32::Media::Audio::{DEVICE_STATE_ACTIVE, EDataFlow, IMMDevice, IM
 use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance, CoTaskMemFree, STGM_READ};
 use windows::core::{PCWSTR, Result};
 
+use crate::i18n::tr;
 use crate::support::{Support, guard};
 
 /// An output device: endpoint id, friendly name, whether it is the default.
@@ -73,7 +74,7 @@ impl Audio {
             .filter_map(|i| {
                 let d = unsafe { all.Item(i) }.ok()?;
                 let id = device_id(&d)?;
-                let name = friendly_name(&d).unwrap_or_else(|| "Speakers".into());
+                let name = friendly_name(&d).unwrap_or_else(|| tr("Speakers").into());
                 Some(Output { default: default.as_deref() == Some(id.as_str()), id, name })
             })
             .collect()

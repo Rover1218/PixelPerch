@@ -12,6 +12,7 @@ use windows::Storage::StorageFile;
 use windows::core::{HSTRING, Result};
 
 use super::convert::To;
+use crate::i18n::tr;
 use crate::log;
 
 /// How often a running job looks whether it should stop.
@@ -64,9 +65,9 @@ fn fit_small(profile: &MediaEncodingProfile, source: &StorageFile) -> Result<()>
 
 fn why(reason: TranscodeFailureReason) -> &'static str {
     match reason {
-        TranscodeFailureReason::CodecNotFound => "Windows has no support for this file's format",
-        TranscodeFailureReason::InvalidProfile => "This file can't be made into that format",
-        _ => "This file couldn't be converted",
+        TranscodeFailureReason::CodecNotFound => tr("Windows has no support for this file's format"),
+        TranscodeFailureReason::InvalidProfile => tr("This file can't be made into that format"),
+        _ => tr("This file couldn't be converted"),
     }
 }
 
@@ -76,7 +77,7 @@ pub fn convert(from: &Path, to_file: &Path, to: To, stop: &AtomicBool, progress:
     let done = run(from, to_file, to, stop, progress);
     done.unwrap_or_else(|e| {
         log::debug(&format!("convert: {e}"));
-        Err("This file couldn't be converted".into())
+        Err(tr("This file couldn't be converted").into())
     })
 }
 
@@ -117,7 +118,7 @@ fn run(from: &Path, to_file: &Path, to: To, stop: &AtomicBool, progress: &(dyn F
             Ok(Word::Over(_)) if stopping => return Ok(Err(String::new())),
             Ok(Word::Over(_)) | Err(RecvTimeoutError::Disconnected) => {
                 job.GetResults()?;
-                return Ok(Err("This file couldn't be converted".into()));
+                return Ok(Err(tr("This file couldn't be converted").into()));
             }
             Err(RecvTimeoutError::Timeout) => {}
         }

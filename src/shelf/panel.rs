@@ -12,6 +12,7 @@ use super::{Item, News, Shelf, look, same, with, without_moved};
 use crate::clipboard::dragout::{self, DragPayload};
 use crate::config::{Rgba, data_dir};
 use crate::events::{AppEvent, EventSender};
+use crate::i18n::{tr, trf};
 use crate::layout::RectF;
 use crate::panels::{Ctx, Panel, PanelId};
 use crate::render::image::upload_pbgra;
@@ -86,6 +87,13 @@ fn zones(area: RectF, convert: bool) -> (RectF, Option<RectF>) {
 }
 
 /// A glyph, a title and a line below it, in the middle of `r`.
+/// How wide the Copy / Move switch is: each half fits the longer word.
+fn switch_w(p: &Painter) -> f32 {
+    let st = TextStyle { size: 12.0, weight: 600, ..TextStyle::default() };
+    let words = [tr("Copy"), tr("Move")].map(|w| p.text_width(w, &st).ceil() + 16.0);
+    (2.0 * words[0].max(words[1])).max(SWITCH_W)
+}
+
 fn sign(p: &mut Painter, r: RectF, glyph: char, color: Rgba, title: &str, detail: &str) {
     let theme = p.theme.clone();
     let mid = r.y + r.h / 2.0;
@@ -139,7 +147,7 @@ impl ShelfPanel {
 
     fn take(&mut self, files: &[String]) {
         let (items, all) = with(&self.items, files);
-        self.trouble = (!all).then_some("The shelf is full");
+        self.trouble = (!all).then_some(k!("The shelf is full"));
         self.gone.retain(|g| !files.contains(g));
         self.set(items);
     }
@@ -178,9 +186,9 @@ impl ShelfPanel {
             p.round_rect(r, RADIUS, if on { faint(theme.accent, 0x3A) } else { faint(theme.text, 0x12) });
             sign(p, r, glyph, if on { theme.accent } else { theme.subtext }, title, detail);
         };
-        zone(keep, GLYPH_SHELF, "Keep on the shelf", "To drag out again anywhere", !for_tools);
+        zone(keep, GLYPH_SHELF, tr("Keep on the shelf"), tr("To drag out again anywhere"), !for_tools);
         if let Some(r) = to_tools {
-            zone(r, GLYPH_CONVERT, "Convert", "Into another format", for_tools);
+            zone(r, GLYPH_CONVERT, tr("Convert"), tr("Into another format"), for_tools);
         }
     }
 
@@ -201,23 +209,24 @@ impl ShelfPanel {
             hits.push(HitRegion { rect: b, action: Action::Shelf(a), drag: false });
             right = b.x - GAP;
         };
-        pill(p, None, "Clear", ShelfAction::Clear);
+        pill(p, None, tr("Clear"), ShelfAction::Clear);
         if self.items.len() > 1 {
-            pill(p, Some(GLYPH_ALL), "Drag all", ShelfAction::All);
+            pill(p, Some(GLYPH_ALL), tr("Drag all"), ShelfAction::All);
         }
         self.draw_switch(p, RectF { w: right - r.x, ..r }, hits);
-        right -= SWITCH_W + GAP;
-        let words = format!("{} on the shelf", self.items.len());
-        p.text(self.trouble.unwrap_or(&words), RectF { x: r.x + 2.0, w: right - r.x - 4.0, ..r }, &st);
+        right -= switch_w(p) + GAP;
+        let words = trf("{} on the shelf", &[&self.items.len()]);
+        p.text(self.trouble.map_or(words.as_str(), tr), RectF { x: r.x + 2.0, w: right - r.x - 4.0, ..r }, &st);
     }
 
     /// Copy or Move, at the right end of `r`.
     fn draw_switch(&self, p: &mut Painter, r: RectF, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
-        let whole = RectF { x: r.x + r.w - SWITCH_W, w: SWITCH_W, ..r };
+        let sw = switch_w(p);
+        let whole = RectF { x: r.x + r.w - sw, w: sw, ..r };
         p.round_rect(whole, whole.h / 2.0, faint(theme.text, 0x12));
-        let w = SWITCH_W / 2.0;
-        for (i, (label, moves)) in [("Copy", false), ("Move", true)].into_iter().enumerate() {
+        let w = sw / 2.0;
+        for (i, (label, moves)) in [(tr("Copy"), false), (tr("Move"), true)].into_iter().enumerate() {
             let half = RectF { x: whole.x + i as f32 * w, w, ..whole };
             let on = self.moves == moves;
             if on {
@@ -242,7 +251,7 @@ impl ShelfPanel {
             None => p.icon(GLYPH_FILE, place, 26.0, theme.subtext),
         }
         let st = TextStyle { size: 11.0, color: if gone { theme.subtext } else { theme.text }, align: Align::Center, ..TextStyle::default() };
-        let words = if gone { "Not there now".into() } else { i.name() };
+        let words = if gone { tr("Not there now").into() } else { i.name() };
         p.text(&words, RectF { x: r.x + 6.0, y: r.y + r.h - 24.0, w: r.w - 12.0, h: 18.0 }, &st);
         hits.push(HitRegion { rect: r, action: Action::Shelf(ShelfAction::Show(i.path.clone())), drag: false });
         let x = RectF { x: r.x + r.w - 21.0, y: r.y + 1.0, w: 20.0, h: 20.0 };
@@ -299,7 +308,7 @@ impl Panel for ShelfPanel {
         if self.items.is_empty() {
             let theme = p.theme.clone();
             p.round_rect(area, RADIUS, faint(theme.text, 0x0C));
-            sign(p, area, GLYPH_SHELF, theme.subtext, "Drop files here", "Then go to another folder or app and drag them out again");
+            sign(p, area, GLYPH_SHELF, theme.subtext, tr("Drop files here"), tr("Then go to another folder or app and drag them out again"));
             return;
         }
         self.draw_head(p, RectF { h: HEAD, ..area }, hits);
@@ -326,7 +335,7 @@ impl Panel for ShelfPanel {
                 self.trouble = None;
                 self.save();
             }
-            ShelfAction::All => self.trouble = Some("Hold it down and drag"),
+            ShelfAction::All => self.trouble = Some(k!("Hold it down and drag")),
             ShelfAction::Clear => {
                 self.trouble = None;
                 self.set(Vec::new());

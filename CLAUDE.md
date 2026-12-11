@@ -108,9 +108,11 @@ Every file starts with a `//!` comment saying what it is for. Read that first.
 - **Calling a tucked dock** (`tuck.rs`, `hide.rs`): its window is then a strip of
   2 px, at the bottom along the whole edge. The time runs from the first touch,
   never from the last move.
-- **Space for maximised windows** (`workarea.rs`): set without announcing it.
-  Explorer puts its own value back whenever it hears of a change, and the two
-  would argue for ever.
+- **Space for maximised windows** (`appbar.rs`, `workarea.rs`): reserve the
+  dock strip through Windows' app-bar API. When Windows refuses, update the
+  work area without broadcasting and retry after the guard releases it.
+- **Battery Quick Settings** defaults to the dock flyout. Settings can route
+  it to the notch or Windows instead without hiding the notch's Controls tab.
 - **Tray icons** (`tray/`): our own `Shell_TrayWnd` window gets them first and
   passes everything on to Windows' taskbar. Icons of programs run as
   administrator never reach us, nor do those added while Windows' taskbar is in

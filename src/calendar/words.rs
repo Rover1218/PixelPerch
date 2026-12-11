@@ -245,7 +245,7 @@ pub fn read(text: &str, picked: Day, now: i64) -> Result<(String, i64), Why> {
         }
     };
     let what = capital(w.rest().trim_end_matches([',', ';', '-', ' ']));
-    Ok((if what.is_empty() { "Reminder".into() } else { what }, at))
+    Ok((if what.is_empty() { crate::i18n::tr("Reminder").into() } else { what }, at))
 }
 
 fn when(time: Option<Clock>, named: Option<(Day, bool)>, picked: Day, today: Day, now: i64) -> Result<i64, Why> {

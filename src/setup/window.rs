@@ -1,5 +1,6 @@
 //! The setup's window: one small page for installing, one for removing.
 
+use crate::i18n::{tr, trf};
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
@@ -28,7 +29,8 @@ use crate::config::{Rgba, Theme};
 use crate::layout::RectF;
 use crate::log;
 use crate::render::device::RenderDevice;
-use crate::settings::window::{aurora, glass, raise, switch};
+use crate::settings::widgets::{self, switch};
+use crate::settings::window::{aurora, glass, raise};
 use crate::ui::painter::{Align, Painter, TextCache, TextStyle, draw_on};
 
 const CLASS: PCWSTR = w!("PixelPerchSetup");
@@ -70,7 +72,7 @@ pub enum Page {
 impl Page {
     pub fn install() -> Page {
         if build() < WINDOWS_11 {
-            return Page::Trouble("PixelPerch needs Windows 11.".into());
+            return Page::Trouble(tr("PixelPerch needs Windows 11.").into());
         }
         Page::Install { dir: install::default_dir(), notifications: true }
     }
@@ -82,10 +84,10 @@ impl Page {
     /// The main button, if there is one.
     fn button(&self) -> Option<&'static str> {
         match self {
-            Page::Install { .. } => Some("Install"),
-            Page::Remove { .. } => Some("Remove"),
+            Page::Install { .. } => Some(tr("Install")),
+            Page::Remove { .. } => Some(tr("Remove")),
             Page::Busy(_) => None,
-            Page::Done(..) | Page::Trouble(_) => Some("Close"),
+            Page::Done(..) | Page::Trouble(_) => Some(tr("Close")),
         }
     }
 }
@@ -99,20 +101,21 @@ fn build() -> u32 {
 }
 
 fn installed_page(done: std::result::Result<Option<Outcome>, String>) -> Page {
-    let how = "Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.";
-    let later = |why: &str| format!("{how}\n\nNotifications aren't set up: {why}. You can do it later in the Notifications tab.");
+    let how = tr("Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.");
+    let later = |why: &str| format!("{how}\n\n{}", trf("Notifications aren't set up: {}. You can do it later in the Notifications tab.", &[&why]));
+    let running = || tr("PixelPerch is running").to_string();
     match done {
-        Ok(None | Some(Outcome::Done)) => Page::Done("PixelPerch is running".into(), how.into()),
-        Ok(Some(Outcome::Declined)) => Page::Done("PixelPerch is running".into(), later("permission wasn't given")),
-        Ok(Some(Outcome::Failed(e))) => Page::Done("PixelPerch is running".into(), later(e.trim().trim_end_matches('.'))),
+        Ok(None | Some(Outcome::Done)) => Page::Done(running(), how.into()),
+        Ok(Some(Outcome::Declined)) => Page::Done(running(), later(tr("permission wasn't given"))),
+        Ok(Some(Outcome::Failed(e))) => Page::Done(running(), later(e.trim().trim_end_matches('.'))),
         Err(e) => Page::Trouble(e),
     }
 }
 
 fn removed_page(done: std::result::Result<(), String>, data: bool) -> Page {
     match done {
-        Ok(()) if data => Page::Done("PixelPerch is removed".into(), "Its settings and history are gone too.".into()),
-        Ok(()) => Page::Done("PixelPerch is removed".into(), "Its settings are kept for the next time.".into()),
+        Ok(()) if data => Page::Done(tr("PixelPerch is removed").into(), tr("Its settings and history are gone too.").into()),
+        Ok(()) => Page::Done(tr("PixelPerch is removed").into(), tr("Its settings are kept for the next time.").into()),
         Err(e) => Page::Trouble(e),
     }
 }
@@ -140,7 +143,7 @@ struct Win {
 /// Shows the window until it is closed.
 pub fn show(page: Page) -> std::result::Result<(), String> {
     run(page).map_err(|e| {
-        let text = HSTRING::from(format!("The window couldn't be opened.\n{}", e.message()));
+        let text = HSTRING::from(format!("{}\n{}", tr("The window couldn't be opened."), e.message()));
         unsafe { MessageBoxW(None, &text, w!("PixelPerch"), MB_OK | MB_ICONERROR) };
         e.to_string()
     })
@@ -175,8 +178,8 @@ fn create(page: Page) -> Result<HWND> {
             ..Default::default()
         };
         RegisterClassExW(&wc);
-        let title = if matches!(page, Page::Remove { .. }) { w!("Remove PixelPerch") } else { w!("PixelPerch Setup") };
-        let hwnd = CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP, CLASS, title, STYLE, CW_USEDEFAULT, CW_USEDEFAULT, W as i32, H as i32, None, None, Some(instance.into()), None)?;
+        let title = HSTRING::from(if matches!(page, Page::Remove { .. }) { tr("Remove PixelPerch") } else { tr("PixelPerch Setup") });
+        let hwnd = CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP, CLASS, &title, STYLE, CW_USEDEFAULT, CW_USEDEFAULT, W as i32, H as i32, None, None, Some(instance.into()), None)?;
         let dpi = GetDpiForWindow(hwnd);
         centre(hwnd, dpi);
         glass(hwnd);
@@ -267,7 +270,7 @@ fn pick_folder(owner: HWND) -> Result<PathBuf> {
     unsafe {
         let dialog: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
         dialog.SetOptions(dialog.GetOptions()? | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM)?;
-        dialog.SetTitle(w!("Where PixelPerch goes"))?;
+        dialog.SetTitle(&HSTRING::from(tr("Where PixelPerch goes")))?;
         // Fails too when it is closed without a choice.
         dialog.Show(Some(owner))?;
         let p = dialog.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;
@@ -352,10 +355,10 @@ impl Win {
     fn go(&mut self) {
         match self.page.clone() {
             Page::Install { dir, notifications } => {
-                let busy = if notifications { "Installing. Windows asks for your permission for notifications…" } else { "Installing…" };
+                let busy = if notifications { tr("Installing. Windows asks for your permission for notifications…") } else { tr("Installing…") };
                 self.work(busy, move || installed_page(install::install(&dir, notifications)));
             }
-            Page::Remove { dir, data } => self.work("Removing. Windows may ask for your permission…", move || removed_page(install::uninstall(&dir, data), data)),
+            Page::Remove { dir, data } => self.work(tr("Removing. Windows may ask for your permission…"), move || removed_page(install::uninstall(&dir, data), data)),
             Page::Busy(_) => {}
             Page::Done(..) | Page::Trouble(_) => self.close(),
         }
@@ -422,23 +425,26 @@ fn draw(p: &mut Painter, page: &Page, hits: &mut Vec<(RectF, Hit)>) {
         Page::Install { dir, notifications } => {
             draw_folder(p, RectF { h: 64.0, ..body }, &dir.to_string_lossy(), hits);
             let r = RectF { y: body.y + 72.0, h: 64.0, ..body };
-            draw_switch(p, r, "Notifications in the island", "Windows asks for your permission once", *notifications, hits);
-            note(p, "It starts with Windows, for this account only.");
+            draw_switch(p, r, tr("Notifications in the island"), tr("Windows asks for your permission once"), *notifications, hits);
+            note(p, tr("It starts with Windows, for this account only."));
         }
         Page::Remove { dir, data } => {
-            draw_text(p, body, "Remove PixelPerch from this PC?", &format!("It is in {}", dir.display()));
+            draw_text(p, body, tr("Remove PixelPerch from this PC?"), &trf("It is in {}", &[&dir.display()]));
             let r = RectF { y: body.y + 84.0, h: 64.0, ..body };
-            draw_switch(p, r, "Delete settings and history too", "Clipboard history, screenshots and wallpapers", *data, hits);
+            draw_switch(p, r, tr("Delete settings and history too"), tr("Clipboard history, screenshots and wallpapers"), *data, hits);
         }
-        Page::Busy(what) => draw_text(p, body, "One moment", what),
+        Page::Busy(what) => draw_text(p, body, tr("One moment"), what),
         Page::Done(title, text) => draw_text(p, body, title, text),
-        Page::Trouble(text) => draw_text(p, body, "That didn't work", text),
+        Page::Trouble(text) => draw_text(p, body, tr("That didn't work"), text),
     }
     if let Some(label) = page.button() {
-        let b = RectF { x: W - PAD - 116.0, y: H - 60.0, w: 116.0, h: 36.0 };
+        let st = TextStyle { size: 13.5, weight: 700, color: INK, align: Align::Center, ..TextStyle::default() };
+        // At least as wide as before; wider when its word needs it.
+        let w = (p.text_width(label, &st).ceil() + 40.0).max(116.0);
+        let b = RectF { x: W - PAD - w, y: H - 60.0, w, h: 36.0 };
         let accent = p.theme.accent;
         p.round_rect(b, 18.0, accent);
-        p.text(label, b, &TextStyle { size: 13.5, weight: 700, color: INK, align: Align::Center, ..TextStyle::default() });
+        p.text(label, b, &st);
         hits.push((b, Hit::Main));
     }
 }
@@ -451,7 +457,7 @@ fn draw_head(p: &mut Painter) {
     let title = TextStyle { size: 22.0, weight: 700, color: WHITE, ..TextStyle::default() };
     p.text("PixelPerch", RectF { x: PAD + 60.0, y: 26.0, w: 240.0, h: 30.0 }, &title);
     let sub = TextStyle { size: 12.0, color: faint(0x96), ..TextStyle::default() };
-    p.text(concat!("Version ", env!("CARGO_PKG_VERSION")), RectF { x: PAD + 60.0, y: 55.0, w: 240.0, h: 18.0 }, &sub);
+    p.text(&trf("Version {}", &[&env!("CARGO_PKG_VERSION")]), RectF { x: PAD + 60.0, y: 55.0, w: 240.0, h: 18.0 }, &sub);
 }
 
 fn draw_text(p: &mut Painter, r: RectF, title: &str, text: &str) {
@@ -474,7 +480,7 @@ fn note(p: &mut Painter, text: &str) {
 
 /// A card with a label and what stands under it, as in Settings.
 fn card(p: &mut Painter, r: RectF, label: &str, text: &str, room: f32) {
-    p.round_rect(r, 12.0, faint(0x0C));
+    widgets::card(p, r);
     let st = TextStyle { size: 13.5, weight: 600, color: WHITE, ..TextStyle::default() };
     p.text(label, RectF { x: r.x + 18.0, y: r.y + 12.0, w: r.w - 36.0 - room, h: 20.0 }, &st);
     let st = TextStyle { size: 11.5, color: faint(0x96), ..TextStyle::default() };
@@ -482,10 +488,12 @@ fn card(p: &mut Painter, r: RectF, label: &str, text: &str, room: f32) {
 }
 
 fn draw_folder(p: &mut Painter, r: RectF, dir: &str, hits: &mut Vec<(RectF, Hit)>) {
-    card(p, r, "Folder", dir, 90.0);
-    let b = RectF { x: r.x + r.w - 18.0 - 78.0, y: r.y + 17.0, w: 78.0, h: 30.0 };
+    let st = TextStyle { size: 12.0, weight: 600, color: WHITE, align: Align::Center, ..TextStyle::default() };
+    let w = (p.text_width(tr("Change"), &st).ceil() + 28.0).max(78.0);
+    card(p, r, tr("Folder"), dir, w + 12.0);
+    let b = RectF { x: r.x + r.w - 18.0 - w, y: r.y + 17.0, w, h: 30.0 };
     p.round_rect(b, 15.0, faint(0x1C));
-    p.text("Change", b, &TextStyle { size: 12.0, weight: 600, color: WHITE, align: Align::Center, ..TextStyle::default() });
+    p.text(tr("Change"), b, &st);
     hits.push((b, Hit::Folder));
 }
 

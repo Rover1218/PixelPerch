@@ -8,6 +8,7 @@ use super::{MOST, Note, tidied};
 use crate::clipboard::panel::{clear_confirmed, now_unix_ms, relative_time, tick_ms};
 use crate::config::{Rgba, data_dir};
 use crate::events::AppEvent;
+use crate::i18n::{tr, trf};
 use crate::kept;
 use crate::layout::RectF;
 use crate::log;
@@ -130,11 +131,7 @@ impl NotesPanel {
         p.round_rect(new, ROW_H / 2.0, faint(theme.text, 0x1C));
         p.icon(GLYPH_NEW, RectF { x: new.x + 10.0, w: 16.0, ..new }, 11.0, theme.accent);
         let full = self.notes.iter().filter(|n| !n.is_blank()).count() >= MOST;
-        p.text(
-            if full { "No more fit" } else { "New note" },
-            RectF { x: new.x + 34.0, w: new.w - 40.0, ..new },
-            &TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() },
-        );
+        p.text(if full { tr("No more fit") } else { tr("New note") }, RectF { x: new.x + 34.0, w: new.w - 40.0, ..new }, &TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() });
         hits.push(HitRegion { rect: new, action: Action::Note(NoteAction::New), drag: false });
 
         let list = RectF { y: r.y + ROW_H + 6.0, h: r.h - ROW_H - 6.0, ..r };
@@ -165,18 +162,16 @@ impl NotesPanel {
         p.round_rect(r, RADIUS, faint(theme.text, if self.text.keys.active() { 0x1C } else { 0x12 }));
         let foot = RectF { x: r.x + PAD, y: r.y + r.h - FOOT_H - 6.0, w: r.w - 2.0 * PAD, h: FOOT_H };
         let area = RectF { x: r.x + PAD, y: r.y + PAD - 2.0, w: r.w - 2.0 * PAD, h: foot.y - r.y - PAD - 2.0 };
-        self.text.draw(p, area, "Write something down…", TEXT);
+        self.text.draw(p, area, tr("Write something down…"), TEXT);
         let Some(n) = self.notes.get(self.open).filter(|n| !n.is_blank()) else { return };
         let small = TextStyle { size: 11.0, color: theme.subtext, ..TextStyle::default() };
-        let words = match relative_time(now_unix_ms(), n.at_ms).as_str() {
-            "now" => "Saved just now".to_string(),
-            ago => format!("Saved {ago} ago"),
-        };
+        let now = now_unix_ms();
+        let words = if now - n.at_ms < 60_000 { tr("Saved just now").to_string() } else { trf("Saved {} ago", &[&relative_time(now, n.at_ms)]) };
         p.text(if self.dirty { "…" } else { &words }, RectF { w: foot.w - 110.0, ..foot }, &small);
         let bin = if clear_confirmed(self.delete_armed, tick_ms()) {
             let b = RectF { x: foot.x + foot.w - 96.0, w: 100.0, ..foot };
             p.round_rect(b, b.h / 2.0, faint(DANGER, 0x33));
-            p.text("Delete it?", b, &TextStyle { weight: 600, color: DANGER, align: Align::Center, ..small });
+            p.text(tr("Delete it?"), b, &TextStyle { weight: 600, color: DANGER, align: Align::Center, ..small });
             b
         } else {
             let b = RectF { x: foot.x + foot.w - 20.0, w: 24.0, ..foot };

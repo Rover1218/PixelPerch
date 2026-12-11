@@ -5,6 +5,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{TME_LEAVE, TRACKMOUSEEVENT, Tr
 use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, KillTimer, SetTimer, WM_LBUTTONUP, WM_MBUTTONUP, WM_MOUSEMOVE};
 
 use super::bar::BarHit;
+use super::geometry::Side;
 use super::peek::{self, Peek, PeekHit, PeekOf};
 use super::{Host, WM_MOUSELEAVE, point, winwatch};
 use crate::layout::RectI;
@@ -13,9 +14,39 @@ use crate::log;
 /// Looks whether the pointer has left the previews and their button.
 pub(super) const TIMER_PEEK: usize = 6;
 const PEEK_MS: u32 = 120;
+/// Waits on a button crossed on the way to the previews.
+pub(super) const TIMER_AIM: usize = 10;
+/// How long the pointer must stay on it for its previews to show.
+const AIM_MS: u32 = 300;
 /// Looks in a row that must find it elsewhere: long enough to cross the gap
 /// between the dock and the previews.
 const AWAY_LOOKS: u32 = 3;
+
+/// Whether the pointer, moving `from` → `to` (screen px), is heading for
+/// previews at `target` beside a dock on `side`: it is inside the triangle
+/// from where it was to their near edge. Crossing another button on the
+/// way there then doesn't swap them.
+pub(super) fn aims_at(from: (i32, i32), to: (i32, i32), target: RectI, side: Side) -> bool {
+    if from == to {
+        return false;
+    }
+    let (b, c) = match side {
+        Side::Bottom => ((target.left, target.bottom), (target.right, target.bottom)),
+        Side::Top => ((target.left, target.top), (target.right, target.top)),
+        Side::Left => ((target.left, target.top), (target.left, target.bottom)),
+        Side::Right => ((target.right, target.top), (target.right, target.bottom)),
+    };
+    in_triangle(to, from, b, c)
+}
+
+/// `p` inside or on the triangle `a`, `b`, `c`.
+fn in_triangle(p: (i32, i32), a: (i32, i32), b: (i32, i32), c: (i32, i32)) -> bool {
+    let turn = |o: (i32, i32), u: (i32, i32)| i64::from(u.0 - o.0) * i64::from(p.1 - o.1) - i64::from(u.1 - o.1) * i64::from(p.0 - o.0);
+    let (d1, d2, d3) = (turn(a, b), turn(b, c), turn(c, a));
+    let left = d1 < 0 || d2 < 0 || d3 < 0;
+    let right = d1 > 0 || d2 > 0 || d3 > 0;
+    !(left && right)
+}
 
 fn pointer_in(r: RectI) -> bool {
     let mut p = POINT::default();
@@ -106,20 +137,39 @@ impl Host {
         }
     }
 
-    /// With previews up, another app's button shows its own at once; another
-    /// part of the dock closes them at once.
+    /// With previews up, another app's button shows its own at once,
+    /// unless the pointer is only crossing it on its way to the previews.
     pub(super) fn peek_follows(&mut self, i: usize, part: Option<BarHit>) {
-        if self.peek.is_none() {
+        let mut p = POINT::default();
+        let now = unsafe { GetCursorPos(&mut p) }.is_ok().then_some((p.x, p.y));
+        let from = std::mem::replace(&mut self.aim, now);
+        self.aim_wait = None;
+        let Some(shown) = &self.peek else { return };
+        let Some(BarHit::Task(g)) = part else { return };
+        if let (Some(f), Some(t)) = (from, now)
+            && aims_at(f, t, shown.rect, self.side)
+        {
+            self.aim_wait = Some((i, g));
+            unsafe {
+                SetTimer(Some(self.bars[i].hwnd), TIMER_AIM, AIM_MS, None);
+            }
             return;
         }
-        match part {
-            Some(BarHit::Task(g)) => {
-                if !self.show_peek(i, g) {
-                    self.close_peek();
-                }
-            }
-            Some(_) => self.close_peek(),
-            None => {}
+        if !self.show_peek(i, g) {
+            self.close_peek();
+        }
+    }
+
+    /// The pointer stayed on a button it crossed: its previews show now,
+    /// unless it went on into the previews.
+    pub(super) fn on_aim_timer(&mut self, i: usize) {
+        unsafe {
+            let _ = KillTimer(Some(self.bars[i].hwnd), TIMER_AIM);
+        }
+        let Some((b, g)) = self.aim_wait.take() else { return };
+        let still = self.hover == Some((self.bars[b].hwnd.0 as isize, BarHit::Task(g)));
+        if still && self.peek.as_ref().is_some_and(|p| !pointer_in(p.rect)) && !self.show_peek(b, g) {
+            self.close_peek();
         }
     }
 
@@ -175,5 +225,33 @@ impl Host {
             self.close_task(hwnd);
         }
         Some(LRESULT(0))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Previews above a bottom dock: from x 400 to 800, their bottom at y 900.
+    const ABOVE: RectI = RectI { left: 400, top: 600, right: 800, bottom: 900 };
+
+    #[test]
+    fn moving_up_and_across_towards_the_previews_is_aiming_at_them() {
+        // From the button at (450, 1000), up and to the right.
+        assert!(aims_at((450, 1000), (480, 980), ABOVE, Side::Bottom));
+        // Straight along the dock to the next button is not.
+        assert!(!aims_at((450, 1000), (500, 1000), ABOVE, Side::Bottom));
+        // Down, away from them, is not.
+        assert!(!aims_at((450, 1000), (460, 1010), ABOVE, Side::Bottom));
+        // Not moving at all is not.
+        assert!(!aims_at((450, 1000), (450, 1000), ABOVE, Side::Bottom));
+    }
+
+    #[test]
+    fn on_a_side_dock_the_previews_are_aimed_at_sideways() {
+        // Previews right of a left dock: their left edge at x 100.
+        let right = RectI { left: 100, top: 300, right: 400, bottom: 700 };
+        assert!(aims_at((30, 350), (50, 380), right, Side::Left));
+        assert!(!aims_at((30, 350), (30, 400), right, Side::Left));
     }
 }

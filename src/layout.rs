@@ -83,11 +83,14 @@ const IDLE_WIDTH: f32 = 148.0;
 const IDLE_HEIGHT: f32 = 30.0;
 /// Open and narrower than this, the tabs' contents would overlap.
 pub const OPEN_WIDTH_MIN: f32 = 520.0;
+/// How thin and thick the thin line may be (DIP).
+pub const SLIM_H_MIN: f32 = 2.0;
+pub const SLIM_H_MAX: f32 = 12.0;
 
 /// Island size in DIPs for a state.
 pub fn island_size_dip(cfg: &IslandCfg, size: SizeClass) -> (f32, f32) {
     match size {
-        SizeClass::Slim => (cfg.slim_w, cfg.slim_h),
+        SizeClass::Slim => (cfg.slim_w, cfg.slim_h.clamp(SLIM_H_MIN, SLIM_H_MAX)),
         SizeClass::Idle => ((IDLE_WIDTH + 2.0 * shoulder_dip(cfg, size)).min(cfg.collapsed_w), IDLE_HEIGHT.min(cfg.collapsed_h)),
         SizeClass::Collapsed => (cfg.collapsed_w, cfg.collapsed_h),
         SizeClass::Level | SizeClass::Popup => {
@@ -158,6 +161,14 @@ pub fn corner_radius(cfg: &IslandCfg, size: SizeClass, scale: f32) -> f32 {
 mod tests {
     use super::*;
     use crate::config::{IslandCfg, Shape};
+
+    #[test]
+    fn the_thin_line_is_never_thinner_than_two_or_thicker_than_twelve() {
+        let with = |slim_h| IslandCfg { slim_h, ..IslandCfg::default() };
+        assert_eq!(island_size_dip(&with(0.5), SizeClass::Slim).1, 2.0);
+        assert_eq!(island_size_dip(&with(3.0), SizeClass::Slim).1, 3.0);
+        assert_eq!(island_size_dip(&with(40.0), SizeClass::Slim).1, 12.0);
+    }
 
     #[test]
     fn the_window_has_room_for_the_island_at_every_size() {

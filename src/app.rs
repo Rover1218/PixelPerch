@@ -14,10 +14,11 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, TM
 use windows::Win32::UI::WindowsAndMessaging::{
     GetCursorPos, HWND_TOPMOST, KillTimer, PostMessageW, RegisterWindowMessageW, SPI_SETDESKWALLPAPER, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SetTimer, SetWindowPos,
     ShowWindow, WA_INACTIVE, WM_ACTIVATE, WM_CAPTURECHANGED, WM_CHAR, WM_CLIPBOARDUPDATE, WM_CLOSE, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_HOTKEY, WM_KEYDOWN, WM_LBUTTONDOWN,
-    WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONUP, WM_SETTINGCHANGE, WM_SYSCHAR, WM_SYSKEYUP, WM_TIMER,
+    WM_LBUTTONUP, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONUP, WM_SETTINGCHANGE, WM_SYSCHAR, WM_SYSKEYUP, WM_TIMER,
 };
 use windows::core::{Result, w};
 
+use crate::i18n::{tr, trf};
 use crate::config::{self, Config, ConfigHolder, Dodge, FollowMode, Rgba};
 use crate::events::{AppEvent, EventSender, WM_APP_ANIM_DONE, WM_APP_EVENT, WM_APP_FOREGROUND, WM_APP_PICKER, WM_APP_PREVIEW, WM_APP_QUIT, WM_APP_SHOW, WM_APP_TRAY};
 use crate::layout::{RectF, RectI, SizeClass, corner_radius, frame_rect, island_rect, island_size_dip};
@@ -42,7 +43,8 @@ use crate::tools::{
 };
 use crate::ui::hit::{Action, HitRegion, drag_action, drag_out, hit_test};
 use crate::ui::painter::{Painter, TextCache, TextStyle, draw_on, draw_part};
-use crate::ui::tabs::{TAB_ROW_HEIGHT, draw_tabs, draw_update};
+use crate::ui::tabs::{TAB_ROW_HEIGHT, TabWheel, draw_tabs, draw_update, step_tab};
+use crate::ui::touch::{self, Lift, TouchDrag};
 use crate::update::{self, Finished, Status};
 use crate::window::tray::{Tray, TrayCommand};
 use crate::window::hotkeys::{Hotkeys, JOBS, Job, Refused};
@@ -101,6 +103,8 @@ const WM_POWERBROADCAST: u32 = 0x0218;
 const POLL_MS: u32 = 50;
 /// From Win32_UI_Controls; defined here to avoid pulling in that whole feature.
 const WM_MOUSELEAVE: u32 = 0x02A3;
+/// One wheel notch: a finger's swipe turns the tabs by this much.
+const WHEEL_NOTCH: i32 = 120;
 /// Content fades: out fast when closing, in once the shape has mostly grown.
 const FADE_OUT_MS: i64 = 70;
 const FADE_IN_MS: i64 = 130;
@@ -124,6 +128,8 @@ pub struct App {
     visual: IslandVisual,
     /// The music's colour the island is tinted with, while it plays.
     tinted: Option<crate::config::Rgba>,
+    /// Whether the island is solid now (see `solid_closed`).
+    solid_now: bool,
     text: TextCache,
     monitor: MonitorInfo,
     monitor_count: usize,
@@ -151,6 +157,10 @@ pub struct App {
     /// Something that can be dragged out is pressed (DIP point): moving
     /// 6 DIP does this.
     press: Option<(f32, f32, Action)>,
+    /// The wheel over the tabs (or sideways) going from tab to tab.
+    tab_wheel: TabWheel,
+    /// A finger on the open island, from touch-down to lift.
+    touch: Option<TouchDrag>,
     /// The active panel follows the pointer until the button is up.
     pressed_in: bool,
     /// The first half of a character that comes in two.
@@ -355,6 +365,22 @@ fn make_panel(id: PanelId, tx: &EventSender) -> Box<dyn Panel> {
     }
 }
 
+/// The tab the island opens on: a notification's own while one shows.
+fn tab_on_open(popup: Option<&PopupKind>, ids: &[PanelId], active: usize) -> usize {
+    match popup {
+        Some(PopupKind::Notification { .. }) => ids.iter().position(|i| *i == PanelId::Notifications).unwrap_or(active),
+        _ => active,
+    }
+}
+
+/// The app a click on `popup` opens: a notification's, when known.
+fn app_of_popup(popup: Option<&PopupKind>) -> Option<&str> {
+    match popup {
+        Some(PopupKind::Notification { aumid, .. }) if !aumid.is_empty() => Some(aumid),
+        _ => None,
+    }
+}
+
 fn panel_ids(cfg: &Config) -> Vec<PanelId> {
     let order = panel_order(&cfg.panels);
     if order.is_empty() { vec![PanelId::Music] } else { order }
@@ -396,6 +422,7 @@ impl App {
             dev,
             visual,
             tinted: None,
+            solid_now: false,
             text: TextCache::default(),
             monitor,
             monitor_count: monitors::enumerate().len(),
@@ -415,6 +442,8 @@ impl App {
             hits: Vec::new(),
             dragging: None,
             press: None,
+            tab_wheel: TabWheel::default(),
+            touch: None,
             pressed_in: false,
             half_char: None,
             popups: PopupQueue::default(),
@@ -455,8 +484,8 @@ impl App {
         app.apply_autostart();
         app.look_at_wallpaper(false);
         match update::finish() {
-            Some(Finished::New) => app.note(GLYPH_UPDATE, "Updated", concat!("This is PixelPerch ", env!("CARGO_PKG_VERSION"))),
-            Some(Finished::Not) => app.push_popup(PopupKind::Error("The update couldn't be put in place. Nothing has changed.".into())),
+            Some(Finished::New) => app.note(GLYPH_UPDATE, tr("Updated"), &trf("This is PixelPerch {}", &[&env!("CARGO_PKG_VERSION")])),
+            Some(Finished::Not) => app.push_popup(PopupKind::Error(tr("The update couldn't be put in place. Nothing has changed.").into())),
             None => {}
         }
         Ok(app)
@@ -531,7 +560,7 @@ impl App {
             }
         }
         for key in self.refused.note(&refused) {
-            self.push_popup(PopupKind::Error(format!("{key} is taken by another app. Pick other keys in Settings, Tabs.")));
+            self.push_popup(PopupKind::Error(trf("{} is taken by another app. Pick other keys in Settings, Tabs.", &[&key])));
         }
         unsafe {
             match self.refused.wait() {
@@ -575,7 +604,7 @@ impl App {
         });
         if let Err(e) = grabbed {
             log::debug(&format!("screenshot failed: {e}"));
-            self.note(tools::panel::GLYPH_TROUBLE, "No screenshot", "Windows didn't allow it just now");
+            self.note(tools::panel::GLYPH_TROUBLE, tr("No screenshot"), tr("Windows didn't allow it just now"));
         }
     }
 
@@ -607,12 +636,12 @@ impl App {
                 use crate::clipboard::watch::{Payload, write};
                 let copied = self.cfg.current.screenshots.copy
                     && write(self.hwnd(), Payload::Image { png: &s.png, dib: &s.dib }).inspect_err(|e| log::debug(&format!("screenshot copy failed: {e}"))).is_ok();
-                let detail = if copied { "Copied, and kept in the Tools tab" } else { "Kept in the Tools tab" };
-                self.note(tools::panel::GLYPH_SHOT, "Screenshot taken", detail);
+                let detail = if copied { tr("Copied, and kept in the Tools tab") } else { tr("Kept in the Tools tab") };
+                self.note(tools::panel::GLYPH_SHOT, tr("Screenshot taken"), detail);
             }
             News::Shot(Err(e)) => {
                 log::debug(&format!("screenshot not kept: {e}"));
-                self.note(tools::panel::GLYPH_TROUBLE, "No screenshot", "It couldn't be saved");
+                self.note(tools::panel::GLYPH_TROUBLE, tr("No screenshot"), tr("It couldn't be saved"));
             }
             News::Shots(_) | News::Progress { .. } | News::Converted { .. } => {}
         }
@@ -741,7 +770,7 @@ impl App {
         } else {
             self.redraw();
         }
-        let clickable = matches!(kind, PopupKind::Notification { .. }) && self.cursor_inside();
+        let clickable = app_of_popup(Some(&kind)).is_some() && self.cursor_inside();
         overlay::set_click_through(self.hwnd(), !clickable);
         if let Some(deadline) = self.popups.deadline() {
             let wait = deadline.saturating_sub(now).max(1) as u32;
@@ -758,7 +787,8 @@ impl App {
     /// The size the island takes while closed.
     fn rest_size(&self) -> SizeClass {
         let live = self.panels.iter().any(|p| p.live().is_some());
-        rest_size(self.presence, live, self.cfg.current.island.idle)
+        let island = &self.cfg.current.island;
+        rest_size(self.presence, live, island.idle, island.music_line)
     }
 
     /// Whether music started or ended while closed, for another size.
@@ -1138,6 +1168,14 @@ impl App {
 
     /// Goes to tab `id` (see `Switch`). Opening a tab can take a moment (its
     /// files, icons): the click shows first, so it never seems ignored.
+    /// Wheel steps towards the next tab (`delta` > 0) or the one before.
+    fn turn_tabs(&mut self, delta: i32) {
+        let step = self.tab_wheel.turn(delta);
+        let to = step_tab(self.active, self.panels.len(), step);
+        if to != self.active {
+            self.select_tab(self.panels[to].id());
+        }
+    }
     fn select_tab(&mut self, id: PanelId) {
         if !can_select_tab(self.size) || !self.content_shown {
             return;
@@ -1435,10 +1473,11 @@ impl App {
     /// while it plays (with that option on).
     fn island_theme(&self) -> crate::config::Theme {
         let theme = self.cfg.current.active_theme().clone();
-        match self.tinted {
+        let theme = match self.tinted {
             Some(c) => crate::config::Theme { tint: crate::render::music_tint(theme.tint, c), ..theme },
             None => theme,
-        }
+        };
+        if self.solid_now { solid_of(theme) } else { theme }
     }
 
     fn set_island_theme(&mut self) {
@@ -1450,8 +1489,10 @@ impl App {
     /// Tints the island with the playing music's colour, or stops.
     fn follow_music_colour(&mut self, live: Option<crate::config::Rgba>) {
         let want = music_colour(live, self.cfg.current.music.tint, self.size);
-        if want != self.tinted {
+        let solid = solid_closed(self.cfg.current.island.solid, self.size);
+        if want != self.tinted || solid != self.solid_now {
             self.tinted = want;
+            self.solid_now = solid;
             self.set_island_theme();
         }
     }
@@ -1459,6 +1500,11 @@ impl App {
     fn apply_config(&mut self) {
         // Before the tabs may change places.
         self.finish_switch();
+        // Settings may have switched it already; the words are drawn again below.
+        if crate::i18n::apply(&self.cfg.current.general.language) {
+            // Changed in the file: an open Settings window follows too.
+            crate::settings::window::reread();
+        }
         self.set_island_theme();
         crate::calendar::feeds::set_notes(self.cfg.current.calendar.notes);
         let cfg = &self.cfg.current;
@@ -1484,6 +1530,7 @@ impl App {
         self.refresh_monitor();
         self.apply_visibility();
         self.update_sources();
+        self.redraw();
     }
 
     fn set_paused(&mut self, paused: bool) {
@@ -1627,6 +1674,8 @@ impl App {
                 let _ = KillTimer(Some(self.hwnd()), TIMER_DWELL);
             }
             self.pick_first_tab();
+            let ids: Vec<PanelId> = self.panels.iter().map(|p| p.id()).collect();
+            self.active = tab_on_open(self.popups.current(now), &ids, self.active);
             self.expand();
             return;
         }
@@ -1708,7 +1757,7 @@ impl App {
             _ => String::new(),
         };
         if update::note(s) {
-            self.note(GLYPH_UPDATE, "Update ready", &format!("{version}: open the island and click Update"));
+            self.note(GLYPH_UPDATE, tr("Update ready"), &trf("{}: open the island and click Update", &[&version]));
         }
         crate::settings::window::refresh();
         if should_redraw_surface(self.content_shown, self.rest_changed()) {
@@ -1721,8 +1770,8 @@ impl App {
         match how {
             // It counts from the next start on.
             Outcome::Done => self.run_tray(TrayCommand::Restart),
-            Outcome::Declined => self.note(GLYPH_BELL_OFF, "Not set up", "Permission wasn't given"),
-            Outcome::Failed(e) => self.push_popup(PopupKind::Error(format!("Notifications couldn't be set up: {e}"))),
+            Outcome::Declined => self.note(GLYPH_BELL_OFF, tr("Not set up"), tr("Permission wasn't given")),
+            Outcome::Failed(e) => self.push_popup(PopupKind::Error(trf("Notifications couldn't be set up: {}", &[e]))),
         }
     }
 
@@ -1869,6 +1918,15 @@ impl App {
                     self.pressed_in = true;
                     self.redraw();
                 }
+                self.touch = None;
+                // A finger may swipe or scroll: it doesn't drag items out.
+                if self.size == SizeClass::Expanded && self.dragging.is_none() && !self.pressed_in && touch::from_finger() {
+                    self.press = None;
+                    self.touch = Some(TouchDrag::new(x, y, y < TAB_ROW_HEIGHT));
+                    unsafe {
+                        SetCapture(self.hwnd());
+                    }
+                }
                 Some(LRESULT(0))
             }
             WM_CLIPBOARDUPDATE => {
@@ -1961,14 +2019,43 @@ impl App {
             }
             // Alt let go after Alt+Space: no menu to go into.
             WM_SYSKEYUP | WM_SYSCHAR if self.size == SizeClass::Expanded => Some(LRESULT(0)),
-            WM_MOUSEWHEEL if can_interact_with_panel(self.size, self.content_shown) && self.switch.is_none() => {
+            // Sideways (a tilted wheel, two fingers on a touchpad) goes from tab
+            // to tab anywhere on the island: right is the next one.
+            WM_MOUSEHWHEEL if self.size == SizeClass::Expanded => {
+                self.turn_tabs(((wparam.0 >> 16) & 0xFFFF) as i16 as i32);
+                Some(LRESULT(0))
+            }
+            WM_MOUSEWHEEL if self.size == SizeClass::Expanded => {
                 let delta = ((wparam.0 >> 16) & 0xFFFF) as i16 as i32;
                 // The wheel tells where on the screen, everything else where in the window.
                 let (sx, sy) = ((lparam.0 & 0xFFFF) as i16 as i32, ((lparam.0 >> 16) & 0xFFFF) as i16 as i32);
                 let s = self.monitor.scale;
-                self.panels[self.active].on_hover((sx - self.target_rect.left) as f32 / s, (sy - self.target_rect.top) as f32 / s);
+                let (x, y) = ((sx - self.target_rect.left) as f32 / s, (sy - self.target_rect.top) as f32 / s);
+                // Over the tabs it goes from tab to tab: down is the next one.
+                if y < TAB_ROW_HEIGHT {
+                    self.turn_tabs(-delta);
+                    return Some(LRESULT(0));
+                }
+                if self.switch.is_some() || !self.content_shown { return Some(LRESULT(0)); }
+                self.panels[self.active].on_hover(x, y);
                 if self.panels[self.active].on_wheel(delta) {
                     self.redraw();
+                }
+                Some(LRESULT(0))
+            }
+            WM_MOUSEMOVE if self.touch.is_some() => {
+                // A finger still down keeps the island open.
+                self.collapse_pending = false;
+                unsafe {
+                    let _ = KillTimer(Some(self.hwnd()), TIMER_COLLAPSE);
+                }
+                let (x, y) = self.dip_from_lparam(lparam);
+                let notches = self.touch.as_mut().map_or(0, |t| t.move_to(x, y));
+                if notches != 0 && y >= TAB_ROW_HEIGHT {
+                    self.panels[self.active].on_hover(x, y);
+                    if self.panels[self.active].on_wheel(notches) {
+                        self.redraw();
+                    }
                 }
                 Some(LRESULT(0))
             }
@@ -1988,6 +2075,13 @@ impl App {
                 self.dragging = None;
                 self.press = None;
                 self.pressed_in = false;
+                self.dragging = None;
+                self.press = None;
+                // A finger kept the island open; with it gone, close as a
+                // pointer that left would.
+                if self.touch.take().is_some() && !self.cursor_inside() {
+                    self.schedule_collapse();
+                }
                 None
             }
             WM_MOUSEMOVE if self.pressed_in => {
@@ -2065,13 +2159,38 @@ impl App {
                 Some(LRESULT(1))
             }
             WM_LBUTTONUP => {
-                if self.dragging.is_some() {
+                if let Some(t) = self.touch.take() {
                     unsafe {
                         let _ = ReleaseCapture();
                     }
+                    let (x, y) = self.dip_from_lparam(lparam);
+                    let lift = t.lift(x, y);
+                    match lift {
+                        Lift::Tap => {}
+                        Lift::NextTab => self.turn_tabs(WHEEL_NOTCH),
+                        Lift::PreviousTab => self.turn_tabs(-WHEEL_NOTCH),
+                        Lift::Close => self.collapse(),
+                        Lift::Nothing => {}
+                    }
+                    // The finger held the close back; lifted off the island,
+                    // it closes as a pointer that left would.
+                    if !matches!(lift, Lift::Close) && !self.cursor_inside() {
+                        self.schedule_collapse();
+                    }
+                    if t.moved() {
+                        self.press = None;
+                        return Some(LRESULT(0));
+                    }
+                }
+                if self.dragging.is_some() {
+                    // Finished before letting go: that runs WM_CAPTURECHANGED
+                    // at once, which drops the drag.
                     let (x, _) = self.dip_from_lparam(lparam);
                     self.drag_to(x, true);
                     self.dragging = None;
+                    unsafe {
+                        let _ = ReleaseCapture();
+                    }
                     return Some(LRESULT(0));
                 }
                 self.press = None;
@@ -2190,6 +2309,17 @@ fn controls_action(notch_can: bool) -> ControlsAction {
 
 /// The music's colour the island takes (`[music] tint`): closed only, so
 /// the open island's text stays easy to read whatever the colour.
+/// Whether the island is solid: asked for, and closed (open, it stays glass).
+fn solid_closed(on: bool, size: SizeClass) -> bool {
+    on && size != SizeClass::Expanded
+}
+
+/// `theme` with its tint as one solid colour.
+fn solid_of(theme: crate::config::Theme) -> crate::config::Theme {
+    let crate::config::Rgba(r, g, b, _) = theme.tint;
+    crate::config::Theme { backdrop: crate::config::Backdrop::Solid, tint: crate::config::Rgba(r, g, b, 0xFF), ..theme }
+}
+
 fn music_colour(live: Option<crate::config::Rgba>, on: bool, size: SizeClass) -> Option<crate::config::Rgba> {
     live.filter(|_| on && size != SizeClass::Expanded)
 }
@@ -2198,6 +2328,55 @@ fn music_colour(live: Option<crate::config::Rgba>, on: bool, size: SizeClass) ->
 mod tests {
     use super::*;
     use crate::config::Rgba;
+
+    fn notice(aumid: &str) -> PopupKind {
+        PopupKind::Notification { id: 1, app: "App".into(), title: "Hi".into(), aumid: aumid.into() }
+    }
+
+    #[test]
+    fn a_notification_showing_opens_the_island_on_its_tab() {
+        let ids = [PanelId::Music, PanelId::Notifications];
+        assert_eq!(tab_on_open(Some(&notice("a.b")), &ids, 0), 1);
+        assert_eq!(tab_on_open(Some(&PopupKind::Error("x".into())), &ids, 0), 0, "other popups keep the tab");
+        assert_eq!(tab_on_open(None, &ids, 0), 0);
+        assert_eq!(tab_on_open(Some(&notice("a.b")), &[PanelId::Music], 0), 0, "no tab to show it in");
+    }
+
+    #[test]
+    fn a_click_on_a_notification_opens_the_app_it_came_from() {
+        assert_eq!(app_of_popup(Some(&notice("com.squirrel.Discord.Discord"))), Some("com.squirrel.Discord.Discord"));
+        assert_eq!(app_of_popup(Some(&notice(""))), None, "nothing known to open");
+        assert_eq!(app_of_popup(Some(&PopupKind::Error("x".into()))), None);
+        assert_eq!(app_of_popup(None), None);
+    }
+
+    #[test]
+    fn choosing_windows_quick_settings_keeps_the_notch_controls_tab() {
+        use crate::config::BatteryOpens;
+        let mut cfg = Config::default();
+        assert!(panel_ids(&cfg).contains(&PanelId::Controls));
+        cfg.taskbar.battery = BatteryOpens::Windows;
+        // With the dock off, the battery button isn't there: the tab stays.
+        assert!(panel_ids(&cfg).contains(&PanelId::Controls));
+        cfg.taskbar.enabled = true;
+        let ids = panel_ids(&cfg);
+        assert!(ids.contains(&PanelId::Controls));
+        assert_eq!(ids, panel_ids(&Config::default()));
+    }
+
+    #[test]
+    fn a_solid_closed_island_hides_what_is_behind_but_the_open_one_stays_glass() {
+        use crate::config::{Backdrop, Rgba, Theme};
+        for size in [SizeClass::Slim, SizeClass::Idle, SizeClass::Collapsed] {
+            assert!(solid_closed(true, size));
+            assert!(!solid_closed(false, size));
+        }
+        assert!(!solid_closed(true, SizeClass::Expanded));
+        let glass = Theme { tint: Rgba(0x20, 0x30, 0x40, 0x80), ..Theme::default() };
+        let s = solid_of(glass.clone());
+        assert_eq!((s.backdrop, s.tint), (Backdrop::Solid, Rgba(0x20, 0x30, 0x40, 0xFF)));
+        assert_eq!(s.text, glass.text);
+    }
 
     #[test]
     fn the_music_colour_is_on_the_closed_island_only() {

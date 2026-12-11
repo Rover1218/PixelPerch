@@ -13,6 +13,7 @@ use super::{News, choose, libre};
 use crate::config::Rgba;
 use crate::controls::system;
 use crate::events::AppEvent;
+use crate::i18n::{tr, trf};
 use crate::layout::RectF;
 use crate::log;
 use crate::panels::{Ctx, Panel, PanelId};
@@ -109,31 +110,31 @@ fn file_name(path: &str) -> String {
 fn called(kind: Kind, files: &[String]) -> String {
     match (files, kind) {
         ([one], _) => file_name(one),
-        (many, Kind::Picture) => format!("{} pictures", many.len()),
-        (many, Kind::Sound) => format!("{} sound files", many.len()),
-        (many, Kind::Video) => format!("{} videos", many.len()),
-        (many, Kind::Document) => format!("{} documents", many.len()),
-        (many, Kind::Pdf) => format!("{} PDFs", many.len()),
-        (many, Kind::Sheet) => format!("{} spreadsheets", many.len()),
-        (many, Kind::Slides) => format!("{} presentations", many.len()),
+        (many, Kind::Picture) => trf("{} pictures", &[&many.len()]),
+        (many, Kind::Sound) => trf("{} sound files", &[&many.len()]),
+        (many, Kind::Video) => trf("{} videos", &[&many.len()]),
+        (many, Kind::Document) => trf("{} documents", &[&many.len()]),
+        (many, Kind::Pdf) => trf("{} PDFs", &[&many.len()]),
+        (many, Kind::Sheet) => trf("{} spreadsheets", &[&many.len()]),
+        (many, Kind::Slides) => trf("{} presentations", &[&many.len()]),
     }
 }
 
 /// "Saved as holiday.jpg", or "4 files saved".
 fn made_text(made: &[String]) -> String {
     match made {
-        [one] => format!("Saved as {}", file_name(one)),
-        many => format!("{} files saved", many.len()),
+        [one] => trf("Saved as {}", &[&file_name(one)]),
+        many => trf("{} files saved", &[&many.len()]),
     }
 }
 
 /// What to say below it: which weren't converted, if any.
 fn rest_text(o: &Outcome) -> String {
     match o.failed.as_slice() {
-        [] if o.stopped => "Stopped; the rest wasn't converted".into(),
-        [] => "Next to the original, which is unchanged".into(),
-        [one] => format!("Not converted: {}", file_name(one)),
-        many => format!("Not converted: {} and {} more", file_name(&many[0]), many.len() - 1),
+        [] if o.stopped => tr("Stopped; the rest wasn't converted").into(),
+        [] => tr("Next to the original, which is unchanged").into(),
+        [one] => trf("Not converted: {}", &[&file_name(one)]),
+        many => trf("Not converted: {} and {} more", &[&file_name(&many[0]), &(many.len() - 1)]),
     }
 }
 
@@ -145,7 +146,7 @@ impl ToolsPanel {
     /// Takes new files in, unless it is busy.
     fn take_files(&mut self, files: &[String]) {
         if matches!(self.work, Work::Running { .. }) {
-            self.trouble = Some("Wait for this one first".into());
+            self.trouble = Some(tr("Wait for this one first").into());
             return;
         }
         match convert::together(files) {
@@ -154,7 +155,7 @@ impl ToolsPanel {
                 self.work = Work::Ready { kind, files };
                 self.trouble = None;
             }
-            None => self.trouble = Some("That kind of file can't be converted".into()),
+            None => self.trouble = Some(tr("That kind of file can't be converted").into()),
         }
     }
 
@@ -190,7 +191,7 @@ impl ToolsPanel {
         let note = |glyph, title: &str, detail| PopupKind::Note { glyph, title: title.into(), detail };
         self.trouble = None;
         if !o.made.is_empty() {
-            let title = if o.failed.is_empty() { "Converted" } else { "Not all converted" };
+            let title = if o.failed.is_empty() { tr("Converted") } else { tr("Not all converted") };
             self.popups.push(note(GLYPH_DONE, title, made_text(&o.made)));
             self.work = Work::Done(o.clone());
             return true;
@@ -198,7 +199,7 @@ impl ToolsPanel {
         // Another format may still work. Stopped by hand: no words.
         self.work = Work::Ready { kind, files };
         if !o.stopped {
-            self.popups.push(note(GLYPH_TROUBLE, "Not converted", o.why.clone()));
+            self.popups.push(note(GLYPH_TROUBLE, tr("Not converted"), o.why.clone()));
             self.trouble = Some(o.why.clone());
         }
         true
@@ -206,19 +207,19 @@ impl ToolsPanel {
 
     fn draw_shots(&self, p: &mut Painter, r: RectF, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
-        head(p, r, "Screenshot");
+        head(p, r, tr("Screenshot"));
         let inner = r.inset(PAD);
         let st = TextStyle { size: 11.0, color: theme.subtext, align: Align::Right, ..TextStyle::default() };
         p.text(&self.key, RectF { h: HEAD, w: inner.w - 28.0, ..inner }, &st);
         corner(p, r, GLYPH_FOLDER, 13.0, ToolAction::Folder, hits);
         let y = inner.y + HEAD + 8.0;
         let w = (inner.w - GAP) / 2.0;
-        button(p, RectF { x: inner.x, y, w, h: BUTTON_H }, Some(GLYPH_AREA), "Area", ToolAction::Area, hits);
-        button(p, RectF { x: inner.x + w + GAP, y, w, h: BUTTON_H }, Some(GLYPH_SCREEN), "Screen", ToolAction::Screen, hits);
+        button(p, RectF { x: inner.x, y, w, h: BUTTON_H }, Some(GLYPH_AREA), tr("Area"), ToolAction::Area, hits);
+        button(p, RectF { x: inner.x + w + GAP, y, w, h: BUTTON_H }, Some(GLYPH_SCREEN), tr("Screen"), ToolAction::Screen, hits);
         let row = RectF { y: y + BUTTON_H + 10.0, h: inner.y + inner.h - y - BUTTON_H - 10.0, ..inner };
         if self.shots.is_empty() {
             let st = TextStyle { size: 12.0, align: Align::Center, ..st };
-            p.text("The last ones show here", row, &st);
+            p.text(tr("The last ones show here"), row, &st);
             return;
         }
         let tw = (row.w - GAP * (SHOWN as f32 - 1.0)) / SHOWN as f32;
@@ -232,7 +233,7 @@ impl ToolsPanel {
 
     fn draw_convert(&self, p: &mut Painter, r: RectF, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
-        head(p, r, "Convert files");
+        head(p, r, tr("Convert files"));
         let all = r.inset(PAD);
         let inner = RectF { y: all.y + HEAD + 8.0, h: all.h - HEAD - 8.0, ..all };
         let name = TextStyle { size: 13.0, weight: 600, color: theme.text, ..TextStyle::default() };
@@ -244,24 +245,25 @@ impl ToolsPanel {
             Work::Empty => {
                 p.icon(GLYPH_FILES, RectF { h: 30.0, ..inner }, 20.0, theme.subtext);
                 let mid = TextStyle { align: Align::Center, ..soft };
-                p.text(trouble.unwrap_or("Drop pictures, videos or documents here"), line(34.0), &mid);
-                let w = 124.0;
-                button(p, RectF { x: foot.x + (foot.w - w) / 2.0, w, ..foot }, None, "Choose files", ToolAction::Choose, hits);
+                p.text(trouble.unwrap_or(tr("Drop pictures, videos or documents here")), line(34.0), &mid);
+                let label = tr("Choose files");
+                let w = fit(p, label, 124.0).min(foot.w);
+                button(p, RectF { x: foot.x + (foot.w - w) / 2.0, w, ..foot }, None, label, ToolAction::Choose, hits);
             }
             Work::Ready { kind, files } => {
                 corner(p, r, GLYPH_CLOSE, 11.0, ToolAction::Clear, hits);
                 p.text(&called(*kind, files), line(0.0), &name);
                 let missing = kind.is_document() && self.engine.is_none();
                 let hint = match kind {
-                    Kind::Pdf if missing => "Into Word it needs Office or LibreOffice",
-                    _ if missing => "Needs Office or LibreOffice (free)",
-                    Kind::Picture if files.len() > 1 => "Make them… (one PDF for all)",
-                    _ => "Make it…",
+                    Kind::Pdf if missing => tr("Into Word it needs Office or LibreOffice"),
+                    _ if missing => tr("Needs Office or LibreOffice (free)"),
+                    Kind::Picture if files.len() > 1 => tr("Make them… (one PDF for all)"),
+                    _ => tr("Make it…"),
                 };
                 p.text(trouble.unwrap_or(hint), line(20.0), &soft);
                 let (mut x, mut y) = (inner.x, inner.y + 46.0);
                 let offers = convert::offers(*kind, files, self.engine).into_iter().map(|to| (to.label(), ToolAction::Convert(to)));
-                for (label, action) in offers.chain(missing.then_some(("Get LibreOffice", ToolAction::GetLibre))) {
+                for (label, action) in offers.chain(missing.then_some((tr("Get LibreOffice"), ToolAction::GetLibre))) {
                     let w = p.text_width(label, &name).ceil() + 2.0 * CHIP_PAD;
                     if x + w > inner.x + inner.w {
                         (x, y) = (inner.x, y + CHIP_H + 6.0);
@@ -272,18 +274,19 @@ impl ToolsPanel {
             }
             Work::Running { to, part, kind, files, .. } => {
                 p.text(&called(*kind, files), line(0.0), &name);
-                let how_far = format!("To {}  ·  {}%", to.label(), (part * 100.0) as u32);
+                let how_far = trf("To {}  ·  {}%", &[&to.label(), &((part * 100.0) as u32)]);
                 p.text(trouble.unwrap_or(&how_far), line(20.0), &soft);
                 p.progress(RectF { y: inner.y + 50.0, h: 6.0, ..inner }, *part, theme.accent);
-                button(p, RectF { w: 86.0, ..foot }, None, "Cancel", ToolAction::Cancel, hits);
+                let label = tr("Cancel");
+                button(p, RectF { w: fit(p, label, 86.0).min(foot.w), ..foot }, None, label, ToolAction::Cancel, hits);
             }
             Work::Done(o) => {
                 corner(p, r, GLYPH_CLOSE, 11.0, ToolAction::Clear, hits);
                 p.text(&made_text(&o.made), line(0.0), &name);
                 p.text(trouble.unwrap_or(&rest_text(o)), line(20.0), &soft);
                 let w = (foot.w - GAP) / 2.0;
-                button(p, RectF { w, ..foot }, Some(GLYPH_FOLDER), "Show it", ToolAction::Show, hits);
-                button(p, RectF { x: foot.x + w + GAP, w, ..foot }, None, "More files", ToolAction::Choose, hits);
+                button(p, RectF { w, ..foot }, Some(GLYPH_FOLDER), tr("Show it"), ToolAction::Show, hits);
+                button(p, RectF { x: foot.x + w + GAP, w, ..foot }, None, tr("More files"), ToolAction::Choose, hits);
             }
         }
     }
@@ -294,6 +297,12 @@ pub fn fitted(px: (u32, u32), r: RectF) -> RectF {
     let (w, h) = (px.0.max(1) as f32, px.1.max(1) as f32);
     let k = (r.w / w).min(r.h / h);
     RectF { x: r.x + (r.w - w * k) / 2.0, y: r.y + (r.h - h * k) / 2.0, w: w * k, h: h * k }
+}
+
+/// A button's width for `label`: at least `least`, wider for longer words.
+fn fit(p: &Painter, label: &str, least: f32) -> f32 {
+    let st = TextStyle { size: 12.5, weight: 600, ..TextStyle::default() };
+    (p.text_width(label, &st).ceil() + 2.0 * CHIP_PAD + 8.0).max(least)
 }
 
 fn head(p: &mut Painter, r: RectF, title: &str) {

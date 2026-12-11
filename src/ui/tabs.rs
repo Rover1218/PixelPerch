@@ -1,5 +1,6 @@
 //! The row of panel tabs at the top of the expanded island.
 
+use crate::i18n::tr;
 use crate::layout::RectF;
 use crate::panels::PanelId;
 use crate::ui::hit::{Action, HitRegion};
@@ -27,21 +28,24 @@ fn row(full: RectF, tabs: usize) -> (f32, f32) {
 
 /// The update button's place right of `tabs` tabs: a word, or only an arrow
 /// where there is little room.
-fn update_place(full: RectF, tabs: usize) -> RectF {
+fn update_place(full: RectF, tabs: usize, word_w: f32) -> RectF {
     let free = row(full, tabs).0 - full.x - 14.0;
-    let w = if free >= UPDATE_W + 4.0 { UPDATE_W } else { ARROW_W };
+    let wide = word_w.max(UPDATE_W);
+    let w = if free >= wide + 4.0 { wide } else { ARROW_W };
     RectF { x: full.x + full.w - 14.0 - w, y: full.y + 11.0, w, h: 24.0 }
 }
 
 /// A new version can be put in place.
 pub fn draw_update(p: &mut Painter, full: RectF, tabs: usize, hits: &mut Vec<HitRegion>) {
-    let r = update_place(full, tabs);
+    let st = TextStyle { size: 11.5, weight: 700, color: INK, align: Align::Center, ..TextStyle::default() };
+    let word = tr("Update");
+    let r = update_place(full, tabs, p.text_width(word, &st).ceil() + 20.0);
     let accent = p.theme.accent;
     p.round_rect(r, r.h / 2.0, accent);
     if r.w < UPDATE_W {
         p.icon('\u{E896}', r, 11.0, INK);
     } else {
-        p.text("Update", r, &TextStyle { size: 11.5, weight: 700, color: INK, align: Align::Center, ..TextStyle::default() });
+        p.text(word, r, &st);
     }
     hits.push(HitRegion { rect: r, action: Action::Update, drag: false });
 }
@@ -66,6 +70,36 @@ pub fn draw_tabs(p: &mut Painter, full: RectF, order: &[PanelId], active: PanelI
     RectF { x: full.x + 16.0, y: full.y + TAB_ROW_HEIGHT + 6.0, w: full.w - 32.0, h: full.h - TAB_ROW_HEIGHT - 18.0 }
 }
 
+/// One wheel notch (Windows' WHEEL_DELTA).
+const NOTCH: i32 = 120;
+
+/// Turns wheel and touchpad steps into tab moves: one tab per notch, so a
+/// swipe goes as far as the fingers do.
+#[derive(Default)]
+pub struct TabWheel {
+    acc: i32,
+}
+
+impl TabWheel {
+    /// Adds `delta` (positive: towards the next tab); returns how many tabs
+    /// to move.
+    pub fn turn(&mut self, delta: i32) -> i32 {
+        // Turning back drops what was left of the other way.
+        if delta.signum() == -self.acc.signum() {
+            self.acc = 0;
+        }
+        self.acc += delta;
+        let steps = self.acc / NOTCH;
+        self.acc -= steps * NOTCH;
+        steps
+    }
+}
+
+/// The tab `step` away from `active` among `count`, stopping at the ends.
+pub fn step_tab(active: usize, count: usize, step: i32) -> usize {
+    (active as i64 + step as i64).clamp(0, count.saturating_sub(1) as i64) as usize
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -75,10 +109,10 @@ mod tests {
         let full = |w| RectF { x: 0.0, y: 0.0, w, h: 260.0 };
         for (w, n) in [(560.0, 14), (520.0, 14), (800.0, 14), (520.0, 6), (520.0, 1)] {
             let (x, step) = row(full(w), n);
-            let r = update_place(full(w), n);
+            let r = update_place(full(w), n, UPDATE_W);
             assert!(r.x >= x + n as f32 * step && r.x + r.w <= w, "{w} {n}");
         }
-        assert_eq!(update_place(full(560.0), 6).w, UPDATE_W);
+        assert_eq!(update_place(full(560.0), 6, UPDATE_W).w, UPDATE_W);
     }
 
     #[test]
@@ -87,5 +121,46 @@ mod tests {
         let (x, step) = row(full, 14);
         assert!(step > 28.0 && step < TAB_SIZE && x >= 10.0 + SIDE);
         assert_eq!(row(full, 4).1, TAB_SIZE + TAB_GAP);
+    }
+
+    #[test]
+    fn one_wheel_notch_moves_one_tab_and_stops_at_the_ends() {
+        let mut w = TabWheel::default();
+        assert_eq!(w.turn(120), 1);
+        assert_eq!(step_tab(0, 5, 1), 1);
+        assert_eq!(step_tab(4, 5, 1), 4);
+        assert_eq!(step_tab(0, 5, -1), 0);
+        assert_eq!(step_tab(3, 5, -1), 2);
+    }
+
+    #[test]
+    fn a_touchpad_swipe_moves_as_far_as_the_fingers_go() {
+        let mut w = TabWheel::default();
+        // 750 in small steps: six tabs, as six wheel notches would.
+        let moved: i32 = (0..30).map(|_| w.turn(-25)).sum();
+        assert_eq!(moved, -6);
+        // Turning back starts afresh, without the rest of the last swipe.
+        let back: i32 = (0..10).map(|_| w.turn(25)).sum();
+        assert_eq!(back, 2);
+    }
+
+    #[test]
+    fn a_fast_wheel_spin_moves_one_tab_per_notch() {
+        let mut w = TabWheel::default();
+        let moved: i32 = (0..5).map(|_| w.turn(120)).sum();
+        assert_eq!(moved, 5);
+        // Windows may join a fast spin's notches into one message.
+        assert_eq!(w.turn(360), 3);
+        assert_eq!(w.turn(-120), -1);
+        // A wheel notch right after a touchpad swipe still counts.
+        let mut w = TabWheel::default();
+        let _: i32 = (0..8).map(|_| w.turn(25)).sum();
+        assert_eq!(w.turn(120), 1);
+    }
+
+    #[test]
+    fn a_small_nudge_moves_no_tab() {
+        let mut w = TabWheel::default();
+        assert_eq!(w.turn(40) + w.turn(40), 0);
     }
 }

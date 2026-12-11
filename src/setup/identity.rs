@@ -9,6 +9,7 @@
 //! belong to it: as built, the manifest names a package that doesn't exist,
 //! and only the copy that is installed gets the real name.
 
+use crate::i18n::trf;
 use std::path::Path;
 
 use windows::ApplicationModel::Package;
@@ -45,7 +46,7 @@ pub fn belonging(program: &[u8], app: bool) -> std::result::Result<Vec<u8>, Stri
     let name = NAMED.len()..NAMED.len() + APP.len();
     let is_name = |w: &[u8]| w.starts_with(NAMED) && w.ends_with(b"\"") && (w[name.clone()] == *APP || w[name.clone()] == *SETUP);
     let places: Vec<usize> = program.windows(name.end + 1).enumerate().filter(|(_, w)| is_name(w)).map(|(i, _)| i + name.start).collect();
-    let &[at] = &places[..] else { return Err(format!("This file isn't whole ({} names)", places.len())) };
+    let &[at] = &places[..] else { return Err(trf("This file isn't whole ({} names)", &[&places.len()])) };
     let mut out = program.to_vec();
     out[at..at + APP.len()].copy_from_slice(if app { APP } else { SETUP });
     Ok(out)
@@ -140,7 +141,7 @@ fn as_admin(arg: &str) -> Outcome {
         let mut code = 1;
         let _ = GetExitCodeProcess(info.hProcess, &mut code);
         let _ = CloseHandle(info.hProcess);
-        if code == 0 { Outcome::Done } else { Outcome::Failed("Windows didn't take the certificate".into()) }
+        if code == 0 { Outcome::Done } else { Outcome::Failed(crate::i18n::tr("Windows didn't take the certificate").into()) }
     }
 }
 

@@ -9,7 +9,7 @@ pub mod nightlight;
 pub mod panel;
 pub mod project;
 pub mod radios;
-mod registry;
+pub(crate) mod registry;
 pub mod service;
 pub mod system;
 pub mod wifi;

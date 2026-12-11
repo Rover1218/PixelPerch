@@ -16,6 +16,7 @@ use crate::panels::{Ctx, Panel, PanelId};
 use crate::render::image::exe_icon;
 use crate::ui::hit::{Action, HitRegion};
 use crate::ui::painter::{Align, Painter, TextStyle};
+use crate::i18n::{tr, trf};
 
 const LEFT_W: f32 = 206.0;
 const GAP: f32 = 18.0;
@@ -102,7 +103,7 @@ impl TimePanel {
     fn draw_head(&self, p: &mut Painter, r: RectF, today: i64, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
         let mut x = r.x;
-        let pills = [("Today", TimeAction::Today, self.shown == Shown::Today || self.shown == Shown::Day(today)), ("7 days", TimeAction::Week, self.shown == Shown::Week)];
+        let pills = [(tr("Today"), TimeAction::Today, self.shown == Shown::Today || self.shown == Shown::Day(today)), (tr("7 days"), TimeAction::Week, self.shown == Shown::Week)];
         for (label, action, on) in pills {
             let st = TextStyle { size: 12.0, weight: 600, color: if on { theme.text } else { theme.subtext }, align: Align::Center, ..TextStyle::default() };
             let b = RectF { x, w: p.text_width(label, &st).ceil() + 24.0, h: PILL_H, ..r };
@@ -115,9 +116,11 @@ impl TimePanel {
         }
         let end = r.x + r.w;
         let bin = if clear_confirmed(self.clear_armed, tick_ms()) {
-            let b = RectF { x: end - 66.0, w: 66.0, h: PILL_H, ..r };
+            let st = TextStyle { size: 12.0, weight: 600, color: DANGER, align: Align::Center, ..TextStyle::default() };
+            let w = (p.text_width(tr("Clear?"), &st).ceil() + 20.0).max(66.0);
+            let b = RectF { x: end - w, w, h: PILL_H, ..r };
             p.round_rect(b, b.h / 2.0, faint(DANGER, 0x33));
-            p.text("Clear?", b, &TextStyle { size: 12.0, weight: 600, color: DANGER, align: Align::Center, ..TextStyle::default() });
+            p.text(tr("Clear?"), b, &st);
             b
         } else {
             let b = RectF { x: end - 26.0, w: 26.0, h: PILL_H, ..r };
@@ -132,7 +135,7 @@ impl TimePanel {
         let total = self.log.total(self.days(today));
         p.text(&time_text(total), RectF { h: 34.0, ..r }, &TextStyle { size: 25.0, weight: 600, color: theme.text, ..TextStyle::default() });
         let about = match self.shown {
-            Shown::Week => format!("{} a day", time_text(total / self.log.used_days(week(today)).max(1) as u64)),
+            Shown::Week => trf("{} a day", &[&time_text(total / self.log.used_days(week(today)).max(1) as u64)]),
             Shown::Today => Day::from_number(today).text("dddd d MMMM"),
             Shown::Day(d) => format!("{}, {}", Day::from_number(d).text("dddd"), distance(Day::from_number(d), Day::from_number(today)).to_lowercase()),
         };
@@ -172,8 +175,8 @@ impl TimePanel {
             let mid = r.y + r.h / 2.0;
             let st = TextStyle { size: 13.5, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
             p.icon(GLYPH_TIME, RectF { y: mid - 44.0, h: 30.0, ..r }, 24.0, theme.subtext);
-            p.text("Nothing counted here yet", RectF { y: mid - 6.0, h: 20.0, ..r }, &st);
-            p.text("It stays on your PC. Off in Settings, Tabs.", RectF { y: mid + 14.0, h: 18.0, ..r }, &TextStyle { size: 12.0, weight: 400, color: theme.subtext, ..st });
+            p.text(tr("Nothing counted here yet"), RectF { y: mid - 6.0, h: 20.0, ..r }, &st);
+            p.text(tr("It stays on your PC. Off in Settings, Tabs."), RectF { y: mid + 14.0, h: 18.0, ..r }, &TextStyle { size: 12.0, weight: 400, color: theme.subtext, ..st });
             return;
         };
         let shown = apps.len().min(MOST);
@@ -199,7 +202,7 @@ impl TimePanel {
             p.text(&words, RectF { x: line.x + line.w - tw, w: tw, ..line }, &soft);
             if *behind >= MINUTE {
                 let st = TextStyle { size: 11.0, ..soft };
-                p.text(&format!("+{} background", time_text(*behind)), RectF { x: line.x + line.w - BEHIND_W, y: row.y + 18.0, w: BEHIND_W, h: 15.0 }, &st);
+                p.text(&trf("+{} background", &[&time_text(*behind)]), RectF { x: line.x + line.w - BEHIND_W, y: row.y + 18.0, w: BEHIND_W, h: 15.0 }, &st);
             }
             let w = if any_behind { line.w - BEHIND_W - 8.0 } else { line.w };
             p.progress(RectF { x, y: row.y + 24.0, w, h: 3.0 }, *front as f32 / most, theme.accent);

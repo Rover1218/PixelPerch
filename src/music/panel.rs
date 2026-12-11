@@ -1,6 +1,7 @@
 //! The music panel: art, title, artist, seek bar and transport buttons, plus
 //! the closed island's live activity (art + equaliser) while playing.
 
+use crate::i18n::tr;
 use std::collections::VecDeque;
 use std::sync::Arc;
 
@@ -39,11 +40,28 @@ const WAVE_AMP: f32 = 3.2;
 const BUTTON_R: f32 = 22.0;
 
 const SEEK_GAP: f32 = 24.0;
+/// The buttons' column, and their centres from its right edge.
+const CONTROLS_W: f32 = 156.0;
+const PREV_FROM_RIGHT: f32 = 128.0;
+const PLAY_FROM_RIGHT: f32 = 74.0;
+const NEXT_FROM_RIGHT: f32 = 22.0;
+/// The filled play/pause circle.
+const PLAY_R: f32 = 23.0;
+/// Clear space between the titles and the first button.
+const TEXT_GAP: f32 = 16.0;
+const CHIP_H: f32 = 18.0;
+const CHIP_PAD: f32 = 7.0;
+/// The badge's bars while paused.
+const EQ_REST: f32 = 0.55;
+/// The art's glow while playing.
+const GLOW_ALPHA: u8 = 0x48;
+/// How much the art darkens while paused.
+const PAUSED_SHADE: u8 = 0x5C;
 const LYRIC_H: f32 = 44.0;
 /// The play buttons' centre, from the top of the controls column; the
 /// volume row sits under them.
 const CONTROLS_CY: f32 = 34.0;
-const NO_LYRICS: &str = "No lyrics for this track";
+const NO_LYRICS: &str = k!("No lyrics for this track");
 
 /// The note shown in place of lyrics once a lookup found none.
 fn lyric_note(on: bool, lines: Option<&Vec<LyricLine>>) -> Option<&'static str> {
@@ -121,32 +139,80 @@ fn local_update(s: &mut MediaSnapshot, a: MusicAction, now: u64) {
     }
 }
 
-/// Title, artist (in the accent colour) and the app it plays in.
-fn draw_titles(p: &mut Painter, r: RectF, s: &MediaSnapshot, accent: Rgba) {
-    let theme = p.theme.clone();
-    let mid = r.y + r.h / 2.0;
-    let title = TextStyle { size: 19.0, weight: 700, color: theme.text, ..TextStyle::default() };
-    let name = if s.title.is_empty() { "Unknown title" } else { s.title.as_str() };
-    p.text(name, RectF { y: mid - 30.0, h: 28.0, ..r }, &title);
-    let artist = TextStyle { size: 14.0, color: accent, ..TextStyle::default() };
-    let app = app_name(&s.app_id);
-    if s.artist.is_empty() {
-        // Browsers often send no artist: show where it plays instead, once.
-        p.text(&app, RectF { y: mid - 2.0, h: 20.0, ..r }, &artist);
-        return;
-    }
-    p.text(&s.artist, RectF { y: mid - 2.0, h: 20.0, ..r }, &artist);
-    let st = TextStyle { size: 11.0, weight: 600, color: theme.subtext, ..TextStyle::default() };
-    p.text(&app, RectF { y: mid + 18.0, h: 16.0, ..r }, &st);
+/// Where the art, the titles and the buttons go in a row at `top`: the
+/// titles end `TEXT_GAP` before the first button, however long they are.
+fn row_boxes(area: RectF, top: f32) -> (RectF, RectF, RectF) {
+    let art = RectF { x: area.x, y: top, w: ART, h: ART };
+    let ctl = RectF { x: area.x + area.w - CONTROLS_W, y: top, w: CONTROLS_W, h: ART };
+    let tx = art.x + ART + 18.0;
+    let first_button = ctl.x + ctl.w - PREV_FROM_RIGHT - BUTTON_R;
+    (art, RectF { x: tx, y: top, w: first_button - TEXT_GAP - tx, h: ART }, ctl)
 }
 
-/// Previous, play/pause and next, vertically centred in `r`.
-fn draw_controls(p: &mut Painter, r: RectF, playing: bool, glow: Option<(MusicAction, f32)>, hits: &mut Vec<HitRegion>) {
+/// The three bars on the art's badge (heights, 0.25 to 1): moving with the
+/// wave's `phase` while playing, low and still while paused.
+fn eq_bars(phase: Option<f32>) -> [f32; 3] {
+    let Some(ph) = phase else { return [EQ_REST; 3] };
+    // Whole multiples of the phase: each bar is back where it was every round.
+    [(1.0, 0.0), (2.0, 1.9), (3.0, 4.1)].map(|(k, off): (f32, f32)| 0.25 + 0.75 * (0.5 + 0.5 * (ph * k + off).sin()))
+}
+
+/// Dark on a light colour, white on a dark one: what reads on `c`.
+fn ink_on(c: Rgba) -> Rgba {
+    let lum = 0.299 * f32::from(c.0) + 0.587 * f32::from(c.1) + 0.114 * f32::from(c.2);
+    if lum >= 140.0 { ON_ACCENT } else { Rgba(0xFF, 0xFF, 0xFF, 0xFF) }
+}
+
+/// A small rounded label; returns how wide it is.
+fn chip(p: &mut Painter, x: f32, y: f32, label: &str, fg: Rgba, bg: Rgba) -> f32 {
+    let st = TextStyle { size: 10.5, weight: 600, color: fg, align: Align::Center, ..TextStyle::default() };
+    let w = p.text_width(label, &st).ceil() + 2.0 * CHIP_PAD;
+    let r = RectF { x, y, w, h: CHIP_H };
+    p.round_rect(r, CHIP_H / 2.0, bg);
+    p.text(label, r, &st);
+    w
+}
+
+/// Title, artist (in the accent colour), then the app it plays in and,
+/// while paused, a "Paused" label.
+fn draw_titles(p: &mut Painter, r: RectF, s: &MediaSnapshot, accent: Rgba, playing: bool) {
+    let theme = p.theme.clone();
+    let mid = r.y + r.h / 2.0;
+    let title = TextStyle { size: 18.0, weight: 700, color: theme.text, ..TextStyle::default() };
+    let name = if s.title.is_empty() { tr("Unknown title") } else { s.title.as_str() };
+    p.text(name, RectF { y: mid - 32.0, h: 26.0, ..r }, &title);
+    let artist = TextStyle { size: 13.5, weight: 600, color: accent, ..TextStyle::default() };
+    let app = app_name(&s.app_id);
+    // Browsers often send no artist: where it plays goes in its place, once.
+    let (second, app_chip) = if s.artist.is_empty() { (app.as_str(), None) } else { (s.artist.as_str(), Some(app.as_str())) };
+    p.text(second, RectF { y: mid - 5.0, h: 20.0, ..r }, &artist);
+    let Rgba(red, green, blue, _) = theme.text;
+    let faint = Rgba(red, green, blue, 0x16);
+    let mut x = r.x;
+    if let Some(app) = app_chip.filter(|a| !a.is_empty()) {
+        x += chip(p, x, mid + 19.0, app, theme.subtext, faint) + 6.0;
+    }
+    if !playing {
+        let Rgba(ar, ag, ab, _) = accent;
+        chip(p, x, mid + 19.0, tr("Paused"), accent, Rgba(ar, ag, ab, 0x26));
+    }
+}
+
+/// Previous, play/pause (a filled circle in the accent) and next, at the
+/// right of `r`.
+fn draw_controls(
+    p: &mut Painter,
+    r: RectF,
+    playing: bool,
+    accent: Rgba,
+    glow: Option<(MusicAction, f32)>,
+    hits: &mut Vec<HitRegion>,
+) {
     let theme = p.theme.clone();
     let c = theme.text;
     let cy = r.y + CONTROLS_CY;
     let right = r.x + r.w;
-    let (prev, play, next) = (right - 126.0, right - 74.0, right - 22.0);
+    let (prev, play, next) = (right - PREV_FROM_RIGHT, right - PLAY_FROM_RIGHT, right - NEXT_FROM_RIGHT);
     if let Some((a, k)) = glow {
         let x = match a {
             MusicAction::Prev => Some(prev),
@@ -156,19 +222,21 @@ fn draw_controls(p: &mut Painter, r: RectF, playing: bool, glow: Option<(MusicAc
         };
         if let Some(x) = x {
             let alpha = (k * 64.0) as u8;
-            let grow = BUTTON_R * (0.8 + 0.2 * (1.0 - k));
+            let grow = BUTTON_R * (0.9 + 0.35 * (1.0 - k));
             p.circle(x, cy, grow, Rgba(theme.text.0, theme.text.1, theme.text.2, alpha));
         }
     }
-    skip_glyph(p, prev, cy, 20.0, -1.0, c);
+    skip_glyph(p, prev, cy, 18.0, -1.0, c);
+    p.circle(play, cy, PLAY_R, accent);
+    let ink = ink_on(accent);
     if playing {
-        pause_glyph(p, play, cy, 24.0, c);
+        pause_glyph(p, play, cy, 18.0, ink);
     } else {
-        play_glyph(p, play + 2.0, cy, 24.0, c);
+        play_glyph(p, play + 2.0, cy, 18.0, ink);
     }
-    skip_glyph(p, next, cy, 20.0, 1.0, c);
+    skip_glyph(p, next, cy, 18.0, 1.0, c);
     for (x, a) in [(prev, MusicAction::Prev), (play, MusicAction::PlayPause), (next, MusicAction::Next)] {
-        let rect = RectF { x: x - 22.0, y: cy - 22.0, w: 44.0, h: 44.0 };
+        let rect = RectF { x: x - BUTTON_R, y: cy - BUTTON_R, w: 2.0 * BUTTON_R, h: 2.0 * BUTTON_R };
         hits.push(HitRegion { rect, action: Action::Music(a), drag: false });
     }
 }
@@ -182,7 +250,9 @@ fn draw_seek(p: &mut Painter, r: RectF, frac: f32, phase: Option<f32>, accent: R
     if thumb - 6.0 > x0 {
         let (amp, ph) = phase.map_or((0.0, 0.0), |ph| (WAVE_AMP, ph));
         let pts = crate::ui::curves::wave_points(x0, thumb - 6.0, y, amp, WAVE_LEN, ph, 10.0);
-        p.stroke(&pts, 3.0, accent);
+        // Paused, the played part rests a little dimmer.
+        let c = if phase.is_some() { accent } else { Rgba(accent.0, accent.1, accent.2, 0xA0) };
+        p.stroke(&pts, 3.0, c);
     }
     if thumb + 6.0 < x1 {
         p.stroke(&[v(thumb + 6.0, y), v(x1, y)], 3.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x2E));
@@ -379,9 +449,14 @@ impl MusicPanel {
         self.shown_pos = None;
     }
 
-    /// Album art (or a placeholder) with the small music badge on its corner.
-    fn draw_art(&self, p: &mut Painter, art: RectF, accent: Rgba) {
+    /// Album art (or a placeholder): glowing in the accent while playing,
+    /// darker while paused, with a badge of bars on its corner that move
+    /// with the music (`phase`).
+    fn draw_art(&self, p: &mut Painter, art: RectF, accent: Rgba, phase: Option<f32>) {
         let theme = p.theme.clone();
+        if phase.is_some() {
+            p.glow(art.x + art.w / 2.0, art.y + art.h / 2.0, art.w * 0.9, Rgba(accent.0, accent.1, accent.2, GLOW_ALPHA));
+        }
         match &self.art {
             Some(bmp) => p.image(bmp, art, ART_RADIUS),
             _ => {
@@ -389,11 +464,21 @@ impl MusicPanel {
                 p.icon(GLYPH_MUSIC, art, 28.0, theme.subtext);
             }
         }
+        if phase.is_none() {
+            p.round_rect(art, ART_RADIUS, Rgba(0, 0, 0, PAUSED_SHADE));
+        }
         let ring = RectF { x: art.x + art.w - 22.0, y: art.y + art.h - 22.0, w: 30.0, h: 30.0 };
         p.round_rect(ring, 10.0, Rgba(theme.tint.0, theme.tint.1, theme.tint.2, 0xFF));
         let badge = ring.inset(3.0);
         p.round_rect(badge, 8.0, accent);
-        p.icon(GLYPH_MUSIC, badge, 12.0, ON_ACCENT);
+        let ink = ink_on(accent);
+        let (bar_w, gap, tall) = (2.6, 2.4, badge.h * 0.56);
+        let x0 = badge.x + (badge.w - 3.0 * bar_w - 2.0 * gap) / 2.0;
+        let bottom = badge.y + (badge.h + tall) / 2.0;
+        for (i, h) in eq_bars(phase).into_iter().enumerate() {
+            let x = x0 + i as f32 * (bar_w + gap);
+            p.round_rect(RectF { x, y: bottom - tall * h, w: bar_w, h: tall * h }, bar_w / 2.0, ink);
+        }
     }
 }
 
@@ -425,15 +510,12 @@ impl Panel for MusicPanel {
         self.shown_pos = Some((key, pos));
         let block = ART + SEEK_GAP + 26.0 + if lyric.is_some() || note.is_some() { LYRIC_H } else { 0.0 };
         let top = (area.y + (area.h - block) / 2.0).max(area.y).round();
-        let art = RectF { x: area.x, y: top, w: ART, h: ART };
-        self.draw_art(p, art, accent);
-        let controls_w = 150.0;
-        let tx = art.x + ART + 18.0;
-        let text = RectF { x: tx, y: art.y, w: area.x + area.w - controls_w - tx, h: ART };
-        draw_titles(p, text, &s, accent);
-        let ctl = RectF { x: area.x + area.w - controls_w, y: art.y, w: controls_w, h: ART };
+        let (art, text, ctl) = row_boxes(area, top);
+        let phase = s.playing.then(|| wave_phase(now));
+        self.draw_art(p, art, accent, phase);
+        draw_titles(p, text, &s, accent, s.playing);
         let glow = self.pressed.and_then(|(a, at)| press_glow(now.saturating_sub(at)).map(|k| (a, k)));
-        draw_controls(p, ctl, s.playing, glow, hits);
+        draw_controls(p, ctl, s.playing, accent, glow, hits);
         self.draw_volume(p, ctl, accent, hits);
 
         let duration = s.duration_ms;
@@ -443,7 +525,6 @@ impl Panel for MusicPanel {
             (None, d) => pos as f32 / d as f32,
         };
         let seek_y = art.y + ART + SEEK_GAP;
-        let phase = s.playing.then(|| wave_phase(now));
         draw_seek(p, RectF { x: area.x, y: seek_y, w: area.w, h: 0.0 }, frac, phase, accent);
         if duration > 0 {
             hits.push(HitRegion { rect: RectF { x: area.x, y: seek_y - 12.0, w: area.w, h: 24.0 }, action: Action::Music(MusicAction::Seek(0.0)), drag: true });
@@ -463,7 +544,7 @@ impl Panel for MusicPanel {
             p.text(&next, RectF { x: area.x, y: y + 20.0, w: area.w, h: 18.0 }, &nx);
         } else if let Some(n) = note {
             let st = TextStyle { size: 12.0, color: theme.subtext, align: Align::Center, ..TextStyle::default() };
-            p.text(n, RectF { x: area.x, y: times.y + 32.0, w: area.w, h: 18.0 }, &st);
+            p.text(tr(n), RectF { x: area.x, y: times.y + 32.0, w: area.w, h: 18.0 }, &st);
         }
     }
 
@@ -652,6 +733,48 @@ mod tests {
     fn picture_music() {
         let mut m = playing();
         shot::tab(PanelId::Music, |p, area, hits| {
+            m.art = Some(shot::landscape(p, 320, 320, 0));
+            m.draw(p, area, hits);
+        });
+    }
+
+    #[test]
+    fn the_title_ends_well_before_the_buttons_at_any_width() {
+        for w in [488.0, 504.0, 640.0, 760.0] {
+            let area = RectF { x: 16.0, y: 46.0, w, h: 200.0 };
+            let (art, text, ctl) = row_boxes(area, 60.0);
+            let first_button = ctl.x + ctl.w - PREV_FROM_RIGHT - BUTTON_R;
+            assert!(text.x + text.w + TEXT_GAP <= first_button, "{w}");
+            assert!(text.x >= art.x + art.w + 16.0 && ctl.x + ctl.w <= area.x + area.w, "{w}");
+        }
+    }
+
+    #[test]
+    fn the_play_button_icon_reads_on_light_and_dark_colours() {
+        assert_eq!(ink_on(Rgba(0xFF, 0xA8, 0x8C, 0xFF)), ON_ACCENT);
+        assert_eq!(ink_on(Rgba(0x2B, 0xE4, 0xEA, 0xFF)), ON_ACCENT);
+        assert_eq!(ink_on(Rgba(0x5A, 0x2D, 0x82, 0xFF)), Rgba(0xFF, 0xFF, 0xFF, 0xFF));
+    }
+
+    #[test]
+    fn the_badge_bars_move_while_playing_and_rest_when_paused() {
+        let rest = eq_bars(None);
+        assert!(rest.iter().all(|h| *h == rest[0]));
+        let (a, b) = (eq_bars(Some(0.4)), eq_bars(Some(2.1)));
+        assert_ne!(a, b);
+        assert!(a.iter().chain(&b).all(|h| (0.25..=1.0).contains(h)));
+    }
+
+    #[test]
+    #[ignore = "a picture to look at"]
+    fn picture_music_long_title_paused() {
+        let mut m = playing();
+        if let Some(s) = m.snap.as_mut() {
+            s.title = "Evening over the hills (the long version, live)".into();
+            s.playing = false;
+            s.app_id = "Spotify.exe".into();
+        }
+        shot::tab_as("tab-music-paused", PanelId::Music, |p, area, hits| {
             m.art = Some(shot::landscape(p, 320, 320, 0));
             m.draw(p, area, hits);
         });

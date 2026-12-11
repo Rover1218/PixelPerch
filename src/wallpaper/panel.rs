@@ -7,6 +7,7 @@ use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 use windows::Win32::System::SystemInformation::GetTickCount64;
 
 use super::sources::{Picture, SECTIONS, Section};
+use crate::i18n::tr;
 use super::{News, Pick, choose, daily, look, screen_size};
 use crate::calendar::dates::Day;
 use crate::config::{Rgba, Theme};
@@ -183,18 +184,21 @@ impl WallPanel {
         let knob = if on { track.x + sw - sh / 2.0 } else { track.x + sh / 2.0 };
         p.circle(knob, track.y + sh / 2.0, sh / 2.0 - 3.0, WHITE);
         let label = TextStyle { size: 11.5, weight: 600, color: if on { theme.text } else { theme.subtext }, align: Align::Right, ..TextStyle::default() };
-        let words = RectF { x: track.x - 42.0, w: 36.0, ..r };
-        p.text("Daily", words, &label);
+        let daily = tr("Daily");
+        let dw = p.text_width(daily, &label).ceil().max(36.0);
+        let words = RectF { x: track.x - dw - 6.0, w: dw, ..r };
+        p.text(daily, words, &label);
         let both = RectF { x: words.x, w: r.x + r.w - words.x, ..r };
         hits.push(HitRegion { rect: both, action: Action::Wall(WallAction::ToggleDaily), drag: false });
 
         let st = TextStyle { size: CHIP_TEXT, weight: 600, align: Align::Center, ..TextStyle::default() };
         // A little more than measured: each width is rounded up below.
-        let names: f32 = SECTIONS.iter().map(|(_, _, name)| p.text_width(name, &st) + 1.0).sum();
+        let names: f32 = SECTIONS.iter().map(|(_, _, name)| p.text_width(tr(name), &st) + 1.0).sum();
         let (pad, size) = chip_fit(names, SECTIONS.len(), words.x - r.x);
         let st = TextStyle { size, ..st };
         let mut x = r.x;
         for (section, _, name) in SECTIONS {
+            let name = tr(name);
             let w = p.text_width(name, &st).ceil() + 2.0 * pad;
             let chip = RectF { x, y: r.y + (r.h - CHIP_H) / 2.0, w, h: CHIP_H };
             let here = section == self.section;
@@ -212,6 +216,8 @@ impl WallPanel {
 
     /// What went wrong, over the cards' lower edge.
     fn draw_trouble(&self, p: &mut Painter, r: RectF, words: &str) {
+        // Made in English on a worker thread: shown in the current language.
+        let words = tr(words);
         let st = TextStyle { size: 12.0, weight: 600, color: WHITE, align: Align::Center, ..TextStyle::default() };
         let w = (p.text_width(words, &st).ceil() + 28.0).min(r.w);
         let pill = RectF { x: r.x + (r.w - w) / 2.0, y: r.y + r.h - 34.0, w, h: 26.0 };
@@ -240,8 +246,8 @@ impl WallPanel {
             }
         }
         let name = match pick {
-            Pick::Yours => Some("Yours"),
-            Pick::Picture(_) if todays => Some("Today's"),
+            Pick::Yours => Some(tr("Yours")),
+            Pick::Picture(_) if todays => Some(tr("Today's")),
             Pick::Picture(_) => None,
         };
         let small = TextStyle { size: 10.5, weight: 600, color: WHITE, align: Align::Center, ..TextStyle::default() };
@@ -258,7 +264,7 @@ impl WallPanel {
         }
         if self.changes.marked() == Some(pick) {
             p.round_rect(r, RADIUS, SHADE);
-            p.text("Changing…", r, &TextStyle { size: 12.0, ..small });
+            p.text(tr("Changing…"), r, &TextStyle { size: 12.0, ..small });
         }
     }
 
@@ -267,12 +273,15 @@ impl WallPanel {
         let mid = r.y + r.h / 2.0;
         let st = TextStyle { size: 12.5, color: theme.subtext, align: Align::Center, ..TextStyle::default() };
         if self.shelves.get(&self.section).is_none_or(|s| s.looking) {
-            p.text("Getting today's pictures…", RectF { y: mid - 10.0, h: 20.0, ..r }, &st);
+            p.text(tr("Getting today's pictures…"), RectF { y: mid - 10.0, h: 20.0, ..r }, &st);
             return;
         }
-        let b = RectF { x: r.x + r.w / 2.0 - 50.0, y: mid - 15.0, w: 100.0, h: 30.0 };
+        let label = tr("Try again");
+        let bst = TextStyle { weight: 600, color: theme.text, ..st };
+        let bw = (p.text_width(label, &bst).ceil() + 28.0).max(100.0);
+        let b = RectF { x: r.x + r.w / 2.0 - bw / 2.0, y: mid - 15.0, w: bw, h: 30.0 };
         p.round_rect(b, 15.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x24));
-        p.text("Try again", b, &TextStyle { weight: 600, color: theme.text, ..st });
+        p.text(label, b, &bst);
         hits.push(HitRegion { rect: b, action: Action::Wall(WallAction::Retry), drag: false });
     }
 

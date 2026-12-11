@@ -10,6 +10,9 @@
 //! that must not be lost (a sync, the clock tick) is queued and run once
 //! the outer call returns.
 
+
+mod appbar;
+mod windows_quick;
 pub mod badges;
 pub mod bar;
 mod buttons;
@@ -69,12 +72,14 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 use windows::core::w;
 
-use crate::config::{BarHide, Config, TaskbarCfg, Theme};
+use crate::config::{BatteryOpens, Config, TaskbarCfg, Theme};
 use crate::controls::audio::Audio;
 use crate::controls::panel::volume_glyph;
 use crate::controls::service::ControlsState;
 use crate::controls::system::send_keys;
 use crate::events::{AppEvent, EventSender, WM_APP_ANIM_DONE, WM_APP_NUMBER, WM_APP_START, WM_APP_TASKS};
+use crate::events::WM_APP_APPBAR;
+use windows::Win32::UI::Shell::ABN_POSCHANGED;
 use crate::layout::RectI;
 use crate::log;
 use crate::monitors::{self, MonitorInfo};
@@ -101,7 +106,12 @@ const TIMER_LENS: usize = 7;
 /// A second look at the windows; see `look_again`.
 const TIMER_LOOK: usize = 8;
 /// Waits briefly after Win comes up to see whether another app handled it.
-const TIMER_START_KEY: usize = 10;
+const TIMER_START_KEY: usize = 12;
+/// A work area change the guard held back, tried again (issue #9).
+const TIMER_SPACE: usize = 9;
+const TIMER_DEAD: usize = 13;
+const DEAD_MS: u32 = 1000;
+const DEAD_LOOKS: u32 = 4;
 const LOOK_MS: u32 = 500;
 const START_SETTLE_MS: u32 = 80;
 const EXPLORER_MS: u32 = 500;
@@ -213,9 +223,34 @@ thread_local! {
     static CREATED_MSG: u32 = unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) };
 }
 
+/// Win+X: Windows' quick link menu, what its own Start gives on a right-click.
+const WIN_X: [u16; 2] = [VK_LWIN.0, b'X' as u16];
+
+/// What a right-click on the dock opens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RightMenu {
+    WinX,
+    Task(usize),
+    Tray(usize),
+    Nothing,
+    Dock,
+}
+
+fn right_menu(hit: Option<BarHit>) -> RightMenu {
+    match hit {
+        Some(BarHit::Start) => RightMenu::WinX,
+        Some(BarHit::Task(g)) => RightMenu::Task(g),
+        Some(BarHit::Tray(k)) => RightMenu::Tray(k),
+        Some(BarHit::More) => RightMenu::Nothing,
+        _ => RightMenu::Dock,
+    }
+}
+
 /// Explorer's taskbar may have changed: it is new, or the space it holds is.
 fn is_explorer_news(msg: u32, wp: WPARAM) -> bool {
-    (msg != 0 && msg == CREATED_MSG.with(|m| *m)) || (msg == WM_SETTINGCHANGE && wp.0 as u32 == SPI_SETWORKAREA.0)
+    (msg != 0 && msg == CREATED_MSG.with(|m| *m))
+        || (msg == WM_SETTINGCHANGE && wp.0 as u32 == SPI_SETWORKAREA.0)
+        || (msg == WM_APP_APPBAR && wp.0 as u32 == ABN_POSCHANGED)
 }
 
 struct Host {
@@ -238,6 +273,8 @@ struct Host {
     explorer: Option<isize>,
     /// Looks left at a restarted Explorer (see `TIMER_EXPLORER`).
     explorer_looks: u32,
+    /// Looks left for tray icons of an app End task ended.
+    dead_looks: u32,
     work_guard: workarea::Guard,
     /// The strips our docks last kept from maximised windows.
     held: Vec<RectI>,
@@ -258,6 +295,8 @@ struct Host {
     net_status: netwatch::NetStatus,
     /// (percent, charging) as last drawn; `None` without a battery.
     battery: Option<(u8, bool)>,
+    /// Windows' quick settings had focus as the battery was pressed.
+    quick_was_open: bool,
     /// Battery and power source notifications, on the first bar.
     power: Vec<HPOWERNOTIFY>,
     /// Running windows and pins, grouped into buttons.
@@ -279,6 +318,11 @@ struct Host {
     tip: tip::Tip,
     /// Previews of an app's windows.
     peek: Option<peek::Peek>,
+    /// Where the pointer was as it came onto the button it is on (screen px).
+    aim: Option<(i32, i32)>,
+    /// A button crossed on the way to the previews (bar, group): it shows
+    /// its own only if the pointer stays on it.
+    aim_wait: Option<(usize, usize)>,
     badges: badges::Badges,
     /// The screen (monitor id) each window is on.
     screens: HashMap<isize, String>,
@@ -426,8 +470,11 @@ pub fn on_event(e: &AppEvent) {
         AppEvent::Controls(s) => run(Deferred::Controls(s.clone())),
         AppEvent::ReminderDue => run(Deferred::ReminderDue),
         AppEvent::Notifications(all) => {
+            // An app turned off in Windows gets no badge either.
+            use crate::notifications::windows_settings::{Allowed, for_app};
+            let all: Vec<NotifItem> = all.iter().filter(|i| for_app(&i.aumid) != Allowed::Nothing).cloned().collect();
             NOTES.with_borrow_mut(|n| *n = all.clone());
-            run(Deferred::Notifications(all.clone()));
+            run(Deferred::Notifications(all));
         }
         _ => {}
     }
@@ -539,6 +586,7 @@ impl Host {
             watchdog: None,
             explorer: None,
             explorer_looks: 0,
+            dead_looks: 0,
             work_guard: workarea::Guard::default(),
             held: Vec::new(),
             hover: None,
@@ -550,6 +598,7 @@ impl Host {
             net_watch,
             net_status: netwatch::NetStatus::default(),
             battery: crate::controls::system::battery(),
+            quick_was_open: false,
             power: Vec::new(),
             tasks: TaskList::new(),
             front: None,
@@ -562,6 +611,8 @@ impl Host {
             tray_view: traybar::TrayView::default(),
             tip: tip::Tip::default(),
             peek: None,
+            aim: None,
+            aim_wait: None,
             badges: badges::Badges::default(),
             screens: HashMap::new(),
             press: None,
@@ -663,12 +714,25 @@ impl Host {
         if self.mode != Mode::Real {
             return;
         }
-        let stays = self.cfg.hiding() == BarHide::Off;
-        let here: Vec<RectI> = self.bars.iter().filter(|_| stays).map(|b| b.area).collect();
+        let stays = self.cfg.keeps_room();
+        // Windows keeps a staying dock's strip itself; only if it refuses
+        // do we set the work area for that dock (issue #11's flicker).
+        for b in &mut self.bars {
+            b.appbar = appbar::apply(b.hwnd, b.side, b.appbar, stays.then_some(b.area));
+        }
+        let ours: Vec<RectI> = self.bars.iter().filter_map(|b| b.appbar).collect();
+        let here: Vec<RectI> = self.bars.iter().filter(|b| stays && b.appbar.is_none()).map(|b| b.area).collect();
         let mut gone = explorer::hidden_tray_rects();
         gone.append(&mut self.held);
-        workarea::keep(&gone, &here, &mut self.work_guard, buttons::now_ms());
+        let now = buttons::now_ms();
+        let held_back = workarea::keep(&gone, &here, &ours, &mut self.work_guard, now);
         self.held = here;
+        if held_back && let Some(b) = self.bars.first() {
+            let wait = self.work_guard.opens_in(now).max(1).min(u32::MAX as u64) as u32;
+            unsafe {
+                SetTimer(Some(b.hwnd), TIMER_SPACE, wait, None);
+            }
+        }
     }
 
     /// Hides Explorer's taskbar again when it restarted (it then made a new
@@ -679,6 +743,12 @@ impl Host {
             log::debug("taskbar: Explorer restarted");
             self.explorer = now;
             self.explorer_looks = EXPLORER_LOOKS;
+            // The app bars it kept went with the old one.
+            for b in &mut self.bars {
+                if b.appbar.take().is_some() {
+                    appbar::remove(b.hwnd);
+                }
+            }
             // The marker on disk still says what to put back.
             if self.mode == Mode::Real {
                 let hidden = explorer::hide().map_err(|e| log::debug(&format!("taskbar: {e}"))).ok();
@@ -695,6 +765,24 @@ impl Host {
             }
         }
         self.keep_space();
+    }
+
+    /// Looks for the tray icons of an app End task ended, a few times.
+    fn sweep_tray_soon(&mut self, hwnd: HWND) {
+        self.dead_looks = DEAD_LOOKS;
+        unsafe {
+            SetTimer(Some(hwnd), TIMER_DEAD, DEAD_MS, None);
+        }
+    }
+
+    fn on_dead_timer(&mut self, hwnd: HWND) {
+        self.dead_looks = self.dead_looks.saturating_sub(1);
+        if self.dead_looks == 0 {
+            unsafe {
+                let _ = KillTimer(Some(hwnd), TIMER_DEAD);
+            }
+        }
+        self.sweep_tray();
     }
 
     /// A restarted Explorer shows its taskbar at some point while starting.
@@ -740,6 +828,7 @@ impl Host {
             tray,
             chevron,
             desktop: self.cfg.desktop,
+            desktop_line: self.cfg.desktop_line,
         }
     }
 
@@ -972,6 +1061,8 @@ impl Host {
     }
 
     fn tick(&mut self) {
+        // Explorer may have taken its strip back without a word.
+        self.keep_space();
         self.battery = crate::controls::system::battery();
         self.redraw_all();
         self.arm_clock();
@@ -1330,6 +1421,7 @@ impl Host {
         }
         match msg {
             WM_TIMER if wp.0 == peekbar::TIMER_PEEK => self.on_peek_timer(i),
+            WM_TIMER if wp.0 == peekbar::TIMER_AIM => self.on_aim_timer(i),
             WM_TIMER if wp.0 == TIMER_LENS => self.on_lens_timer(i),
             WM_APP_NUMBER => self.on_number(wp.0, lp.0 != 0),
             WM_APP_START => self.on_start_key(wp.0, lp.0 as usize),
@@ -1341,6 +1433,13 @@ impl Host {
             WM_TIMER if wp.0 == TIMER_LOOK => self.on_look_timer(hwnd),
             WM_TIMER if wp.0 == TIMER_START_KEY => self.on_start_timer(hwnd),
             WM_TIMER if wp.0 == TIMER_EXPLORER => self.on_explorer_timer(hwnd),
+            WM_TIMER if wp.0 == TIMER_DEAD => self.on_dead_timer(hwnd),
+            WM_TIMER if wp.0 == TIMER_SPACE => {
+                unsafe {
+                    let _ = KillTimer(Some(hwnd), TIMER_SPACE);
+                }
+                self.keep_space();
+            }
             WM_TIMER if wp.0 == tuck::TIMER_EDGE => self.on_edge_timer(i),
             WM_TIMER if wp.0 == tuck::TIMER_TUCK => self.on_tuck_timer(i),
             WM_TIMER if wp.0 == tuck::TIMER_AWAY => self.on_away_timer(i),
@@ -1350,6 +1449,7 @@ impl Host {
             WM_LBUTTONDOWN | WM_LBUTTONUP | WM_LBUTTONDBLCLK | WM_MBUTTONUP | WM_RBUTTONUP | WM_MOUSEWHEEL if self.bars[i].hiding.place() != Place::Out => {}
             WM_LBUTTONDOWN => {
                 let (x, y) = point(lp);
+                self.quick_was_open = self.bars[i].hit(x, y) == Some(BarHit::Battery) && self.cfg.battery == BatteryOpens::Windows && windows_quick::is_open();
                 self.on_press(i, x, y);
             }
             WM_MOUSEMOVE => {
@@ -1386,6 +1486,8 @@ impl Host {
                         self.click_task(i, g, anchor, shift);
                     }
                     Some(BarHit::More) => self.more_menu(i),
+                    Some(BarHit::Battery) if self.cfg.battery == BatteryOpens::Windows => windows_quick::toggle(self.quick_was_open),
+                    Some(BarHit::Battery) if self.cfg.battery == BatteryOpens::Island => self.tx.send(AppEvent::OpenControls),
                     Some(h @ (BarHit::Wifi | BarHit::Volume | BarHit::Battery)) => self.toggle_quick_settings(i, h),
                     Some(BarHit::Clock) => self.toggle_calendar(i),
                     Some(BarHit::Start) if self.cfg.start_menu => self.toggle_start(i),
@@ -1413,21 +1515,26 @@ impl Host {
                 }
                 if self.bars[i].hit(pt.x, pt.y) == Some(BarHit::Volume) {
                     self.step_volume((wp.0 >> 16) as i16 as i32);
+                } else if self.cfg.wheel_volume {
+                    turn_volume((wp.0 >> 16) as i16);
                 }
             }
             WM_RBUTTONUP => {
                 self.tip.hide();
                 let (x, y) = point(lp);
                 match self.bars[i].hit(x, y) {
-                    Some(BarHit::Start) => self.start_menu(i),
-                    Some(BarHit::Task(g)) => self.task_menu(i, g),
-                    Some(BarHit::Tray(k)) => self.click_tray(k, msg),
                     Some(BarHit::Wifi) => self.wifi_menu(i),
                     Some(BarHit::Volume) => self.volume_menu(i),
                     Some(BarHit::Battery) => self.battery_menu(i),
                     Some(BarHit::Clock) => self.clock_menu(i),
-                    Some(BarHit::More) => {}
-                    _ => self.dock_menu(i, x, y),
+                    hit => match right_menu(hit) {
+                        RightMenu::WinX if self.cfg.start_menu => self.start_menu(i),
+                        RightMenu::WinX => send_keys(&WIN_X),
+                        RightMenu::Task(g) => self.task_menu(i, g),
+                        RightMenu::Tray(k) => self.click_tray(k, msg),
+                        RightMenu::Nothing => {}
+                        RightMenu::Dock => self.dock_menu(i, x, y),
+                    },
                 }
             }
             WM_TIMER if wp.0 == TIMER_CLOCK => self.tick(),
@@ -1463,6 +1570,24 @@ impl Host {
         }
         self.bars[i].show_hover(part, &self.theme);
         self.peek_follows(i, part);
+    }
+}
+
+/// How much one notch of the wheel turns the volume, as on Windows' own icon.
+const VOLUME_PER_NOTCH: f32 = 0.02;
+const WHEEL_NOTCH: f32 = 120.0;
+
+/// The speaker level after the wheel turned by `delta`.
+fn volume_after_wheel(level: f32, delta: i16) -> f32 {
+    (level + f32::from(delta) / WHEEL_NOTCH * VOLUME_PER_NOTCH).clamp(0.0, 1.0)
+}
+
+/// The wheel turned over the dock; the island shows the new level.
+fn turn_volume(delta: i16) {
+    let Ok(audio) = crate::controls::audio::Audio::new() else { return };
+    let Some((level, _)) = audio.volume() else { return };
+    if let Err(e) = audio.set_volume(volume_after_wheel(level, delta)) {
+        log::debug(&format!("taskbar: volume from the wheel failed: {e}"));
     }
 }
 
@@ -1519,6 +1644,27 @@ impl Drop for Host {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn right_click_on_start_opens_windows_quick_link_menu() {
+        assert_eq!(right_menu(Some(BarHit::Start)), RightMenu::WinX);
+        assert_eq!(right_menu(Some(BarHit::Task(2))), RightMenu::Task(2));
+        assert_eq!(right_menu(Some(BarHit::More)), RightMenu::Nothing);
+        assert_eq!(right_menu(None), RightMenu::Dock, "an empty part keeps the dock's menu");
+        assert_eq!(right_menu(Some(BarHit::Clock)), RightMenu::Dock);
+        assert_eq!(WIN_X, [VK_LWIN.0, b'X' as u16]);
+    }
+
+    #[test]
+    fn the_wheel_turns_the_volume_two_percent_a_notch() {
+        let near = |a: f32, b: f32| (a - b).abs() < 1e-4;
+        assert!(near(volume_after_wheel(0.5, 120), 0.52));
+        assert!(near(volume_after_wheel(0.5, -240), 0.46));
+        // A touchpad's small steps move it as far as the fingers go.
+        assert!(near(volume_after_wheel(0.5, 30), 0.505));
+        assert_eq!(volume_after_wheel(0.99, 120), 1.0);
+        assert_eq!(volume_after_wheel(0.01, -120), 0.0);
+    }
 
     #[test]
     fn preview_never_hides_windows_taskbar() {

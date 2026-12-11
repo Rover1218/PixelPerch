@@ -11,6 +11,7 @@ use super::shell::{Shell, show_in_folder};
 use super::{AppItem, Found, News, Target, icon_source, open, rank};
 use crate::config::{Rgba, data_dir};
 use crate::events::AppEvent;
+use crate::i18n::tr;
 use crate::layout::RectF;
 use crate::log;
 use crate::panels::{Ctx, Panel, PanelId};
@@ -219,10 +220,10 @@ impl SearchPanel {
             right = b.x - 4.0;
         }
         let name_st = TextStyle { size: 13.0, weight: if here { 600 } else { 400 }, color: theme.text, ..TextStyle::default() };
-        let name_w = if f.detail.is_empty() { right - x } else { (right - x - DETAIL_W).max(120.0).max((p.text_width(&f.name, &name_st) + 2.0).min(right - x - 60.0)) };
-        p.text(&f.name, RectF { x, y: r.y, w: name_w, h: r.h }, &name_st);
+        let name_w = if f.detail.is_empty() { right - x } else { (right - x - DETAIL_W).max(120.0).max((p.text_width(f.shown_name(), &name_st) + 2.0).min(right - x - 60.0)) };
+        p.text(f.shown_name(), RectF { x, y: r.y, w: name_w, h: r.h }, &name_st);
         let dx = x + name_w + 10.0;
-        let detail = if here && self.failed { "Couldn't be opened" } else { f.detail.as_str() };
+        let detail = if here && self.failed { tr("Couldn't be opened") } else { f.shown_detail() };
         if !detail.is_empty() && right > dx {
             let st = TextStyle { size: 11.5, color: theme.subtext, align: Align::Right, ..TextStyle::default() };
             p.text(detail, RectF { x: dx, y: r.y, w: right - dx, h: r.h }, &st);
@@ -233,9 +234,10 @@ impl SearchPanel {
         let theme = p.theme.clone();
         let head = RectF { x: list.x + 9.0, w: list.w - 18.0, h: RECENT_HEAD, ..list };
         let st = TextStyle { size: 11.5, weight: 600, color: theme.subtext, ..TextStyle::default() };
-        p.text("Recent", head, &st);
-        p.text("Clear", head, &TextStyle { align: Align::Right, ..st });
-        let clear = RectF { x: head.x + head.w - 50.0, w: 59.0, ..head };
+        p.text(tr("Recent"), head, &st);
+        p.text(tr("Clear"), head, &TextStyle { align: Align::Right, ..st });
+        let clear_w = p.text_width(tr("Clear"), &st).ceil() + 18.0;
+        let clear = RectF { x: head.x + head.w - clear_w + 9.0, w: clear_w, ..head };
         hits.push(HitRegion { rect: clear, action: Action::Search(SearchAction::ForgetAll), drag: false });
         let w = (list.w - COLUMN_GAP * (COLUMNS - 1) as f32) / COLUMNS as f32;
         for i in 0..self.found.len().min(self.rows * COLUMNS) {
@@ -256,7 +258,7 @@ impl SearchPanel {
         let forget = RectF { x: r.x + r.w - FORGET_W - 4.0, w: FORGET_W, ..r };
         p.icon(GLYPH_FORGET, forget, 9.0, theme.subtext);
         let st = TextStyle { size: 13.0, color: theme.text, ..TextStyle::default() };
-        let name = if here && self.failed { "Couldn't be opened" } else { f.name.as_str() };
+        let name = if here && self.failed { tr("Couldn't be opened") } else { f.shown_name() };
         p.text(name, RectF { x, w: forget.x - x - 4.0, ..r }, &st);
         hits.push(HitRegion { rect: r, action: Action::Search(SearchAction::Open(i)), drag: false });
         hits.push(HitRegion { rect: forget, action: Action::Search(SearchAction::Forget(i)), drag: false });
@@ -277,8 +279,8 @@ impl SearchPanel {
         let theme = p.theme.clone();
         let st = TextStyle { size: 12.5, color: theme.subtext, align: Align::Center, ..TextStyle::default() };
         let y = r.y + r.h / 2.0 - 22.0;
-        p.text("Apps, Windows settings and your files, by name", RectF { y, h: 20.0, ..r }, &st);
-        let keys = if self.no_files { "Windows' search isn't running, so files are left out" } else { "Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes" };
+        p.text(tr("Apps, Windows settings and your files, by name"), RectF { y, h: 20.0, ..r }, &st);
+        let keys = if self.no_files { tr("Windows' search isn't running, so files are left out") } else { tr("Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes") };
         p.text(keys, RectF { y: y + 22.0, h: 20.0, ..r }, &TextStyle { size: 11.5, ..st });
     }
 }
@@ -315,7 +317,7 @@ impl Panel for SearchPanel {
         let bar = RectF { h: FIELD_H, ..area };
         p.round_rect(bar, FIELD_H / 2.0, faint(theme.text, if self.field.active() { 0x20 } else { 0x14 }));
         p.icon(GLYPH_SEARCH, RectF { x: bar.x + 8.0, w: 28.0, ..bar }, 14.0, theme.subtext);
-        self.field.draw(p, RectF { x: bar.x + 40.0, w: bar.w - 56.0, ..bar }, "Search", 14.0);
+        self.field.draw(p, RectF { x: bar.x + 40.0, w: bar.w - 56.0, ..bar }, tr("Search"), 14.0);
         hits.push(HitRegion { rect: bar, action: Action::Search(SearchAction::Focus), drag: false });
         let list = RectF { y: area.y + FIELD_H + FIELD_GAP, h: area.h - FIELD_H - FIELD_GAP, ..area };
         if self.shows_recent() && !self.found.is_empty() {

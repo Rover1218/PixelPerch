@@ -109,11 +109,15 @@ pub struct General {
     pub updates: bool,
     pub follow: FollowMode,
     pub fixed_monitor: Option<String>,
+    /// The words' language: `system` (Windows' own), or `en`, `pt-BR`,
+    /// `zh-CN`, `es`, `fr`, `de`, `hi`, `ja`, `ko`, `ru`. Anything else
+    /// follows Windows too.
+    pub language: String,
 }
 
 impl Default for General {
     fn default() -> Self {
-        Self { start_with_windows: true, updates: true, follow: FollowMode::Follow, fixed_monitor: None }
+        Self { start_with_windows: true, updates: true, follow: FollowMode::Follow, fixed_monitor: None, language: crate::i18n::SYSTEM.to_string() }
     }
 }
 
@@ -138,6 +142,11 @@ pub struct IslandCfg {
     pub idle: Idle,
     pub slim_w: f32,
     pub slim_h: f32,
+    /// The closed island in its theme's colour, solid: what is behind it
+    /// doesn't show through (the music's colour still does).
+    pub solid: bool,
+    /// The closed island stays a thin line while music plays too.
+    pub music_line: bool,
 }
 
 impl Default for IslandCfg {
@@ -158,6 +167,8 @@ impl Default for IslandCfg {
             idle: Idle::Clock,
             slim_w: 120.0,
             slim_h: 6.0,
+            solid: false,
+            music_line: false,
         }
     }
 }
@@ -348,6 +359,18 @@ pub enum BarHide {
     Always,
 }
 
+/// What a click on the dock's battery opens.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum BatteryOpens {
+    #[default]
+    Dock,
+    /// The island's quick controls.
+    Island,
+    /// Windows' own quick settings.
+    Windows,
+}
+
 /// How fast the dock moves: its springs, fades and growing icons.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
@@ -403,6 +426,9 @@ pub struct TaskbarCfg {
     pub edge: BarEdge,
     /// Off: the dock stays, and maximised windows stop beside it.
     pub autohide: bool,
+    /// With `autohide` off: maximised windows fill the screen, and the dock
+    /// floats over them.
+    pub under: bool,
     /// When it hides, with `autohide` on.
     pub hide: BarHide,
     pub apps: BarApps,
@@ -417,18 +443,24 @@ pub struct TaskbarCfg {
     pub speed: BarSpeed,
     /// A thin strip at the end that shows the desktop.
     pub desktop: bool,
+    /// The short line on the Show Desktop strip.
+    pub desktop_line: bool,
     /// The dock's button for Windows' search was taken out. A config.toml
     /// that still sets it must load, so the key is read and ignored.
     #[serde(rename = "search")]
     pub _search: IgnoredAny,
     /// The microphone's button; a click opens its settings.
     pub mic: bool,
+    /// Where the battery button opens Quick Settings.
+    pub battery: BatteryOpens,
     /// Network / Wi-Fi status icon; a click opens Quick Settings.
     pub wifi: bool,
     /// Sound / volume icon; a click opens Quick Settings, scroll adjusts volume.
     pub sound: bool,
     /// The time and date on the dock too (click opens the calendar).
     pub clock: bool,
+    /// The mouse wheel over the dock turns the volume.
+    pub wheel_volume: bool,
     /// Dock thickness in DIPs (32..=72): its height, or its width on a side edge.
     pub height: f32,
     /// Gap between the dock and the screen edge in DIPs (0..=24).
@@ -449,6 +481,7 @@ impl Default for TaskbarCfg {
             shape: BarShape::Notch,
             edge: BarEdge::Auto,
             autohide: true,
+            under: false,
             hide: BarHide::Maximized,
             apps: BarApps::All,
             badges: true,
@@ -456,11 +489,14 @@ impl Default for TaskbarCfg {
             zoom: true,
             speed: BarSpeed::Normal,
             desktop: false,
+            desktop_line: true,
             _search: IgnoredAny,
             mic: true,
+            battery: BatteryOpens::Dock,
             wifi: true,
             sound: true,
             clock: true,
+            wheel_volume: false,
             height: 48.0,
             gap: 8.0,
             icons: 100.0,
@@ -470,6 +506,12 @@ impl Default for TaskbarCfg {
 }
 
 impl TaskbarCfg {
+    /// Whether maximised windows stop beside the dock: it stays, and isn't
+    /// floated over them.
+    pub fn keeps_room(&self) -> bool {
+        self.hiding() == BarHide::Off && !self.under
+    }
+
     pub fn hiding(&self) -> BarHide {
         if self.autohide { self.hide } else { BarHide::Off }
     }
@@ -839,6 +881,41 @@ speed = \"quick\"
         assert_eq!((c.taskbar.monitors, c.taskbar.gap), (BarMonitors::Primary, 4.0));
         assert_eq!(c.taskbar.height_dip(), 72.0);
         assert_eq!(c.taskbar.pinned, Some(vec!["C:\\x.exe".to_string()]));
+    }
+
+    #[test]
+    fn the_new_dock_and_island_options_default_to_todays_look() {
+        let d = parse("").unwrap();
+        assert!(d.taskbar.desktop_line, "Show desktop keeps its line");
+        assert!(!d.taskbar.under, "maximised windows stop beside a dock that stays");
+        assert!(!d.taskbar.wheel_volume, "the wheel over the dock does nothing");
+        assert!(!d.island.music_line, "music shows on the closed island");
+        let c = parse("[taskbar]\ndesktop_line = false\nunder = true\nwheel_volume = true\n[island]\nmusic_line = true").unwrap();
+        assert!(!c.taskbar.desktop_line && c.taskbar.under && c.taskbar.wheel_volume && c.island.music_line);
+    }
+
+    #[test]
+    fn only_a_dock_that_stays_and_is_not_floated_over_keeps_room() {
+        let room = |toml: &str| parse(toml).unwrap().taskbar.keeps_room();
+        assert!(!room(""), "auto-hide gives windows the whole screen");
+        assert!(room("[taskbar]\nautohide = false"));
+        assert!(!room("[taskbar]\nautohide = false\nunder = true"));
+    }
+
+    #[test]
+    fn the_battery_opens_the_island_unless_windows_is_chosen() {
+        assert_eq!(parse("").unwrap().taskbar.battery, BatteryOpens::Dock);
+        assert_eq!(parse("[taskbar]\nbattery = \"windows\"").unwrap().taskbar.battery, BatteryOpens::Windows);
+    }
+
+    #[test]
+    fn the_language_follows_windows_unless_chosen() {
+        assert_eq!(parse("").unwrap().general.language, "system");
+        assert_eq!(parse("[general]\nlanguage = \"pt-BR\"").unwrap().general.language, "pt-BR");
+        // A language we don't have isn't an error: it follows Windows.
+        let odd = parse("[general]\nlanguage = \"tlh\"").expect("unknown language still loads");
+        assert_eq!(crate::i18n::resolve(&odd.general.language, "ja-JP"), crate::i18n::Lang::Ja);
+        assert!(parse("[general]\nlanguage = 3").is_err());
     }
 
     #[test]

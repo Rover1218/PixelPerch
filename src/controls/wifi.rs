@@ -2,6 +2,7 @@
 //! Wi-Fi API: scan, join a network Windows has a saved profile for, disconnect.
 //! The first list may wait for the user: Windows asks them for permission.
 
+use crate::i18n::trf;
 use windows::Win32::Foundation::{ERROR_ACCESS_DENIED, HANDLE};
 use windows::Win32::NetworkManagement::WiFi::{
     DOT11_BSS_TYPE, WLAN_AVAILABLE_NETWORK, WLAN_AVAILABLE_NETWORK_CONNECTED, WLAN_AVAILABLE_NETWORK_HAS_PROFILE, WLAN_AVAILABLE_NETWORK_LIST, WLAN_CONNECTION_PARAMETERS,
@@ -54,9 +55,9 @@ pub fn ssid_text(len: u32, raw: &[u8; 32]) -> String {
 }
 
 /// The error `connect` gives when Windows has no saved password for it.
-pub const NEEDS_PASSWORD: &str = "Needs a password: opening Windows' Wi-Fi list";
+pub const NEEDS_PASSWORD: &str = k!("Needs a password: opening Windows' Wi-Fi list");
 /// Windows hides nearby networks from apps while location is off.
-pub const LOCATION_OFF: &str = "Turn on location for desktop apps to see networks";
+pub const LOCATION_OFF: &str = k!("Turn on location for desktop apps to see networks");
 
 const CLIENT_VERSION: u32 = 2;
 
@@ -137,7 +138,7 @@ impl Wifi {
                 return Err(LOCATION_OFF.into());
             }
             if r != 0 || list.is_null() {
-                return Err("Windows couldn't list Wi-Fi networks".into());
+                return Err(k!("Windows couldn't list Wi-Fi networks").into());
             }
             let first = std::ptr::addr_of!((*list).Network).cast::<WLAN_AVAILABLE_NETWORK>();
             let items = std::slice::from_raw_parts(first, (*list).dwNumberOfItems as usize);
@@ -158,7 +159,7 @@ impl Wifi {
         let seen = self.seen()?;
         let mut same = seen.iter().filter(|s| s.net.ssid == want.ssid && s.net.secure == want.secure).peekable();
         if same.peek().is_none() {
-            return Err(format!("{} is out of range", want.ssid));
+            return Err(trf("{} is out of range", &[&want.ssid]));
         }
         let Some((s, profile)) = same.find_map(|s| s.profile.as_ref().map(|p| (s, p))) else {
             return Err(NEEDS_PASSWORD.into());
@@ -173,7 +174,7 @@ impl Wifi {
         };
         match unsafe { WlanConnect(self.handle, &self.iface, &params, None) } {
             0 => Ok(()),
-            _ => Err(format!("Windows couldn't join {}", want.ssid)),
+            _ => Err(trf("Windows couldn't join {}", &[&want.ssid])),
         }
     }
 

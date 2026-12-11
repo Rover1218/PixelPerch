@@ -16,6 +16,7 @@ use crate::panels::{Ctx, Panel, PanelId};
 use crate::render::image::exe_icon;
 use crate::ui::hit::{Action, HitRegion};
 use crate::ui::painter::{Align, Painter, TextStyle};
+use crate::i18n::tr;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum TaskAction {
@@ -217,24 +218,26 @@ impl TaskPanel {
         };
         let mem_pct = if s.mem_total > 0 { s.mem_used * 100 / s.mem_total } else { 0 };
         [
-            Tile { label: "CPU", value: format!("{:.0}%", s.cpu), points: h.cpu.points(100.0), color: accent },
-            Tile { label: "RAM", value: format!("{mem_pct}%"), points: h.mem.points(100.0), color: C_MEM },
-            Tile { label: "GPU", value: gpu, points: h.gpu.points(100.0), color: C_GPU },
-            Tile { label: "DISK", value: fmt_rate(s.disk_bps), points: h.disk.points(RATE_FLOOR), color: C_DISK },
-            Tile { label: "NET", value: fmt_rate(s.net_bps), points: h.net.points(RATE_FLOOR), color: C_NET },
+            Tile { label: tr("CPU"), value: format!("{:.0}%", s.cpu), points: h.cpu.points(100.0), color: accent },
+            Tile { label: tr("RAM"), value: format!("{mem_pct}%"), points: h.mem.points(100.0), color: C_MEM },
+            Tile { label: tr("GPU"), value: gpu, points: h.gpu.points(100.0), color: C_GPU },
+            Tile { label: tr("DISK"), value: fmt_rate(s.disk_bps), points: h.disk.points(RATE_FLOOR), color: C_DISK },
+            Tile { label: tr("NET"), value: fmt_rate(s.net_bps), points: h.net.points(RATE_FLOOR), color: C_NET },
         ]
     }
 
     fn draw_list_head(&self, p: &mut Painter, r: RectF, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
         let st = TextStyle { size: 11.0, weight: 600, color: theme.subtext, ..TextStyle::default() };
-        p.text("Apps", RectF { w: 80.0, ..r }, &st);
+        p.text(tr("Apps"), RectF { w: 80.0, ..r }, &st);
         let open = RectF { x: r.x + r.w - 24.0, y: r.y, w: 24.0, h: r.h };
         p.icon(GLYPH_OPEN, open, 12.0, theme.subtext);
         hits.push(HitRegion { rect: open, action: Action::Task(TaskAction::OpenTaskManager), drag: false });
         let sort = self.sort.unwrap_or_default();
         let mut x = open.x - 6.0;
-        for (label, by, w) in [("Memory", SortBy::Memory, 56.0), ("CPU", SortBy::Cpu, 40.0)] {
+        for (label, by, least) in [(tr("Memory"), SortBy::Memory, 56.0), (tr("CPU"), SortBy::Cpu, 40.0)] {
+            let pill_st = TextStyle { size: 10.5, weight: 600, ..TextStyle::default() };
+            let w = (p.text_width(label, &pill_st).ceil() + 16.0).max(least);
             x -= w;
             let pill = RectF { x, y: r.y, w, h: r.h };
             let on = sort == by;
@@ -276,7 +279,7 @@ impl TaskPanel {
         let end = RectF { x: right - 34.0, y: r.y + 1.0, w: 30.0, h: r.h - 2.0 };
         if row.admin {
             let st = TextStyle { size: 9.5, weight: 600, color: theme.subtext, align: Align::Center, ..TextStyle::default() };
-            p.text("admin", end, &st);
+            p.text(tr("admin"), end, &st);
         } else if !row.protected {
             p.round_rect(end, 7.0, faint(theme.text, 0x10));
             p.icon(GLYPH_CLOSE, end, 9.0, theme.subtext);
@@ -287,29 +290,33 @@ impl TaskPanel {
     /// Confirm / Closing… / Force end, and Cancel, right-aligned in `r`.
     fn draw_end_controls(&self, p: &mut Painter, r: RectF, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
-        let cancel = RectF { x: r.x + r.w - 54.0, y: r.y + 1.0, w: 54.0, h: r.h - 2.0 };
+        // Each pill fits its words, and is never narrower than in English.
+        let pill_st = TextStyle { size: 11.0, weight: 600, ..TextStyle::default() };
+        let fit = |p: &Painter, label: &str, least: f32| (p.text_width(label, &pill_st).ceil() + 20.0).max(least);
+        let cancel_w = fit(p, tr("Cancel"), 54.0);
+        let cancel = RectF { x: r.x + r.w - cancel_w, y: r.y + 1.0, w: cancel_w, h: r.h - 2.0 };
         let pill = |p: &mut Painter, rect: RectF, label: &str, bg: Rgba, fg: Rgba| {
             p.round_rect(rect, rect.h / 2.0, bg);
             let st = TextStyle { size: 11.0, weight: 600, color: fg, align: Align::Center, ..TextStyle::default() };
             p.text(label, rect, &st);
         };
-        pill(p, cancel, "Cancel", faint(theme.text, 0x1A), theme.text);
+        pill(p, cancel, tr("Cancel"), faint(theme.text, 0x1A), theme.text);
         hits.push(HitRegion { rect: cancel, action: Action::Task(TaskAction::Cancel), drag: false });
         let main = |w: f32| RectF { x: cancel.x - 6.0 - w, w, ..cancel };
         match &self.end {
             EndState::Confirm { .. } => {
-                let b = main(48.0);
-                pill(p, b, "End", C_DANGER, Rgba(0xFF, 0xFF, 0xFF, 0xFF));
+                let b = main(fit(p, tr("End"), 48.0));
+                pill(p, b, tr("End"), C_DANGER, Rgba(0xFF, 0xFF, 0xFF, 0xFF));
                 hits.push(HitRegion { rect: b, action: Action::Task(TaskAction::ConfirmEnd), drag: false });
             }
             EndState::OfferForce { .. } => {
-                let b = main(78.0);
-                pill(p, b, "Force end", C_DANGER, Rgba(0xFF, 0xFF, 0xFF, 0xFF));
+                let b = main(fit(p, tr("Force end"), 78.0));
+                pill(p, b, tr("Force end"), C_DANGER, Rgba(0xFF, 0xFF, 0xFF, 0xFF));
                 hits.push(HitRegion { rect: b, action: Action::Task(TaskAction::ForceEnd), drag: false });
             }
             _ => {
                 let st = TextStyle { size: 11.0, color: theme.subtext, align: Align::Right, ..TextStyle::default() };
-                p.text("Closing…", main(78.0), &st);
+                p.text(tr("Closing…"), main(78.0), &st);
             }
         }
     }
@@ -341,7 +348,7 @@ impl Panel for TaskPanel {
         let theme = p.theme.clone();
         let Some(s) = self.sample.clone() else {
             let st = TextStyle { size: 13.0, color: theme.subtext, align: Align::Center, ..TextStyle::default() };
-            p.text("Measuring…", area, &st);
+            p.text(tr("Measuring…"), area, &st);
             return;
         };
         let tiles = self.tiles(&s, theme.accent);

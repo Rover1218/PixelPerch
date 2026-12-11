@@ -13,7 +13,7 @@ pub fn guard<T>(f: impl FnOnce() -> windows::core::Result<T>) -> Support<T> {
         Ok(v) => Support::Available(v),
         Err(e) => {
             crate::log::debug(&format!("unsupported: {:#010x} {}", e.code().0, e.message()));
-            Support::Unsupported("Not supported on this Windows build".into())
+            Support::Unsupported(crate::i18n::tr("Not supported on this Windows build").into())
         }
     }
 }

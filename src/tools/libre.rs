@@ -122,13 +122,13 @@ fn made(out: &Path, stem: &str) -> std::io::Result<Vec<Made>> {
 
 /// Makes `to` out of `file`, into the empty folder `out`.
 pub fn make(kind: Kind, file: &Path, to: To, out: &Path, settings: &Path, stop: &AtomicBool, limit: Duration, wait: &dyn Fn(Duration)) -> Result<Vec<Made>, String> {
-    let program = program().ok_or("LibreOffice isn't there any more")?;
+    let program = program().ok_or(crate::i18n::tr("LibreOffice isn't there any more"))?;
     run(&program, kind, file, to, out, settings, stop, limit, wait)
 }
 
 #[allow(clippy::too_many_arguments)]
 fn run(program: &Path, kind: Kind, file: &Path, to: To, out: &Path, settings: &Path, stop: &AtomicBool, limit: Duration, wait: &dyn Fn(Duration)) -> Result<Vec<Made>, String> {
-    let says = |e: &dyn std::fmt::Display| super::convert::cannot("LibreOffice couldn't convert that file", e);
+    let says = |e: &dyn std::fmt::Display| super::convert::cannot(k!("LibreOffice couldn't convert that file"), e);
     let job = Job::new().map_err(|e| says(&e))?;
     let mut run = Command::new(program);
     run.args(arguments(kind, file, to, out, settings)).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).creation_flags(CREATE_NO_WINDOW.0);
@@ -146,7 +146,7 @@ fn run(program: &Path, kind: Kind, file: &Path, to: To, out: &Path, settings: &P
             return Err(String::new());
         }
         if since.elapsed() > limit {
-            return Err("LibreOffice took too long".into());
+            return Err(crate::i18n::tr("LibreOffice took too long").into());
         }
         wait(since.elapsed());
         std::thread::sleep(LOOK);

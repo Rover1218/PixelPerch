@@ -27,6 +27,7 @@ use crate::monitors::MonitorInfo;
 use crate::render::device::RenderDevice;
 use crate::render::island::IslandVisual;
 use crate::ui::painter::{Align, TextCache, TextStyle, draw_on};
+use crate::i18n::tr;
 
 pub const CLASS: PCWSTR = w!("PixelPerchPeek");
 
@@ -269,7 +270,7 @@ impl Peek {
         let res = draw_on(self.visual.content_surface(), &dev.dwrite, text, theme, self.scale, |p| {
             for ((c, (title, front)), thumb) in self.cards.iter().zip(titles).zip(&self.thumbs) {
                 let st = TextStyle { size: TITLE, weight: if *front { 600 } else { 400 }, color: theme.text, align: Align::Left, ellipsis: true, ..TextStyle::default() };
-                p.text(if title.is_empty() { "Untitled window" } else { title }, c.title, &st);
+                p.text(if title.is_empty() { tr("Untitled window") } else { title }, c.title, &st);
                 p.icon(CLOSE_GLYPH, c.close, 10.0, theme.subtext);
                 if thumb.is_none() {
                     p.icon(APP_GLYPH, c.picture, 32.0, theme.subtext);

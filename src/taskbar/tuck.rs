@@ -7,7 +7,8 @@ use std::collections::HashSet;
 use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
 use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONEAREST, MonitorFromWindow};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetCursorPos, GetSystemMetrics, GetWindowRect, IsIconic, IsWindowArranged, IsWindowVisible, IsZoomed, KillTimer, SM_CXSCREEN, SM_CYSCREEN, SetTimer,
+    EnumWindows, GWL_STYLE, GetCursorPos, GetSystemMetrics, GetWindowLongW, GetWindowRect, IsIconic, IsWindowArranged, IsWindowVisible, IsZoomed, KillTimer, SM_CXSCREEN,
+    SM_CYSCREEN, SetTimer, WS_CAPTION, WS_THICKFRAME,
 };
 use windows::core::BOOL;
 
@@ -75,6 +76,7 @@ fn see(hwnd: HWND) -> Option<(String, Seen)> {
             rect: RectI { left: r.left, top: r.top, right: r.right, bottom: r.bottom },
             maximised: IsZoomed(hwnd).as_bool(),
             snapped: IsWindowArranged(hwnd).as_bool(),
+            framed: GetWindowLongW(hwnd, GWL_STYLE) as u32 & (WS_THICKFRAME.0 | WS_CAPTION.0) != 0,
             class: winwatch::class_of(hwnd),
         };
         Some((screen.id, seen))

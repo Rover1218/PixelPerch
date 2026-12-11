@@ -12,6 +12,7 @@ use super::timer::{self, State, Timer, left_text, now_ms};
 use super::weather::{self, DAYS, DayAhead, Report, Trouble, degrees, degrees_unit};
 use crate::config::{Rgba, TempUnit, Theme};
 use crate::events::AppEvent;
+use crate::i18n::{tr, trf};
 use crate::layout::RectF;
 use crate::log;
 use crate::panels::{Ctx, Panel, PanelId};
@@ -155,11 +156,11 @@ impl WidgetsPanel {
         p.text(&degrees_unit(w.now, f), temp, &style(38.0, 600, theme.text));
         hits.push(HitRegion { rect: temp, action: Action::Widget(WidgetAction::SwitchUnit), drag: false });
         sky::draw(p, RectF { x: r.x + r.w - 58.0, y: r.y + 18.0, w: 58.0, h: 58.0 }, w.sky, w.is_day);
-        let words = format!("{}, feels like {}", w.words, degrees(w.feels, f));
+        let words = trf("{}, feels like {}", &[&tr(w.words), &degrees(w.feels, f)]);
         p.text(&words, RectF { y: r.y + 70.0, h: 16.0, ..r }, &style(11.5, 400, theme.text));
-        let span = |d: &DayAhead, to: &str| format!("{} {to} {}", degrees(d.low, f), degrees(d.high, f));
+        let span = |d: &DayAhead| format!("{} – {}", degrees(d.low, f), degrees(d.high, f));
         if let Some(today) = w.days.first() {
-            p.text(&format!("Today {}", span(today, "to")), RectF { y: r.y + 86.0, h: 16.0, ..r }, &style(11.5, 400, theme.subtext));
+            p.text(&trf("Today {} to {}", &[&degrees(today.low, f), &degrees(today.high, f)]), RectF { y: r.y + 86.0, h: 16.0, ..r }, &style(11.5, 400, theme.subtext));
         }
 
         let cw = r.w / DAYS as f32;
@@ -168,7 +169,7 @@ impl WidgetsPanel {
             let c = RectF { x: r.x + i as f32 * cw, y: r.y + 109.0, w: cw, h: r.h - 109.0 };
             p.text(&d.day.text("ddd"), RectF { h: 16.0, ..c }, &small);
             sky::draw(p, RectF { y: c.y + 18.0, h: 26.0, ..c }, d.sky, true);
-            p.text(&span(d, "–"), RectF { y: c.y + 47.0, h: 16.0, ..c }, &TextStyle { color: theme.text, ..small });
+            p.text(&span(d), RectF { y: c.y + 47.0, h: 16.0, ..c }, &TextStyle { color: theme.text, ..small });
         }
     }
 
@@ -176,14 +177,14 @@ impl WidgetsPanel {
     fn draw_ask(&self, p: &mut Painter, r: RectF, theme: &Theme, hits: &mut Vec<HitRegion>) {
         sky::draw(p, RectF { y: r.y + 4.0, h: 56.0, ..r }, Sky::Partly, true);
         let mid = |size, weight, color| TextStyle { align: Align::Center, ..style(size, weight, color) };
-        p.text("Weather", RectF { y: r.y + 66.0, h: 20.0, ..r }, &mid(14.0, 600, theme.text));
+        p.text(tr("Weather"), RectF { y: r.y + 66.0, h: 20.0, ..r }, &mid(14.0, 600, theme.text));
         let loading = self.waiting && !self.editing;
         let note = match self.trouble {
-            _ if loading => "Looking outside…",
-            _ if self.editing => "Press Enter to save",
-            Some(Trouble::NoSuchPlace) => "No place by that name",
-            Some(Trouble::Offline) => "The weather service didn't answer",
-            None => "Type your town to see it here",
+            _ if loading => tr("Looking outside…"),
+            _ if self.editing => tr("Press Enter to save"),
+            Some(Trouble::NoSuchPlace) => tr("No place by that name"),
+            Some(Trouble::Offline) => tr("The weather service didn't answer"),
+            None => tr("Type your town to see it here"),
         };
         p.text(note, RectF { y: r.y + 86.0, h: 18.0, ..r }, &mid(11.5, 400, theme.subtext));
         if loading {
@@ -191,7 +192,7 @@ impl WidgetsPanel {
         }
         let f = RectF { y: r.y + 120.0, h: 30.0, ..r };
         p.round_rect(f, f.h / 2.0, faint(theme.text, if self.field.active() { 0x2C } else { BUTTON_ALPHA }));
-        let hint = if self.place.is_empty() { "Town or city" } else { self.place.as_str() };
+        let hint = if self.place.is_empty() { tr("Town or city") } else { self.place.as_str() };
         self.field.draw(p, RectF { x: f.x + 14.0, w: f.w - 28.0, ..f }, hint, 12.5);
         hits.push(HitRegion { rect: f, action: Action::Widget(WidgetAction::EditPlace), drag: false });
     }
@@ -202,19 +203,19 @@ impl WidgetsPanel {
         let inner = r.inset(PAD);
         let head = RectF { h: 18.0, ..inner };
         let right = TextStyle { align: Align::Right, ..style(11.0, 400, theme.subtext) };
-        p.text("Drives", head, &style(12.5, 600, theme.text));
+        p.text(tr("Drives"), head, &style(12.5, 600, theme.text));
         let inner = RectF { y: inner.y + DRIVES_HEAD, h: inner.h - DRIVES_HEAD, ..inner };
         let cells = drives::cells(self.drives.len(), inner);
         let left_out = self.drives.len() - cells.len();
         if left_out > 0 {
-            p.text(&format!("+{left_out} more"), head, &right);
+            p.text(&trf("+{} more", &[&left_out]), head, &right);
         }
         for (d, cell) in self.drives.iter().zip(&cells) {
             let top = cell.y + (cell.h - LINE_H) / 2.0;
             let line = RectF { y: top, h: 16.0, ..*cell };
             let wide = cell.w == inner.w;
-            let name = if wide { format!("Drive {}", d.letter) } else { d.letter.to_string() };
-            let free = if wide { format!("{} free", d.free) } else { d.free.clone() };
+            let name = if wide { trf("Drive {}", &[&d.letter]) } else { d.letter.to_string() };
+            let free = if wide { trf("{} free", &[&d.free]) } else { d.free.clone() };
             p.text(&name, line, &style(11.5, 400, theme.text));
             p.text(&free, line, &right);
             p.progress(RectF { y: top + LINE_H - 5.0, h: 4.0, ..*cell }, d.value, theme.accent);
@@ -227,14 +228,14 @@ impl WidgetsPanel {
         let inner = r.inset(PAD);
         let mid = |size, weight, color| TextStyle { align: Align::Center, ..style(size, weight, color) };
         if self.timer.state == State::Idle {
-            p.text("Timer", RectF { h: 18.0, ..inner }, &mid(13.0, 600, theme.text));
+            p.text(tr("Timer"), RectF { h: 18.0, ..inner }, &mid(13.0, 600, theme.text));
             let (w, h) = ((inner.w - GAP) / 2.0, (inner.h - 28.0 - GAP) / 2.0);
             for (i, m) in MINUTES.into_iter().enumerate() {
                 let (col, row) = ((i % 2) as f32, (i / 2) as f32);
                 let b = RectF { x: inner.x + col * (w + GAP), y: inner.y + 28.0 + row * (h + GAP), w, h };
                 p.round_rect(b, 14.0, faint(theme.text, BUTTON_ALPHA));
                 p.text(&m.to_string(), RectF { y: b.y + b.h / 2.0 - 20.0, h: 24.0, ..b }, &mid(18.0, 600, theme.text));
-                p.text("min", RectF { y: b.y + b.h / 2.0 + 3.0, h: 14.0, ..b }, &mid(10.5, 400, theme.subtext));
+                p.text(tr("min"), RectF { y: b.y + b.h / 2.0 + 3.0, h: 14.0, ..b }, &mid(10.5, 400, theme.subtext));
                 hits.push(HitRegion { rect: b, action: Action::Widget(WidgetAction::Start(m)), drag: false });
             }
             return;
@@ -249,7 +250,7 @@ impl WidgetsPanel {
         }
         let face = RectF { x: cx - RING / 2.0, y: cy - 16.0, w: RING, h: 32.0 };
         if done {
-            p.text("Time's up", face, &mid(14.0, 600, theme.text));
+            p.text(tr("Time's up"), face, &mid(14.0, 600, theme.text));
         } else {
             let left = self.timer.left(now).unwrap_or(0);
             p.text(&left_text(left), face, &TextStyle { mono: true, ..mid(if left > 3_600_000 { 16.0 } else { 20.0 }, 600, theme.text) });

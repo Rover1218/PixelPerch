@@ -21,7 +21,7 @@ impl Note {
 
     /// Its first line with something in it.
     pub fn title(&self) -> &str {
-        self.text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("New note")
+        self.text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or(crate::i18n::tr("New note"))
     }
 }
 

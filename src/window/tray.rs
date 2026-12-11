@@ -9,6 +9,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{HSTRING, PCWSTR};
 
+use crate::i18n::tr;
 use crate::events::WM_APP_TRAY;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -36,12 +37,12 @@ const SEPARATOR: u32 = 0;
 /// separator. "Show Windows taskbar" appears only while our bar replaces it,
 /// "Install update" only when there is one.
 pub fn menu_items(paused: bool, taskbar: bool, update: bool) -> Vec<(u32, &'static str)> {
-    let mut items = if update { vec![(ID_UPDATE, "Install update"), (SEPARATOR, "")] } else { Vec::new() };
-    items.extend([(ID_SETTINGS, "Settings"), (ID_PAUSE, if paused { "Show notch" } else { "Pause notch" })]);
+    let mut items = if update { vec![(ID_UPDATE, tr("Install update")), (SEPARATOR, "")] } else { Vec::new() };
+    items.extend([(ID_SETTINGS, tr("Settings")), (ID_PAUSE, if paused { tr("Show notch") } else { tr("Pause notch") })]);
     if taskbar {
-        items.push((ID_SHOW_TASKBAR, "Show Windows taskbar"));
+        items.push((ID_SHOW_TASKBAR, tr("Show Windows taskbar")));
     }
-    items.extend([(SEPARATOR, ""), (ID_RESTART, "Restart"), (ID_QUIT, "Quit")]);
+    items.extend([(SEPARATOR, ""), (ID_RESTART, tr("Restart")), (ID_QUIT, tr("Quit"))]);
     items
 }
 

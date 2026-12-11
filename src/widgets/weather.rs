@@ -43,21 +43,21 @@ pub enum Trouble {
     Offline,
 }
 
-/// A WMO weather code's picture and words.
+/// A WMO weather code's picture and words (in English: `tr` where shown).
 pub fn describe(code: i64) -> (Sky, &'static str) {
     match code {
-        0 => (Sky::Clear, "Clear"),
-        1 => (Sky::Clear, "Mostly clear"),
-        2 => (Sky::Partly, "Partly cloudy"),
-        3 => (Sky::Cloudy, "Cloudy"),
-        45 | 48 => (Sky::Fog, "Fog"),
-        51..=57 => (Sky::Rain, "Drizzle"),
-        61 | 63 | 66 => (Sky::Rain, "Rain"),
-        65 | 67 => (Sky::Rain, "Heavy rain"),
-        80..=82 => (Sky::Rain, "Showers"),
-        71..=77 | 85 | 86 => (Sky::Snow, "Snow"),
-        95..=99 => (Sky::Storm, "Thunderstorm"),
-        _ => (Sky::Cloudy, "Cloudy"),
+        0 => (Sky::Clear, k!("Clear sky")),
+        1 => (Sky::Clear, k!("Mostly clear")),
+        2 => (Sky::Partly, k!("Partly cloudy")),
+        3 => (Sky::Cloudy, k!("Cloudy")),
+        45 | 48 => (Sky::Fog, k!("Fog")),
+        51..=57 => (Sky::Rain, k!("Drizzle")),
+        61 | 63 | 66 => (Sky::Rain, k!("Rain")),
+        65 | 67 => (Sky::Rain, k!("Heavy rain")),
+        80..=82 => (Sky::Rain, k!("Showers")),
+        71..=77 | 85 | 86 => (Sky::Snow, k!("Snow")),
+        95..=99 => (Sky::Storm, k!("Thunderstorm")),
+        _ => (Sky::Cloudy, k!("Cloudy")),
     }
 }
 

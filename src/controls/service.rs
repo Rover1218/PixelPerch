@@ -18,6 +18,7 @@ use super::bluetooth::{self, BtDevice};
 use super::project::{self, ProjectMode};
 use super::wifi::{LOCATION_OFF, NEEDS_PASSWORD, Wifi, WifiNet};
 use super::{network, nightlight, radios, system};
+use crate::i18n::{tr, trf};
 use crate::events::{AppEvent, EventSender};
 use crate::log;
 use crate::support::Support;
@@ -391,7 +392,7 @@ fn run(tx: &EventSender, rx: &Receiver<ControlAction>) {
 }
 
 fn apply(d: &mut Devices, a: &ControlAction) -> Result<(), String> {
-    let audio = || d.audio.as_ref().ok_or_else(|| "No sound device".to_string());
+    let audio = || d.audio.as_ref().ok_or_else(|| k!("No sound device").to_string());
     let win = |r: windows::core::Result<()>| r.map_err(|e| e.message().to_string());
     match a {
         ControlAction::Volume(v) => win(audio()?.set_volume(*v)),
@@ -406,14 +407,14 @@ fn apply(d: &mut Devices, a: &ControlAction) -> Result<(), String> {
                 d.brightness = Some(*v);
                 Ok(())
             } else {
-                Err("Brightness can't be changed on this screen".into())
+                Err(k!("Brightness can't be changed on this screen").into())
             }
         }
         ControlAction::Wifi(on) => set_radio(&d.radios, Kind::Wifi, *on),
         ControlAction::Bluetooth(on) => set_radio(&d.radios, Kind::Bluetooth, *on),
         ControlAction::Airplane(on) => {
             win(radios::set_airplane(*on))?;
-            until("Airplane mode", *on, radios::airplane)
+            until(k!("Airplane mode"), *on, radios::airplane)
         }
         ControlAction::NightLight(on) => nightlight::set(*on),
         ControlAction::Hotspot(on) => network::set_hotspot(*on),
@@ -447,7 +448,7 @@ fn apply(d: &mut Devices, a: &ControlAction) -> Result<(), String> {
             Ok(())
         }
         ControlAction::WifiConnect(net) => {
-            let r = d.wifi().ok_or_else(|| "No Wi-Fi adapter".to_string())?.connect(net);
+            let r = d.wifi().ok_or_else(|| k!("No Wi-Fi adapter").to_string())?.connect(net);
             if matches!(&r, Err(e) if e == NEEDS_PASSWORD) {
                 system::open("ms-availablenetworks:");
             }
@@ -483,7 +484,7 @@ fn apply(d: &mut Devices, a: &ControlAction) -> Result<(), String> {
 
 fn set_energy_saver(on: bool) -> Result<(), String> {
     system::set_energy_saver(on)?;
-    until("Energy saver", on, system::energy_saver)
+    until(k!("Energy saver"), on, system::energy_saver)
 }
 
 fn set_radio(r: &Radios, k: Kind, on: bool) -> Result<(), String> {
@@ -491,8 +492,8 @@ fn set_radio(r: &Radios, k: Kind, on: bool) -> Result<(), String> {
     r.set(k, on).map_err(|e| e.message().to_string())?;
     log::debug(&format!("{k:?} {on}: Windows took it after {} ms", at.elapsed().as_millis()));
     let (name, state): (_, fn((Option<bool>, Option<bool>)) -> Option<bool>) = match k {
-        Kind::Wifi => ("Wi-Fi", |s| s.0),
-        Kind::Bluetooth => ("Bluetooth", |s| s.1),
+        Kind::Wifi => (k!("Wi-Fi"), |s| s.0),
+        Kind::Bluetooth => (k!("Bluetooth"), |s| s.1),
     };
     let done = until(name, on, || state(r.states()));
     log::debug(&format!("{k:?} {on}: {done:?} after {} ms", at.elapsed().as_millis()));
@@ -505,7 +506,7 @@ fn until(name: &str, on: bool, state: impl Fn() -> Option<bool>) -> Result<(), S
     let end = Instant::now() + Duration::from_millis(SWITCH_MS);
     while state() != Some(on) {
         if Instant::now() >= end {
-            return Err(if on { format!("Windows didn't turn {name} on") } else { format!("Windows kept {name} on") });
+            return Err(if on { trf("Windows didn't turn {} on", &[&tr(name)]) } else { trf("Windows kept {} on", &[&tr(name)]) });
         }
         std::thread::sleep(Duration::from_millis(LOOK_MS));
     }

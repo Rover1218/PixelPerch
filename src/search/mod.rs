@@ -15,6 +15,7 @@ use windows::Win32::UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow
 use crate::controls::system;
 use crate::net::url_encode;
 use crate::taskbar::pins;
+use crate::i18n::{tr, trf};
 use pages::PAGES;
 
 const WEB: &str = "https://www.google.com/search?q=";
@@ -40,10 +41,31 @@ pub enum Target {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Found {
+    /// A settings page's in English (see `shown_name`).
     pub name: String,
-    /// What it is: "App", "Settings", or the folder a file is in.
+    /// What it is: "App", "Settings" (in English, see `shown_detail`), or
+    /// the folder a file is in.
     pub detail: String,
     pub target: Target,
+}
+
+impl Found {
+    /// The name as shown: a settings page's in the current language.
+    pub fn shown_name(&self) -> &str {
+        match self.target {
+            Target::Page(_) => tr(&self.name),
+            _ => &self.name,
+        }
+    }
+
+    /// What it is, as shown: a file's folder as it is, "App" and
+    /// "Settings" in the current language.
+    pub fn shown_detail(&self) -> &str {
+        match self.target {
+            Target::File(_) => &self.detail,
+            _ => tr(&self.detail),
+        }
+    }
 }
 
 /// News from the background.
@@ -144,12 +166,14 @@ pub fn rank(apps: &[AppItem], files: &[String], query: &str) -> Vec<Found> {
     }
     let of_apps = apps.iter().filter_map(|a| {
         let s = score(&a.name, query)?;
-        Some((s, Found { name: a.name.clone(), detail: "App".into(), target: Target::App(a.id.clone()) }))
+        Some((s, Found { name: a.name.clone(), detail: k!("App").into(), target: Target::App(a.id.clone()) }))
     });
     let of_pages = PAGES.iter().filter_map(|p| {
         // What it is also called counts a little less than its name.
-        let s = score(p.name, query).or_else(|| p.also.split(',').filter_map(|w| score(w, query)).min().map(|s| s + 5))?;
-        Some((s + PAGE_AFTER, Found { name: p.name.into(), detail: "Settings".into(), target: Target::Page(p.address) }))
+        // Its name in the language shown, or in English.
+        let named = score(tr(p.name), query).into_iter().chain(score(p.name, query)).min();
+        let s = named.or_else(|| p.also.split(',').filter_map(|w| score(w, query)).min().map(|s| s + 5))?;
+        Some((s + PAGE_AFTER, Found { name: p.name.into(), detail: k!("Settings").into(), target: Target::Page(p.address) }))
     });
     let mut seen: HashMap<String, usize> = HashMap::new();
     let of_files = files.iter().filter_map(|path| {
@@ -163,7 +187,7 @@ pub fn rank(apps: &[AppItem], files: &[String], query: &str) -> Vec<Found> {
     let mut all: Vec<(u32, Found)> = of_apps.chain(of_pages).chain(of_files).collect();
     // Equals keep their order (files: the newest first).
     all.sort_by_key(|(s, _)| *s);
-    let web = Found { name: format!("Search the web for “{query}”"), detail: String::new(), target: Target::Web(query.into()) };
+    let web = Found { name: trf("Search the web for “{}”", &[&query]), detail: String::new(), target: Target::Web(query.into()) };
     all.into_iter().map(|(_, f)| f).take(MOST).chain([web]).collect()
 }
 

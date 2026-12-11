@@ -1,6 +1,7 @@
 //! Date sums for the calendar (Gregorian, pure), and the names and first
 //! weekday of the user's own Windows region.
 
+use crate::i18n::{tr, trf};
 use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
 use windows::Win32::Globalization::{ENUM_DATE_FORMATS_FLAGS, GetDateFormatEx, GetLocaleInfoEx, LOCALE_IFIRSTDAYOFWEEK};
 use windows::Win32::System::SystemInformation::GetLocalTime;
@@ -116,11 +117,11 @@ impl Month {
 /// How far `d` is from `today`, in words.
 pub fn distance(d: Day, today: Day) -> String {
     match d.number() - today.number() {
-        0 => "Today".into(),
-        1 => "Tomorrow".into(),
-        -1 => "Yesterday".into(),
-        n if n > 0 => format!("In {n} days"),
-        n => format!("{} days ago", -n),
+        0 => tr("Today").into(),
+        1 => tr("Tomorrow").into(),
+        -1 => tr("Yesterday").into(),
+        n if n > 0 => trf("In {} days", &[&n]),
+        n => trf("{} days ago", &[&-n]),
     }
 }
 

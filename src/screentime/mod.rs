@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use std::ops::RangeInclusive;
 
 use serde::{Deserialize, Serialize};
+use crate::i18n::{tr, trf};
 
 /// Days shown, with today; and kept.
 pub const DAYS: i64 = 7;
@@ -116,11 +117,11 @@ pub fn week(today: i64) -> RangeInclusive<i64> {
 pub fn time_text(ms: u64) -> String {
     let m = ms / MINUTE;
     match (m / 60, m % 60) {
-        (0, 0) if ms == 0 => "0 min".into(),
-        (0, 0) => "under 1 min".into(),
-        (0, m) => format!("{m} min"),
-        (h, 0) => format!("{h} h"),
-        (h, m) => format!("{h} h {m} min"),
+        (0, 0) if ms == 0 => tr("0 min").into(),
+        (0, 0) => tr("under 1 min").into(),
+        (0, m) => trf("{} min", &[&m]),
+        (h, 0) => trf("{} h", &[&h]),
+        (h, m) => trf("{} h {} min", &[&h, &m]),
     }
 }
 

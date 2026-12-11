@@ -1,7 +1,9 @@
 //! The Notifications tab: what Windows' notification centre holds, grouped
 //! by app. Click opens the app, × dismisses (in Windows too).
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+
+use super::windows_settings::{self, Allowed};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use windows::Win32::System::SystemInformation::GetTickCount64;
@@ -11,6 +13,7 @@ use super::store::{NotifItem, NotifStore, is_muted, muted_with};
 use crate::clipboard::panel::relative_time;
 use crate::config::Rgba;
 use crate::events::AppEvent;
+use crate::i18n::tr;
 use crate::layout::RectF;
 use crate::panels::{Ctx, Panel, PanelId};
 use crate::popups::PopupKind;
@@ -54,11 +57,12 @@ enum Access {
 
 /// Items that should pop up: new since the last list, not muted, and only
 /// after the first list (what was already there at start isn't news).
-pub fn new_popups<'a>(known: &HashSet<u32>, items: &'a [NotifItem], muted: &[String], primed: bool) -> Vec<&'a NotifItem> {
+/// `banner`: whether Windows lets the item's app show banners.
+pub fn new_popups<'a>(known: &HashSet<u32>, items: &'a [NotifItem], muted: &[String], primed: bool, banner: &dyn Fn(&NotifItem) -> bool) -> Vec<&'a NotifItem> {
     if !primed {
         return Vec::new();
     }
-    items.iter().filter(|i| !known.contains(&i.id) && !is_muted(&i.app, muted)).collect()
+    items.iter().filter(|i| !known.contains(&i.id) && !is_muted(&i.app, muted) && banner(i)).collect()
 }
 
 /// Total height of the grouped list.
@@ -91,8 +95,14 @@ impl NotifPanel {
     }
 
     fn take_list(&mut self, items: &[NotifItem], ctx: &Ctx) {
+        // What was turned off in Windows stays off here too.
+        let mut looked: HashMap<String, Allowed> = HashMap::new();
+        let mut allowed = |i: &NotifItem| *looked.entry(i.aumid.clone()).or_insert_with(|| windows_settings::for_app(&i.aumid));
+        let kept: Vec<NotifItem> = items.iter().filter(|i| allowed(i) != Allowed::Nothing).cloned().collect();
+        let banners: HashSet<u32> = kept.iter().filter(|i| allowed(i) == Allowed::Banner).map(|i| i.id).collect();
+        let items = &kept[..];
         let known: HashSet<u32> = self.store.items.iter().map(|i| i.id).collect();
-        let fresh = new_popups(&known, items, &ctx.cfg.notifications.muted_apps, self.primed);
+        let fresh = new_popups(&known, items, &ctx.cfg.notifications.muted_apps, self.primed, &|i| banners.contains(&i.id));
         if ctx.cfg.popups.notifications {
             self.popups.extend(fresh.iter().map(|i| PopupKind::Notification { id: i.id, aumid: i.aumid.clone(), app: i.app.clone(), title: i.title.clone() }));
         }
@@ -117,21 +127,24 @@ impl NotifPanel {
     fn draw_head(&self, p: &mut Painter, r: RectF, count: usize, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
         let t = TextStyle { size: 13.0, weight: 700, color: theme.text, ..TextStyle::default() };
-        p.text("Notifications", RectF { w: 120.0, ..r }, &t);
+        let title = tr("Notifications");
+        let tw = p.text_width(title, &t).ceil().min(r.w * 0.5);
+        p.text(title, RectF { w: tw + 2.0, ..r }, &t);
         let c = TextStyle { size: 12.0, color: theme.subtext, ..TextStyle::default() };
-        p.text(&count.to_string(), RectF { x: r.x + 104.0, w: 40.0, ..r }, &c);
+        p.text(&count.to_string(), RectF { x: r.x + (tw + 8.0).max(104.0), w: 40.0, ..r }, &c);
         if count == 0 {
             return;
         }
         let armed = self.clear_armed.is_some_and(|t| tick_ms().saturating_sub(t) <= CLEAR_CONFIRM_MS);
-        let (label, w, fg, bg) = if armed {
-            ("Clear all?", 84.0, DANGER, Rgba(DANGER.0, DANGER.1, DANGER.2, 0x33))
+        let (label, least, fg, bg) = if armed {
+            (tr("Clear all?"), 84.0, DANGER, Rgba(DANGER.0, DANGER.1, DANGER.2, 0x33))
         } else {
-            ("Clear all", 72.0, theme.subtext, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x14))
+            (tr("Clear all"), 72.0, theme.subtext, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x14))
         };
+        let st = TextStyle { size: 11.5, weight: 600, color: fg, align: Align::Center, ..TextStyle::default() };
+        let w = (p.text_width(label, &st).ceil() + 22.0).max(least);
         let b = RectF { x: r.x + r.w - w, w, ..r };
         p.round_rect(b, r.h / 2.0, bg);
-        let st = TextStyle { size: 11.5, weight: 600, color: fg, align: Align::Center, ..TextStyle::default() };
         p.text(label, b, &st);
         hits.push(HitRegion { rect: b, action: Action::Notif(NotifAction::DismissAll), drag: false });
     }
@@ -172,20 +185,23 @@ impl Panel for NotifPanel {
     fn draw(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
         match self.access {
             Access::NoIdentity => {
-                self.draw_message(p, RectF { h: area.h - 40.0, ..area }, "Notifications need your permission", "Windows asks once; PixelPerch then restarts");
+                self.draw_message(p, RectF { h: area.h - 40.0, ..area }, tr("Notifications need your permission"), tr("Windows asks once; PixelPerch then restarts"));
                 let accent = p.theme.accent;
-                let b = RectF { x: area.x + (area.w - 92.0) / 2.0, y: area.y + area.h / 2.0 + 24.0, w: 92.0, h: 30.0 };
-                p.round_rect(b, 15.0, accent);
                 let ink = Rgba(0x10, 0x10, 0x12, 0xFF);
-                p.text("Set up", b, &TextStyle { size: 12.5, weight: 700, color: ink, align: Align::Center, ..TextStyle::default() });
+                let st = TextStyle { size: 12.5, weight: 700, color: ink, align: Align::Center, ..TextStyle::default() };
+                let label = tr("Set up");
+                let bw = (p.text_width(label, &st).ceil() + 28.0).max(92.0);
+                let b = RectF { x: area.x + (area.w - bw) / 2.0, y: area.y + area.h / 2.0 + 24.0, w: bw, h: 30.0 };
+                p.round_rect(b, 15.0, accent);
+                p.text(label, b, &st);
                 hits.push(HitRegion { rect: b, action: Action::Notif(NotifAction::SetUp), drag: false });
                 return;
             }
             Access::SettingUp => {
-                return self.draw_message(p, area, "Setting up", "Say Yes when Windows asks");
+                return self.draw_message(p, area, tr("Setting up"), tr("Say Yes when Windows asks"));
             }
             Access::Denied => {
-                return self.draw_message(p, area, "Notification access is off", "Allow it in Windows Settings › Privacy & security › Notifications");
+                return self.draw_message(p, area, tr("Notification access is off"), tr("Allow it in Windows Settings › Privacy & security › Notifications"));
             }
             Access::Waiting | Access::Allowed => {}
         }
@@ -193,7 +209,7 @@ impl Panel for NotifPanel {
         self.draw_head(p, RectF { h: HEAD_H, ..area }, self.store.items.len(), hits);
         let list = RectF { y: area.y + HEAD_H + 8.0, h: area.h - HEAD_H - 8.0, ..area };
         if groups.is_empty() {
-            return self.draw_message(p, list, "You're all caught up", "New notifications from your apps show up here");
+            return self.draw_message(p, list, tr("You're all caught up"), tr("New notifications from your apps show up here"));
         }
         self.scroll = self.scroll.clamp(0.0, (list_height(&groups) - list.h).max(0.0));
         let now = now_unix_ms();
@@ -335,14 +351,21 @@ mod tests {
     #[test]
     fn nothing_pops_up_for_the_first_list() {
         let items = [n(1, "Mail")];
-        assert!(new_popups(&HashSet::new(), &items, &[], false).is_empty());
+        assert!(new_popups(&HashSet::new(), &items, &[], false, &|_| true).is_empty());
     }
 
     #[test]
     fn only_new_unmuted_items_pop_up() {
         let items = [n(1, "Mail"), n(2, "Mail"), n(3, "Spam")];
-        let got = new_popups(&HashSet::from([1]), &items, &["spam".to_string()], true);
+        let got = new_popups(&HashSet::from([1]), &items, &["spam".to_string()], true, &|_| true);
         assert_eq!(got.iter().map(|i| i.id).collect::<Vec<_>>(), [2]);
+    }
+
+    #[test]
+    fn apps_without_banners_in_windows_do_not_pop_up() {
+        let items = [n(1, "Mail"), n(2, "Chat")];
+        let got = new_popups(&HashSet::new(), &items, &[], true, &|i: &NotifItem| i.app != "Chat");
+        assert_eq!(got.iter().map(|i| i.id).collect::<Vec<_>>(), [1]);
     }
 
     #[test]

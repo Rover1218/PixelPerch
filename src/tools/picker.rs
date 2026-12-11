@@ -26,7 +26,7 @@ use crate::render::island::IslandVisual;
 use crate::ui::painter::{Align, TextCache, TextStyle, draw_on};
 
 const CLASS: PCWSTR = w!("PixelPerchPicker");
-const HINT: &str = "Drag over an area, or click a window  ·  Enter takes everything  ·  Esc";
+const HINT: &str = k!("Drag over an area, or click a window  ·  Enter takes everything  ·  Esc");
 
 /// Less movement than this (px) is a click, not an area.
 const CLICK: i32 = 4;
@@ -221,10 +221,10 @@ impl Picker {
             p.round_rect(label, label.h / 2.0, PILL);
             p.text(&size, label, &st);
             if !dragging {
-                let w = p.text_width(HINT, &st) + 36.0 * s;
+                let w = p.text_width(crate::i18n::tr(HINT), &st) + 36.0 * s;
                 let pill = RectF { x: sr.x + (sr.w - w) / 2.0, y: sr.y + sr.h * 0.82, w, h: PILL_H * s };
                 p.round_rect(pill, pill.h / 2.0, PILL);
-                p.text(HINT, pill, &st);
+                p.text(crate::i18n::tr(HINT), pill, &st);
             }
         })
     }

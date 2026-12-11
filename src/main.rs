@@ -1,5 +1,7 @@
 #![windows_subsystem = "windows"]
 
+#[macro_use]
+mod i18n;
 mod ai;
 mod app;
 mod autostart;
@@ -77,6 +79,8 @@ fn run() -> Result<()> {
         taskbar::watchdog::run(pid);
         return Ok(());
     }
+    // The words' language, for the setup window too.
+    i18n::apply(&app::load_startup_config().0.general.language);
     // Installing, updating, removing.
     let exe = std::env::current_exe().unwrap_or_default();
     if let Some(job) = setup::job(&exe, &args[1.min(args.len())..]) {

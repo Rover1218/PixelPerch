@@ -1,6 +1,7 @@
 //! The Music tab while nothing plays: a record at rest, what played last,
 //! and where to start something.
 
+use crate::i18n::{tr, trf};
 use windows::Foundation::Numerics::Vector2;
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 
@@ -79,9 +80,9 @@ pub struct Last {
 
 fn second_line(last: Option<&Last>) -> String {
     match last {
-        Some(l) if !l.title.is_empty() && !l.artist.is_empty() => format!("Last: {} · {}", l.title, l.artist),
-        Some(l) if !l.title.is_empty() => format!("Last: {}", l.title),
-        _ => "Whatever you start shows up here".into(),
+        Some(l) if !l.title.is_empty() && !l.artist.is_empty() => trf("Last: {} · {}", &[&l.title, &l.artist]),
+        Some(l) if !l.title.is_empty() => trf("Last: {}", &[&l.title]),
+        _ => tr("Whatever you start shows up here").into(),
     }
 }
 
@@ -163,7 +164,7 @@ pub fn draw(p: &mut Painter, area: RectF, last: Option<&Last>, places: &[Place],
     let x = cx + ARM_X + TEXT_GAP;
     let text = RectF { x, y: cy, w: area.x + area.w - x, h: 0.0 };
     let title = TextStyle { size: 20.0, weight: 700, color: theme.text, ..TextStyle::default() };
-    p.text("Nothing playing", RectF { y: cy - 52.0, h: 28.0, ..text }, &title);
+    p.text(tr("Nothing playing"), RectF { y: cy - 52.0, h: 28.0, ..text }, &title);
     let sub = TextStyle { size: 12.5, color: theme.subtext, ..TextStyle::default() };
     p.text(&second_line(last), RectF { y: cy - 23.0, h: 18.0, ..text }, &sub);
     draw_pills(p, RectF { y: cy + 13.0, h: PILL_H, ..text }, places, brands, hits);

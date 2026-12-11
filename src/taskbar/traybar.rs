@@ -20,6 +20,7 @@ use super::{Host, NOTES, clock, icons, netwatch};
 use crate::layout::RectI;
 use crate::log;
 use crate::render::image::icon_bitmap;
+use crate::i18n::tr;
 
 /// What the dock knows of the tray between redraws.
 #[derive(Default)]
@@ -100,6 +101,13 @@ impl Host {
             if let Some(i) = self.tray_bar() {
                 self.redraw(i);
             }
+        }
+    }
+
+    /// Drops the icons of apps that are gone, and shows the rest.
+    pub(super) fn sweep_tray(&mut self) {
+        if self.tray.as_ref().is_some_and(|t| t.remove_dead()) {
+            self.on_tray_changed();
         }
     }
 
@@ -247,6 +255,7 @@ impl Host {
             self.redraw(i);
             return;
         }
+        self.sweep_tray();
         let last = self.last_close.as_ref().map(|(k, t)| (k, *t));
         if !flyout::should_reopen(last, &kind, super::buttons::now_ms()) || self.tray_view.more.is_empty() {
             return;
@@ -343,14 +352,14 @@ impl Host {
                 let n = NOTES.with_borrow(|list| list.len());
                 if n > 0 { format!("{d}\n{n} notification{}", if n == 1 { "" } else { "s" }) } else { d }
             }
-            BarHit::Start => "Start".into(),
-            BarHit::Chevron => "Show hidden icons".into(),
-            BarHit::More => "More apps".into(),
+            BarHit::Start => tr("Start").into(),
+            BarHit::Chevron => tr("Show hidden icons").into(),
+            BarHit::More => tr("More apps").into(),
             BarHit::Mic => match (&self.tray_view.mic_use, self.mic) {
-                (_, Some(true)) => "Microphone is muted".into(),
+                (_, Some(true)) => tr("Microphone is muted").into(),
                 (Some(who), _) if !who.is_empty() => who.clone(),
-                (Some(_), _) => "Microphone in use".into(),
-                _ => "Microphone".into(),
+                (Some(_), _) => tr("Microphone in use").into(),
+                _ => tr("Microphone").into(),
             },
             BarHit::Wifi => netwatch::net_tooltip(&self.net_status),
             BarHit::Volume => self.volume_tip(),

@@ -24,7 +24,7 @@ const LONGEST: i64 = 366 * DAY_MIN;
 const TOO_OFTEN: [&str; 3] = ["FREQ=SECONDLY", "FREQ=MINUTELY", "FREQ=HOURLY"];
 const DAY_MIN: i64 = 24 * 60;
 /// The title of an event that has none (a "busy" block).
-const NAMELESS: &str = "Busy";
+const NAMELESS: &str = k!("Busy");
 
 /// One event, or one time of a repeating one.
 #[derive(Clone, Debug, PartialEq)]
@@ -225,7 +225,7 @@ impl Raw {
         let first = |name: &str| find(name).and_then(|p| p.times().into_iter().next());
         Some(Raw {
             uid: find("UID").map(|p| p.value.clone()).unwrap_or_default(),
-            title: find("SUMMARY").map(|p| unescape(&p.value).chars().take(TITLE_MOST).collect::<String>()).filter(|t| !t.trim().is_empty()).unwrap_or_else(|| NAMELESS.into()),
+            title: find("SUMMARY").map(|p| unescape(&p.value).chars().take(TITLE_MOST).collect::<String>()).filter(|t| !t.trim().is_empty()).unwrap_or_else(|| crate::i18n::tr(NAMELESS).into()),
             start: first("DTSTART")?,
             end: first("DTEND"),
             duration: find("DURATION").and_then(|p| duration(&p.value)),

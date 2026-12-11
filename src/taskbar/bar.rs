@@ -161,6 +161,8 @@ pub struct BarScene {
     pub chevron: Option<bool>,
     /// With the "Show desktop" strip at the end.
     pub desktop: bool,
+    /// Its short line; without it the strip shows only under the pointer.
+    pub desktop_line: bool,
 }
 
 /// One app's button.
@@ -188,6 +190,8 @@ pub struct Bar {
     scene: Option<BarScene>,
     /// The strip the dock has along its edge (physical px).
     pub area: RectI,
+    /// The strip Windows holds for this dock as an app bar, if any.
+    pub appbar: Option<RectI>,
     /// Where the window is (physical px); longer than `dock` while it shrinks.
     pub rect: RectI,
     /// Where the window was when its parts were laid out: `hits` count from
@@ -346,6 +350,7 @@ impl Bar {
             lens: Lens::default(),
             scene: None,
             area,
+            appbar: None,
             rect: first,
             laid: first,
             dock: None,
@@ -767,6 +772,9 @@ fn cell_on_screen(window: RectI, cell: RectF, scale: f32) -> RectI {
 
 impl Drop for Bar {
     fn drop(&mut self) {
+        if self.appbar.take().is_some() {
+            super::appbar::remove(self.hwnd);
+        }
         drop::refuse(self.hwnd);
         unsafe {
             let _ = DestroyWindow(self.hwnd);
@@ -887,7 +895,7 @@ fn paint(p: &mut Painter, parts: &DockParts, body: RectF, scene: &BarScene, look
     if let (Some(cell), Some(now)) = (parts.clock, &scene.clock) {
         clock(p, cell, theme, now);
     }
-    if let Some(cell) = parts.desktop {
+    if let Some(cell) = parts.desktop.filter(|_| scene.desktop_line) {
         p.round_rect(desktop_mark(cell, side), 1.0, faint);
     }
 }
@@ -1353,6 +1361,7 @@ mod tests {
             tray: Vec::new(),
             chevron: Some(false),
             desktop: false,
+            desktop_line: true,
         };
         let look = Look { theme: &theme, side: Side::Bottom, lens: Lens::default(), hair: 1.0, icons: 1.0 };
         let px = shot::drawn(&shot::device(), (parts.len.ceil() as u32, thick.ceil() as u32), 1.0, (0, 0), Rgba(0x1C, 0x1C, 0x1E, 0xFF), |p| {
@@ -1424,6 +1433,7 @@ mod tests {
                 tray: Vec::new(),
                 chevron: Some(false),
                 desktop: true,
+                desktop_line: true,
             };
             let look = Look { theme: &theme, side: Side::Bottom, lens, hair: 0.5, icons: 1.0 };
             paint(p, &parts, RectF { x: 0.0, y: h - thick, w, h: thick }, &scene, &look);

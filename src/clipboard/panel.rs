@@ -12,6 +12,7 @@ use windows::Win32::System::SystemInformation::GetTickCount64;
 
 use super::dragout::{self, DragPayload};
 use super::imaging;
+use crate::i18n::{tr, trf};
 use super::store::{ClipItem, ClipKind, ClipStore, MAX_IMAGE_BYTES, MAX_IMAGE_DIR_BYTES, accept_text, classify_text, prune_images};
 use super::watch::{self, Captured, Payload};
 use crate::config::Rgba;
@@ -52,8 +53,13 @@ const GLYPH_RECORD: char = '\u{E768}';
 const GLYPH_EMPTY: char = '\u{E77F}';
 const GLYPH_LOCK: char = '\u{E72E}';
 
-const TABS: [(&str, Option<ClipKind>); 5] =
-    [("All", None), ("Text", Some(ClipKind::Text)), ("Links", Some(ClipKind::Link)), ("Images", Some(ClipKind::Image)), ("Files", Some(ClipKind::Files))];
+const TABS: [(&str, Option<ClipKind>); 5] = [
+    (k!("All"), None),
+    (k!("Text"), Some(ClipKind::Text)),
+    (k!("Links"), Some(ClipKind::Link)),
+    (k!("Images"), Some(ClipKind::Image)),
+    (k!("Files"), Some(ClipKind::Files)),
+];
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum ClipAction {
@@ -71,10 +77,10 @@ pub enum ClipAction {
 pub fn relative_time(now_ms: i64, at_ms: i64) -> String {
     let s = (now_ms - at_ms).max(0) / 1000;
     match s {
-        0..60 => "now".into(),
-        60..3600 => format!("{}m", s / 60),
-        3600..86_400 => format!("{}h", s / 3600),
-        _ => format!("{}d", s / 86_400),
+        0..60 => tr("now").into(),
+        60..3600 => trf("{}m", &[&(s / 60)]),
+        3600..86_400 => trf("{}h", &[&(s / 3600)]),
+        _ => trf("{}d", &[&(s / 86_400)]),
     }
 }
 
@@ -302,13 +308,20 @@ impl ClipPanel {
         let theme = p.theme.clone();
         let mut x = r.x;
         for (label, kind) in TABS {
-            let w = 12.0 + label.len() as f32 * 6.6;
-            let pill = RectF { x, y: r.y, w, h: r.h };
+            let label = tr(label);
             let on = self.tab == kind;
+            let st = TextStyle {
+                size: 11.5,
+                weight: 600,
+                color: if on { theme.text } else { theme.subtext },
+                align: Align::Center,
+                ..TextStyle::default()
+            };
+            let w = 12.0 + p.text_width(label, &st).ceil();
+            let pill = RectF { x, y: r.y, w, h: r.h };
             if on {
                 p.round_rect(pill, r.h / 2.0, faint(theme.text, 0x1F));
             }
-            let st = TextStyle { size: 11.5, weight: 600, color: if on { theme.text } else { theme.subtext }, align: Align::Center, ..TextStyle::default() };
             p.text(label, pill, &st);
             hits.push(HitRegion { rect: pill, action: Action::Clip(ClipAction::Tab(kind)), drag: false });
             x += w + 2.0;
@@ -317,10 +330,12 @@ impl ClipPanel {
         let right = r.x + r.w;
         let armed = clear_confirmed(self.clear_armed, tick_ms());
         let clear = if armed {
-            let c = RectF { x: right - 104.0, y: r.y, w: 104.0, h: r.h };
-            p.round_rect(c, r.h / 2.0, faint(DANGER, 0x33));
             let st = TextStyle { size: 11.0, weight: 600, color: DANGER, align: Align::Center, ..TextStyle::default() };
-            p.text("Clear unpinned?", c, &st);
+            let words = tr("Clear unpinned?");
+            let w = (p.text_width(words, &st).ceil() + 20.0).max(104.0);
+            let c = RectF { x: right - w, y: r.y, w, h: r.h };
+            p.round_rect(c, r.h / 2.0, faint(DANGER, 0x33));
+            p.text(words, c, &st);
             c
         } else {
             let c = RectF { x: right - 24.0, y: r.y, w: 24.0, h: r.h };
@@ -336,11 +351,11 @@ impl ClipPanel {
         p.round_rect(search, r.h / 2.0, faint(theme.text, if self.search.active() { 0x24 } else { 0x14 }));
         p.icon(GLYPH_SEARCH, RectF { x: search.x + 6.0, w: 18.0, ..search }, 11.0, theme.subtext);
         let field = RectF { x: search.x + 26.0, w: search.w - 32.0, ..search };
-        self.search.draw(p, field, "Search", 12.0);
+        self.search.draw(p, field, tr("Search"), 12.0);
         hits.push(HitRegion { rect: search, action: Action::Clip(ClipAction::FocusSearch), drag: false });
         if self.paused {
             let note = RectF { x: x + 6.0, w: search.x - x - 12.0, ..r };
-            p.text("Paused", note, &TextStyle { size: 11.0, weight: 600, color: theme.accent, ..TextStyle::default() });
+            p.text(tr("Paused"), note, &TextStyle { size: 11.0, weight: 600, color: theme.accent, ..TextStyle::default() });
         }
     }
 
@@ -359,7 +374,7 @@ impl ClipPanel {
                 let dots = TextStyle { size: 16.0, weight: 700, color: theme.text, ..TextStyle::default() };
                 p.text(&"\u{2022}".repeat(8), RectF { y: body.y + 28.0, h: 22.0, ..body }, &dots);
                 let st = TextStyle { size: 11.0, color: theme.subtext, ellipsis: false, ..TextStyle::default() };
-                p.text("Hidden (password). Click to copy it again.", RectF { y: body.y + 54.0, h: body.h - 54.0, ..body }, &st);
+                p.text(tr("Hidden (password). Click to copy it again."), RectF { y: body.y + 54.0, h: body.h - 54.0, ..body }, &st);
             }
             ClipKind::Text => {
                 let st = TextStyle { size: 12.0, color: theme.text, ellipsis: false, ..TextStyle::default() };
@@ -384,7 +399,7 @@ impl ClipPanel {
                 let name = TextStyle { size: 12.0, weight: 600, color: theme.text, ellipsis: false, ..TextStyle::default() };
                 p.text(first, RectF { y: body.y + 38.0, h: 34.0, ..body }, &name);
                 if it.files.len() > 1 {
-                    let more = format!("+{} more", it.files.len() - 1);
+                    let more = trf("+{} more", &[&(it.files.len() - 1)]);
                     let st = TextStyle { size: 11.0, color: theme.subtext, ..TextStyle::default() };
                     p.text(&more, RectF { y: body.y + 74.0, h: 16.0, ..body }, &st);
                 }
@@ -415,9 +430,9 @@ impl ClipPanel {
         let mid = r.y + r.h / 2.0;
         p.icon(GLYPH_EMPTY, RectF { y: mid - 46.0, h: 30.0, ..r }, 22.0, theme.subtext);
         let (title, sub) = if self.search.text.is_empty() {
-            ("Nothing copied yet", "Copy text, links, pictures or files and they show up here")
+            (tr("Nothing copied yet"), tr("Copy text, links, pictures or files and they show up here"))
         } else {
-            ("No matches", "Try another word, or another tab")
+            (tr("No matches"), tr("Try another word, or another tab"))
         };
         let t = TextStyle { size: 14.0, weight: 700, color: theme.text, align: Align::Center, ..TextStyle::default() };
         p.text(title, RectF { y: mid - 10.0, h: 20.0, ..r }, &t);
