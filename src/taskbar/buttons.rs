@@ -47,6 +47,9 @@ const GLYPH_UNPIN: char = '\u{E77A}';
 const GLYPH_SETTINGS: char = '\u{E713}';
 const GLYPH_OPEN: char = '\u{E8A7}';
 const GLYPH_TASKBAR: char = '\u{E75B}';
+const GLYPH_PAUSE: char = '\u{E769}';
+const GLYPH_PLAY: char = '\u{E768}';
+const GLYPH_REFRESH: char = '\u{E72C}';
 
 /// A line of an app's right-click menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -92,6 +95,79 @@ fn task_lines(pinned: bool, windows: usize, end_task: bool) -> Vec<TaskLine> {
     if windows > 0 && end_task {
         v.push(TaskLine::EndTask);
     }
+    v
+}
+
+/// A line of the dock's own right-click menu: PixelPerch's commands (also on
+/// the tray icon's menu, which can be hidden), with the dock's own between.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DockLine {
+    /// Install the update that is ready.
+    Update,
+    Settings,
+    /// Pause the notch, or show it again while paused.
+    Pause(bool),
+    /// Turn the dock's auto-hide on or off.
+    Autohide(bool),
+    WindowsTaskbar,
+    Restart,
+    Quit,
+}
+
+impl DockLine {
+    fn label(self) -> &'static str {
+        match self {
+            DockLine::Update => k!("Install update"),
+            DockLine::Settings => k!("Settings"),
+            DockLine::Pause(paused) => if paused { k!("Show notch") } else { k!("Pause notch") },
+            DockLine::Autohide(on) => if on { k!("Turn auto-hide on") } else { k!("Turn auto-hide off") },
+            DockLine::WindowsTaskbar => k!("Show Windows' taskbar"),
+            DockLine::Restart => k!("Restart"),
+            DockLine::Quit => k!("Quit"),
+        }
+    }
+
+    fn glyph(self) -> Option<char> {
+        match self {
+            DockLine::Update => None,
+            DockLine::Settings => Some(GLYPH_SETTINGS),
+            DockLine::Pause(paused) => Some(if paused { GLYPH_PLAY } else { GLYPH_PAUSE }),
+            DockLine::Autohide(on) => Some(if on { GLYPH_UNPIN } else { GLYPH_PIN }),
+            DockLine::WindowsTaskbar => Some(GLYPH_TASKBAR),
+            DockLine::Restart => Some(GLYPH_REFRESH),
+            DockLine::Quit => Some(GLYPH_CLOSE),
+        }
+    }
+
+    fn cmd(self) -> MenuCmd {
+        match self {
+            DockLine::Update => MenuCmd::Run(TrayCommand::Update),
+            DockLine::Settings => MenuCmd::Run(TrayCommand::OpenSettings),
+            DockLine::Pause(_) => MenuCmd::Run(TrayCommand::TogglePause),
+            DockLine::Autohide(on) => MenuCmd::SetAutohide(on),
+            DockLine::WindowsTaskbar => MenuCmd::Run(TrayCommand::ShowWindowsTaskbar),
+            DockLine::Restart => MenuCmd::Run(TrayCommand::Restart),
+            DockLine::Quit => MenuCmd::Run(TrayCommand::Quit),
+        }
+    }
+}
+
+/// The dock menu's lines, top to bottom: a ready update first, then
+/// Settings and Pause, auto-hide, Windows' taskbar back while ours replaces
+/// it, and Restart and Quit last.
+fn dock_lines(paused: bool, hides: bool, windows_taskbar: bool, update: bool) -> Vec<DockLine> {
+    let mut v = Vec::new();
+    if update {
+        v.push(DockLine::Update);
+    }
+    v.push(DockLine::Settings);
+    v.push(DockLine::Pause(paused));
+    v.push(DockLine::Autohide(!hides));
+    if windows_taskbar {
+        v.push(DockLine::WindowsTaskbar);
+    }
+    v.push(DockLine::Restart);
+    v.push(DockLine::Quit);
     v
 }
 
@@ -431,31 +507,15 @@ impl Host {
     }
 
     /// Right click on the dock itself, at (`x`, `y`) in bar `i` (client px).
+    /// PixelPerch's own commands are here as well as on the tray icon, so the
+    /// icon can be hidden without losing Settings, Pause, Restart and Quit.
     pub(super) fn dock_menu(&mut self, i: usize, x: i32, y: i32) {
-        let mut items = vec![MenuItem {
-            label: tr("Taskbar settings").into(),
-            glyph: Some(GLYPH_SETTINGS),
-            icon: None,
-            bold: false,
-            cmd: MenuCmd::Run(TrayCommand::OpenSettings),
-        }];
         let hides = self.cfg.hiding() != BarHide::Off;
-        items.push(MenuItem {
-            label: if hides { tr("Turn auto-hide off") } else { tr("Turn auto-hide on") }.into(),
-            glyph: Some(if hides { GLYPH_PIN } else { GLYPH_UNPIN }),
-            icon: None,
-            bold: false,
-            cmd: MenuCmd::SetAutohide(!hides),
-        });
-        if super::enabled() {
-            items.push(MenuItem {
-                label: tr("Show Windows' taskbar").into(),
-                glyph: Some(GLYPH_TASKBAR),
-                icon: None,
-                bold: false,
-                cmd: MenuCmd::Run(TrayCommand::ShowWindowsTaskbar),
-            });
-        }
+        let update = matches!(crate::update::status(), crate::update::Status::Ready(_));
+        let items = dock_lines(super::paused(), hides, super::enabled(), update)
+            .into_iter()
+            .map(|l| MenuItem { label: tr(l.label()).into(), glyph: l.glyph(), icon: None, bold: l == DockLine::Update, cmd: l.cmd() })
+            .collect();
         let b = &self.bars[i];
         let anchor = geometry::pointer_anchor(b.rect, b.rect.left + x, b.rect.top + y, b.side.is_vertical());
         self.toggle_menu(i, MenuOf::Dock, items, Some(anchor));
@@ -858,6 +918,32 @@ mod tests {
         assert_eq!(task_lines(false, 1, true), [TaskLine::Pin, TaskLine::CloseOne, TaskLine::EndTask]);
         assert_eq!(task_lines(true, 0, true), [TaskLine::Unpin], "nothing running to end");
         assert_eq!(TaskLine::EndTask.label(), "End task");
+    }
+
+    #[test]
+    fn the_dock_menu_keeps_pixelperchs_commands_for_a_hidden_tray_icon() {
+        // No update ready, notch showing, auto-hide on, our bar replacing Windows'.
+        assert_eq!(
+            dock_lines(false, true, true, false),
+            [
+                DockLine::Settings,
+                DockLine::Pause(false),
+                DockLine::Autohide(false),
+                DockLine::WindowsTaskbar,
+                DockLine::Restart,
+                DockLine::Quit
+            ]
+        );
+        // A ready update goes first; a paused notch offers to show again.
+        let lines = dock_lines(true, false, false, true);
+        assert_eq!(lines[0], DockLine::Update);
+        assert!(lines.contains(&DockLine::Pause(true)));
+        assert!(lines.contains(&DockLine::Autohide(true)));
+        // Windows' taskbar is offered only while ours replaces it.
+        assert!(!lines.contains(&DockLine::WindowsTaskbar));
+        assert_eq!((DockLine::Pause(true).label(), DockLine::Pause(false).label()), ("Show notch", "Pause notch"));
+        // Settings, Restart and Quit are always there, Restart and Quit last.
+        assert_eq!(lines[lines.len() - 2..], [DockLine::Restart, DockLine::Quit]);
     }
 
     #[test]

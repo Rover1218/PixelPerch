@@ -316,6 +316,7 @@ Notifications: set up	通知：設定済み
 Ocean	オーシャン
 Of the words in the island, the dock and Settings	アイランド、ドック、設定の表示言語
 Off	オフ
+Off: hidden only while the dock is on; with the dock off the icon stays, for Settings and Quit	オフの場合：ドックがオンの間だけ隠れます。ドックがオフのときは、設定と終了のためにアイコンが残ります
 Off: nothing is counted. It never leaves your PC.	オフ：何も記録しません。データが PC の外に出ることはありません。
 Office couldn't be started	Office を起動できませんでした
 Office couldn't convert that file	Office でそのファイルを変換できませんでした
@@ -422,6 +423,7 @@ Show hidden icons	隠れているインジケーターを表示
 Show it	ファイルを表示
 Show notch	ノッチを表示
 Show notifications	通知を表示
+Show tray icon	トレイアイコンを表示
 Showers	にわか雨
 Shows when it's muted or in use; a click opens its settings	ミュート中や使用中に表示。クリックで設定を開きます
 Shrink to a thin line so it never covers tabs	細い線に縮めて、タブを隠さないようにします

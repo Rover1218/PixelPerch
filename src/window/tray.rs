@@ -48,17 +48,41 @@ pub fn menu_items(paused: bool, taskbar: bool, update: bool) -> Vec<(u32, &'stat
 
 pub struct Tray {
     hwnd: HWND,
+    /// Whether the icon is added right now (off in Settings: hidden).
+    shown: bool,
 }
 
 impl Tray {
-    /// Adds the icon. Call again after Explorer restarts (`TaskbarCreated`).
-    pub fn add(hwnd: HWND) -> Tray {
-        let tray = Tray { hwnd };
-        tray.readd();
+    /// Adds the icon when `show`. Call again after Explorer restarts
+    /// (`TaskbarCreated`) to re-add it.
+    pub fn add(hwnd: HWND, show: bool) -> Tray {
+        let mut tray = Tray { hwnd, shown: false };
+        tray.set_visible(show);
         tray
     }
 
+    /// Shows or hides the icon (the `general.show_tray_icon` setting).
+    pub fn set_visible(&mut self, show: bool) {
+        if show == self.shown {
+            return;
+        }
+        self.shown = show;
+        if show {
+            self.add_icon();
+        } else {
+            self.remove_icon();
+        }
+    }
+
+    /// Re-adds the icon after Explorer restarted (it drops them all); does
+    /// nothing while it is hidden.
     pub fn readd(&self) {
+        if self.shown {
+            self.add_icon();
+        }
+    }
+
+    fn add_icon(&self) {
         unsafe {
             let mut nid = self.data();
             nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
@@ -70,6 +94,12 @@ impl Tray {
             let tip: Vec<u16> = "PixelPerch".encode_utf16().collect();
             nid.szTip[..tip.len()].copy_from_slice(&tip);
             let _ = Shell_NotifyIconW(NIM_ADD, &nid);
+        }
+    }
+
+    fn remove_icon(&self) {
+        unsafe {
+            let _ = Shell_NotifyIconW(NIM_DELETE, &self.data());
         }
     }
 
@@ -120,9 +150,7 @@ impl Tray {
 
 impl Drop for Tray {
     fn drop(&mut self) {
-        unsafe {
-            let _ = Shell_NotifyIconW(NIM_DELETE, &self.data());
-        }
+        self.remove_icon();
     }
 }
 

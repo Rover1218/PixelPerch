@@ -316,6 +316,7 @@ Notifications: set up	Уведомления: настроены
 Ocean	Океан
 Of the words in the island, the dock and Settings	Текста на острове, в доке и в параметрах
 Off	Откл.
+Off: hidden only while the dock is on; with the dock off the icon stays, for Settings and Quit	Выкл.: скрыт только при включённом доке; при выключенном доке значок остаётся для настроек и выхода
 Off: nothing is counted. It never leaves your PC.	Откл.: ничего не подсчитывается. Данные не покидают ваш ПК.
 Office couldn't be started	Не удалось запустить Office
 Office couldn't convert that file	Office не удалось преобразовать этот файл
@@ -422,6 +423,7 @@ Show hidden icons	Показать скрытые значки
 Show it	Показать
 Show notch	Показать вырез
 Show notifications	Показывать уведомления
+Show tray icon	Показывать значок в трее
 Showers	Ливни
 Shows when it's muted or in use; a click opens its settings	Показывает, когда он выключен или используется; щелчок открывает параметры
 Shrink to a thin line so it never covers tabs	Сжимать в тонкую линию, чтобы не закрывать вкладки

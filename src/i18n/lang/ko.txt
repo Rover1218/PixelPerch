@@ -316,6 +316,7 @@ Notifications: set up	알림: 설정됨
 Ocean	바다
 Of the words in the island, the dock and Settings	아일랜드, 독, 설정에 표시되는 언어
 Off	끔
+Off: hidden only while the dock is on; with the dock off the icon stays, for Settings and Quit	끔: 독이 켜져 있을 때만 숨겨집니다. 독이 꺼져 있으면 설정과 종료를 위해 아이콘이 남습니다
 Off: nothing is counted. It never leaves your PC.	끄면 아무것도 기록하지 않습니다. 데이터는 PC 밖으로 나가지 않습니다.
 Office couldn't be started	Office를 시작할 수 없습니다
 Office couldn't convert that file	Office에서 이 파일을 변환할 수 없습니다
@@ -422,6 +423,7 @@ Show hidden icons	숨겨진 아이콘 표시
 Show it	폴더에서 보기
 Show notch	노치 표시
 Show notifications	알림 표시
+Show tray icon	트레이 아이콘 표시
 Showers	소나기
 Shows when it's muted or in use; a click opens its settings	음소거 또는 사용 중일 때 표시되며, 클릭하면 설정이 열립니다
 Shrink to a thin line so it never covers tabs	탭을 가리지 않도록 얇은 선으로 줄어듭니다

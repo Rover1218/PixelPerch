@@ -316,6 +316,7 @@ Notifications: set up	Notifications : configurées
 Ocean	Océan
 Of the words in the island, the dock and Settings	Des textes de l'îlot, du dock et des Paramètres
 Off	Désactivé
+Off: hidden only while the dock is on; with the dock off the icon stays, for Settings and Quit	Désactivé : masqué uniquement quand le dock est activé ; dock désactivé, l'icône reste, pour Paramètres et Quitter
 Off: nothing is counted. It never leaves your PC.	Désactivé : rien n'est compté. Rien ne quitte votre PC.
 Office couldn't be started	Impossible de démarrer Office
 Office couldn't convert that file	Office n'a pas pu convertir ce fichier
@@ -422,6 +423,7 @@ Show hidden icons	Afficher les icônes cachées
 Show it	Afficher
 Show notch	Afficher l'encoche
 Show notifications	Afficher les notifications
+Show tray icon	Afficher l'icône de notification
 Showers	Averses
 Shows when it's muted or in use; a click opens its settings	Indique s'il est coupé ou utilisé ; un clic ouvre ses paramètres
 Shrink to a thin line so it never covers tabs	Se réduit à une fine ligne pour ne jamais masquer les onglets

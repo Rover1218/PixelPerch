@@ -316,6 +316,7 @@ Notifications: set up	通知：已设置
 Ocean	海洋
 Of the words in the island, the dock and Settings	灵动岛、程序坞和设置中的文字
 Off	关
+Off: hidden only while the dock is on; with the dock off the icon stays, for Settings and Quit	关闭后：仅在程序坞开启时隐藏；程序坞关闭时图标保留，以便打开设置和退出
 Off: nothing is counted. It never leaves your PC.	关：不统计任何内容。数据绝不会离开你的电脑。
 Office couldn't be started	无法启动 Office
 Office couldn't convert that file	Office 无法转换该文件
@@ -422,6 +423,7 @@ Show hidden icons	显示隐藏的图标
 Show it	显示文件
 Show notch	显示刘海
 Show notifications	显示通知
+Show tray icon	显示托盘图标
 Showers	阵雨
 Shows when it's muted or in use; a click opens its settings	静音或使用中时显示；单击可打开其设置
 Shrink to a thin line so it never covers tabs	缩成细线，避免遮挡标签页

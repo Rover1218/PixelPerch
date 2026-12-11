@@ -259,6 +259,13 @@ fn panel_ids(cfg: &Config) -> Vec<PanelId> {
     if order.is_empty() { vec![PanelId::Music] } else { order }
 }
 
+/// Whether the tray icon shows: the setting, or the dock is off. With the
+/// dock off there is no other menu, so the icon is the way to Settings,
+/// Pause, Restart and Quit. A preview dock counts as on: its menu is there.
+fn tray_visible(cfg: &Config) -> bool {
+    cfg.general.show_tray_icon || !(cfg.taskbar.enabled || cfg.taskbar.preview)
+}
+
 /// Builds panels in config order, reusing existing ones (they keep their
 /// state and background services).
 fn arrange_panels(ids: &[PanelId], mut old: Vec<Box<dyn Panel>>, tx: &EventSender) -> Vec<Box<dyn Panel>> {
@@ -287,7 +294,7 @@ impl App {
             scale: 1.0,
             primary: true,
         });
-        let tray = Tray::add(hwnd);
+        let tray = Tray::add(hwnd, tray_visible(&cfg));
         let taskbar_created = unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) };
         crate::calendar::feeds::set_notes(cfg.calendar.notes);
         let panels = arrange_panels(&panel_ids(&cfg), Vec::new(), &tx);
@@ -1226,6 +1233,7 @@ impl App {
         }
         self.set_island_theme();
         crate::calendar::feeds::set_notes(self.cfg.current.calendar.notes);
+        self.tray.set_visible(tray_visible(&self.cfg.current));
         let cfg = &self.cfg.current;
         taskbar::sync(cfg, &self.dev, &self.tx);
         let new_order = panel_ids(cfg);
@@ -1250,6 +1258,7 @@ impl App {
 
     fn set_paused(&mut self, paused: bool) {
         self.paused = paused;
+        taskbar::set_paused(paused);
         if paused {
             self.collapse();
         }
@@ -2011,6 +2020,19 @@ mod tests {
 
     fn notice(aumid: &str) -> PopupKind {
         PopupKind::Notification { app: "App".into(), title: "Hi".into(), aumid: aumid.into() }
+    }
+
+    #[test]
+    fn the_tray_icon_stays_when_the_dock_is_off() {
+        let mut cfg = Config::default();
+        assert!(tray_visible(&cfg), "the setting is on by default");
+        cfg.general.show_tray_icon = false;
+        assert!(tray_visible(&cfg), "dock off: the icon is the only way to Settings and Quit");
+        cfg.taskbar.enabled = true;
+        assert!(!tray_visible(&cfg), "dock on: the switch decides");
+        cfg.taskbar.enabled = false;
+        cfg.taskbar.preview = true;
+        assert!(!tray_visible(&cfg), "a preview dock has its menu too");
     }
 
     #[test]

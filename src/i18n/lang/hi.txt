@@ -316,6 +316,7 @@ Notifications: set up	सूचनाएँ: सेट अप हैं
 Ocean	समुद्र
 Of the words in the island, the dock and Settings	आइलैंड, डॉक और सेटिंग्स में दिखने वाले शब्दों की
 Off	बंद
+Off: hidden only while the dock is on; with the dock off the icon stays, for Settings and Quit	बंद: केवल डॉक चालू होने पर छिपता है; डॉक बंद होने पर आइकन बना रहता है, सेटिंग्स और बाहर निकलने के लिए
 Off: nothing is counted. It never leaves your PC.	बंद: कुछ नहीं गिना जाता। यह कभी आपके PC से बाहर नहीं जाता।
 Office couldn't be started	Office प्रारंभ नहीं हो सका
 Office couldn't convert that file	Office वह फ़ाइल कन्वर्ट नहीं कर सका
@@ -422,6 +423,7 @@ Show hidden icons	छिपे हुए आइकन दिखाएँ
 Show it	फ़ोल्डर में दिखाएँ
 Show notch	नॉच दिखाएँ
 Show notifications	सूचनाएँ दिखाएँ
+Show tray icon	ट्रे आइकन दिखाएँ
 Showers	बौछारें
 Shows when it's muted or in use; a click opens its settings	म्यूट या उपयोग में होने पर दिखता है; क्लिक करने पर इसकी सेटिंग्स खुलती हैं
 Shrink to a thin line so it never covers tabs	पतली लाइन में सिमट जाए ताकि टैब कभी न ढकें

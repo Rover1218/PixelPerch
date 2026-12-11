@@ -312,6 +312,7 @@ Notifications: set up
 Ocean
 Of the words in the island, the dock and Settings
 Off
+Off: hidden only while the dock is on; with the dock off the icon stays, for Settings and Quit
 Off: nothing is counted. It never leaves your PC.
 Office couldn't be started
 Office couldn't convert that file
@@ -420,6 +421,7 @@ Show hidden icons
 Show it
 Show notch
 Show notifications
+Show tray icon
 Showers
 Shows when it's muted or in use; a click opens its settings
 Shrink to a thin line so it never covers tabs
