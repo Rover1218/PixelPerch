@@ -240,11 +240,42 @@ pub fn launch_app(id: &str) -> bool {
     valid_app_id(id) && invoke_item(&format!("{APPS_FOLDER_SHELL}{id}"))
 }
 
+/// The version in a folder named `app-<version>`, to compare.
+fn version_of(dir: &str) -> Option<Vec<u64>> {
+    dir.to_lowercase().strip_prefix("app-")?.split('.').map(|p| p.parse().ok()).collect()
+}
+
+/// The newest `app-<version>` among a folder's `dirs`.
+pub fn newest_version(dirs: &[String]) -> Option<&str> {
+    dirs.iter().filter_map(|d| version_of(d).map(|v| (v, d))).max_by(|a, b| a.0.cmp(&b.0)).map(|(_, d)| d.as_str())
+}
+
+/// Where `exe`, in an app's version folder, is in the newest of `dirs`
+/// (its root's folders); None when `exe` isn't in a version folder.
+pub fn moved_to(exe: &str, dirs: &[String]) -> Option<String> {
+    let (rest, name) = exe.rsplit_once('\\')?;
+    let (root, dir) = rest.rsplit_once('\\')?;
+    version_of(dir)?;
+    Some(format!("{root}\\{}\\{name}", newest_version(dirs)?))
+}
+
+/// A pinned program that updated itself into a newer version folder.
+fn current_path(p: &str) -> String {
+    if std::path::Path::new(p).exists() {
+        return p.to_string();
+    }
+    let root = p.rsplitn(3, '\\').nth(2).unwrap_or_default();
+    let dirs: Vec<String> = std::fs::read_dir(root)
+        .map(|it| it.filter_map(|e| e.ok()?.file_name().into_string().ok()).collect())
+        .unwrap_or_default();
+    moved_to(p, &dirs).filter(|n| std::path::Path::new(n).exists()).unwrap_or_else(|| p.to_string())
+}
+
 /// Opens a pin (or a new window of an app). False when it couldn't.
 pub fn launch(entry: &str) -> bool {
     let ok = match pin_target(entry) {
         PinTarget::App(id) => launch_app(&id),
-        PinTarget::Path(p) => !p.chars().any(char::is_control) && invoke_item(&p),
+        PinTarget::Path(p) => !p.chars().any(char::is_control) && invoke_item(&current_path(&p)),
     };
     if !ok {
         crate::log::debug("taskbar: an app failed to open");
@@ -264,6 +295,17 @@ pub fn entry_for_window(w: &TaskWindow) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_pin_into_a_version_folder_that_is_gone_opens_the_newest_one() {
+        let dirs = ["app-1.0.9100".to_string(), "app-1.0.10".to_string(), "packages".to_string(), "app-1.0.9213".to_string()];
+        assert_eq!(newest_version(&dirs), Some("app-1.0.9213"));
+        assert_eq!(newest_version(&["packages".to_string()]), None);
+        let old = r"C:\L\Discord\app-1.0.9100\Discord.exe";
+        assert_eq!(moved_to(old, &dirs), Some(r"C:\L\Discord\app-1.0.9213\Discord.exe".to_string()));
+        // Not a version folder: nothing to look for.
+        assert_eq!(moved_to(r"C:\Tools\Discord.exe", &dirs), None);
+    }
 
     #[test]
     fn favorites_blob_splits_into_item_lists_and_stops_at_the_end_mark() {

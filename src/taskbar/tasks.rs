@@ -66,7 +66,32 @@ fn same(a: &str, b: &str) -> bool {
 
 pub fn matches_pin(w: &TaskWindow, p: &PinKeys) -> bool {
     let by_id = matches!((p.aumid.as_deref(), w.aumid.as_deref()), (Some(a), Some(b)) if same(a, b));
-    by_id || p.exe.as_deref().is_some_and(|e| same(e, &w.exe))
+    by_id || p.exe.as_deref().is_some_and(|e| same_program(e, &w.exe))
+}
+
+/// `<root>\app-<version>\<name>`, lowercased: an app that updates itself
+/// into version folders, with its updater in `<root>` (Discord, Slack...).
+/// Its windows name no app id of their own, so the program is all there is.
+fn versioned(exe: &str) -> Option<(String, String)> {
+    let lower = exe.to_lowercase();
+    let mut parts = lower.rsplitn(3, '\\');
+    let (name, dir, root) = (parts.next()?, parts.next()?, parts.next()?);
+    let version = dir.strip_prefix("app-")?;
+    (version.starts_with(|c: char| c.is_ascii_digit()) && !root.is_empty()).then(|| (root.to_string(), name.to_string()))
+}
+
+/// Whether a pin's program `pin` is the window's program `win`: the same
+/// file, or the same self-updating app in another version folder, or its
+/// updater (what its shortcuts start).
+fn same_program(pin: &str, win: &str) -> bool {
+    if same(pin, win) {
+        return true;
+    }
+    let Some((root, name)) = versioned(win) else { return false };
+    match versioned(pin) {
+        Some((r, n)) => r == root && n == name,
+        None => pin.to_lowercase().rsplit_once('\\').is_some_and(|(r, file)| file == "update.exe" && r == root),
+    }
 }
 
 /// The group an unpinned window joins.
@@ -327,6 +352,21 @@ mod tests {
 
     fn pin_exe(exe: &str) -> PinKeys {
         PinKeys { aumid: None, exe: Some(exe.into()) }
+    }
+
+    #[test]
+    fn an_app_that_updates_itself_into_version_folders_stays_one_button() {
+        let win = |exe: &str| w(1, exe, None);
+        let discord = r"C:\Users\u\AppData\Local\Discord\app-1.0.9213\Discord.exe";
+        // A shortcut pin points at the app's updater, beside the version folders.
+        assert!(matches_pin(&win(discord), &pin_exe(r"C:\Users\u\AppData\Local\Discord\Update.exe")));
+        // A pin made from an older version's window.
+        assert!(matches_pin(&win(discord), &pin_exe(r"C:\Users\u\AppData\Local\Discord\app-1.0.9100\Discord.exe")));
+        // Another app in that folder, or another app's updater, is not it.
+        assert!(!matches_pin(&win(discord), &pin_exe(r"C:\Users\u\AppData\Local\Discord\app-1.0.9100\Helper.exe")));
+        assert!(!matches_pin(&win(discord), &pin_exe(r"C:\Users\u\AppData\Local\Slack\Update.exe")));
+        // A folder merely named like that elsewhere doesn't join apps.
+        assert!(!matches_pin(&win(r"C:\Tools\app-1\Discord.exe"), &pin_exe(r"C:\Other\app-2\Discord.exe")));
     }
 
     #[test]
