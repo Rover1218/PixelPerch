@@ -83,6 +83,9 @@ const RECHECK_MS: u32 = 500;
 const RECHECK_LOOKS: u32 = 6;
 /// Asks again for keys another program had.
 const TIMER_KEYS: usize = 10;
+/// A second look at the work area: Windows can finish moving it a little later.
+const TIMER_AREA: usize = 12;
+const AREA_AGAIN_MS: u32 = 400;
 const DAILY_MS: u32 = 30 * 60_000;
 /// The idle island while a timer runs.
 const COUNTDOWN_MS: u32 = 1000;
@@ -130,6 +133,8 @@ pub struct App {
     window_rect: RectI,
     /// Where the island is heading (physical px).
     target_rect: RectI,
+    /// Where the island may sit: the screen less any bar along its top.
+    area: RectI,
     paused: bool,
     polling: bool,
     tracking_leave: bool,
@@ -316,6 +321,7 @@ impl App {
             dwell: HoverDwell::default(),
             window_rect: RectI::default(),
             target_rect: RectI::default(),
+            area: RectI::default(),
             paused: false,
             polling: false,
             tracking_leave: false,
@@ -714,8 +720,7 @@ impl App {
     pub fn place(&mut self, size: SizeClass, animate: bool) -> Result<()> {
         let island = &self.cfg.current.island;
         let scale = self.monitor.scale;
-        let screen = self.monitor.rect;
-        let area = crate::monitors::work_area(screen).map_or(screen, |work| crate::layout::below_top_bar(screen, work));
+        let area = self.island_area();
         let target = island_rect(area, scale, island, size);
         let (radius, hang, shoulder) = shape_of(island, size, scale);
         let tsize = Vector2 { x: target.width() as f32, y: target.height() as f32 };
@@ -728,8 +733,25 @@ impl App {
         self.visual.set_shape(tsize, offset, radius, hang, shoulder, animate && !moved)?;
         self.size = size;
         self.target_rect = target;
+        self.area = area;
         self.update_volume_keys();
         Ok(())
+    }
+
+    /// The screen less any bar along its top (#18).
+    fn island_area(&self) -> RectI {
+        let screen = self.monitor.rect;
+        crate::monitors::work_area(screen).map_or(screen, |work| crate::layout::below_top_bar(screen, work))
+    }
+
+    /// A bar came, went or moved: the island goes below it, or back up.
+    fn follow_work_area(&mut self) {
+        let frame = frame_rect(self.island_area(), self.monitor.scale, &self.cfg.current.island);
+        if frame != self.window_rect
+            && let Err(e) = self.place(self.size, false)
+        {
+            log::debug(&format!("place after work area change failed: {e}"));
+        }
     }
 
     fn move_window(&mut self, r: RectI) -> Result<()> {
@@ -1088,6 +1110,12 @@ impl App {
         }
         match e {
             AppEvent::ConfigChanged => self.reload_config(),
+            AppEvent::WorkArea => {
+                self.follow_work_area();
+                unsafe {
+                    SetTimer(Some(self.hwnd()), TIMER_AREA, AREA_AGAIN_MS, None);
+                }
+            }
             AppEvent::Run(cmd) => self.run_tray(cmd),
             AppEvent::OpenControls => self.open_controls(),
             AppEvent::CloseIsland => self.collapse(),
@@ -1499,7 +1527,7 @@ impl App {
     /// The area that counts as "on the island" right now.
     fn hot_zone(&self) -> RectI {
         if self.size == SizeClass::Expanded {
-            hover_zone(self.target_rect, self.monitor.rect.top)
+            hover_zone(self.target_rect, self.area.top)
         } else {
             self.target_rect
         }
@@ -1526,10 +1554,8 @@ impl App {
                     self.look_at_wallpaper(true);
                 }
                 // A bar along the top came, went or moved: the island goes below it.
-                if wparam.0 == windows::Win32::UI::WindowsAndMessaging::SPI_SETWORKAREA.0 as usize
-                    && let Err(e) = self.place(self.size, false)
-                {
-                    log::debug(&format!("place after work area change failed: {e}"));
+                if wparam.0 == windows::Win32::UI::WindowsAndMessaging::SPI_SETWORKAREA.0 as usize {
+                    self.follow_work_area();
                 }
                 None
             }
@@ -1600,6 +1626,13 @@ impl App {
                     SetTimer(Some(self.hwnd()), TIMER_CLIP, CLIP_SETTLE_MS, None);
                 }
                 Some(LRESULT(0))
+            }
+            WM_TIMER if wparam.0 == TIMER_AREA => {
+                unsafe {
+                    let _ = KillTimer(Some(self.hwnd()), TIMER_AREA);
+                }
+                self.follow_work_area();
+                None
             }
             WM_TIMER if wparam.0 == TIMER_IDLE => {
                 // The next minute (redrawing sets the timer again).

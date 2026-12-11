@@ -39,6 +39,8 @@ pub const WM_APP_APPBAR: u32 = WM_APP + 12;
 #[derive(Debug)]
 pub enum AppEvent {
     ConfigChanged,
+    /// A bar along a screen edge took, moved or gave back its space.
+    WorkArea,
     ShowRequested,
     /// config.toml failed to parse; the last good config stays active.
     ConfigError(crate::config::ConfigError),

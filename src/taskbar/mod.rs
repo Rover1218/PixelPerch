@@ -232,6 +232,8 @@ struct Host {
     work_guard: workarea::Guard,
     /// The strips our docks last kept from maximised windows.
     held: Vec<RectI>,
+    /// The strips our docks last kept, so the island hears only of changes.
+    kept: Vec<RectI>,
     /// The bar (raw HWND) and part under the pointer.
     hover: Option<(isize, BarHit)>,
     /// Whether the microphone is muted; `None` without one.
@@ -459,6 +461,7 @@ impl Host {
             dead_looks: 0,
             work_guard: workarea::Guard::default(),
             held: Vec::new(),
+            kept: Vec::new(),
             hover: None,
             mic: mic_muted(),
             battery: crate::controls::system::battery(),
@@ -587,7 +590,13 @@ impl Host {
         gone.append(&mut self.held);
         let now = buttons::now_ms();
         let held_back = workarea::keep(&gone, &here, &ours, &mut self.work_guard, now);
+        let kept: Vec<RectI> = ours.iter().chain(&here).copied().collect();
         self.held = here;
+        // The island sits below a dock along the top, so it looks again.
+        if kept != self.kept {
+            self.kept = kept;
+            self.tx.send(AppEvent::WorkArea);
+        }
         if held_back && let Some(b) = self.bars.first() {
             let wait = self.work_guard.opens_in(now).max(1).min(u32::MAX as u64) as u32;
             unsafe {
@@ -1196,6 +1205,7 @@ impl Drop for Host {
         }
         self.bars.clear();
         self.keeper = None;
+        self.tx.send(AppEvent::WorkArea);
         if self.mode == Mode::Real
             && let Some(m) = self.marker.take().or_else(explorer::read_marker)
         {
