@@ -14,6 +14,7 @@ A note before events	Un aviso antes de los eventos
 A thin strip at the end of the dock	Una franja fina al final del dock
 AI	IA
 About this PC	Acerca de este PC
+Accent colour	Color de énfasis
 Accessibility	Accesibilidad
 Activation	Activación
 Add a time, like 6pm or tomorrow	Añade una hora, como 18:00
@@ -638,3 +639,9 @@ Without it, the strip lights up only under the pointer	Sin ella, la franja solo 
 Volume with the wheel	Volumen con la rueda
 Scroll over the dock to turn the volume	Desplázate sobre el dock para cambiar el volumen
 End task	Finalizar tarea
+Keyboard language	Idioma del teclado
+Shown when you have more than one; a click switches	Se muestra si tienes más de uno; un clic cambia
+Start button	Botón Inicio
+Switch keyboard language (Win+Space)	Cambiar idioma del teclado (Win+Espacio)
+The Windows logo in your accent colour, or in Windows' blue	El logotipo de Windows en tu color de énfasis o en el azul de Windows
+Windows blue	Azul de Windows

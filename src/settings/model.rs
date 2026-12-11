@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use crate::config::{Backdrop, Rgba, BarApps, BatteryOpens, BarEdge, BarHide, BarMonitors, BarShape, BarSpeed, Config, Dodge, FollowMode, Idle, PANELS, Shape, SortBy, with_panel};
+use crate::config::{Backdrop, Rgba, BarApps, BatteryOpens, StartLogo, BarEdge, BarHide, BarMonitors, BarShape, BarSpeed, Config, Dodge, FollowMode, Idle, PANELS, Shape, SortBy, with_panel};
 use crate::i18n::Lang;
 use crate::layout::{OPEN_WIDTH_MIN, SLIM_H_MAX, SLIM_H_MIN};
 use crate::panels::PanelId;
@@ -308,8 +308,19 @@ pub fn pages() -> Vec<Page> {
                     },
                 ),
                 row(k!("Unread badges"), k!("Counts an app's new notifications on its icon"), toggle("taskbar", "badges", |c| c.taskbar.badges)).apart(),
+                row(
+                    k!("Start button"),
+                    k!("The Windows logo in your accent colour, or in Windows' blue"),
+                    Control::Choice {
+                        table: "taskbar",
+                        key: "start_logo",
+                        options: &[("accent", k!("Accent colour")), ("windows", k!("Windows blue"))],
+                        get: |c| if c.taskbar.start_logo == StartLogo::Windows { "windows" } else { "accent" },
+                    },
+                ),
                 row(k!("Search on the dock"), k!("Opens Windows' search"), toggle("taskbar", "search", |c| c.taskbar.search)),
                 row(k!("Microphone on the dock"), k!("Shows when it's muted or in use; a click opens its settings"), toggle("taskbar", "mic", |c| c.taskbar.mic)),
+                row(k!("Keyboard language"), k!("Shown when you have more than one; a click switches"), toggle("taskbar", "language", |c| c.taskbar.language)),
                 row(
                     k!("Battery opens"),
                     k!("PixelPerch's controls on the island, or Windows' quick settings"),
@@ -523,7 +534,7 @@ mod tests {
             .collect();
         assert_eq!(
             keys,
-            ["enabled", "shape", "edge", "autohide", "hide", "under", "monitors", "apps", "badges", "search", "mic", "battery", "clock", "wheel_volume", "desktop", "desktop_line", "zoom", "speed", "height", "icons", "gap"]
+            ["enabled", "shape", "edge", "autohide", "hide", "under", "monitors", "apps", "badges", "start_logo", "search", "mic", "language", "battery", "clock", "wheel_volume", "desktop", "desktop_line", "zoom", "speed", "height", "icons", "gap"]
         );
     }
 

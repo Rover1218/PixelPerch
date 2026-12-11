@@ -31,7 +31,7 @@ use super::hide::{self, Hiding, Place};
 use super::drop;
 use super::layout::{BUTTON_W, Contents, DockParts, layout_dock};
 use super::lens::{GROWTH, Lens};
-use crate::config::{BarShape, Rgba, TaskbarCfg, Theme};
+use crate::config::{BarShape, Rgba, StartLogo, TaskbarCfg, Theme};
 use crate::controls::panel::{battery_color, battery_glyph};
 use crate::layout::{RectF, RectI};
 use crate::log;
@@ -120,6 +120,8 @@ pub enum BarHit {
     Tray(usize),
     Chevron,
     Mic,
+    /// The keyboard language.
+    Lang,
     Battery,
     Clock,
     /// The strip that shows the desktop.
@@ -144,6 +146,10 @@ pub struct BarScene {
     pub search: bool,
     /// `None` on a PC without one, or when its button is off.
     pub mic: Option<Mic>,
+    /// The keyboard language, with more than one to switch between.
+    pub lang: Option<super::lang::LangLabel>,
+    /// The Start button's colours.
+    pub start_logo: StartLogo,
     /// (percent, charging); `None` on a PC without a battery.
     pub battery: Option<(u8, bool)>,
     /// Every app, pinned ones first. Those that don't fit go under "more".
@@ -584,6 +590,7 @@ impl Bar {
             chevron: scene.chevron.is_some(),
             search: scene.search,
             mic: scene.mic.is_some(),
+            lang: scene.lang.is_some(),
             battery: scene.battery.is_some(),
             clock: scene.clock.is_some(),
             desktop: scene.desktop,
@@ -756,6 +763,7 @@ fn hits_of(p: &DockParts) -> Vec<(RectF, BarHit)> {
     v.extend(p.chevron.map(|r| (r, BarHit::Chevron)));
     v.extend(p.tray.iter().enumerate().map(|(i, r)| (*r, BarHit::Tray(i))));
     v.extend(p.mic.map(|r| (r, BarHit::Mic)));
+    v.extend(p.lang.map(|r| (r, BarHit::Lang)));
     v.extend(p.battery.map(|r| (r, BarHit::Battery)));
     v.extend(p.clock.map(|r| (r, BarHit::Clock)));
     v.extend(p.desktop.map(|r| (r, BarHit::Desktop)));
@@ -816,7 +824,7 @@ fn paint(p: &mut Painter, parts: &DockParts, body: RectF, scene: &BarScene, look
     // screen; the light follows the corners round and dies away there.
     let (lit, dark) = (rim_point(body, 0.0, 0.0, side), rim_point(body, DOCK_RADIUS, 0.0, side));
     p.fading_stroke(&rim_path(body, DOCK_RADIUS, hair / 2.0, side), hair, RIM, lit, dark);
-    windows_logo(p, parts.start, scene.accent, look.zoom(parts.start));
+    windows_logo(p, parts.start, logo_colours(scene.start_logo, scene.accent), look.zoom(parts.start));
     if let Some(cell) = parts.search {
         p.icon(GLYPH_SEARCH, cell, SEARCH_ICON * look.zoom(cell), theme.text);
     }
@@ -847,6 +855,9 @@ fn paint(p: &mut Painter, parts: &DockParts, body: RectF, scene: &BarScene, look
     if let (Some(cell), Some(m)) = (parts.mic, scene.mic) {
         let (glyph, color) = mic_look(m, scene.accent, theme);
         p.icon(glyph, cell, MIC_ICON, color);
+    }
+    if let (Some(cell), Some(l)) = (parts.lang, &scene.lang) {
+        language(p, cell, theme, l, side.is_vertical());
     }
     if let (Some(cell), Some(level)) = (parts.battery, scene.battery) {
         battery(p, cell, level, theme, side.is_vertical());
@@ -955,13 +966,22 @@ fn pill_rect(cell: RectF, side: Side, active: bool, zoom: f32) -> RectF {
     }
 }
 
+/// The Start squares' colours: top left, top right, bottom left, bottom right.
+fn logo_colours(logo: StartLogo, accent: Rgba) -> [Rgba; 4] {
+    match logo {
+        StartLogo::Accent => [accent; 4],
+        // Windows' blue, light at the top left and deepest at the bottom right.
+        StartLogo::Windows => [Rgba(0x4C, 0xC2, 0xFF, 0xFF), Rgba(0x2B, 0xA4, 0xF5, 0xFF), Rgba(0x1A, 0x92, 0xEC, 0xFF), Rgba(0x00, 0x78, 0xD4, 0xFF)],
+    }
+}
+
 /// Four squares, centred in the Start cell.
-fn windows_logo(p: &mut Painter, cell: RectF, c: Rgba, zoom: f32) {
+fn windows_logo(p: &mut Painter, cell: RectF, colours: [Rgba; 4], zoom: f32) {
     let size = LOGO * zoom;
     let sq = (size - LOGO_GAP) / 2.0;
     let x0 = cell.x + (cell.w - size) / 2.0;
     let y0 = cell.y + (cell.h - size) / 2.0;
-    for (dx, dy) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)] {
+    for ((dx, dy), c) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)].into_iter().zip(colours) {
         let r = RectF { x: x0 + dx * (sq + LOGO_GAP), y: y0 + dy * (sq + LOGO_GAP), w: sq, h: sq };
         p.round_rect(r, 1.5, c);
     }
@@ -995,6 +1015,19 @@ fn battery(p: &mut Painter, cell: RectF, (pct, charging): (u8, bool), theme: &Th
 }
 
 /// Time over date, centred in its cell.
+/// The language over its region, like the clock; just the language down a side.
+fn language(p: &mut Painter, cell: RectF, theme: &Theme, l: &super::lang::LangLabel, vertical: bool) {
+    let st = TextStyle { size: TEXT_SIZE, color: theme.text, align: Align::Center, ..TextStyle::default() };
+    let mid = cell.y + cell.h / 2.0;
+    if vertical || l.region.is_empty() {
+        p.text(&l.lang, RectF { y: mid - LINE_H / 2.0, h: LINE_H, ..cell }, &st);
+        return;
+    }
+    let sub = TextStyle { color: theme.subtext, ..st.clone() };
+    p.text(&l.lang, RectF { y: mid - LINE_H, h: LINE_H, ..cell }, &st);
+    p.text(&l.region, RectF { y: mid, h: LINE_H, ..cell }, &sub);
+}
+
 fn clock(p: &mut Painter, cell: RectF, theme: &Theme, (time, date): &(String, String)) {
     let st = TextStyle { size: TEXT_SIZE, color: theme.text, align: Align::Center, ..TextStyle::default() };
     let sub = TextStyle { color: theme.subtext, ..st.clone() };
@@ -1008,6 +1041,16 @@ mod tests {
     use super::*;
 
     const MIC_TEST_ACCENT: Rgba = Rgba(1, 2, 3, 0xFF);
+
+    #[test]
+    fn the_start_logo_takes_the_accent_or_windows_blue() {
+        assert_eq!(logo_colours(StartLogo::Accent, MIC_TEST_ACCENT), [MIC_TEST_ACCENT; 4]);
+        let blue = logo_colours(StartLogo::Windows, MIC_TEST_ACCENT);
+        // Light at the top left, darkest at the bottom right, all blue.
+        assert!(blue[0].2 >= blue[1].2 && blue[1].2 >= blue[3].2);
+        assert!(blue[0].1 > blue[3].1);
+        assert!(blue.iter().all(|c| c.2 > c.0 && c.3 == 0xFF));
+    }
 
     #[test]
     fn the_rim_runs_round_both_corners_without_a_gap() {
@@ -1194,7 +1237,7 @@ mod tests {
             active,
             flashing: false,
         };
-        let contents = Contents { search: true, tasks: 8, tray: 0, chevron: true, mic: true, battery: true, clock: true, desktop: true };
+        let contents = Contents { search: true, tasks: 8, tray: 0, chevron: true, mic: true, lang: true, battery: true, clock: true, desktop: true };
         let w = layout_dock(THICK, 1200.0, false, contents, BUTTON_W).len.ceil();
         let lens = lens(w);
         let thick = THICK + lens.swell();
@@ -1217,6 +1260,8 @@ mod tests {
                 hover: None,
                 search: true,
                 mic: Some(Mic { muted: false, in_use: false }),
+                lang: Some(super::super::lang::LangLabel { lang: "ENG".into(), region: "IN".into() }),
+                start_logo: StartLogo::Accent,
                 battery: Some((84, false)),
                 tasks,
                 tray: Vec::new(),

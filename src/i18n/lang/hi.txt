@@ -14,6 +14,7 @@ A note before events	इवेंट से पहले रिमाइंड�
 A thin strip at the end of the dock	डॉक के अंत में एक पतली पट्टी
 AI	AI
 About this PC	इस PC के बारे में
+Accent colour	एक्सेंट रंग
 Accessibility	पहुँच-योग्यता
 Activation	सक्रियण
 Add a time, like 6pm or tomorrow	समय जोड़ें, जैसे 6pm या tomorrow
@@ -638,3 +639,9 @@ Without it, the strip lights up only under the pointer	इसके बिना
 Volume with the wheel	व्हील से वॉल्यूम
 Scroll over the dock to turn the volume	वॉल्यूम बदलने के लिए डॉक पर स्क्रॉल करें
 End task	कार्य समाप्त करें
+Keyboard language	कीबोर्ड भाषा
+Shown when you have more than one; a click switches	एक से अधिक होने पर दिखती है; क्लिक से बदलती है
+Start button	स्टार्ट बटन
+Switch keyboard language (Win+Space)	कीबोर्ड भाषा बदलें (Win+Space)
+The Windows logo in your accent colour, or in Windows' blue	Windows लोगो आपके एक्सेंट रंग में या Windows के नीले रंग में
+Windows blue	Windows नीला

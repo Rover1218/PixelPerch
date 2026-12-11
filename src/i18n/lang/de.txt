@@ -14,6 +14,7 @@ A note before events	Hinweis vor Terminen
 A thin strip at the end of the dock	Schmaler Streifen am Ende des Docks
 AI	KI
 About this PC	Info
+Accent colour	Akzentfarbe
 Accessibility	Barrierefreiheit
 Activation	Aktivierung
 Add a time, like 6pm or tomorrow	Uhrzeit angeben, z. B. 18:00 oder „tomorrow“
@@ -638,3 +639,9 @@ Without it, the strip lights up only under the pointer	Ohne sie leuchtet der Str
 Volume with the wheel	Lautstärke mit dem Mausrad
 Scroll over the dock to turn the volume	Über dem Dock scrollen, um die Lautstärke zu ändern
 End task	Task beenden
+Keyboard language	Tastatursprache
+Shown when you have more than one; a click switches	Wird bei mehr als einer angezeigt; ein Klick wechselt
+Start button	Start-Schaltfläche
+Switch keyboard language (Win+Space)	Tastatursprache wechseln (Win+Leertaste)
+The Windows logo in your accent colour, or in Windows' blue	Das Windows-Logo in Ihrer Akzentfarbe oder in Windows-Blau
+Windows blue	Windows-Blau

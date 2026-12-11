@@ -24,6 +24,7 @@ pub mod geometry;
 pub mod hide;
 pub mod icons;
 pub mod layout;
+pub mod lang;
 pub mod lens;
 pub mod numkeys;
 pub mod peek;
@@ -238,6 +239,8 @@ struct Host {
     hover: Option<(isize, BarHit)>,
     /// Whether the microphone is muted; `None` without one.
     mic: Option<bool>,
+    /// The keyboard language as last drawn; `None` with only one.
+    lang: Option<lang::LangLabel>,
     /// (percent, charging) as last drawn; `None` without a battery.
     battery: Option<(u8, bool)>,
     /// Windows' quick settings had focus as the battery was pressed.
@@ -337,6 +340,7 @@ fn sync_slot(slot: &mut Option<Host>, cfg: &Config, dev: &RenderDevice, tx: &Eve
             h.load_pins();
         }
         h.set_theme(cfg.active_theme());
+        h.lang = shown_lang(h.cfg.language);
         h.refresh_tray();
         h.redraw_all();
         h.keep_space();
@@ -464,6 +468,7 @@ impl Host {
             kept: Vec::new(),
             hover: None,
             mic: mic_muted(),
+            lang: shown_lang(cfg.taskbar.language),
             battery: crate::controls::system::battery(),
             quick_was_open: false,
             power: Vec::new(),
@@ -691,6 +696,8 @@ impl Host {
             hover: self.hover.filter(|(h, _)| *h == hwnd.0 as isize).map(|(_, p)| p),
             search: self.cfg.search,
             mic: self.mic_button(),
+            lang: self.lang.clone(),
+            start_logo: self.cfg.start_logo,
             battery: self.battery,
             tasks,
             tray,
@@ -771,10 +778,20 @@ impl Host {
         }
     }
 
+    /// The keyboard language may have changed: draw it again if so.
+    fn refresh_lang(&mut self) {
+        let now = shown_lang(self.cfg.language);
+        if now != self.lang {
+            self.lang = now;
+            self.redraw_all();
+        }
+    }
+
     fn tick(&mut self) {
         // Explorer may have taken its strip back without a word.
         self.keep_space();
         self.battery = crate::controls::system::battery();
+        self.lang = shown_lang(self.cfg.language);
         self.redraw_all();
         self.arm_clock();
     }
@@ -795,6 +812,8 @@ impl Host {
             self.front = front;
             self.bars.iter().for_each(Bar::raise_strip);
             self.recheck_tray_settings();
+            // Each app can keep its own language.
+            self.refresh_lang();
         }
     }
 
@@ -954,6 +973,7 @@ impl Host {
                 self.look_again();
             }
             Some(ShellEvent::Flash(w)) => self.update_tasks(|t| t.flash(w)),
+            Some(ShellEvent::Language) => self.refresh_lang(),
             None => {}
         }
     }
@@ -1171,6 +1191,11 @@ fn mic_muted() -> Option<bool> {
     crate::controls::audio::Audio::new().ok()?.mic_muted()
 }
 
+/// The keyboard language to show: `None` when off or with only one.
+fn shown_lang(on: bool) -> Option<lang::LangLabel> {
+    lang::worth_showing(on, lang::layouts()).then(lang::current).flatten()
+}
+
 fn click(h: BarHit, tx: &EventSender, battery: BatteryOpens, quick_was_open: bool) {
     let win = VK_LWIN.0;
     match h {
@@ -1179,6 +1204,7 @@ fn click(h: BarHit, tx: &EventSender, battery: BatteryOpens, quick_was_open: boo
         BarHit::Clock => send_keys(&[win, u16::from(b'N')]),
         BarHit::Desktop => send_keys(&[win, u16::from(b'D')]),
         BarHit::Mic => crate::controls::system::open(tray::MIC_SETTINGS),
+        BarHit::Lang => send_keys(&lang::SWITCHER),
         BarHit::Battery => match battery {
             BatteryOpens::Island => tx.send(AppEvent::OpenControls),
             BatteryOpens::Windows => quick::toggle(quick_was_open),

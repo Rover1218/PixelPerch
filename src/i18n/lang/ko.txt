@@ -14,6 +14,7 @@ A note before events	일정 전 알림
 A thin strip at the end of the dock	독 끝의 얇은 막대
 AI	AI
 About this PC	이 PC 정보
+Accent colour	강조 색
 Accessibility	접근성
 Activation	정품 인증
 Add a time, like 6pm or tomorrow	시간을 추가하세요(예: 6pm, tomorrow)
@@ -638,3 +639,9 @@ Without it, the strip lights up only under the pointer	끄면 포인터를 올�
 Volume with the wheel	휠로 볼륨 조절
 Scroll over the dock to turn the volume	독 위에서 스크롤하여 볼륨을 조절합니다
 End task	작업 끝내기
+Keyboard language	키보드 언어
+Shown when you have more than one; a click switches	둘 이상일 때 표시되며, 클릭하면 전환됩니다
+Start button	시작 단추
+Switch keyboard language (Win+Space)	키보드 언어 전환 (Win+Space)
+The Windows logo in your accent colour, or in Windows' blue	Windows 로고를 강조 색 또는 Windows 파란색으로
+Windows blue	Windows 파란색

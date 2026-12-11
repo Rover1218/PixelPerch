@@ -329,6 +329,7 @@ impl Host {
                 (Some(_), _) => tr("Microphone in use").into(),
                 _ => tr("Microphone").into(),
             },
+            BarHit::Lang => tr("Switch keyboard language (Win+Space)").into(),
             BarHit::Battery => String::new(),
             BarHit::Desktop => tr("Show desktop").into(),
         };

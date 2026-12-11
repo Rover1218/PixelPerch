@@ -14,6 +14,7 @@ A note before events	日程前提醒
 A thin strip at the end of the dock	程序坞末端的细条
 AI	AI
 About this PC	系统信息
+Accent colour	主题色
 Accessibility	辅助功能
 Activation	激活
 Add a time, like 6pm or tomorrow	请加上时间，例如 6pm 或 tomorrow
@@ -638,3 +639,9 @@ Without it, the strip lights up only under the pointer	关闭后，该区域仅�
 Volume with the wheel	用滚轮调节音量
 Scroll over the dock to turn the volume	在程序坞上滚动以调节音量
 End task	结束任务
+Keyboard language	键盘语言
+Shown when you have more than one; a click switches	有多种时显示；单击即可切换
+Start button	开始按钮
+Switch keyboard language (Win+Space)	切换键盘语言 (Win+空格)
+The Windows logo in your accent colour, or in Windows' blue	Windows 徽标使用你的主题色或 Windows 蓝色
+Windows blue	Windows 蓝色

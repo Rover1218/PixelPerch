@@ -294,6 +294,8 @@ pub enum ShellEvent {
     /// Its title or icon changed.
     Redraw(isize),
     Flash(isize),
+    /// The keyboard language changed.
+    Language,
 }
 
 /// Maps a shell hook code (`HSHELL_*`) and its lParam.
@@ -302,12 +304,14 @@ pub fn shell_event(code: usize, lparam: isize) -> Option<ShellEvent> {
     const DESTROYED: usize = 2;
     const ACTIVATED: usize = 4;
     const REDRAW: usize = 6;
+    const LANGUAGE: usize = 8;
     const HIGH_BIT: usize = 0x8000;
     match code {
         CREATED => Some(ShellEvent::Created(lparam)),
         DESTROYED => Some(ShellEvent::Destroyed(lparam)),
         ACTIVATED | 0x8004 => Some(ShellEvent::Activated((lparam != 0).then_some(lparam))),
         REDRAW => Some(ShellEvent::Redraw(lparam)),
+        LANGUAGE => Some(ShellEvent::Language),
         c if c == REDRAW | HIGH_BIT => Some(ShellEvent::Flash(lparam)),
         _ => None,
     }
@@ -465,6 +469,8 @@ mod tests {
         assert_eq!(shell_event(6, 9), Some(ShellEvent::Redraw(9)));
         assert_eq!(shell_event(0x8006, 9), Some(ShellEvent::Flash(9)));
         assert_eq!(shell_event(12, 9), None);
+        // HSHELL_LANGUAGE: the keyboard language changed.
+        assert_eq!(shell_event(8, 9), Some(ShellEvent::Language));
     }
 
     #[test]

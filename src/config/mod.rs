@@ -389,6 +389,17 @@ pub enum BatteryOpens {
     Windows,
 }
 
+/// The Start button's colours (#21).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum StartLogo {
+    /// In the accent colour, like the rest of PixelPerch.
+    #[default]
+    Accent,
+    /// Windows' own blue.
+    Windows,
+}
+
 /// How fast the dock moves: its springs, fades and growing icons.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
@@ -466,6 +477,10 @@ pub struct TaskbarCfg {
     pub mic: bool,
     /// What a click on the battery opens.
     pub battery: BatteryOpens,
+    /// The keyboard language, when there is more than one (#21).
+    pub language: bool,
+    /// The Start button's colours.
+    pub start_logo: StartLogo,
     /// The time and date on the dock too (the notch shows them when idle).
     pub clock: bool,
     /// The mouse wheel over the dock turns the volume.
@@ -501,6 +516,8 @@ impl Default for TaskbarCfg {
             search: true,
             mic: true,
             battery: BatteryOpens::Island,
+            language: true,
+            start_logo: StartLogo::Accent,
             clock: false,
             wheel_volume: false,
             height: 48.0,
@@ -819,6 +836,16 @@ mod tests {
     fn edge_parses_and_defaults_to_auto() {
         assert_eq!(TaskbarCfg::default().edge, BarEdge::Auto);
         assert_eq!(parse("[taskbar]\nedge = \"left\"\n").unwrap().taskbar.edge, BarEdge::Left);
+    }
+
+    #[test]
+    fn the_keyboard_language_shows_and_start_keeps_the_accent_until_chosen() {
+        let t = TaskbarCfg::default();
+        assert!(t.language);
+        assert_eq!(t.start_logo, StartLogo::Accent);
+        let c = parse("[taskbar]\nlanguage = false\nstart_logo = \"windows\"\n").unwrap();
+        assert!(!c.taskbar.language);
+        assert_eq!(c.taskbar.start_logo, StartLogo::Windows);
     }
 
     #[test]

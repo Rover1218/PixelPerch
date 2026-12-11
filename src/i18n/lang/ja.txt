@@ -14,6 +14,7 @@ A note before events	予定の前に通知
 A thin strip at the end of the dock	ドックの端にある細いバー
 AI	AI
 About this PC	バージョン情報
+Accent colour	アクセントカラー
 Accessibility	アクセシビリティ
 Activation	ライセンス認証
 Add a time, like 6pm or tomorrow	6pm や tomorrow のように時刻を追加してください
@@ -638,3 +639,9 @@ Without it, the strip lights up only under the pointer	オフにすると、ポ�
 Volume with the wheel	ホイールで音量調節
 Scroll over the dock to turn the volume	ドックの上でスクロールして音量を変えます
 End task	タスクの終了
+Keyboard language	キーボードの言語
+Shown when you have more than one; a click switches	複数あるときに表示。クリックで切り替え
+Start button	スタート ボタン
+Switch keyboard language (Win+Space)	キーボードの言語を切り替え (Win+Space)
+The Windows logo in your accent colour, or in Windows' blue	Windows ロゴをアクセントカラーまたは Windows の青で表示
+Windows blue	Windows の青
