@@ -120,6 +120,21 @@ pub fn panel_order(names: &[String]) -> Vec<PanelId> {
     out
 }
 
+/// `names` with the tabs in `shown` put in that order; the others (hidden on
+/// this PC, unknown) stay where they are.
+pub fn reordered(names: &[String], shown: &[PanelId]) -> Vec<String> {
+    let mut next = shown.iter().map(|id| id.config_name().to_string());
+    let mut out = Vec::new();
+    for name in names {
+        match PanelId::from_config_name(name) {
+            Some(id) if shown.contains(&id) => out.extend(next.next()),
+            _ => out.push(name.clone()),
+        }
+    }
+    out.extend(next);
+    out
+}
+
 /// What a panel may use while handling input or events.
 pub struct Ctx<'a> {
     pub cfg: &'a Config,
@@ -206,6 +221,12 @@ mod tests {
     fn panel_order_keeps_config_order_drops_unknown_and_dupes() {
         let names = ["clipboard", "bogus", "music", "clipboard"].map(String::from);
         assert_eq!(panel_order(&names), [PanelId::Clipboard, PanelId::Music]);
+    }
+
+    #[test]
+    fn reordering_leaves_tabs_not_shown_in_place() {
+        let names = ["music", "controls", "notes"].map(String::from);
+        assert_eq!(reordered(&names, &[PanelId::Notes, PanelId::Music]), ["notes", "controls", "music"]);
     }
 
     #[test]
