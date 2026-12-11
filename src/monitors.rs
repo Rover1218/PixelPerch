@@ -24,6 +24,25 @@ pub fn enumerate() -> Vec<MonitorInfo> {
 }
 
 /// Monitor info for one HMONITOR; `None` if Windows can't describe it.
+/// The work area of the monitor whose rectangle is `screen`, as it is now
+/// (bars along its edges left out); `None` when Windows can't say.
+pub fn work_area(screen: RectI) -> Option<RectI> {
+    use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONULL, MONITORINFO, MonitorFromRect};
+    let r = RECT { left: screen.left, top: screen.top, right: screen.right, bottom: screen.bottom };
+    unsafe {
+        let h = MonitorFromRect(&r, MONITOR_DEFAULTTONULL);
+        if h.is_invalid() {
+            return None;
+        }
+        let mut mi = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+        if !GetMonitorInfoW(h, &mut mi).as_bool() {
+            return None;
+        }
+        let w = mi.rcWork;
+        Some(RectI { left: w.left, top: w.top, right: w.right, bottom: w.bottom })
+    }
+}
+
 pub fn info_for(h: HMONITOR) -> Option<MonitorInfo> {
     unsafe {
         let mut mi = MONITORINFOEXW::default();

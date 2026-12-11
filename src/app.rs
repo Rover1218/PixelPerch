@@ -714,10 +714,12 @@ impl App {
     pub fn place(&mut self, size: SizeClass, animate: bool) -> Result<()> {
         let island = &self.cfg.current.island;
         let scale = self.monitor.scale;
-        let target = island_rect(self.monitor.rect, scale, island, size);
+        let screen = self.monitor.rect;
+        let area = crate::monitors::work_area(screen).map_or(screen, |work| crate::layout::below_top_bar(screen, work));
+        let target = island_rect(area, scale, island, size);
         let (radius, hang, shoulder) = shape_of(island, size, scale);
         let tsize = Vector2 { x: target.width() as f32, y: target.height() as f32 };
-        let frame = frame_rect(self.monitor.rect, scale, island);
+        let frame = frame_rect(area, scale, island);
         let moved = self.window_rect != frame;
         if moved {
             self.move_window(frame)?;
@@ -1522,6 +1524,12 @@ impl App {
                 self.set_island_theme();
                 if wparam.0 == SPI_SETDESKWALLPAPER.0 as usize {
                     self.look_at_wallpaper(true);
+                }
+                // A bar along the top came, went or moved: the island goes below it.
+                if wparam.0 == windows::Win32::UI::WindowsAndMessaging::SPI_SETWORKAREA.0 as usize
+                    && let Err(e) = self.place(self.size, false)
+                {
+                    log::debug(&format!("place after work area change failed: {e}"));
                 }
                 None
             }
