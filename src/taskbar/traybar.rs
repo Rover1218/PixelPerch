@@ -45,6 +45,24 @@ fn guid_of(id: TrayId) -> Option<u128> {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn closed_overflow_uses_the_chevron_and_preserves_open_icon_cells() {
+        let anchor = RectI { left: 10, top: 20, right: 30, bottom: 40 };
+        let cell = RectI { left: 50, top: 60, right: 70, bottom: 80 };
+        let (open, closed, unknown) = (TrayId::Window(1, 1), TrayId::Guid(2), TrayId::Window(3, 1));
+        let mut rects = vec![(open, cell)];
+        add_overflow_anchors(&mut rects, [open, closed], None);
+        assert_eq!(rects, [(open, cell)]);
+        add_overflow_anchors(&mut rects, [open, closed], Some(anchor));
+        assert_eq!(rects, [(open, cell), (closed, anchor)]);
+        assert!(!rects.iter().any(|(id, _)| *id == unknown));
+    }
+}
+
 fn cursor() -> (i32, i32) {
     let mut p = POINT::default();
     unsafe {
@@ -55,6 +73,15 @@ fn cursor() -> (i32, i32) {
 
 fn point(lp: LPARAM) -> (i32, i32) {
     ((lp.0 & 0xFFFF) as i16 as i32, ((lp.0 >> 16) & 0xFFFF) as i16 as i32)
+}
+
+fn add_overflow_anchors(rects: &mut Vec<(TrayId, RectI)>, ids: impl IntoIterator<Item = TrayId>, chevron: Option<RectI>) {
+    let Some(anchor) = chevron else { return };
+    for id in ids {
+        if !rects.iter().any(|(shown, _)| *shown == id) {
+            rects.push((id, anchor));
+        }
+    }
 }
 
 impl Host {
@@ -134,7 +161,7 @@ impl Host {
         (cells, (!self.tray_view.more.is_empty()).then_some(open))
     }
 
-    /// Tells the receiver where the shown icons are, for apps that ask.
+    /// Gives apps the icon's cell, or the chevron when its overflow is closed.
     pub(super) fn publish_tray_rects(&self) {
         let Some(t) = &self.tray else { return };
         let mut rects = Vec::new();
@@ -153,6 +180,8 @@ impl Host {
                 }
             }
         }
+        let chevron = self.tray_bar().and_then(|i| self.bars[i].part_on_screen(BarHit::Chevron));
+        add_overflow_anchors(&mut rects, self.tray_view.more.iter().map(|ic| ic.id), chevron);
         t.set_rects(rects);
     }
 

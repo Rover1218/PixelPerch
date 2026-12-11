@@ -94,7 +94,6 @@ const BADGE_TEXT: f32 = 9.0;
 const BADGE_OVER: f32 = 5.0;
 const BADGE_COLOR: Rgba = Rgba(0xE5, 0x39, 0x4B, 0xFF);
 /// An icon grown less than this is drawn as it is.
-const ZOOM_MIN: f32 = 1.02;
 /// Segoe Fluent Icons: "more" and a plain app, for one without an icon.
 const GLYPH_MIC: char = '\u{E720}';
 const GLYPH_MIC_OFF: char = '\u{EC54}';
@@ -167,8 +166,6 @@ pub struct BarScene {
 /// One app's button.
 pub struct TaskCell {
     pub icon: Option<ID2D1Bitmap1>,
-    /// A larger one, for when it grows under the pointer.
-    pub large: Option<ID2D1Bitmap1>,
     /// Unread notifications, as its badge says it.
     pub badge: Option<String>,
     pub running: bool,
@@ -921,10 +918,9 @@ fn task(p: &mut Painter, cell: RectF, t: &TaskCell, accent: Rgba, look: &Look) {
         p.round_rect(highlight_rect(cell, side, zoom), HIGHLIGHT_RADIUS * zoom, c);
     }
     let icon = centred(cell, ICON * zoom);
-    match (&t.icon, &t.large) {
-        (_, Some(large)) if zoom >= ZOOM_MIN => p.scaled_image(large, icon),
-        (Some(bmp), _) => p.crisp_image(bmp, icon),
-        (None, _) => p.icon(GLYPH_APP, icon, ICON * 0.8 * zoom, theme.subtext),
+    match &t.icon {
+        Some(bmp) => p.scaled_image(bmp, icon),
+        None => p.icon(GLYPH_APP, icon, ICON * 0.8 * zoom, theme.subtext),
     }
     if let Some(n) = &t.badge {
         let st = TextStyle { size: BADGE_TEXT, weight: 700, color: Rgba(0xFF, 0xFF, 0xFF, 0xFF), align: Align::Center, ..TextStyle::default() };
@@ -1365,6 +1361,28 @@ mod tests {
         assert!(!px.is_empty());
     }
 
+    #[test]
+    fn the_same_icon_fits_its_slot_at_rest_and_grows_on_hover() {
+        use crate::ui::painter::shot;
+        let theme = Theme::default();
+        let dev = shot::device();
+        let cell = RectF { x: 8.0, y: 8.0, w: 48.0, h: 48.0 };
+        let width = |lens| {
+            let pix = shot::drawn(&dev, (64, 64), 1.0, (0, 0), Rgba(0, 0, 0, 0), |p| {
+                let icon = Some(shot::app_icon(p, 64, ' ', Rgba(220, 50, 30, 255)));
+                let cell_data = TaskCell { icon, badge: None, running: false, active: false, flashing: false };
+                let look = Look { theme: &theme, side: Side::Bottom, lens, hair: 1.0, icons: 1.0 };
+                task(p, cell, &cell_data, theme.text, &look);
+            });
+            let row = &pix[(32 * 64 * 4)..(33 * 64 * 4)];
+            let x: Vec<_> = row.chunks_exact(4).enumerate().filter(|(_, c)| c[2] > 180 && c[3] > 240).map(|(x, _)| x).collect();
+            assert_eq!(x.first().unwrap() + x.last().unwrap(), 63);
+            x.len() as f32
+        };
+        assert!((width(Lens::default()) - ICON).abs() <= 2.0);
+        assert!((width(Lens::full(32.0)) - ICON * (1.0 + GROWTH)).abs() <= 2.0);
+    }
+
     const THICK: f32 = 48.0;
 
     /// The dock with made-up apps, at the bottom of `h` DIP.
@@ -1372,7 +1390,6 @@ mod tests {
         use crate::ui::painter::shot;
         let app = |p: &mut Painter, glyph, c, (running, active), badge: Option<&str>| TaskCell {
             icon: Some(shot::app_icon(p, 40, glyph, c)),
-            large: Some(shot::app_icon(p, 80, glyph, c)),
             badge: badge.map(Into::into),
             running,
             active,

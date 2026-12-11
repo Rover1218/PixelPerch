@@ -247,17 +247,13 @@ impl Host {
         let mut out = Vec::with_capacity(groups.len());
         for g in &groups {
             let sources = self.icon_sources(g);
-            let icon = self.icons.get(&self.dev, &g.key, &sources, px);
-            let large = if self.cfg.zoom { self.icons.get(&self.dev, &g.key, &sources, large_px) } else { None };
+            let icon = if self.cfg.zoom {
+                self.icons.get(&self.dev, &g.key, &sources, large_px).or_else(|| self.icons.get(&self.dev, &g.key, &sources, px))
+            } else {
+                self.icons.get(&self.dev, &g.key, &sources, px)
+            };
             let unread = if self.cfg.badges { self.badges.count(&self.app_ids(g)) } else { 0 };
-            out.push(TaskCell {
-                icon,
-                large,
-                badge: badges::label(unread),
-                running: !g.windows.is_empty(),
-                active: active.is_some_and(|a| g.windows.contains(&a)),
-                flashing: g.flashing,
-            });
+            out.push(TaskCell { icon, badge: badges::label(unread), running: !g.windows.is_empty(), active: active.is_some_and(|a| g.windows.contains(&a)), flashing: g.flashing });
         }
         out
     }
@@ -903,6 +899,11 @@ impl Host {
         }
     }
 
+    pub(super) fn close_task(&self, hwnd: isize) {
+        winwatch::close(hwnd);
+        self.look_again();
+    }
+
     /// Does what a menu line says.
     fn run_menu(&mut self, i: usize, cmd: MenuCmd) {
         let groups = self.bar_groups(i);
@@ -916,6 +917,7 @@ impl Host {
             MenuCmd::CloseAll(key) => {
                 if let Some(g) = find(&key) {
                     groups[g].windows.iter().for_each(|w| winwatch::close(*w));
+                    self.look_again();
                 }
             }
             MenuCmd::Launch(key) => {
@@ -1211,7 +1213,7 @@ impl Host {
                         winwatch::activate(f.rows[r]);
                         self.close_flyout();
                     }
-                    Some(RowHit::Close(r)) => winwatch::close(f.rows[r]),
+                    Some(RowHit::Close(r)) => self.close_task(f.rows[r]),
                     None => {}
                 }
             }

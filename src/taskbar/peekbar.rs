@@ -141,6 +141,7 @@ impl Host {
         let theme = self.theme.clone();
         let p = self.peek.as_mut()?;
         let (x, y) = point(lp);
+        let mut close = None;
         match msg {
             WM_MOUSEMOVE => {
                 if !p.tracking {
@@ -165,10 +166,13 @@ impl Host {
                     winwatch::activate(h);
                 }
                 // The middle button closes a window, as in Windows.
-                Some(PeekHit::Open(k) | PeekHit::Close(k)) => winwatch::close(p.windows[k]),
+                Some(PeekHit::Open(k) | PeekHit::Close(k)) => close = Some(p.windows[k]),
                 None => {}
             },
             _ => return None,
+        }
+        if let Some(hwnd) = close {
+            self.close_task(hwnd);
         }
         Some(LRESULT(0))
     }

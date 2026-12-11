@@ -117,6 +117,12 @@ Every file starts with a `//!` comment saying what it is for. Read that first.
   front of ours (at sign-in, when everything starts at once); `held.rs` adopts
   them. An adopted icon doesn't say where its clicks go, so until its app has
   answered `ask_silent` it is "silent": a click opens its program instead.
+- **Tray icon positions**: for registered icons in a closed overflow, report
+  the chevron, as Windows 11 does. Older apps can use this position to decide
+  whether it is safe to hide to the tray. Icons hidden by their own app do
+  not get an anchor.
+- **Dock icons**: use one bitmap at rest and on hover, scaled into the
+  icon's slot. Windows can return different artwork at different sizes.
 - **Apps that leave the taskbar and come back** (`tray/host.rs`): an app that
   goes to the tray calls `ITaskbarList::DeleteTab`, and later `AddTab`. Windows
   finds the taskbar for that through the `TaskbandHWND` property of the first
@@ -124,6 +130,11 @@ Every file starts with a `//!` comment saying what it is for. Read that first.
   fails, the window keeps its `ITaskList_Deleted` mark, and the app is missing
   from the dock until it is restarted. `AddTab` sends no message either, so the
   dock looks again half a second after a window has changed.
+- **Close windows** with `WM_SYSCOMMAND/SC_CLOSE`, not a direct `WM_CLOSE`.
+  Some apps implement close-to-tray in the system-command handler. Show/hide
+  events refresh the dock without waiting for a window to be destroyed.
+- **Foreground changes** close dock popups and previews. Fading flyouts
+  leave the topmost band; do not change topmost style on other apps.
 - **Re-entrancy**: menus and COM calls pump messages while `Host` is borrowed.
   Messages that come then are queued (`Deferred`). Keep to that pattern, or it
   panics, and a panic ends the app (`panic = "abort"`).

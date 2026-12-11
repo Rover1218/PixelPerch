@@ -1,7 +1,6 @@
 //! Reads windows for the task list and watches them change: Windows'
 //! shell hook (created, destroyed, activated, title changes, flashing) and
-//! a cloak/uncloak event hook (virtual desktops, suspended apps). Nothing
-//! polls.
+//! WinEvent hooks for windows hidden, shown, cloaked or uncloaked.
 
 use std::cell::Cell;
 
@@ -10,13 +9,13 @@ use windows::Win32::Storage::Packaging::Appx::GetApplicationUserModelId;
 use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
-use windows::Win32::UI::Input::KeyboardAndMouse::{INPUT, INPUT_MOUSE, SendInput};
+use windows::Win32::UI::Input::KeyboardAndMouse::{INPUT, INPUT_MOUSE, IsWindowEnabled, SendInput};
 use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
 use windows::Win32::UI::WindowsAndMessaging::{
-    ASFW_ANY, AllowSetForegroundWindow, DeregisterShellHookWindow, EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED, EnumWindows, FindWindowExW, GA_ROOT, GA_ROOTOWNER, GW_OWNER,
+    DeregisterShellHookWindow, EVENT_OBJECT_CLOAKED, EVENT_OBJECT_HIDE, EVENT_OBJECT_SHOW, EVENT_OBJECT_UNCLOAKED, EnumWindows, FindWindowExW, GA_ROOT, GA_ROOTOWNER, GW_OWNER,
     GWL_EXSTYLE, GetAncestor, GetClassNameW, GetForegroundWindow, GetLastActivePopup, GetPropW, GetWindow, GetWindowLongPtrW, GetWindowTextLengthW, GetWindowTextW,
-    GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, OBJID_WINDOW, PostMessageW, RegisterShellHookWindow, RegisterWindowMessageW, SW_MINIMIZE, SW_RESTORE,
-    SetForegroundWindow, ShowWindowAsync, SwitchToThisWindow, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_CLOSE, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+    GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, OBJID_WINDOW, PostMessageW, RegisterShellHookWindow, RegisterWindowMessageW, SC_CLOSE, SW_MINIMIZE, SW_RESTORE,
+    SetForegroundWindow, ShowWindowAsync, SwitchToThisWindow, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_SYSCOMMAND, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
 };
 use windows::core::{BOOL, PWSTR, w};
 
@@ -28,8 +27,7 @@ use crate::taskmgr::sys::exe_path;
 pub(super) const PKEY_APP_USER_MODEL_ID: PROPERTYKEY = PROPERTYKEY { fmtid: windows::core::GUID::from_u128(0x9f4c2855_9f79_4b39_a8d0_e1d42de1d5f3), pid: 5 };
 
 thread_local! {
-    /// The cloak hook and the window it reports to.
-    static CLOAK_HOOK: Cell<isize> = const { Cell::new(0) };
+    static WINDOW_HOOKS: Cell<[isize; 2]> = const { Cell::new([0; 2]) };
     static TARGET: Cell<isize> = const { Cell::new(0) };
 }
 
@@ -173,12 +171,17 @@ pub fn activate(h: isize) {
             return;
         }
         let popup = GetLastActivePopup(hwnd);
-        let target = if !popup.is_invalid() && IsWindowVisible(popup).as_bool() { popup } else { hwnd };
-        let iconic = IsIconic(hwnd).as_bool();
-        if iconic {
+        let target = if popup != hwnd
+            && !popup.is_invalid()
+            && popup_can_activate(IsWindowVisible(popup).as_bool(), IsWindowEnabled(popup).as_bool(), GetWindowLongPtrW(popup, GWL_EXSTYLE) as u32)
+        {
+            popup
+        } else {
+            hwnd
+        };
+        if IsIconic(hwnd).as_bool() {
             let _ = ShowWindowAsync(hwnd, SW_RESTORE);
         }
-        let _ = AllowSetForegroundWindow(ASFW_ANY);
         if !SetForegroundWindow(target).as_bool() {
             let nothing = INPUT { r#type: INPUT_MOUSE, ..Default::default() };
             SendInput(&[nothing], size_of::<INPUT>() as i32);
@@ -186,10 +189,11 @@ pub fn activate(h: isize) {
                 SwitchToThisWindow(target, true);
             }
         }
-        if iconic && IsIconic(hwnd).as_bool() {
-            SwitchToThisWindow(hwnd, true);
-        }
     }
+}
+
+fn popup_can_activate(visible: bool, enabled: bool, style: u32) -> bool {
+    visible && enabled && style & (WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0) == 0
 }
 
 pub fn is_minimized(h: isize) -> bool {
@@ -202,10 +206,13 @@ pub fn minimize(h: isize) {
     }
 }
 
-/// Asks a window to close, as its own close button would.
+/// Routes Close through the window's system-command handler.
 pub fn close(h: isize) {
+    let hwnd = HWND(h as *mut _);
     unsafe {
-        let _ = PostMessageW(Some(HWND(h as *mut _)), WM_CLOSE, WPARAM(0), LPARAM(0));
+        if IsWindowVisible(hwnd).as_bool() && IsWindowEnabled(hwnd).as_bool() {
+            let _ = PostMessageW(Some(hwnd), WM_SYSCOMMAND, WPARAM(SC_CLOSE as usize), LPARAM(0));
+        }
     }
 }
 
@@ -227,7 +234,7 @@ pub fn active_task(recorded: Option<isize>, is_ours: impl Fn(isize) -> bool) -> 
     effective_active(recorded, root, ours)
 }
 
-unsafe extern "system" fn on_cloak(_hook: HWINEVENTHOOK, _event: u32, hwnd: HWND, id_object: i32, id_child: i32, _thread: u32, _time: u32) {
+unsafe extern "system" fn on_visibility(_hook: HWINEVENTHOOK, _event: u32, hwnd: HWND, id_object: i32, id_child: i32, _thread: u32, _time: u32) {
     // Top-level windows only.
     if id_object != OBJID_WINDOW.0 || id_child != 0 || hwnd.is_invalid() || unsafe { GetAncestor(hwnd, GA_ROOT) } != hwnd {
         return;
@@ -240,17 +247,19 @@ unsafe extern "system" fn on_cloak(_hook: HWINEVENTHOOK, _event: u32, hwnd: HWND
     }
 }
 
-/// Starts watching windows for `hwnd`: shell hook messages, and
-/// `WM_APP_TASKS` (wParam = the window) when a window is cloaked or
-/// uncloaked. Returns the shell hook's message id.
+/// Posts `WM_APP_TASKS` for top-level visibility changes and returns the shell hook message ID.
 pub fn start(hwnd: HWND) -> u32 {
     TARGET.set(hwnd.0 as isize);
     unsafe {
         let _ = RegisterShellHookWindow(hwnd);
-        if CLOAK_HOOK.get() == 0 {
-            let h = SetWinEventHook(EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED, None, Some(on_cloak), 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
-            CLOAK_HOOK.set(h.0 as isize);
+        let ranges = [(EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED), (EVENT_OBJECT_SHOW, EVENT_OBJECT_HIDE)];
+        let mut hooks = WINDOW_HOOKS.get();
+        for (hook, (first, last)) in hooks.iter_mut().zip(ranges) {
+            if *hook == 0 {
+                *hook = SetWinEventHook(first, last, None, Some(on_visibility), 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS).0 as isize;
+            }
         }
+        WINDOW_HOOKS.set(hooks);
         RegisterWindowMessageW(w!("SHELLHOOK"))
     }
 }
@@ -258,8 +267,7 @@ pub fn start(hwnd: HWND) -> u32 {
 pub fn stop(hwnd: HWND) {
     unsafe {
         let _ = DeregisterShellHookWindow(hwnd);
-        let h = CLOAK_HOOK.replace(0);
-        if h != 0 {
+        for h in WINDOW_HOOKS.replace([0; 2]).into_iter().filter(|h| *h != 0) {
             let _ = UnhookWinEvent(HWINEVENTHOOK(h as *mut _));
         }
     }
@@ -270,6 +278,44 @@ pub fn stop(hwnd: HWND) {
 mod tests {
     use super::*;
     use crate::taskbar::tasks::TaskList;
+
+    #[test]
+    fn only_an_interactive_visible_popup_can_take_a_tasks_focus() {
+        assert!(popup_can_activate(true, true, 0));
+        assert!(!popup_can_activate(false, true, 0));
+        assert!(!popup_can_activate(true, false, 0));
+        assert!(!popup_can_activate(true, true, WS_EX_TOOLWINDOW.0));
+        assert!(!popup_can_activate(true, true, WS_EX_NOACTIVATE.0));
+    }
+
+    #[test]
+    fn close_posts_the_system_command_and_leaves_hiding_to_the_app() {
+        use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, MSG, PM_REMOVE, PeekMessageW, SW_HIDE, SW_SHOWNOACTIVATE, ShowWindow, WM_CLOSE, WS_POPUP};
+
+        unsafe {
+            let hwnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, w!("STATIC"), w!(""), WS_POPUP, -32000, -32000, 1, 1, None, None, None, None).expect("test window");
+            let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+            close(hwnd.0 as isize);
+            let mut command = MSG::default();
+            let got_command = PeekMessageW(&mut command, Some(hwnd), WM_SYSCOMMAND, WM_SYSCOMMAND, PM_REMOVE).as_bool();
+            let mut direct = MSG::default();
+            let got_direct = PeekMessageW(&mut direct, Some(hwnd), WM_CLOSE, WM_CLOSE, PM_REMOVE).as_bool();
+            let still_visible = IsWindowVisible(hwnd).as_bool();
+
+            // Simulate an app that hides its window instead of exiting.
+            let _ = ShowWindow(hwnd, SW_HIDE);
+            close(hwnd.0 as isize);
+            let mut hidden_command = MSG::default();
+            let got_hidden = PeekMessageW(&mut hidden_command, Some(hwnd), WM_SYSCOMMAND, WM_SYSCOMMAND, PM_REMOVE).as_bool();
+            let _ = DestroyWindow(hwnd);
+
+            assert!(got_command);
+            assert_eq!(command.wParam.0, SC_CLOSE as usize);
+            assert!(!got_direct);
+            assert!(still_visible);
+            assert!(!got_hidden);
+        }
+    }
 
     /// Live check on this PC (run with --ignored): counts only, never titles
     /// or program names.

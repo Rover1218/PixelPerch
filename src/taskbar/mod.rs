@@ -1002,10 +1002,10 @@ impl Host {
                 self.update_tasks(|t| t.set_active(Some(h)));
             }
             self.recheck_tray_settings();
-            // The Start menu goes when another window comes to the front:
-            // one that never got the focus isn't told it lost it.
-            if front.is_some_and(|h| !self.is_ours(h)) && self.flyout.as_ref().is_some_and(|f| f.start.is_some()) {
+            // A flyout that never got focus won't receive a deactivation message.
+            if front.is_some_and(|h| !self.is_ours(h)) {
                 self.close_flyout();
+                self.close_peek();
             }
         }
     }
