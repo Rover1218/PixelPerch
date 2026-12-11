@@ -76,6 +76,10 @@ const GLYPH_BELL_OFF: char = '\u{E7ED}';
 /// Windows have settled after another one came to the front.
 const TIMER_SETTLE: usize = 11;
 const SETTLE_MS: u32 = 400;
+/// Looks again now and then: a browser can finish going fullscreen late, or
+/// say nothing about it.
+const TIMER_RECHECK: usize = 12;
+const RECHECK_MS: u32 = 500;
 /// Asks again for keys another program had.
 const TIMER_KEYS: usize = 10;
 const DAILY_MS: u32 = 30 * 60_000;
@@ -1472,6 +1476,7 @@ impl App {
                 // Once more in a moment: some change after they have said so.
                 unsafe {
                     SetTimer(Some(self.hwnd()), TIMER_SETTLE, SETTLE_MS, None);
+                    SetTimer(Some(self.hwnd()), TIMER_RECHECK, RECHECK_MS, None);
                 }
                 self.on_foreground();
                 taskbar::on_foreground();
@@ -1514,6 +1519,10 @@ impl App {
             WM_TIMER if wparam.0 == TIMER_IDLE => {
                 // The next minute (redrawing sets the timer again).
                 self.redraw();
+                Some(LRESULT(0))
+            }
+            WM_TIMER if wparam.0 == TIMER_RECHECK => {
+                self.on_foreground();
                 Some(LRESULT(0))
             }
             WM_TIMER if wparam.0 == TIMER_SETTLE => {

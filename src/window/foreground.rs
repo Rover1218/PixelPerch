@@ -16,9 +16,9 @@ use windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{HMONITOR, MONITOR_DEFAULTTONEAREST, MonitorFromRect, MonitorFromWindow};
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EVENT_OBJECT_LOCATIONCHANGE, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZESTART, EnumWindows, GetForegroundWindow, GetWindowRect,
+    EVENT_OBJECT_LOCATIONCHANGE, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZESTART, EnumWindows, GWL_EXSTYLE, GWL_STYLE, GetForegroundWindow, GetWindowLongW, GetWindowRect,
     GetWindowThreadProcessId, IsIconic, IsWindowVisible, IsZoomed, OBJID_WINDOW, PostMessageW, WINEVENT_OUTOFCONTEXT,
-    WINEVENT_SKIPOWNPROCESS,
+    WINEVENT_SKIPOWNPROCESS, WS_CAPTION, WS_EX_TOPMOST, WS_THICKFRAME,
 };
 use windows::core::BOOL;
 
@@ -42,6 +42,10 @@ pub struct AppWindow {
     pub rect: RectI,
     pub class: String,
     pub zoomed: bool,
+    /// Has a resizable border or a title bar.
+    pub framed: bool,
+    /// Always on top (picture-in-picture, floating widgets).
+    pub topmost: bool,
 }
 
 /// (fullscreen, maximized) for a screen showing `windows`, front one first.
@@ -49,11 +53,15 @@ pub struct AppWindow {
 /// come and go over a maximised window without uncovering it.
 pub fn screen_state(windows: &[AppWindow], screen: RectI) -> (bool, bool) {
     // A maximized window can cover the whole monitor when no taskbar holds
-    // any of it; that is "maximized", not "fullscreen".
-    let fills = |w: &AppWindow| !w.zoomed && is_fullscreen(w.rect, screen, &w.class);
+    // any of it; that is "maximized", not "fullscreen". But a browser going
+    // fullscreen from maximized can keep the flag: it has no frame and is
+    // exactly the screen.
+    let fills = |w: &AppWindow| is_fullscreen(w.rect, screen, &w.class) && (!w.zoomed || (!w.framed && w.rect == screen));
     // What is behind the desktop can't be seen.
     let windows = windows.split(|w| is_desktop(&w.class)).next().unwrap_or_default();
-    (windows.first().is_some_and(fills), windows.iter().any(|w| w.zoomed || fills(w)))
+    // A small always-on-top window floats over a video without ending it.
+    let front = windows.iter().find(|w| !w.topmost || fills(w));
+    (front.is_some_and(fills), windows.iter().any(|w| w.zoomed || fills(w)))
 }
 
 /// The app windows on the screen at `screen` that can matter to
@@ -82,13 +90,15 @@ pub fn app_windows(screen: RectI) -> Vec<AppWindow> {
             }
             let rect = RectI { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
             let zoomed = IsZoomed(hwnd).as_bool();
-            if !walk.found.is_empty() && !zoomed && !is_fullscreen(rect, walk.screen, "") {
+            if walk.found.iter().any(|w| !w.topmost) && !zoomed && !is_fullscreen(rect, walk.screen, "") {
                 return BOOL(1);
             }
             let f = facts(hwnd);
             let desktop = is_desktop(&f.class) && is_fullscreen(rect, walk.screen, "");
             if desktop || counts_as_task(&f) {
-                walk.found.push(AppWindow { rect, class: f.class, zoomed });
+                let framed = GetWindowLongW(hwnd, GWL_STYLE) as u32 & (WS_THICKFRAME.0 | WS_CAPTION.0) != 0;
+                let topmost = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST.0 != 0;
+                walk.found.push(AppWindow { rect, class: f.class, zoomed, framed, topmost });
             }
         }
         BOOL(1)
@@ -206,7 +216,7 @@ mod tests {
     const SCREEN: RectI = RectI { left: 0, top: 0, right: 1920, bottom: 1080 };
 
     fn app(rect: RectI, zoomed: bool) -> AppWindow {
-        AppWindow { rect, class: "App".into(), zoomed }
+        AppWindow { rect, class: "App".into(), zoomed, framed: true, topmost: false }
     }
 
     #[test]
@@ -225,6 +235,18 @@ mod tests {
         let small = app(RectI { left: 400, top: 200, right: 900, bottom: 600 }, false);
         assert_eq!(screen_state(&[full.clone(), small.clone()], SCREEN), (true, true));
         assert_eq!(screen_state(&[small, full], SCREEN), (false, true));
+    }
+
+    #[test]
+    fn a_frameless_maximised_window_covering_the_screen_is_fullscreen() {
+        let video = AppWindow { framed: false, ..app(SCREEN, true) };
+        assert_eq!(screen_state(&[video], SCREEN), (true, true));
+    }
+
+    #[test]
+    fn a_floating_window_does_not_end_fullscreen() {
+        let pip = AppWindow { topmost: true, ..app(RectI { left: 1400, top: 700, right: 1900, bottom: 1000 }, false) };
+        assert_eq!(screen_state(&[pip, app(SCREEN, false)], SCREEN), (true, true));
     }
 
     #[test]
