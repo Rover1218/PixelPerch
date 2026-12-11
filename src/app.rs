@@ -36,7 +36,7 @@ use crate::popups::volume_keys::{self, VolumeKeys};
 use crate::setup::identity::Outcome;
 use crate::popups::{self as popup, PopupKind, PopupQueue};
 use crate::preview::{Preview, Signal};
-use crate::presence::{HoverDwell, Presence, hover_zone, presence, rest_size};
+use crate::presence::{HoverDwell, Presence, catch_zone, hover_zone, presence, rest_size};
 use crate::render::device::RenderDevice;
 use crate::render::island::IslandVisual;
 use crate::search::panel::SearchAction;
@@ -86,6 +86,11 @@ const TIMER_KEYS: usize = 10;
 /// A second look at the work area: Windows can finish moving it a little later.
 const TIMER_AREA: usize = 12;
 const AREA_AGAIN_MS: u32 = 400;
+/// Room between a bar along the top and the island below it (DIP): more
+/// than a dock grows under the pointer.
+const BAR_CLEAR_DIP: f32 = 6.0;
+/// How far below such a bar the closed island catches the pointer (DIP).
+const BAR_CATCH_DIP: f32 = 30.0;
 const DAILY_MS: u32 = 30 * 60_000;
 /// The idle island while a timer runs.
 const COUNTDOWN_MS: u32 = 1000;
@@ -741,7 +746,8 @@ impl App {
     /// The screen less any bar along its top (#18).
     fn island_area(&self) -> RectI {
         let screen = self.monitor.rect;
-        crate::monitors::work_area(screen).map_or(screen, |work| crate::layout::below_top_bar(screen, work))
+        let clear = (BAR_CLEAR_DIP * self.monitor.scale).round() as i32;
+        crate::monitors::work_area(screen).map_or(screen, |work| crate::layout::below_top_bar(screen, work, clear))
     }
 
     /// A bar came, went or moved: the island goes below it, or back up.
@@ -1529,7 +1535,8 @@ impl App {
         if self.size == SizeClass::Expanded {
             hover_zone(self.target_rect, self.area.top)
         } else {
-            self.target_rect
+            let px = |d: f32| (d * self.monitor.scale).round() as i32;
+            catch_zone(self.target_rect, self.area.top, self.monitor.rect.top, px(BAR_CLEAR_DIP), px(BAR_CATCH_DIP))
         }
     }
 

@@ -121,11 +121,12 @@ pub fn island_rect(monitor: RectI, scale: f32, cfg: &IslandCfg, size: SizeClass)
 
 /// Where the island may sit on `screen`: below a bar along the top (Windows'
 /// taskbar moved there, or our dock), which `work` (the screen's work area)
-/// leaves out. Only the top changes, so the island stays centred (#18).
-pub fn below_top_bar(screen: RectI, work: RectI) -> RectI {
+/// leaves out, and `clear` px more, so a dock growing under the pointer
+/// can't cover it. Only the top changes, so the island stays centred (#18).
+pub fn below_top_bar(screen: RectI, work: RectI, clear: i32) -> RectI {
     let held = work.top - screen.top;
     // A bar is a strip; more than a quarter of the screen is something else.
-    if held > 0 && held <= screen.height() / 4 { RectI { top: work.top, ..screen } } else { screen }
+    if held > 0 && held <= screen.height() / 4 { RectI { top: work.top + clear, ..screen } } else { screen }
 }
 
 /// The island's window: room for it at every size, so the window never
@@ -167,14 +168,15 @@ mod tests {
         let screen = RectI { left: 0, top: 0, right: 1920, bottom: 1080 };
         // Windows' taskbar (or our dock) along the top holds 48 px.
         let work = RectI { top: 48, ..screen };
-        assert_eq!(below_top_bar(screen, work), RectI { top: 48, ..screen });
+        // It stays `clear` px below, where a dock growing under the pointer can't cover it.
+        assert_eq!(below_top_bar(screen, work, 5), RectI { top: 53, ..screen });
         // A bar at the bottom leaves the top alone.
-        assert_eq!(below_top_bar(screen, RectI { bottom: 1032, ..screen }), screen);
+        assert_eq!(below_top_bar(screen, RectI { bottom: 1032, ..screen }, 5), screen);
         // A work area that isn't a bar's (most of the screen) is ignored.
-        assert_eq!(below_top_bar(screen, RectI { top: 600, ..screen }), screen);
+        assert_eq!(below_top_bar(screen, RectI { top: 600, ..screen }, 5), screen);
         // The island keeps the whole width: it stays centred on the screen.
         let left_bar = RectI { left: 60, top: 48, ..screen };
-        assert_eq!(below_top_bar(screen, left_bar), RectI { top: 48, ..screen });
+        assert_eq!(below_top_bar(screen, left_bar, 5), RectI { top: 53, ..screen });
     }
     use crate::config::{IslandCfg, Shape};
 

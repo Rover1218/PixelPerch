@@ -77,9 +77,33 @@ pub fn hover_zone(window: RectI, monitor_top: i32) -> RectI {
     RectI { top: monitor_top.min(window.top), ..window }
 }
 
+/// The area that counts as "on" the closed island. At the screen's top edge
+/// that is the island: the edge stops the pointer on it. Below a bar
+/// (`area_top` lower than `monitor_top`) nothing stops it there, and the slim
+/// line is a few px tall, so the strip runs from the bar's edge (`clear` px
+/// up) to at least `catch` px below the island's top.
+pub fn catch_zone(island: RectI, area_top: i32, monitor_top: i32, clear: i32, catch: i32) -> RectI {
+    if area_top <= monitor_top {
+        return island;
+    }
+    RectI { top: area_top - clear, bottom: island.bottom.max(area_top + catch), ..island }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn below_a_bar_the_closed_island_catches_the_pointer_in_a_taller_strip() {
+        let line = RectI { left: 900, top: 53, right: 1020, bottom: 57 };
+        // At the screen's top edge the edge stops the pointer: the island as it is.
+        assert_eq!(catch_zone(line, 0, 0, 5, 35), line);
+        // Below a bar: from the bar's edge down to `catch` below it.
+        assert_eq!(catch_zone(line, 53, 0, 5, 35), RectI { top: 48, bottom: 88, ..line });
+        // An island taller than that keeps its own height.
+        let tall = RectI { bottom: 120, ..line };
+        assert_eq!(catch_zone(tall, 53, 0, 5, 35), RectI { top: 48, ..tall });
+    }
 
     fn cfg(hide: bool, dodge: Dodge) -> IslandCfg {
         IslandCfg { hide_in_fullscreen: hide, dodge, ..IslandCfg::default() }
