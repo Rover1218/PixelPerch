@@ -666,7 +666,11 @@ impl Bar {
             let grows = app && full.is_some();
             let r = match hit {
                 BarHit::Battery if !vertical => wide_highlight(cell, self.side, HIGHLIGHT),
-                BarHit::Battery | BarHit::Clock | BarHit::Lang | BarHit::Desktop => wide_highlight(cell, self.side, self.thick - 2.0 * WIDE_INSET),
+                BarHit::Clock | BarHit::Lang => {
+                    let room = if vertical { cell.w } else { cell.h };
+                    wide_highlight(cell, self.side, two_line_across(self.thick, room))
+                }
+                BarHit::Battery | BarHit::Desktop => wide_highlight(cell, self.side, self.thick - 2.0 * WIDE_INSET),
                 _ => highlight_rect(cell, self.side, if grows { 1.0 + GROWTH } else { 1.0 } * if app { self.icons } else { 1.0 }),
             };
             RectF { x: r.x * s, y: r.y * s, w: r.w * s, h: r.h * s }
@@ -938,6 +942,12 @@ fn wide_highlight(cell: RectF, side: Side, thick: f32) -> RectF {
     }
 }
 
+/// How thick the highlight of a two-line part (clock, language) is on a
+/// dock `thick` DIP thick with `room` across: never shorter than its text.
+fn two_line_across(thick: f32, room: f32) -> f32 {
+    (thick - 2.0 * WIDE_INSET).max(2.0 * LINE_H + 2.0).min(room)
+}
+
 /// The battery's icon and the start of its percentage, centred together.
 fn battery_spots(cell: RectF, text_w: f32) -> (RectF, f32) {
     let x = cell.x + (cell.w - BATTERY_ICON - BATTERY_GAP - text_w) / 2.0;
@@ -1041,6 +1051,16 @@ mod tests {
     use super::*;
 
     const MIC_TEST_ACCENT: Rgba = Rgba(1, 2, 3, 0xFF);
+
+    #[test]
+    fn a_two_line_highlight_is_never_shorter_than_its_text() {
+        // A thin dock (32): the two lines (32) still fit, with a little room.
+        assert_eq!(two_line_across(32.0, 40.0), 2.0 * LINE_H + 2.0);
+        // A thick dock keeps the usual inset.
+        assert_eq!(two_line_across(48.0, 60.0), 48.0 - 2.0 * WIDE_INSET);
+        // Never past the dock's own thickness.
+        assert_eq!(two_line_across(32.0, 30.0), 30.0);
+    }
 
     #[test]
     fn the_start_logo_takes_the_accent_or_windows_blue() {
