@@ -768,6 +768,7 @@ impl App {
         let order: Vec<PanelId> = self.panels.iter().map(|p| p.id()).collect();
         let popup_kind = self.popups.current(Self::now_ms()).cloned();
         let live = self.panels.iter().find_map(|p| p.live());
+        let glow = slim_glow(live.as_ref().map(|l| l.color), self.cfg.current.music.tint);
         // Without a picture there is no colour of its own to take.
         self.follow_music_colour(live.as_ref().filter(|l| l.art.is_some()).map(|l| l.color));
         let panels = &mut self.panels;
@@ -782,10 +783,9 @@ impl App {
                     panels[active].draw(p, area, &mut hits);
                 }
                 SizeClass::Slim => {
-                    // No room for art here: the line glows in the music's colour.
-                    if let Some(l) = &live {
-                        let c = l.color;
-                        p.round_rect(full, full.h / 2.0, crate::config::Rgba(c.0, c.1, c.2, 0xCC));
+                    // No room for art here: the line may glow in the music's colour.
+                    if let Some(c) = glow {
+                        p.round_rect(full, full.h / 2.0, c);
                     }
                 }
                 SizeClass::Idle => {
@@ -2009,6 +2009,12 @@ fn solid_of(theme: crate::config::Theme) -> crate::config::Theme {
     crate::config::Theme { backdrop: crate::config::Backdrop::Solid, tint: crate::config::Rgba(r, g, b, 0xFF), ..theme }
 }
 
+/// The thin line's glow: the music's colour, only when the island is asked
+/// to take it (Settings, Music); otherwise it keeps its own colour (#7).
+fn slim_glow(music: Option<crate::config::Rgba>, on: bool) -> Option<crate::config::Rgba> {
+    music.filter(|_| on).map(|c| crate::config::Rgba(c.0, c.1, c.2, 0xCC))
+}
+
 fn music_colour(live: Option<crate::config::Rgba>, on: bool, size: SizeClass) -> Option<crate::config::Rgba> {
     live.filter(|_| on && size != SizeClass::Expanded)
 }
@@ -2017,6 +2023,14 @@ fn music_colour(live: Option<crate::config::Rgba>, on: bool, size: SizeClass) ->
 mod tests {
     use super::*;
     use crate::config::Rgba;
+
+    #[test]
+    fn the_thin_line_takes_the_music_colour_only_when_asked() {
+        let song = Rgba(0xE0, 0xE0, 0xE0, 0xFF);
+        assert_eq!(slim_glow(Some(song), true), Some(Rgba(0xE0, 0xE0, 0xE0, 0xCC)));
+        assert_eq!(slim_glow(Some(song), false), None, "off: the line keeps the island's own colour");
+        assert_eq!(slim_glow(None, true), None, "nothing playing");
+    }
 
     fn notice(aumid: &str) -> PopupKind {
         PopupKind::Notification { app: "App".into(), title: "Hi".into(), aumid: aumid.into() }
