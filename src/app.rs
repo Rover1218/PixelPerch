@@ -139,6 +139,8 @@ pub struct App {
     /// The seek bar being dragged (DIP rect), while the button is down.
     /// A slider or seek bar being dragged: its rect and its action.
     dragging: Option<(RectF, Action)>,
+    /// A tab pressed in the top row: which, where, and whether it has moved.
+    tab_drag: Option<(PanelId, f32, bool)>,
     /// Something that can be dragged out is pressed (DIP point): moving
     /// 6 DIP does this.
     press: Option<(f32, f32, Action)>,
@@ -312,6 +314,7 @@ impl App {
             active: 0,
             hits: Vec::new(),
             dragging: None,
+            tab_drag: None,
             press: None,
             tab_wheel: TabWheel::default(),
             touch: None,
@@ -901,6 +904,7 @@ impl App {
         }
         overlay::set_click_through(self.hwnd(), true);
         self.dwell.block_until_leave();
+        self.end_tab_drag();
         self.dragging = None;
         self.press = None;
         self.pressed_in = false;
@@ -969,6 +973,49 @@ impl App {
         self.active = idx;
         self.with_active(|p, ctx| p.on_open(ctx));
         self.redraw();
+    }
+
+    /// Moves the pressed tab to the place under the pointer.
+    fn drag_tab(&mut self, x: f32) {
+        let Some((id, start, moved)) = self.tab_drag else { return };
+        // A shaky click is still a click.
+        if !moved && (x - start).abs() < 6.0 {
+            return;
+        }
+        self.tab_drag = Some((id, start, true));
+        let under = self.hits.iter().find_map(|h| match h.action {
+            Action::SelectTab(t) if x >= h.rect.x && x < h.rect.x + h.rect.w => Some(t),
+            _ => None,
+        });
+        let at = |t| self.panels.iter().position(|p| p.id() == t);
+        let (Some(from), Some(to)) = (at(id), under.and_then(at)) else { return };
+        if from == to {
+            return;
+        }
+        let active = self.panels[self.active].id();
+        let panel = self.panels.remove(from);
+        self.panels.insert(to, panel);
+        self.active = self.panels.iter().position(|p| p.id() == active).unwrap_or(0);
+        self.redraw();
+    }
+
+    /// Lets go of a tab and saves the new order; whether it had been dragged.
+    fn end_tab_drag(&mut self) -> bool {
+        let Some((_, _, moved)) = self.tab_drag.take() else { return false };
+        if moved {
+            let shown: Vec<PanelId> = self.panels.iter().map(|p| p.id()).collect();
+            let list = crate::panels::reordered(&self.cfg.current.panels, &shown);
+            let toml = crate::settings::edit::toml_array(&list);
+            let version = config::PANELS_VERSION.to_string();
+            match crate::settings::edit::save_keys("", &[("panels", &toml), ("panels_version", &version)]) {
+                Ok(_) => {
+                    self.cfg.current.panels = list;
+                    crate::settings::window::reread();
+                }
+                Err(e) => log::debug(&e),
+            }
+        }
+        moved
     }
 
     /// A mouse message's point, from the island's top-left (pixels).
@@ -1296,7 +1343,7 @@ impl App {
         if unsafe { GetCursorPos(&mut pt) }.is_err() {
             return;
         }
-        if self.dragging.is_some() || self.pressed_in || self.picker.is_some() {
+        if self.dragging.is_some() || self.tab_drag.is_some() || self.pressed_in || self.picker.is_some() {
             return;
         }
         let inside = self.hot_zone().contains(pt.x, pt.y);
@@ -1484,6 +1531,18 @@ impl App {
             }
             WM_LBUTTONDOWN => {
                 let (x, y) = self.dip_from_lparam(lparam);
+                // A mouse may drag a tab; a finger swipes between them.
+                if self.size == SizeClass::Expanded && y < TAB_ROW_HEIGHT && !touch::from_finger() {
+                    if let Some(Action::SelectTab(id)) = hit_test(&self.hits, x, y).map(|h| h.action.clone()) {
+                        self.tab_drag = Some((id, x, false));
+                        self.press = None;
+                        self.touch = None;
+                        unsafe {
+                            SetCapture(self.hwnd());
+                        }
+                        return Some(LRESULT(0));
+                    }
+                }
                 if let Some(h) = hit_test(&self.hits, x, y).filter(|h| h.drag).cloned() {
                     unsafe {
                         SetCapture(self.hwnd());
@@ -1650,6 +1709,7 @@ impl App {
             }
             // Taken away (another window came up): no button-up follows.
             WM_CAPTURECHANGED => {
+                self.end_tab_drag();
                 self.pressed_in = false;
                 self.dragging = None;
                 self.press = None;
@@ -1659,6 +1719,11 @@ impl App {
                     self.schedule_collapse();
                 }
                 None
+            }
+            WM_MOUSEMOVE if self.tab_drag.is_some() => {
+                let (x, _) = self.dip_from_lparam(lparam);
+                self.drag_tab(x);
+                Some(LRESULT(0))
             }
             WM_MOUSEMOVE if self.pressed_in => {
                 let (x, y) = self.dip_from_lparam(lparam);
@@ -1689,7 +1754,7 @@ impl App {
                     let _ = KillTimer(Some(self.hwnd()), TIMER_COLLAPSE);
                 }
                 self.collapse_pending = false;
-                if !self.cursor_inside() && !self.panels[self.active].holds_open() {
+                if self.tab_drag.is_none() && !self.cursor_inside() && !self.panels[self.active].holds_open() {
                     self.collapse();
                 }
                 Some(LRESULT(0))
@@ -1734,6 +1799,20 @@ impl App {
                 Some(LRESULT(0))
             }
             WM_LBUTTONUP => {
+                if self.tab_drag.is_some() {
+                    // Saved before letting go, as with sliders below.
+                    let moved = self.end_tab_drag();
+                    unsafe {
+                        let _ = ReleaseCapture();
+                    }
+                    if !moved {
+                        let (x, y) = self.island_px(lparam);
+                        self.on_click(x, y);
+                    } else if !self.cursor_inside() {
+                        self.schedule_collapse();
+                    }
+                    return Some(LRESULT(0));
+                }
                 if let Some(t) = self.touch.take() {
                     unsafe {
                         let _ = ReleaseCapture();
