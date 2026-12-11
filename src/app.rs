@@ -76,10 +76,11 @@ const GLYPH_BELL_OFF: char = '\u{E7ED}';
 /// Windows have settled after another one came to the front.
 const TIMER_SETTLE: usize = 11;
 const SETTLE_MS: u32 = 400;
-/// Looks again now and then: a browser can finish going fullscreen late, or
-/// say nothing about it.
+/// A browser can finish going fullscreen late: look again a few times after
+/// each window event, then rest.
 const TIMER_RECHECK: usize = 12;
 const RECHECK_MS: u32 = 500;
+const RECHECK_LOOKS: u32 = 6;
 /// Asks again for keys another program had.
 const TIMER_KEYS: usize = 10;
 const DAILY_MS: u32 = 30 * 60_000;
@@ -139,6 +140,8 @@ pub struct App {
     /// The seek bar being dragged (DIP rect), while the button is down.
     /// A slider or seek bar being dragged: its rect and its action.
     dragging: Option<(RectF, Action)>,
+    /// Looks left before the re-check timer stops.
+    recheck_looks: u32,
     /// A tab pressed in the top row: which, where, and whether it has moved.
     tab_drag: Option<(PanelId, f32, bool)>,
     /// Something that can be dragged out is pressed (DIP point): moving
@@ -314,6 +317,7 @@ impl App {
             active: 0,
             hits: Vec::new(),
             dragging: None,
+            recheck_looks: 0,
             tab_drag: None,
             press: None,
             tab_wheel: TabWheel::default(),
@@ -983,6 +987,10 @@ impl App {
             return;
         }
         self.tab_drag = Some((id, start, true));
+        // The dragged tab is the open one, so the island comes back to it.
+        if !moved {
+            self.select_tab(id);
+        }
         let under = self.hits.iter().find_map(|h| match h.action {
             Action::SelectTab(t) if x >= h.rect.x && x < h.rect.x + h.rect.w => Some(t),
             _ => None,
@@ -1521,6 +1529,7 @@ impl App {
             }
             WM_APP_FOREGROUND => {
                 // Once more in a moment: some change after they have said so.
+                self.recheck_looks = RECHECK_LOOKS;
                 unsafe {
                     SetTimer(Some(self.hwnd()), TIMER_SETTLE, SETTLE_MS, None);
                     SetTimer(Some(self.hwnd()), TIMER_RECHECK, RECHECK_MS, None);
@@ -1581,6 +1590,12 @@ impl App {
                 Some(LRESULT(0))
             }
             WM_TIMER if wparam.0 == TIMER_RECHECK => {
+                self.recheck_looks = self.recheck_looks.saturating_sub(1);
+                if self.recheck_looks == 0 {
+                    unsafe {
+                        let _ = KillTimer(Some(self.hwnd()), TIMER_RECHECK);
+                    }
+                }
                 self.on_foreground();
                 Some(LRESULT(0))
             }
