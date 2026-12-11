@@ -666,7 +666,7 @@ impl Bar {
             let grows = app && full.is_some();
             let r = match hit {
                 BarHit::Battery if !vertical => wide_highlight(cell, self.side, HIGHLIGHT),
-                BarHit::Battery | BarHit::Clock | BarHit::Desktop => wide_highlight(cell, self.side, self.thick - 2.0 * WIDE_INSET),
+                BarHit::Battery | BarHit::Clock | BarHit::Lang | BarHit::Desktop => wide_highlight(cell, self.side, self.thick - 2.0 * WIDE_INSET),
                 _ => highlight_rect(cell, self.side, if grows { 1.0 + GROWTH } else { 1.0 } * if app { self.icons } else { 1.0 }),
             };
             RectF { x: r.x * s, y: r.y * s, w: r.w * s, h: r.h * s }

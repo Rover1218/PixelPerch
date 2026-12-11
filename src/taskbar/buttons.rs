@@ -16,7 +16,7 @@ use super::geometry;
 use super::pins::{self, PinTarget};
 use super::tasks::{self, Group, TaskClick, TaskWindow, click_action};
 use super::tray::host::Icon;
-use super::{Host, TIMER_FADE, WM_MOUSELEAVE, badges, icons, point, winwatch};
+use super::{Host, LANG_MS, TIMER_FADE, TIMER_LANG, WM_MOUSELEAVE, badges, icons, lang, point, winwatch};
 use crate::config::{BarApps, BarHide};
 use crate::events::AppEvent;
 use crate::layout::{RectF, RectI};
@@ -242,6 +242,8 @@ pub(super) enum MenuCmd {
     SetAutohide(bool),
     /// Start this program (one already running then shows itself).
     Start(String),
+    /// Type with this keyboard layout.
+    Language(isize),
 }
 
 pub(super) struct MenuItem {
@@ -506,6 +508,19 @@ impl Host {
         self.toggle_menu(i, MenuOf::More, items, anchor);
     }
 
+    /// The keyboard languages, the one in use in bold; picking one switches.
+    pub(super) fn lang_menu(&mut self, i: usize) {
+        // The menu takes the focus: the switch goes to the app in front now.
+        let front = winwatch::foreground().filter(|h| !self.is_ours(*h)).or(self.front);
+        self.lang_target = front.unwrap_or_default();
+        let items = lang::rows(&lang::installed(), lang::current_hkl())
+            .into_iter()
+            .map(|(hkl, label, bold)| MenuItem { label, glyph: None, icon: None, bold, cmd: MenuCmd::Language(hkl) })
+            .collect();
+        let anchor = self.bars[i].part_on_screen(BarHit::Lang);
+        self.toggle_menu(i, MenuOf::Lang, items, anchor);
+    }
+
     /// Right click on the dock itself, at (`x`, `y`) in bar `i` (client px).
     /// PixelPerch's own commands are here as well as on the tray icon, so the
     /// icon can be hidden without losing Settings, Pause, Restart and Quit.
@@ -610,6 +625,13 @@ impl Host {
             MenuCmd::Run(c) => self.tx.send(AppEvent::Run(c)),
             MenuCmd::Start(exe) => crate::controls::system::open(&exe),
             MenuCmd::SetAutohide(on) => self.save("autohide", if on { "true" } else { "false" }),
+            MenuCmd::Language(hkl) => {
+                lang::switch_to(self.lang_target, hkl);
+                // The app takes it a moment later; the label follows then.
+                unsafe {
+                    SetTimer(Some(self.bars[i].hwnd), TIMER_LANG, LANG_MS, None);
+                }
+            }
         }
     }
 

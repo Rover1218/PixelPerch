@@ -642,6 +642,5 @@ End task	Task beenden
 Keyboard language	Tastatursprache
 Shown when you have more than one; a click switches	Wird bei mehr als einer angezeigt; ein Klick wechselt
 Start button	Start-Schaltfläche
-Switch keyboard language (Win+Space)	Tastatursprache wechseln (Win+Leertaste)
 The Windows logo in your accent colour, or in Windows' blue	Das Windows-Logo in Ihrer Akzentfarbe oder in Windows-Blau
 Windows blue	Windows-Blau

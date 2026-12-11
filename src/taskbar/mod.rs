@@ -97,6 +97,9 @@ const TIMER_LOOK: usize = 8;
 const TIMER_SPACE: usize = 9;
 /// Looks for tray icons of an ended app (peekbar has 6 and 10).
 const TIMER_DEAD: usize = 11;
+/// A look at the keyboard language after switching it from the dock.
+const TIMER_LANG: usize = 12;
+const LANG_MS: u32 = 300;
 const DEAD_MS: u32 = 1000;
 /// How many looks: a big app can take a few seconds to end.
 const DEAD_LOOKS: u32 = 4;
@@ -251,6 +254,8 @@ struct Host {
     tasks: TaskList,
     /// The window in front when last looked at.
     front: Option<isize>,
+    /// The app a language picked on the dock goes to.
+    lang_target: isize,
     /// The bar (raw HWND) the shell hook reports to.
     watching: Option<isize>,
     icons: icons::IconCache,
@@ -474,6 +479,7 @@ impl Host {
             power: Vec::new(),
             tasks: TaskList::new(),
             front: None,
+            lang_target: 0,
             watching: None,
             icons: icons::IconCache::default(),
             flyout: None,
@@ -1064,6 +1070,12 @@ impl Host {
             WM_TIMER if wp.0 == TIMER_LOOK => self.on_look_timer(hwnd),
             WM_TIMER if wp.0 == TIMER_EXPLORER => self.on_explorer_timer(hwnd),
             WM_TIMER if wp.0 == TIMER_DEAD => self.on_dead_timer(hwnd),
+            WM_TIMER if wp.0 == TIMER_LANG => {
+                unsafe {
+                    let _ = KillTimer(Some(hwnd), TIMER_LANG);
+                }
+                self.refresh_lang();
+            }
             WM_TIMER if wp.0 == TIMER_SPACE => {
                 unsafe {
                     let _ = KillTimer(Some(hwnd), TIMER_SPACE);
@@ -1109,6 +1121,7 @@ impl Host {
                         self.click_task(i, g, anchor);
                     }
                     Some(BarHit::More) => self.more_menu(i),
+                    Some(BarHit::Lang) => self.lang_menu(i),
                     Some(h) => click(h, &self.tx, self.cfg.battery, self.quick_was_open),
                     None => {}
                 }
@@ -1204,12 +1217,11 @@ fn click(h: BarHit, tx: &EventSender, battery: BatteryOpens, quick_was_open: boo
         BarHit::Clock => send_keys(&[win, u16::from(b'N')]),
         BarHit::Desktop => send_keys(&[win, u16::from(b'D')]),
         BarHit::Mic => crate::controls::system::open(tray::MIC_SETTINGS),
-        BarHit::Lang => send_keys(&lang::SWITCHER),
         BarHit::Battery => match battery {
             BatteryOpens::Island => tx.send(AppEvent::OpenControls),
             BatteryOpens::Windows => quick::toggle(quick_was_open),
         },
-        BarHit::Task(_) | BarHit::More | BarHit::Tray(_) | BarHit::Chevron => {}
+        BarHit::Task(_) | BarHit::More | BarHit::Tray(_) | BarHit::Chevron | BarHit::Lang => {}
     }
 }
 

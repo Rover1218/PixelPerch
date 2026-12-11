@@ -642,6 +642,5 @@ End task	结束任务
 Keyboard language	键盘语言
 Shown when you have more than one; a click switches	有多种时显示；单击即可切换
 Start button	开始按钮
-Switch keyboard language (Win+Space)	切换键盘语言 (Win+空格)
 The Windows logo in your accent colour, or in Windows' blue	Windows 徽标使用你的主题色或 Windows 蓝色
 Windows blue	Windows 蓝色

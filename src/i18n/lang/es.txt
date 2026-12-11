@@ -642,6 +642,5 @@ End task	Finalizar tarea
 Keyboard language	Idioma del teclado
 Shown when you have more than one; a click switches	Se muestra si tienes más de uno; un clic cambia
 Start button	Botón Inicio
-Switch keyboard language (Win+Space)	Cambiar idioma del teclado (Win+Espacio)
 The Windows logo in your accent colour, or in Windows' blue	El logotipo de Windows en tu color de énfasis o en el azul de Windows
 Windows blue	Azul de Windows

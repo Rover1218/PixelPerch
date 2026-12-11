@@ -642,6 +642,5 @@ End task	작업 끝내기
 Keyboard language	키보드 언어
 Shown when you have more than one; a click switches	둘 이상일 때 표시되며, 클릭하면 전환됩니다
 Start button	시작 단추
-Switch keyboard language (Win+Space)	키보드 언어 전환 (Win+Space)
 The Windows logo in your accent colour, or in Windows' blue	Windows 로고를 강조 색 또는 Windows 파란색으로
 Windows blue	Windows 파란색

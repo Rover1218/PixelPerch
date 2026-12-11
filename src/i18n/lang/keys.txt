@@ -450,7 +450,6 @@ Sticky keys aren't available
 Stopped; the rest wasn't converted
 Storage
 Sunset
-Switch keyboard language (Win+Space)
 Synced lyrics
 Tabs
 Task Manager

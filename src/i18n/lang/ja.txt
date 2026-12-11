@@ -642,6 +642,5 @@ End task	タスクの終了
 Keyboard language	キーボードの言語
 Shown when you have more than one; a click switches	複数あるときに表示。クリックで切り替え
 Start button	スタート ボタン
-Switch keyboard language (Win+Space)	キーボードの言語を切り替え (Win+Space)
 The Windows logo in your accent colour, or in Windows' blue	Windows ロゴをアクセントカラーまたは Windows の青で表示
 Windows blue	Windows の青

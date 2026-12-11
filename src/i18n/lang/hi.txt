@@ -642,6 +642,5 @@ End task	कार्य समाप्त करें
 Keyboard language	कीबोर्ड भाषा
 Shown when you have more than one; a click switches	एक से अधिक होने पर दिखती है; क्लिक से बदलती है
 Start button	स्टार्ट बटन
-Switch keyboard language (Win+Space)	कीबोर्ड भाषा बदलें (Win+Space)
 The Windows logo in your accent colour, or in Windows' blue	Windows लोगो आपके एक्सेंट रंग में या Windows के नीले रंग में
 Windows blue	Windows नीला

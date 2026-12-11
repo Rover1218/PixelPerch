@@ -642,6 +642,5 @@ End task	Снять задачу
 Keyboard language	Язык клавиатуры
 Shown when you have more than one; a click switches	Показывается, если их несколько; щелчок переключает
 Start button	Кнопка «Пуск»
-Switch keyboard language (Win+Space)	Сменить язык клавиатуры (Win+Пробел)
 The Windows logo in your accent colour, or in Windows' blue	Логотип Windows в цвете акцента или в синем цвете Windows
 Windows blue	Синий Windows

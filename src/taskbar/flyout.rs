@@ -69,6 +69,8 @@ pub enum MenuOf {
     Dock,
     /// Right click on a tray icon whose app can't be reached.
     Tray(TrayId),
+    /// The keyboard languages.
+    Lang,
 }
 
 /// Whether a click should open `kind`, given when a flyout last closed.
