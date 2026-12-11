@@ -22,7 +22,7 @@ pub const BATTERY_LEN_V: f32 = 40.0;
 pub const CLOCK_LEN: f32 = 74.0;
 pub const CLOCK_LEN_V: f32 = 40.0;
 /// The keyboard language: three letters over two (one line down a side).
-pub const LANG_LEN: f32 = 40.0;
+pub const LANG_LEN: f32 = 48.0;
 pub const LANG_LEN_V: f32 = 36.0;
 /// The strip that shows the desktop, at the very end.
 pub const DESKTOP_W: f32 = 16.0;
