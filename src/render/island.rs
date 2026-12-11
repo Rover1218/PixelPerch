@@ -6,7 +6,8 @@
 //!     ├── backdrop (SpriteVisual: host-backdrop blur, or solid colour)
 //!     ├── tint     (SpriteVisual: theme tint colour over the blur)
 //!     ├── hl_layer (ContainerVisual, pinned to the window like content)
-//!     │   └── hl   (SpriteVisual: rounded hover highlight; taskbar)
+//!     │   └── lights (SpriteVisuals: the rounded hover highlight, and the
+//!     │               ones it left behind, still fading where they were)
 //!     └── content  (SpriteVisual: D2D drawing surface)
 //! └── shoulders (two corner pieces for the hanging notch; see shoulder.rs)
 //! ```
@@ -19,8 +20,9 @@ use windows::Foundation::{IReference, TimeSpan, TypedEventHandler};
 use windows::UI::Color;
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
 use windows::UI::Composition::{
-    AnimationIterationBehavior, CompositionBatchTypes, CompositionBrush, CompositionDrawingSurface, CompositionPropertySet, CompositionRoundedRectangleGeometry,
-    CompositionStretch, Compositor, ContainerVisual, SpriteVisual, Vector2KeyFrameAnimation, Vector3KeyFrameAnimation,
+    AnimationIterationBehavior, CompositionBatchTypes, CompositionBrush, CompositionColorBrush, CompositionDrawingSurface, CompositionPropertySet,
+    CompositionRoundedRectangleGeometry, CompositionStretch, Compositor, ContainerVisual, ScalarKeyFrameAnimation, SpriteVisual, Vector2KeyFrameAnimation,
+    Vector3KeyFrameAnimation,
 };
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
@@ -29,6 +31,7 @@ use windows::core::{HSTRING, Interface, Result};
 
 use crate::config::{Backdrop, Rgba, Theme};
 use crate::events::WM_APP_ANIM_DONE;
+use crate::layout::RectF;
 use crate::render::device::RenderDevice;
 use crate::render::shoulder::{Edge, Shoulders, body_clip};
 
@@ -44,10 +47,14 @@ pub struct IslandVisual {
     backdrop: SpriteVisual,
     tint: SpriteVisual,
     content: SpriteVisual,
-    /// The glass highlight under the hovered taskbar icon.
-    hl: SpriteVisual,
-    hl_geo: CompositionRoundedRectangleGeometry,
+    /// The glass highlight under the hovered part (dock icons, menu rows,
+    /// previews, the island's tabs) first, then the ones it left behind,
+    /// still fading where they were, the oldest last.
+    lights: [Light; 3],
+    /// Whether the first light is on (or coming on).
     hl_on: bool,
+    /// Where and how the first light was last put; kept while it fades out.
+    hl_last: Option<(RectF, f32, Rgba)>,
     surface: CompositionDrawingSurface,
     /// Equaliser bars shown on the closed island while music plays; animated
     /// by the compositor so the app does no per-frame work.
@@ -70,14 +77,20 @@ pub struct IslandVisual {
     shape_size: Vector2,
     /// How long its animations take next to the usual ones.
     pace: f32,
+    /// Incremented on each shape/slide animation so stale completions are ignored.
+    anim_gen: u64,
 }
 
 fn color(c: Rgba) -> Color {
     Color { A: c.3, R: c.0, G: c.1, B: c.2 }
 }
 
-/// The hover highlight's fade in and out.
-const HIGHLIGHT_FADE_MS: i64 = 120;
+/// The hover highlight coming on from nothing: quick, so it answers the
+/// pointer (ms).
+const HIGHLIGHT_IN_MS: i64 = 80;
+/// The hover highlight going out, where it was: when the pointer leaves, and
+/// behind it as it goes from part to part (ms).
+const HIGHLIGHT_OUT_MS: i64 = 120;
 /// A popup's entrance: it grows from this scale while fading in, and leaves
 /// shrinking back to it while fading out (ms).
 const POP_SCALE: f32 = 0.92;
@@ -86,7 +99,8 @@ const POP_OUT_MS: i64 = 120;
 /// The shortest an animation can be.
 const AT_ONCE: TimeSpan = TimeSpan { duration: 10_000 };
 /// A sliding dock's fade.
-const SLIDE_FADE_MS: i64 = 200;
+const SLIDE_IN_MS: i64 = 160;
+const SLIDE_OUT_MS: i64 = 150;
 
 /// Puts a property somewhere at once. Setting it plainly is ignored while a
 /// spring still moves it, even after `StopAnimation`: it stays wherever the
@@ -103,6 +117,14 @@ fn at_once2(c: &Compositor, v: Vector2) -> Result<Vector2KeyFrameAnimation> {
 
 fn at_once3(c: &Compositor, v: Vector3) -> Result<Vector3KeyFrameAnimation> {
     let a = c.CreateVector3KeyFrameAnimation()?;
+    a.InsertKeyFrame(0.0, v)?;
+    a.InsertKeyFrame(1.0, v)?;
+    a.SetDuration(AT_ONCE)?;
+    Ok(a)
+}
+
+fn at_once1(c: &Compositor, v: f32) -> Result<ScalarKeyFrameAnimation> {
+    let a = c.CreateScalarKeyFrameAnimation()?;
     a.InsertKeyFrame(0.0, v)?;
     a.InsertKeyFrame(1.0, v)?;
     a.SetDuration(AT_ONCE)?;
@@ -135,6 +157,58 @@ fn fade(c: &windows::UI::Composition::Compositor, pace: f32, to: f32, ms: i64) -
     a.InsertKeyFrame(1.0, to)?;
     a.SetDuration(TimeSpan { duration: (ms as f32 * pace) as i64 * 10_000 })?;
     Ok(a)
+}
+
+/// One hover highlight: a sprite in one colour, clipped to a rounded
+/// rectangle of its own size.
+struct Light {
+    sprite: SpriteVisual,
+    brush: CompositionColorBrush,
+    corners: CompositionRoundedRectangleGeometry,
+}
+
+impl Light {
+    fn new(c: &Compositor, layer: &ContainerVisual) -> Result<Self> {
+        let sprite = c.CreateSpriteVisual()?;
+        sprite.SetOpacity(0.0)?;
+        let brush = c.CreateColorBrush()?;
+        sprite.SetBrush(&brush)?;
+        let corners = c.CreateRoundedRectangleGeometry()?;
+        sprite.SetClip(&c.CreateGeometricClipWithGeometry(&corners)?)?;
+        // The clip follows the sprite's size.
+        let follow = c.CreateExpressionAnimationWithExpression(&HSTRING::from("hl.Size"))?;
+        follow.SetReferenceParameter(&HSTRING::from("hl"), &sprite)?;
+        corners.StartAnimation(&HSTRING::from("Size"), &follow)?;
+        layer.Children()?.InsertAtTop(&sprite)?;
+        Ok(Self { sprite, brush, corners })
+    }
+
+    /// Puts it on `r` at once. Nothing ever animates its place or size, so
+    /// setting them plainly is enough.
+    fn put(&self, r: RectF, radius: f32, col: Rgba) -> Result<()> {
+        self.brush.SetColor(color(col))?;
+        self.corners.SetCornerRadius(Vector2 { x: radius, y: radius })?;
+        self.sprite.SetOffset(Vector3 { x: r.x, y: r.y, z: 0.0 })?;
+        self.sprite.SetSize(Vector2 { x: r.w, y: r.h })
+    }
+
+    /// Fades it to `to`, from wherever its fade has got to.
+    fn fade_to(&self, c: &Compositor, pace: f32, to: f32, ms: i64) -> Result<()> {
+        self.sprite.StartAnimation(&HSTRING::from("Opacity"), &fade(c, pace, to, ms)?)
+    }
+
+    /// Fades it in from nothing.
+    fn fade_in(&self, c: &Compositor, pace: f32) -> Result<()> {
+        let a = fade(c, pace, 1.0, HIGHLIGHT_IN_MS)?;
+        a.InsertKeyFrame(0.0, 0.0)?;
+        self.sprite.StartAnimation(&HSTRING::from("Opacity"), &a)
+    }
+
+    /// Fully on at once, whatever fade it was in.
+    fn light_up(&self, c: &Compositor) -> Result<()> {
+        self.sprite.SetOpacity(1.0)?;
+        self.sprite.StartAnimation(&HSTRING::from("Opacity"), &at_once1(c, 1.0)?)
+    }
 }
 
 impl IslandVisual {
@@ -170,15 +244,7 @@ impl IslandVisual {
         tint.SetRelativeSizeAdjustment(full)?;
         let content = c.CreateSpriteVisual()?;
         let hl_layer = c.CreateContainerVisual()?;
-        let hl = c.CreateSpriteVisual()?;
-        hl.SetOpacity(0.0)?;
-        let hl_geo = c.CreateRoundedRectangleGeometry()?;
-        hl.SetClip(&c.CreateGeometricClipWithGeometry(&hl_geo)?)?;
-        // The clip follows the highlight's (animated) size.
-        let follow = c.CreateExpressionAnimationWithExpression(&HSTRING::from("hl.Size"))?;
-        follow.SetReferenceParameter(&HSTRING::from("hl"), &hl)?;
-        hl_geo.StartAnimation(&HSTRING::from("Size"), &follow)?;
-        hl_layer.Children()?.InsertAtTop(&hl)?;
+        let lights = [Light::new(c, &hl_layer)?, Light::new(c, &hl_layer)?, Light::new(c, &hl_layer)?];
         let kids = island.Children()?;
         kids.InsertAtTop(&backdrop)?;
         kids.InsertAtTop(&tint)?;
@@ -197,7 +263,7 @@ impl IslandVisual {
 
         // Keep the content where the island is going while the island's
         // offset animates, so the clip reveals/hides it instead of sliding it.
-        let shoulders = Shoulders::new(c, &dev.d2d_factory, &root, &island)?;
+        let shoulders = Shoulders::new(c, &dev.d2d_factory, &root, &island, &geometry)?;
         let anchor = c.CreatePropertySet()?;
         anchor.InsertVector3(&HSTRING::from("at"), Vector3::default())?;
         let pin = c.CreateExpressionAnimationWithExpression(&HSTRING::from("anchor.at - island.Offset"))?;
@@ -214,9 +280,9 @@ impl IslandVisual {
             backdrop,
             tint,
             content,
-            hl,
-            hl_geo,
+            lights,
             hl_on: false,
+            hl_last: None,
             surface,
             bars,
             bar_sprites: Vec::new(),
@@ -229,6 +295,7 @@ impl IslandVisual {
             content_after: None,
             shape_size: Vector2 { x: 0.0, y: 0.0 },
             pace: 1.0,
+            anim_gen: 0,
         })
     }
 
@@ -240,12 +307,25 @@ impl IslandVisual {
         self.content_from_island = true;
     }
 
-    /// A shrink has settled: the content goes where the island now is.
-    pub fn settle_content(&mut self) -> Result<()> {
+    /// Whether `wp` from `WM_APP_ANIM_DONE` matches the latest shape/slide animation.
+    pub fn is_current_anim(&self, wp: usize) -> bool {
+        self.anim_gen as usize == wp
+    }
+
+    /// Moves the content anchor to where the island is heading, without
+    /// hiding shoulders that are still retracting.
+    pub fn settle_anchor(&mut self) -> Result<()> {
         match self.content_after.take() {
             Some(at) => self.anchor.InsertVector3(&HSTRING::from("at"), at),
             None => Ok(()),
         }
+    }
+
+    /// A shrink has settled: the content goes where the island now is, and any
+    /// retracting shoulders hide.
+    pub fn settle_content(&mut self) -> Result<()> {
+        self.shoulders.settle()?;
+        self.settle_anchor()
     }
 
     pub fn set_pace(&mut self, pace: f32) {
@@ -292,14 +372,28 @@ impl IslandVisual {
     /// With `animate`, the compositor springs to the new values and
     /// `WM_APP_ANIM_DONE` is posted when it settles.
     pub fn set_shape(&mut self, size: Vector2, offset: Vector2, radius: f32, hang: Option<Edge>, shoulder: f32, animate: bool) -> Result<()> {
+        let defer = shrinks_to(animate, self.shape_size, size);
+        self.apply_shape(size, offset, radius, hang, shoulder, animate, defer)
+    }
+
+    /// Like `set_shape`, except `hold_content` controls whether the content
+    /// keeps its previous anchor while an animated transition plays (true while
+    /// fading out old content) or moves to `offset` at once (false when new
+    /// content is drawn immediately).
+    #[allow(clippy::too_many_arguments)]
+    pub fn set_shape_holding(&mut self, size: Vector2, offset: Vector2, radius: f32, hang: Option<Edge>, shoulder: f32, animate: bool, hold_content: bool) -> Result<()> {
+        self.apply_shape(size, offset, radius, hang, shoulder, animate, should_defer_anchor(animate, hold_content))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn apply_shape(&mut self, size: Vector2, offset: Vector2, radius: f32, hang: Option<Edge>, shoulder: f32, animate: bool, defer_anchor: bool) -> Result<()> {
         let r = Vector2 { x: radius, y: radius };
         let off3 = Vector3 { x: offset.x, y: offset.y, z: 0.0 };
         let (geo_off, geo_size) = body_clip(hang, size, radius, shoulder);
         let sh = if hang.is_some() { shoulder } else { 0.0 };
-        self.shoulders.set_size(hang.unwrap_or(Edge::Top), sh)?;
+        self.shoulders.set_size(hang.unwrap_or(Edge::Top), sh, animate)?;
         if self.content_from_island {
-            let shrinks = animate && size.x * size.y < self.shape_size.x * self.shape_size.y;
-            if shrinks {
+            if defer_anchor {
                 self.content_after = Some(off3);
             } else {
                 self.content_after = None;
@@ -307,6 +401,8 @@ impl IslandVisual {
             }
         }
         self.shape_size = size;
+        self.anim_gen = self.anim_gen.wrapping_add(1);
+        let seq = self.anim_gen as usize;
         let c = &self.dev_compositor;
         if !animate {
             self.island.SetSize(size)?;
@@ -332,58 +428,78 @@ impl IslandVisual {
         let hwnd = self.hwnd;
         batch.Completed(&TypedEventHandler::new(move |_, _| {
             unsafe {
-                let _ = PostMessageW(Some(HWND(hwnd as *mut _)), WM_APP_ANIM_DONE, WPARAM(0), LPARAM(0));
+                let _ = PostMessageW(Some(HWND(hwnd as *mut _)), WM_APP_ANIM_DONE, WPARAM(seq), LPARAM(0));
             }
             Ok(())
         }))?;
         Ok(())
     }
 
-    /// Moves the hover highlight to `r` (physical px, window coordinates),
-    /// gliding there with the island's spring if it is already showing;
-    /// `None` fades it out.
-    pub fn set_highlight(&mut self, r: Option<crate::layout::RectF>, radius: f32, col: Rgba) -> Result<()> {
-        let c = &self.dev_compositor;
+    /// Lights up `r` (physical px, window coordinates); `None` fades the
+    /// highlight out. It never travels after the pointer: going to another
+    /// part, that part is lit at once and the one left fades where it is.
+    /// A part that grows or moves a little (the dock swelling under the
+    /// pointer) keeps its highlight, which goes along at once.
+    pub fn set_highlight(&mut self, r: Option<RectF>, radius: f32, col: Rgba) -> Result<()> {
+        let (c, pace) = (&self.dev_compositor, self.pace);
         let Some(r) = r else {
             if self.hl_on {
                 self.hl_on = false;
-                self.hl.StartAnimation(&HSTRING::from("Opacity"), &fade(c, self.pace, 0.0, HIGHLIGHT_FADE_MS)?)?;
+                self.lights[0].fade_to(c, pace, 0.0, HIGHLIGHT_OUT_MS)?;
             }
             return Ok(());
         };
-        self.hl.SetBrush(&c.CreateColorBrushWithColor(color(col))?)?;
-        self.hl_geo.SetCornerRadius(Vector2 { x: radius, y: radius })?;
-        let off = Vector3 { x: r.x, y: r.y, z: 0.0 };
-        let size = Vector2 { x: r.w, y: r.h };
-        if self.hl_on {
-            self.hl.StartAnimation(&HSTRING::from("Offset"), &spring3(c, self.pace, off)?)?;
-            self.hl.StartAnimation(&HSTRING::from("Size"), &spring2(c, self.pace, size)?)?;
-        } else {
-            self.hl.SetOffset(off)?;
-            self.hl.SetSize(size)?;
-            self.hl.StartAnimation(&HSTRING::from("Offset"), &at_once3(c, off)?)?;
-            self.hl.StartAnimation(&HSTRING::from("Size"), &at_once2(c, size)?)?;
-            self.hl.StartAnimation(&HSTRING::from("Opacity"), &fade(c, self.pace, 1.0, HIGHLIGHT_FADE_MS)?)?;
-            self.hl_on = true;
+        let next = (r, radius, col);
+        if self.hl_on && self.hl_last == Some(next) {
+            return Ok(());
         }
-        Ok(())
+        let same = self.hl_last.is_some_and(|(at, ..)| same_place(at, r));
+        let was_on = std::mem::replace(&mut self.hl_on, true);
+        self.hl_last = Some(next);
+        if !same {
+            if was_on {
+                self.lights[0].fade_to(c, pace, 0.0, HIGHLIGHT_OUT_MS)?;
+            }
+            // The light that has been fading longest comes here.
+            self.lights.rotate_right(1);
+        }
+        let light = &self.lights[0];
+        light.put(r, radius, col)?;
+        match (was_on, same) {
+            (true, true) => Ok(()),
+            (true, false) => light.light_up(c),
+            // Back on the part it was leaving.
+            (false, true) => light.fade_to(c, pace, 1.0, HIGHLIGHT_IN_MS),
+            (false, false) => light.fade_in(c, pace),
+        }
     }
 
-    /// Springs the whole visual to `by` px from its place, fading to
-    /// `opacity`. With `notify`, `WM_APP_ANIM_DONE` is posted when it
-    /// settles.
-    pub fn slide(&self, by: Vector2, opacity: f32, notify: bool) -> Result<()> {
+    /// Springs the whole visual in, or glides it out quickly to `by` px from
+    /// its place while fading to `opacity`. With `notify`, `WM_APP_ANIM_DONE`
+    /// is posted when it settles.
+    pub fn slide(&mut self, by: Vector2, opacity: f32, notify: bool) -> Result<()> {
         let c = &self.dev_compositor;
         let to = Vector3 { x: by.x, y: by.y, z: 0.0 };
+        self.anim_gen = self.anim_gen.wrapping_add(1);
+        let seq = self.anim_gen as usize;
         let batch = c.CreateScopedBatch(CompositionBatchTypes::Animation)?;
-        self.root.StartAnimation(&HSTRING::from("Offset"), &spring3(c, self.pace, to)?)?;
-        self.root.StartAnimation(&HSTRING::from("Opacity"), &fade(c, self.pace, opacity, SLIDE_FADE_MS)?)?;
+        if opacity <= 0.0 {
+            let ease = c.CreateCubicBezierEasingFunction(Vector2 { x: 0.22, y: 1.0 }, Vector2 { x: 0.36, y: 1.0 })?;
+            let move_out = c.CreateVector3KeyFrameAnimation()?;
+            move_out.InsertKeyFrameWithEasingFunction(1.0, to, &ease)?;
+            move_out.SetDuration(TimeSpan { duration: (SLIDE_OUT_MS as f32 * self.pace) as i64 * 10_000 })?;
+            self.root.StartAnimation(&HSTRING::from("Offset"), &move_out)?;
+            self.root.StartAnimation(&HSTRING::from("Opacity"), &fade(c, self.pace, opacity, SLIDE_OUT_MS)?)?;
+        } else {
+            self.root.StartAnimation(&HSTRING::from("Offset"), &spring3(c, self.pace, to)?)?;
+            self.root.StartAnimation(&HSTRING::from("Opacity"), &fade(c, self.pace, opacity, SLIDE_IN_MS)?)?;
+        }
         batch.End()?;
         if notify {
             let hwnd = self.hwnd;
             batch.Completed(&TypedEventHandler::new(move |_, _| {
                 unsafe {
-                    let _ = PostMessageW(Some(HWND(hwnd as *mut _)), WM_APP_ANIM_DONE, WPARAM(0), LPARAM(0));
+                    let _ = PostMessageW(Some(HWND(hwnd as *mut _)), WM_APP_ANIM_DONE, WPARAM(seq), LPARAM(0));
                 }
                 Ok(())
             }))?;
@@ -482,10 +598,27 @@ impl IslandVisual {
     }
 }
 
+fn shrinks_to(animate: bool, prev: Vector2, next: Vector2) -> bool {
+    animate && next.x * next.y < prev.x * prev.y
+}
+
+fn should_defer_anchor(animate: bool, hold_content: bool) -> bool {
+    animate && hold_content
+}
+
+/// Whether a highlight going from `a` to `b` stays on the same part, grown
+/// or moved a little, rather than going to another: the two share at least
+/// half of the larger.
+fn same_place(a: RectF, b: RectF) -> bool {
+    let w = (a.x + a.w).min(b.x + b.w) - a.x.max(b.x);
+    let h = (a.y + a.h).min(b.y + b.h) - a.y.max(b.y);
+    w > 0.0 && h > 0.0 && w * h >= 0.5 * (a.w * a.h).max(b.w * b.h)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::layout::{RectF, RectI};
+    use crate::layout::RectI;
     use std::time::{Duration, Instant};
     use windows::Win32::UI::WindowsAndMessaging::*;
     use windows::core::w;
@@ -623,6 +756,43 @@ mod tests {
         assert!(wrong.is_empty(), "(speed, wanted, seen): {wrong:?}");
     }
 
+    /// From one part to another the highlight doesn't travel: nothing
+    /// between them is ever lit, and the next is fully lit at once.
+    #[test]
+    #[ignore = "shows a window and reads its pixels"]
+    fn live_highlight_jumps_from_part_to_part() {
+        let (stage, mut v) = Stage::new();
+        v.set_theme(&solid(Rgba(0, 0, 0, 255))).unwrap();
+        v.set_shape(Vector2 { x: W as f32, y: H as f32 }, Vector2 { x: 0.0, y: 0.0 }, 0.0, None, 0.0, false).unwrap();
+        const SIDE: i32 = 48;
+        let part = |x: i32| Some(RectF { x: x as f32, y: 6.0, w: SIDE as f32, h: SIDE as f32 });
+        // The most red in a column of the window.
+        let red_in = |shot: &crate::tools::capture::Shot, x: i32| (0..H).map(|y| shot.px[((y * W + x) * 4 + 2) as usize]).max().unwrap_or(0);
+        let mut wrong = Vec::new();
+        for (from, to) in [(20, 300), (300, 20), (20, 150), (150, 90)] {
+            v.set_highlight(part(from), 8.0, RED).unwrap();
+            wait(300);
+            v.set_highlight(part(to), 8.0, RED).unwrap();
+            let start = Instant::now();
+            while start.elapsed() < Duration::from_millis(300) {
+                let ms = start.elapsed().as_millis();
+                let shot = crate::tools::capture::grab(stage.at).unwrap();
+                let between = from.min(to) + SIDE + 2..from.max(to) - 2;
+                if let Some(x) = between.clone().find(|&x| red_in(&shot, x) > 24) {
+                    wrong.push((from, to, ms, format!("lit at {x}")));
+                }
+                // Within three frames, at 60 Hz.
+                if ms > 50 && red_in(&shot, to + SIDE / 2) < 230 {
+                    wrong.push((from, to, ms, "not lit yet".into()));
+                }
+                wait(3);
+            }
+            v.set_highlight(None, 0.0, RED).unwrap();
+            wait(300);
+        }
+        assert!(wrong.is_empty(), "(from, to, ms, what): {wrong:?}");
+    }
+
     /// Put somewhere, then sprung on from there at once (the island opening
     /// from its slim line): it never starts from anywhere else.
     #[test]
@@ -727,5 +897,106 @@ mod tests {
         }
         println!("frames: {}, last: {:?}, aside: {jumped:?}", seen.len(), seen.last());
         assert!(jumped.is_empty(), "moved aside: (ms, left, right) {jumped:?}");
+    }
+
+    #[test]
+    #[ignore = "uses the Windows compositor"]
+    fn live_shoulders_slide_and_anim_gen_work_without_error() {
+        let (_stage, mut v) = Stage::new();
+        v.content_from_island();
+        v.set_theme(&solid(RED)).unwrap();
+        // Slim -> Expanded with hanging top shoulders, then back to Slim (retracting).
+        v.set_shape(Vector2 { x: 120.0, y: 6.0 }, Vector2 { x: 150.0, y: 0.0 }, 3.0, Some(Edge::Top), 0.0, false).unwrap();
+        let g1 = v.anim_gen as usize;
+        assert!(v.is_current_anim(g1));
+        v.set_shape(Vector2 { x: 300.0, y: 50.0 }, Vector2 { x: 60.0, y: 0.0 }, 16.0, Some(Edge::Top), 12.0, true).unwrap();
+        assert!(!v.is_current_anim(g1));
+        let g2 = v.anim_gen as usize;
+        assert!(v.is_current_anim(g2));
+        wait(40);
+        v.set_shape(Vector2 { x: 120.0, y: 6.0 }, Vector2 { x: 150.0, y: 0.0 }, 3.0, Some(Edge::Top), 0.0, true).unwrap();
+        wait(40);
+        v.settle_content().unwrap();
+        // Bottom/Left edge shoulders + slide out/in + highlight dedup.
+        v.set_shape(Vector2 { x: 240.0, y: 48.0 }, Vector2 { x: 90.0, y: 12.0 }, 14.0, Some(Edge::Bottom), 10.0, false).unwrap();
+        v.set_shape(Vector2 { x: 48.0, y: 56.0 }, Vector2 { x: 0.0, y: 2.0 }, 14.0, Some(Edge::Left), 10.0, false).unwrap();
+        v.set_highlight(Some(RectF { x: 10.0, y: 4.0, w: 32.0, h: 32.0 }), 8.0, RED).unwrap();
+        v.set_highlight(Some(RectF { x: 10.0, y: 4.0, w: 32.0, h: 32.0 }), 8.0, RED).unwrap();
+        v.set_highlight(None, 0.0, RED).unwrap();
+        v.slide(Vector2 { x: 0.0, y: 50.0 }, 0.0, true).unwrap();
+        wait(200);
+        v.slide(Vector2 { x: 0.0, y: 0.0 }, 1.0, false).unwrap();
+        wait(40);
+    }
+
+    #[test]
+    fn anchor_deferral_follows_caller_intent_and_animation_flag() {
+        let big = Vector2 { x: 404.0, y: 60.0 };
+        let small = Vector2 { x: 254.0, y: 38.0 };
+        assert!(shrinks_to(true, big, small));
+        assert!(!shrinks_to(false, big, small));
+        assert!(!shrinks_to(true, small, big));
+        assert!(!should_defer_anchor(true, false));
+        assert!(should_defer_anchor(true, true));
+        assert!(!should_defer_anchor(false, true));
+    }
+
+    #[test]
+    fn a_highlight_stays_with_a_growing_part_but_not_with_the_next_one() {
+        let icon = RectF { x: 100.0, y: 10.0, w: 28.0, h: 28.0 };
+        assert!(same_place(icon, icon));
+        // The dock swelling under the pointer, one frame of it and all of it.
+        assert!(same_place(icon, RectF { x: 99.0, y: 9.3, w: 29.9, h: 29.9 }));
+        assert!(same_place(icon, RectF { x: 95.1, y: 5.1, w: 37.8, h: 37.8 }));
+        assert!(same_place(RectF { x: 95.1, y: 5.1, w: 37.8, h: 37.8 }, icon));
+        // Moved a little, as when its window grows.
+        assert!(same_place(icon, RectF { y: 16.0, ..icon }));
+        // The next button, right beside it or further on.
+        assert!(!same_place(icon, RectF { x: 128.0, ..icon }));
+        assert!(!same_place(icon, RectF { x: 136.0, ..icon }));
+        // Moved more than half its width: another part.
+        assert!(!same_place(icon, RectF { x: 116.0, ..icon }));
+        // A preview and its close button.
+        let (card, close) = (RectF { x: 0.0, y: 0.0, w: 200.0, h: 140.0 }, RectF { x: 176.0, y: 4.0, w: 20.0, h: 20.0 });
+        assert!(!same_place(card, close) && !same_place(close, card));
+    }
+
+    #[test]
+    #[ignore = "uses the Windows compositor"]
+    fn live_set_shape_holding_controls_content_anchor() {
+        let (_stage, mut v) = Stage::new();
+        v.content_from_island();
+        let anchor_at = |v: &IslandVisual| {
+            let mut at = Vector3::default();
+            let _ = v.anchor.TryGetVector3(&HSTRING::from("at"), &mut at).unwrap();
+            at.x
+        };
+        // Popup -> Level shrink with immediate redraw (`hold_content = false`):
+        // anchor moves to the Level offset at once instead of staying clipped at Popup's offset.
+        v.set_shape_holding(Vector2 { x: 404.0, y: 60.0 }, Vector2 { x: 78.0, y: 0.0 }, 20.0, Some(Edge::Top), 12.0, false, false).unwrap();
+        assert_eq!(anchor_at(&v), 78.0);
+        v.set_shape_holding(Vector2 { x: 254.0, y: 38.0 }, Vector2 { x: 153.0, y: 0.0 }, 19.0, Some(Edge::Top), 12.0, true, false).unwrap();
+        assert_eq!(anchor_at(&v), 153.0);
+
+        // Idle -> Collapsed grow during a closing fade (`hold_content = true`):
+        // anchor stays at Idle's offset while fading out, then moves on `settle_anchor`.
+        v.set_shape_holding(Vector2 { x: 172.0, y: 30.0 }, Vector2 { x: 194.0, y: 0.0 }, 15.0, Some(Edge::Top), 12.0, false, false).unwrap();
+        assert_eq!(anchor_at(&v), 194.0);
+        v.set_shape_holding(Vector2 { x: 200.0, y: 34.0 }, Vector2 { x: 180.0, y: 0.0 }, 17.0, Some(Edge::Top), 12.0, true, true).unwrap();
+        assert_eq!(anchor_at(&v), 194.0);
+        v.settle_anchor().unwrap();
+        assert_eq!(anchor_at(&v), 180.0);
+
+        // Expanded -> Slim closing transition interrupted by expand (`hold_content = false`):
+        // stale `content_after` is cleared and anchor moves back to Expanded's offset at once.
+        v.set_shape_holding(Vector2 { x: 560.0, y: 260.0 }, Vector2 { x: 0.0, y: 0.0 }, 28.0, Some(Edge::Top), 12.0, false, false).unwrap();
+        assert_eq!(anchor_at(&v), 0.0);
+        v.set_shape_holding(Vector2 { x: 120.0, y: 6.0 }, Vector2 { x: 220.0, y: 0.0 }, 3.0, Some(Edge::Top), 0.0, true, true).unwrap();
+        assert_eq!(anchor_at(&v), 0.0);
+        v.set_shape_holding(Vector2 { x: 560.0, y: 260.0 }, Vector2 { x: 0.0, y: 0.0 }, 28.0, Some(Edge::Top), 12.0, true, false).unwrap();
+        assert_eq!(anchor_at(&v), 0.0);
+        assert!(v.content_after.is_none());
+        v.settle_content().unwrap();
+        assert_eq!(anchor_at(&v), 0.0);
     }
 }

@@ -22,8 +22,8 @@ pub(super) const TIMER_EDGE: usize = 3;
 pub(super) const TIMER_AWAY: usize = 4;
 /// How long the pointer must push before the dock comes (a pointer only
 /// passing along the edge doesn't call it).
-const EDGE_MS: u32 = 120;
-const AWAY_MS: u32 = 250;
+const EDGE_MS: u32 = 100;
+const AWAY_MS: u32 = 180;
 
 /// The desktop (there are small helper windows of its class too).
 fn is_whole_desktop(hwnd: HWND) -> bool {
@@ -114,7 +114,7 @@ impl Host {
     /// menu of it is open.
     fn in_use(&self, i: usize) -> bool {
         let b = &self.bars[i];
-        (b.hiding.place() == Place::Out && pointer_in(b.rect))
+        (b.hiding.place() == Place::Out && pointer_in(b.current_dock()))
             || (b.hiding.watching() && pointer_in(b.strip()))
             || self.flyout.as_ref().is_some_and(|f| f.bar == i)
             || self.peek.as_ref().is_some_and(|p| p.bar == i)
@@ -122,6 +122,11 @@ impl Host {
 
     fn apply_hiding(&mut self, i: usize, next: Hiding) {
         let was = std::mem::replace(&mut self.bars[i].hiding, next);
+        if next.place() != Place::Tucked && std::mem::take(&mut self.bars[i].edge_touched) {
+            unsafe {
+                let _ = KillTimer(Some(self.bars[i].hwnd), TIMER_EDGE);
+            }
+        }
         if was.watching() != next.watching() {
             let hwnd = Some(self.bars[i].hwnd);
             unsafe {

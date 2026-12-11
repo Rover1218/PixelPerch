@@ -53,7 +53,7 @@ pub enum ControlAction {
     Project(ProjectMode),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DetailKind {
     Wifi,
     Bluetooth,
@@ -170,6 +170,12 @@ impl Service {
         if self.cmd.send(a).is_ok() {
             self.sent.set(self.sent.get() + 1);
         }
+    }
+
+    #[cfg(test)]
+    pub fn mock() -> (Service, Receiver<ControlAction>) {
+        let (cmd, rx) = channel();
+        (Service { cmd, sent: Cell::new(0) }, rx)
     }
 
     /// `s` is from before the last click: a newer one is on its way.

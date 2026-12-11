@@ -87,7 +87,7 @@ pub struct DetailRow {
     pub action: Option<CtlAction>,
 }
 
-const WIFI_BARS: [char; 5] = ['\u{E871}', '\u{E872}', '\u{E873}', '\u{E874}', '\u{E701}'];
+pub(crate) const WIFI_BARS: [char; 5] = ['\u{E871}', '\u{E872}', '\u{E873}', '\u{E874}', '\u{E701}'];
 
 fn row(glyph: char, title: &str, sub: Option<String>, selected: bool, control: RowControl, action: Option<CtlAction>) -> DetailRow {
     DetailRow { glyph, title: title.to_string(), sub, selected, control, action }
@@ -181,7 +181,7 @@ pub fn detail_rows(kind: DetailKind, st: &ControlsState, pending: Option<&str>) 
     }
 }
 
-fn detail_title(kind: DetailKind) -> &'static str {
+pub(crate) fn detail_title(kind: DetailKind) -> &'static str {
     match kind {
         DetailKind::Wifi => "Wi-Fi",
         DetailKind::Bluetooth => "Bluetooth",
@@ -192,7 +192,7 @@ fn detail_title(kind: DetailKind) -> &'static str {
 }
 
 /// (link text, Windows page) for the page's footer.
-fn detail_link(kind: DetailKind) -> (&'static str, &'static str) {
+pub(crate) fn detail_link(kind: DetailKind) -> (&'static str, &'static str) {
     match kind {
         DetailKind::Wifi => ("More Wi-Fi settings", "ms-settings:network-wifi"),
         DetailKind::Bluetooth => ("More Bluetooth settings", "ms-settings:bluetooth"),
@@ -202,7 +202,7 @@ fn detail_link(kind: DetailKind) -> (&'static str, &'static str) {
 }
 
 /// What the page says when it has no rows.
-fn detail_empty(kind: DetailKind, st: &ControlsState) -> &'static str {
+pub(crate) fn detail_empty(kind: DetailKind, st: &ControlsState) -> &'static str {
     match kind {
         DetailKind::Bluetooth if !st.list_ready && st.list_slow => {
             "Windows hasn't found your Bluetooth devices. If its own Bluetooth page keeps searching too, Windows can look for the problem."
@@ -222,11 +222,11 @@ fn detail_empty(kind: DetailKind, st: &ControlsState) -> &'static str {
 const TROUBLESHOOT: &str = "ms-settings:troubleshoot";
 
 /// A button under the empty page's text: (label, Windows page).
-fn detail_help(kind: DetailKind, st: &ControlsState) -> Option<(&'static str, &'static str)> {
+pub(crate) fn detail_help(kind: DetailKind, st: &ControlsState) -> Option<(&'static str, &'static str)> {
     (kind == DetailKind::Bluetooth && !st.list_ready && st.list_slow).then_some(("Troubleshoot", TROUBLESHOOT))
 }
 
-fn detail_kind_of(id: TileId) -> Option<DetailKind> {
+pub(crate) fn detail_kind_of(id: TileId) -> Option<DetailKind> {
     Some(match id {
         TileId::Wifi => DetailKind::Wifi,
         TileId::Bluetooth => DetailKind::Bluetooth,
@@ -352,13 +352,13 @@ pub fn tiles(st: &ControlsState) -> Vec<TileSpec> {
 }
 
 /// What this PC doesn't have goes to the end; the rest keeps its order.
-fn present_first(mut all: Vec<TileSpec>) -> Vec<TileSpec> {
+pub(crate) fn present_first(mut all: Vec<TileSpec>) -> Vec<TileSpec> {
     all.sort_by_key(|t| t.state == TileState::Missing);
     all
 }
 
 /// The service call for flipping a tile, and the new value to show.
-fn flip(st: &mut ControlsState, id: TileId) -> Option<ControlAction> {
+pub(crate) fn flip(st: &mut ControlsState, id: TileId) -> Option<ControlAction> {
     fn toggle(v: &mut Option<bool>) -> Option<bool> {
         let on = !(*v)?;
         *v = Some(on);
@@ -381,7 +381,7 @@ fn flip(st: &mut ControlsState, id: TileId) -> Option<ControlAction> {
     })
 }
 
-fn percent(v: f32) -> String {
+pub(crate) fn percent(v: f32) -> String {
     format!("{}%", (v.clamp(0.0, 1.0) * 100.0).round() as i32)
 }
 
@@ -424,7 +424,7 @@ fn fade(c: Rgba, a: u8) -> Rgba {
     Rgba(c.0, c.1, c.2, a)
 }
 
-fn pages(n: usize) -> usize {
+pub(crate) fn pages(n: usize) -> usize {
     n.div_ceil(TILES_PER_PAGE).max(1)
 }
 
@@ -731,7 +731,7 @@ impl ControlsPanel {
 }
 
 /// An on/off switch like Windows' (accent pill with a dark knob when on).
-fn draw_switch(p: &mut Painter, r: RectF, on: bool) {
+pub(crate) fn draw_switch(p: &mut Painter, r: RectF, on: bool) {
     let theme = p.theme.clone();
     let knob_r = r.h / 2.0 - 4.0;
     if on {

@@ -62,6 +62,10 @@ impl Tip {
     pub fn hide(&mut self) {
         self.shown = None;
     }
+
+    pub fn is_shown(&self) -> bool {
+        self.shown.is_some()
+    }
 }
 
 /// A tip's lines: blank ones dropped, at most `MAX_LINES`.

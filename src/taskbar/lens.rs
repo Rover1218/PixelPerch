@@ -32,7 +32,7 @@ impl Lens {
     }
 
     /// Starts and ends gently.
-    fn eased(&self) -> f32 {
+    pub fn eased(&self) -> f32 {
         self.strength * self.strength * (3.0 - 2.0 * self.strength)
     }
 

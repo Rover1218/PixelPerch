@@ -67,6 +67,15 @@ impl HoverDwell {
     pub fn block_until_leave(&mut self) {
         self.blocked = true;
     }
+
+    /// Milliseconds remaining until dwell fires while the pointer is waiting inside.
+    pub fn remaining_ms(&self, now_ms: u64, delay_ms: u32) -> Option<u32> {
+        let since = self.since?;
+        if self.blocked || self.fired {
+            return None;
+        }
+        Some((delay_ms as u64).saturating_sub(now_ms.saturating_sub(since)) as u32)
+    }
 }
 
 /// The area that counts as "on the island" while it is open: its window
@@ -146,5 +155,19 @@ mod tests {
     fn zero_delay_fires_immediately() {
         let mut d = HoverDwell::default();
         assert!(d.update(true, 5, 0));
+    }
+
+    #[test]
+    fn remaining_ms_tracks_exact_wait_while_dwelling_and_clears_otherwise() {
+        let mut d = HoverDwell::default();
+        assert_eq!(d.remaining_ms(1000, 250), None);
+        assert!(!d.update(true, 1000, 250));
+        assert_eq!(d.remaining_ms(1000, 250), Some(250));
+        assert_eq!(d.remaining_ms(1180, 250), Some(70));
+        assert!(d.update(true, 1250, 250));
+        assert_eq!(d.remaining_ms(1300, 250), None);
+        d.block_until_leave();
+        assert!(!d.update(true, 1400, 250));
+        assert_eq!(d.remaining_ms(1400, 250), None);
     }
 }

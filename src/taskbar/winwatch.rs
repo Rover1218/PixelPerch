@@ -171,6 +171,10 @@ pub fn activate(h: isize) {
     }
 }
 
+pub fn is_minimized(h: isize) -> bool {
+    unsafe { IsIconic(HWND(h as *mut _)).as_bool() }
+}
+
 pub fn minimize(h: isize) {
     unsafe {
         let _ = ShowWindow(HWND(h as *mut _), SW_MINIMIZE);

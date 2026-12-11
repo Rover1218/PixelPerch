@@ -16,7 +16,7 @@ use super::tray::host::Icon;
 use super::tray::parse::TrayId;
 use super::tray::settings::{self, IconSetting};
 use super::tray::{is_mic_sign, sign_page, split_icons};
-use super::{Host, clock, icons};
+use super::{Host, NOTES, clock, icons, netwatch};
 use crate::layout::RectI;
 use crate::log;
 use crate::render::image::icon_bitmap;
@@ -309,9 +309,12 @@ impl Host {
                 None => String::new(),
             },
             BarHit::Task(g) => self.task_tip(i, g),
-            BarHit::Clock => clock::long_date(),
+            BarHit::Clock => {
+                let d = clock::long_date();
+                let n = NOTES.with_borrow(|list| list.len());
+                if n > 0 { format!("{d}\n{n} notification{}", if n == 1 { "" } else { "s" }) } else { d }
+            }
             BarHit::Start => "Start".into(),
-            BarHit::Search => "Search".into(),
             BarHit::Chevron => "Show hidden icons".into(),
             BarHit::More => "More apps".into(),
             BarHit::Mic => match (&self.tray_view.mic_use, self.mic) {
@@ -320,7 +323,13 @@ impl Host {
                 (Some(_), _) => "Microphone in use".into(),
                 _ => "Microphone".into(),
             },
-            BarHit::Battery => String::new(),
+            BarHit::Wifi => netwatch::net_tooltip(&self.net_status),
+            BarHit::Volume => self.volume_tip(),
+            BarHit::Battery => match self.battery {
+                Some((pct, true)) => format!("Battery status: {pct}% available (plugged in)"),
+                Some((pct, false)) => format!("Battery status: {pct}% remaining"),
+                None => String::new(),
+            },
             BarHit::Desktop => "Show desktop".into(),
         };
         let Some(anchor) = self.bars[i].part_on_screen(part) else { return };

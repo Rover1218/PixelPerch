@@ -258,9 +258,10 @@ pub fn pages() -> Vec<Page> {
                     },
                 ),
                 row("Unread badges", "Counts an app's new notifications on its icon", toggle("taskbar", "badges", |c| c.taskbar.badges)),
-                row("Search on the dock", "Opens Windows' search", toggle("taskbar", "search", |c| c.taskbar.search)),
                 row("Microphone on the dock", "Shows when it's muted or in use; a click opens its settings", toggle("taskbar", "mic", |c| c.taskbar.mic)),
-                row("Clock on the dock", "The notch already shows the time when nothing is playing", toggle("taskbar", "clock", |c| c.taskbar.clock)),
+                row("Wi-Fi on the dock", "Shows network status; click opens Quick Settings", toggle("taskbar", "wifi", |c| c.taskbar.wifi)),
+                row("Sound on the dock", "Shows volume; click opens Quick Settings, scroll adjusts volume", toggle("taskbar", "sound", |c| c.taskbar.sound)),
+                row("Clock on the dock", "Shows time and date; click opens the calendar", toggle("taskbar", "clock", |c| c.taskbar.clock)),
                 row("Show desktop", "A thin strip at the end of the dock", toggle("taskbar", "desktop", |c| c.taskbar.desktop)),
                 row("Icon zoom", "Icons grow under the pointer", toggle("taskbar", "zoom", |c| c.taskbar.zoom)),
                 row(
@@ -420,7 +421,7 @@ mod tests {
             .collect();
         assert_eq!(
             keys,
-            ["enabled", "shape", "edge", "autohide", "hide", "monitors", "apps", "badges", "search", "mic", "clock", "desktop", "zoom", "speed", "height", "icons", "gap"]
+            ["enabled", "shape", "edge", "autohide", "hide", "monitors", "apps", "badges", "mic", "wifi", "sound", "clock", "desktop", "zoom", "speed", "height", "icons", "gap"]
         );
     }
 

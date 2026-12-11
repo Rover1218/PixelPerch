@@ -5,9 +5,9 @@
 
 use std::f32::consts::FRAC_PI_2;
 
-use windows::Foundation::Numerics::Vector2;
+use windows::Foundation::Numerics::{Vector2, Vector3};
 use windows::Graphics::{IGeometrySource2D, IGeometrySource2D_Impl};
-use windows::UI::Composition::{CompositionBrush, CompositionPath, Compositor, ContainerVisual, SpriteVisual};
+use windows::UI::Composition::{CompositionBrush, CompositionPath, CompositionRoundedRectangleGeometry, Compositor, ContainerVisual, SpriteVisual};
 use windows::Win32::Graphics::Direct2D::Common::{D2D1_FIGURE_BEGIN_FILLED, D2D1_FIGURE_END_CLOSED};
 use windows::Win32::Graphics::Direct2D::{ID2D1Factory, ID2D1Factory1, ID2D1Geometry};
 use windows::Win32::System::WinRT::Graphics::Direct2D::{IGeometrySource2DInterop, IGeometrySource2DInterop_Impl};
@@ -127,13 +127,15 @@ pub struct Shoulders {
     c: Compositor,
     factory: ID2D1Factory1,
     island: ContainerVisual,
+    geometry: CompositionRoundedRectangleGeometry,
     pieces: [Piece; 2],
     size_px: f32,
     edge: Edge,
+    retracting: bool,
 }
 
 impl Shoulders {
-    pub fn new(c: &Compositor, factory: &ID2D1Factory1, parent: &ContainerVisual, island: &ContainerVisual) -> Result<Self> {
+    pub fn new(c: &Compositor, factory: &ID2D1Factory1, parent: &ContainerVisual, island: &ContainerVisual, geometry: &CompositionRoundedRectangleGeometry) -> Result<Self> {
         let piece = || -> Result<Piece> {
             let root = c.CreateContainerVisual()?;
             root.SetIsVisible(false)?;
@@ -146,7 +148,16 @@ impl Shoulders {
             parent.Children()?.InsertAtBottom(&root)?;
             Ok(Piece { root, backdrop, tint })
         };
-        Ok(Self { c: c.clone(), factory: factory.clone(), island: island.clone(), pieces: [piece()?, piece()?], size_px: 0.0, edge: Edge::Top })
+        Ok(Self {
+            c: c.clone(),
+            factory: factory.clone(),
+            island: island.clone(),
+            geometry: geometry.clone(),
+            pieces: [piece()?, piece()?],
+            size_px: 0.0,
+            edge: Edge::Top,
+            retracting: false,
+        })
     }
 
     pub fn set_brushes(&self, backdrop: &CompositionBrush, tint: Option<&CompositionBrush>) -> Result<()> {
@@ -158,36 +169,67 @@ impl Shoulders {
     }
 
     /// Shows shoulders `s` px wide for a notch on `edge` (0 hides them).
-    /// They track the island's animated offset and size through expression
-    /// animations.
-    pub fn set_size(&mut self, edge: Edge, s: f32) -> Result<()> {
+    /// They track the island's animated offset, size and body clip through
+    /// expression animations so they never overhang a slim line or double up
+    /// over the body during a transition.
+    pub fn set_size(&mut self, edge: Edge, s: f32, animate: bool) -> Result<()> {
         if s <= 0.0 {
+            if animate && self.size_px > 0.0 {
+                self.retracting = true;
+                return Ok(());
+            }
             for p in &self.pieces {
                 p.root.SetIsVisible(false)?;
             }
             self.size_px = 0.0;
+            self.retracting = false;
             return Ok(());
         }
+        self.retracting = false;
         if (s - self.size_px).abs() > 0.01 || edge != self.edge {
-            const EXPR: &str = "Vector3(island.Offset.X + ax * (island.Size.X - s), island.Offset.Y + ay * (island.Size.Y - s), 0)";
+            const OFF_EXPR: &str = "Vector3(island.Offset.X + ax * (island.Size.X - s), island.Offset.Y + ay * (island.Size.Y - s), 0)";
+            let scale_expr = match edge {
+                Edge::Top | Edge::Bottom => "Vector3(Clamp(Min(geo.Offset.X, island.Size.Y) / s, 0, 1), Clamp(Min(geo.Offset.X, island.Size.Y) / s, 0, 1), 1)",
+                Edge::Left | Edge::Right => "Vector3(Clamp(Min(geo.Offset.Y, island.Size.X) / s, 0, 1), Clamp(Min(geo.Offset.Y, island.Size.X) / s, 0, 1), 1)",
+            };
             for (i, p) in self.pieces.iter().enumerate() {
                 let first = i == 0;
                 p.root.SetSize(Vector2 { x: s, y: s })?;
                 let geo = self.c.CreatePathGeometryWithPath(&path(&self.factory, &shoulder_piece(edge, s, first))?)?;
                 p.root.SetClip(&self.c.CreateGeometricClipWithGeometry(&geo)?)?;
                 let (ax, ay) = shoulder_corner(edge, first);
-                let a = self.c.CreateExpressionAnimationWithExpression(&HSTRING::from(EXPR))?;
+                p.root.SetCenterPoint(Vector3 { x: ax * s, y: ay * s, z: 0.0 })?;
+
+                let a = self.c.CreateExpressionAnimationWithExpression(&HSTRING::from(OFF_EXPR))?;
                 a.SetReferenceParameter(&HSTRING::from("island"), &self.island)?;
                 a.SetScalarParameter(&HSTRING::from("s"), s)?;
                 a.SetScalarParameter(&HSTRING::from("ax"), ax)?;
                 a.SetScalarParameter(&HSTRING::from("ay"), ay)?;
                 p.root.StartAnimation(&HSTRING::from("Offset"), &a)?;
+
+                let sa = self.c.CreateExpressionAnimationWithExpression(&HSTRING::from(scale_expr))?;
+                sa.SetReferenceParameter(&HSTRING::from("island"), &self.island)?;
+                sa.SetReferenceParameter(&HSTRING::from("geo"), &self.geometry)?;
+                sa.SetScalarParameter(&HSTRING::from("s"), s)?;
+                p.root.StartAnimation(&HSTRING::from("Scale"), &sa)?;
             }
             self.size_px = s;
             self.edge = edge;
         }
         for p in &self.pieces {
             p.root.SetIsVisible(true)?;
+        }
+        Ok(())
+    }
+
+    /// Hides shoulders that finished retracting to zero.
+    pub fn settle(&mut self) -> Result<()> {
+        if self.retracting {
+            for p in &self.pieces {
+                p.root.SetIsVisible(false)?;
+            }
+            self.size_px = 0.0;
+            self.retracting = false;
         }
         Ok(())
     }

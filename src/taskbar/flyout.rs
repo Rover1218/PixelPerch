@@ -1,7 +1,8 @@
 //! A glass popup beside the dock: the windows of an app with several, the
-//! dock's menus, and later the hidden tray icons. It springs out of the
-//! button that opened it, takes focus, and closes (fading) as soon as it
-//! loses focus, or on Esc. The host owns it and draws its content.
+//! dock's menus, the hidden tray icons, Quick Settings and the calendar. It
+//! springs out of the button that opened it, takes focus, and closes
+//! (fading) as soon as it loses focus, or on Esc. The host owns it and draws
+//! its content.
 
 use std::sync::Once;
 
@@ -11,8 +12,9 @@ use windows::Win32::Graphics::Dwm::{DWMWA_USE_HOSTBACKDROPBRUSH, DwmSetWindowAtt
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Input::KeyboardAndMouse::VK_ESCAPE;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CS_DBLCLKS, CreateWindowExW, DefWindowProcW, DestroyWindow, HWND_TOPMOST, IDC_ARROW, LoadCursorW, PostMessageW, RegisterClassExW, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW,
-    SetForegroundWindow, SetWindowPos, WA_INACTIVE, WM_ACTIVATE, WM_CLOSE, WM_KEYDOWN, WNDCLASSEXW, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+    CS_DBLCLKS, CreateWindowExW, DefWindowProcW, DestroyWindow, HWND_TOPMOST, IDC_ARROW, LoadCursorW, PostMessageW, RegisterClassExW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+    SWP_SHOWWINDOW, SetForegroundWindow, SetWindowPos, WA_INACTIVE, WM_ACTIVATE, WM_CLOSE, WM_KEYDOWN, WNDCLASSEXW, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+    WS_POPUP,
 };
 use windows::core::{BOOL, PCWSTR, Result, w};
 
@@ -41,9 +43,10 @@ pub const LIST_W: f32 = 280.0;
 /// How long a closed flyout takes to fade before it is dropped (ms); a
 /// little longer than the fade itself.
 pub const FADE_MS: u32 = 160;
-/// A glass menu (DIP): its width and row height.
-pub const MENU_W: f32 = 220.0;
+/// A glass menu (DIP): its width, row height, and separator gap.
+pub const MENU_W: f32 = 228.0;
 pub const MENU_ROW_H: f32 = 32.0;
+pub const MENU_SEP_H: f32 = 9.0;
 /// The hover highlight, as on the dock.
 const HOVER_RADIUS: f32 = 8.0;
 const HOVER_ALPHA: u8 = 0x24;
@@ -55,6 +58,8 @@ pub enum FlyoutKind {
     Windows(String),
     Menu(MenuOf),
     TrayOverflow,
+    QuickSettings,
+    Calendar,
 }
 
 /// Which menu a flyout is.
@@ -66,6 +71,16 @@ pub enum MenuOf {
     More,
     /// Right click on the dock itself.
     Dock,
+    /// Right click on the Start button (Win+X power menu).
+    Start,
+    /// Right click on the Wi-Fi / Network button.
+    Wifi,
+    /// Right click on the Sound / Volume button.
+    Volume,
+    /// Right click on the Battery button.
+    Battery,
+    /// Right click on the Clock.
+    Clock,
     /// Right click on a tray icon whose app can't be reached.
     Tray(TrayId),
 }
@@ -84,14 +99,33 @@ pub fn list_height(n: usize) -> f32 {
     2.0 * PAD + n as f32 * ROW_H
 }
 
-/// The rows of a menu of `n` items.
+/// The rows of a menu of `n` items (without separators).
+#[cfg(test)]
 pub fn menu_rows(n: usize) -> Vec<RectF> {
     (0..n).map(|i| RectF { x: PAD, y: PAD + i as f32 * MENU_ROW_H, w: MENU_W - 2.0 * PAD, h: MENU_ROW_H }).collect()
 }
 
 /// A menu's size (DIP).
+#[cfg(test)]
 pub fn menu_size(n: usize) -> (f32, f32) {
     (MENU_W, 2.0 * PAD + n as f32 * MENU_ROW_H)
+}
+
+/// Rows and separator Y-midpoints (DIP) for a menu where `sep_before[i]` adds
+/// a hairline divider above item `i`.
+pub fn menu_layout(sep_before: &[bool]) -> (Vec<RectF>, Vec<f32>, (f32, f32)) {
+    let mut y = PAD;
+    let mut rows = Vec::with_capacity(sep_before.len());
+    let mut seps = Vec::new();
+    for (i, &sep) in sep_before.iter().enumerate() {
+        if sep && i > 0 {
+            seps.push(y + MENU_SEP_H / 2.0);
+            y += MENU_SEP_H;
+        }
+        rows.push(RectF { x: PAD, y, w: MENU_W - 2.0 * PAD, h: MENU_ROW_H });
+        y += MENU_ROW_H;
+    }
+    (rows, seps, (MENU_W, y + PAD))
 }
 
 /// The tray icons kept off the dock: a grid of square cells.
@@ -246,6 +280,21 @@ impl Flyout {
         }
     }
 
+    /// Resizes and repositions an open flyout beside `anchor` (DIP size).
+    pub fn resize(&mut self, dev: &RenderDevice, anchor: RectI, mon: &MonitorInfo, side: Side, size_dip: (f32, f32)) -> Result<()> {
+        let s = mon.scale;
+        self.scale = s;
+        let (w, h) = ((size_dip.0 * s).round() as i32, (size_dip.1 * s).round() as i32);
+        let r = geometry::flyout_rect(anchor, w, h, mon.rect, (GAP * s).round() as i32, side);
+        let (ox, oy) = pop_origin(r, anchor);
+        self.origin = Vector2 { x: ox, y: oy };
+        unsafe {
+            SetWindowPos(self.hwnd, Some(HWND_TOPMOST), r.left, r.top, w, h, SWP_NOACTIVATE)?;
+        }
+        self.visual.resize_content(dev, w as f32, h as f32)?;
+        self.visual.set_shape(Vector2 { x: w as f32, y: h as f32 }, Vector2 { x: 0.0, y: 0.0 }, RADIUS * s, None, 0.0, false)
+    }
+
     /// Paints the content (DIP coordinates from the flyout's corner).
     pub fn draw(&self, dev: &RenderDevice, text: &TextCache, theme: &Theme, f: impl FnOnce(&mut Painter)) -> Result<()> {
         draw_on(self.visual.content_surface(), &dev.dwrite, text, theme, self.scale, f)
@@ -316,11 +365,15 @@ mod tests {
     #[test]
     fn menu_rows_stack_inside_the_padding() {
         let rows = menu_rows(2);
-        assert_eq!(rows[1], RectF { x: 6.0, y: 38.0, w: 208.0, h: 32.0 });
-        assert_eq!(menu_size(2), (220.0, 76.0));
+        assert_eq!(rows[1], RectF { x: 6.0, y: 38.0, w: MENU_W - 12.0, h: 32.0 });
+        assert_eq!(menu_size(2), (MENU_W, 76.0));
         assert_eq!(menu_hit(&rows, 20.0, 40.0), Some(1));
         assert_eq!(menu_hit(&rows, 2.0, 40.0), None);
         assert_eq!(menu_hit(&rows, 20.0, 71.0), None);
+        let (srows, seps, size) = menu_layout(&[true, true, false]);
+        assert_eq!(seps, vec![6.0 + 32.0 + 4.5]);
+        assert_eq!(srows[1].y, 6.0 + 32.0 + MENU_SEP_H);
+        assert_eq!(size, (MENU_W, 2.0 * 6.0 + 3.0 * 32.0 + MENU_SEP_H));
     }
 
     #[test]

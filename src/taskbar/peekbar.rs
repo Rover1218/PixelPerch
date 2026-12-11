@@ -106,13 +106,20 @@ impl Host {
         }
     }
 
-    /// With previews up, another app's button shows its own at once.
+    /// With previews up, another app's button shows its own at once; another
+    /// part of the dock closes them at once.
     pub(super) fn peek_follows(&mut self, i: usize, part: Option<BarHit>) {
-        if self.peek.is_some()
-            && let Some(BarHit::Task(g)) = part
-            && !self.show_peek(i, g)
-        {
-            self.close_peek();
+        if self.peek.is_none() {
+            return;
+        }
+        match part {
+            Some(BarHit::Task(g)) => {
+                if !self.show_peek(i, g) {
+                    self.close_peek();
+                }
+            }
+            Some(_) => self.close_peek(),
+            None => {}
         }
     }
 

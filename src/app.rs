@@ -12,13 +12,13 @@ use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, LRESULT, POI
 use windows::Win32::System::SystemInformation::GetTickCount64;
 use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VIRTUAL_KEY, VK_LWIN};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetCursorPos, HWND_TOPMOST, KillTimer, PostMessageW, RegisterWindowMessageW, SW_HIDE, SW_SHOWNOACTIVATE, SPI_SETDESKWALLPAPER, SWP_NOACTIVATE, SetTimer, SetWindowPos,
-    ShowWindow, WM_CAPTURECHANGED, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_SETTINGCHANGE, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_CHAR, WM_CLIPBOARDUPDATE, WM_CLOSE, WM_HOTKEY, WM_KEYDOWN,
-    WM_MOUSEMOVE, WM_SYSCHAR, WM_SYSKEYUP, WM_MOUSEWHEEL, WM_RBUTTONUP, WM_TIMER,
+    GetCursorPos, HWND_TOPMOST, KillTimer, PostMessageW, RegisterWindowMessageW, SPI_SETDESKWALLPAPER, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SetTimer, SetWindowPos,
+    ShowWindow, WA_INACTIVE, WM_ACTIVATE, WM_CAPTURECHANGED, WM_CHAR, WM_CLIPBOARDUPDATE, WM_CLOSE, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_HOTKEY, WM_KEYDOWN, WM_LBUTTONDOWN,
+    WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONUP, WM_SETTINGCHANGE, WM_SYSCHAR, WM_SYSKEYUP, WM_TIMER,
 };
 use windows::core::{Result, w};
 
-use crate::config::{self, Config, ConfigHolder, Dodge, FollowMode};
+use crate::config::{self, Config, ConfigHolder, Dodge, FollowMode, Rgba};
 use crate::events::{AppEvent, EventSender, WM_APP_ANIM_DONE, WM_APP_EVENT, WM_APP_FOREGROUND, WM_APP_PICKER, WM_APP_PREVIEW, WM_APP_QUIT, WM_APP_SHOW, WM_APP_TRAY};
 use crate::layout::{RectF, RectI, SizeClass, corner_radius, frame_rect, island_rect, island_size_dip};
 use crate::log;
@@ -73,6 +73,11 @@ const GLYPH_BELL_OFF: char = '\u{E7ED}';
 /// Windows have settled after another one came to the front.
 const TIMER_SETTLE: usize = 11;
 const SETTLE_MS: u32 = 400;
+/// Exact hover-dwell completion while pointer sits on the closed island.
+const TIMER_DWELL: usize = 12;
+/// Shows closed content right after fade-out while the shrink spring finishes.
+const TIMER_CONTENT: usize = 13;
+const CONTENT_SWAP_MS: u32 = 80;
 /// Asks again for keys another program had.
 const TIMER_KEYS: usize = 10;
 const DAILY_MS: u32 = 30 * 60_000;
@@ -91,13 +96,16 @@ const LIVE_PAD: f32 = 7.0;
 const WM_INPUT: u32 = 0x00FF;
 const WM_POWERBROADCAST: u32 = 0x0218;
 /// Cursor poll while the island is visible: hover dwell and monitor follow.
-const POLL_MS: u32 = 100;
+const POLL_MS: u32 = 50;
 /// From Win32_UI_Controls; defined here to avoid pulling in that whole feature.
 const WM_MOUSELEAVE: u32 = 0x02A3;
 /// Content fades: out fast when closing, in once the shape has mostly grown.
-const FADE_OUT_MS: i64 = 90;
-const FADE_IN_MS: i64 = 160;
-const FADE_IN_DELAY_MS: i64 = 90;
+const FADE_OUT_MS: i64 = 70;
+const FADE_IN_MS: i64 = 130;
+const FADE_IN_DELAY_MS: i64 = 50;
+/// Tab hover highlight on the open island.
+const TAB_HOVER_ALPHA: u8 = 0x1A;
+const TAB_HOVER_RADIUS: f32 = 8.0;
 
 pub struct App {
     pub cfg: ConfigHolder,
@@ -122,6 +130,8 @@ pub struct App {
     polling: bool,
     tracking_leave: bool,
     collapse_pending: bool,
+    /// Whether the closed island's content has been drawn and faded in for the current state.
+    content_shown: bool,
     panels: Vec<Box<dyn Panel>>,
     active: usize,
     hits: Vec<HitRegion>,
@@ -171,27 +181,84 @@ fn needs_redraw(size: SizeClass, changed: bool, before: Option<crate::config::Rg
     changed && (size != SizeClass::Slim || before != after)
 }
 
+/// Whether a background redraw is safe for the current surface anchor (not
+/// mid-closing fade and not awaiting a closed size change).
+fn should_redraw_surface(content_shown: bool, rest_changed: bool) -> bool {
+    content_shown && !rest_changed
+}
+
+/// Only live/ready states may redraw from panel events; during a closing fade
+/// (`content_shown == false`), `finish_shrink` draws the new state after settling.
+fn should_redraw_panel_update(
+    content_shown: bool,
+    rest_changed: bool,
+    size: SizeClass,
+    changed: bool,
+    before: Option<crate::config::Rgba>,
+    after: Option<crate::config::Rgba>,
+) -> bool {
+    should_redraw_surface(content_shown, rest_changed) && needs_redraw(size, changed, before, after)
+}
+
+fn can_select_tab(size: SizeClass) -> bool {
+    size == SizeClass::Expanded
+}
+
+/// Whether panel hit regions, actions, and hover highlights are active.
+fn can_interact_with_panel(size: SizeClass, content_shown: bool) -> bool {
+    size == SizeClass::Expanded && content_shown
+}
+
+/// Whether a closed island can expand onto a requested tab right now.
+fn can_open_tab(paused: bool, presence: Presence) -> bool {
+    !paused && presence != Presence::Hidden
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum ClickTarget {
+    PopupNotif(u32),
+    Panel,
+    Ignore,
+}
+
+fn classify_click(size: SizeClass, content_shown: bool, action: &Action) -> ClickTarget {
+    if size == SizeClass::Popup
+        && content_shown
+        && let Action::Notif(crate::notifications::panel::NotifAction::Open(id)) = action
+    {
+        return ClickTarget::PopupNotif(*id);
+    }
+    if can_interact_with_panel(size, content_shown) {
+        return ClickTarget::Panel;
+    }
+    ClickTarget::Ignore
+}
+
 /// Corner radius (px), whether the top is flush with the screen edge, and
 /// shoulder width (px) for a state.
 fn shape_of(island: &crate::config::IslandCfg, size: SizeClass, scale: f32) -> (f32, Option<crate::render::shoulder::Edge>, f32) {
     let hang = island.shape == crate::config::Shape::Hanging || size == SizeClass::Slim;
     let edge = hang.then_some(crate::render::shoulder::Edge::Top);
-    (corner_radius(island, size, scale), edge, crate::layout::shoulder_dip(island, size) * scale)
+    (corner_radius(island, size, scale), edge, crate::layout::shoulder_snapped_dip(island, size, scale) * scale)
 }
 
 /// The closed island with nothing going on: the time, the day (or what is
-/// left of a running timer), and a dot for unread notifications.
+/// left of a running timer), and an optional strip indicator.
 fn draw_idle(p: &mut Painter, area: RectF, theme: &crate::config::Theme, dot: Option<crate::panels::StripIndicator>, countdown: Option<String>) {
     let time = clock::clock_text().0;
     let soft_color = if countdown.is_some() { theme.accent } else { theme.subtext };
     let day = countdown.unwrap_or_else(clock::day_text);
     let bold = TextStyle { size: IDLE_TEXT, weight: 600, color: theme.text, ..TextStyle::default() };
     let soft = TextStyle { size: IDLE_TEXT, color: soft_color, ..TextStyle::default() };
-    let (tw, dw) = (p.text_width(&time, &bold).ceil() + 1.0, p.text_width(&day, &soft).ceil() + 1.0);
     let mark = if dot.is_some() { 14.0 } else { 0.0 };
+    let tw = (p.text_width(&time, &bold).ceil() + 1.0).min((area.w - 16.0 - mark).max(0.0));
+    let max_dw = (area.w - 16.0 - tw - IDLE_GAP - mark).max(0.0);
+    let dw = (p.text_width(&day, &soft).ceil() + 1.0).min(max_dw);
     let x = area.x + ((area.w - tw - IDLE_GAP - dw - mark) / 2.0).max(8.0);
     p.text(&time, RectF { x, y: area.y, w: tw, h: area.h }, &bold);
-    p.text(&day, RectF { x: x + tw + IDLE_GAP, y: area.y, w: dw, h: area.h }, &soft);
+    if dw > 0.0 {
+        p.text(&day, RectF { x: x + tw + IDLE_GAP, y: area.y, w: dw, h: area.h }, &soft);
+    }
     if let Some(d) = dot {
         p.icon(d.glyph, RectF { x: x + tw + IDLE_GAP + dw + 2.0, y: area.y, w: 12.0, h: area.h }, 9.0, d.color);
     }
@@ -269,6 +336,7 @@ impl App {
             polling: false,
             tracking_leave: false,
             collapse_pending: false,
+            content_shown: true,
             panels,
             active: 0,
             hits: Vec::new(),
@@ -326,7 +394,7 @@ impl App {
         let p = self.cfg.current.popups.clone();
         let hwnd = self.hwnd();
         let t = &self.cfg.current.taskbar;
-        if p.volume || p.mic || (t.enabled && t.mic) {
+        if p.volume || p.mic || ((t.enabled || t.preview) && (t.mic || t.sound)) {
             if self.audio.is_none() {
                 self.audio = AudioWatch::new(self.tx.clone()).inspect_err(|e| log::debug(&format!("audio watch failed: {e}"))).ok();
             }
@@ -495,7 +563,9 @@ impl App {
     fn show_tab(&mut self, id: PanelId) -> bool {
         if self.size == SizeClass::Expanded {
             self.select_tab(id);
-        } else if let Some(idx) = self.panels.iter().position(|p| p.id() == id) {
+        } else if can_open_tab(self.paused, self.presence)
+            && let Some(idx) = self.panels.iter().position(|p| p.id() == id)
+        {
             // Straight onto the tab (expanding opens it).
             self.active = idx;
             self.stood_in = false;
@@ -559,8 +629,8 @@ impl App {
     /// none is left, returns to the closed island (or opens it if hovered).
     fn show_current_popup(&mut self) {
         let now = Self::now_ms();
-        let showing = self.popups.current(now).map(PopupKind::size);
-        let Some(size) = showing else {
+        let current = self.popups.current(now).cloned();
+        let Some(kind) = current else {
             unsafe {
                 let _ = KillTimer(Some(self.hwnd()), TIMER_POPUP);
             }
@@ -568,15 +638,16 @@ impl App {
                 if self.cursor_inside() {
                     self.expand();
                 } else {
-                    let _ = self.visual.fade_content(0.0, FADE_OUT_MS, 0);
-                    if let Err(e) = self.place(self.rest_size(), true) {
-                        log::debug(&format!("popup close failed: {e}"));
-                    }
+                    self.begin_closed_transition(self.rest_size());
                 }
             }
             return;
         };
+        let size = kind.size();
         if self.size != size {
+            self.kill_content_swap();
+            self.content_shown = true;
+            self.clear_hover_highlight();
             let _ = self.visual.set_content_opacity(0.0);
             let _ = self.visual.set_bars(None);
             if let Err(e) = self.place(size, true) {
@@ -588,6 +659,8 @@ impl App {
         } else {
             self.redraw();
         }
+        let clickable = matches!(kind, PopupKind::Notification { .. }) && self.cursor_inside();
+        overlay::set_click_through(self.hwnd(), !clickable);
         if let Some(deadline) = self.popups.deadline() {
             let wait = deadline.saturating_sub(now).max(1) as u32;
             unsafe {
@@ -617,10 +690,35 @@ impl App {
         if !self.rest_changed() {
             return;
         }
-        let _ = self.visual.fade_content(0.0, FADE_OUT_MS, 0);
         let _ = self.visual.set_bars(None);
-        if let Err(e) = self.place(self.rest_size(), true) {
-            log::debug(&format!("rest size failed: {e}"));
+        self.begin_closed_transition(self.rest_size());
+    }
+
+    fn kill_content_swap(&self) {
+        unsafe {
+            let _ = KillTimer(Some(self.hwnd()), TIMER_CONTENT);
+        }
+    }
+
+    /// Fades out old content, animates to `size`, and schedules the new closed
+    /// content to appear once the fade-out finishes.
+    fn begin_closed_transition(&mut self, size: SizeClass) {
+        overlay::set_click_through(self.hwnd(), true);
+        self.content_shown = false;
+        self.hits.clear();
+        let _ = self.visual.fade_content(0.0, FADE_OUT_MS, 0);
+        if let Err(e) = self.place_with(size, true, true) {
+            log::debug(&format!("closed transition failed: {e}"));
+            self.content_shown = true;
+            let _ = self.visual.set_content_opacity(1.0);
+            if self.size == SizeClass::Expanded {
+                overlay::set_click_through(self.hwnd(), false);
+            }
+            self.redraw();
+            return;
+        }
+        unsafe {
+            SetTimer(Some(self.hwnd()), TIMER_CONTENT, CONTENT_SWAP_MS, None);
         }
     }
 
@@ -637,6 +735,10 @@ impl App {
     /// the island springs to its new size and place inside it. The window
     /// moves only for another monitor or island settings.
     pub fn place(&mut self, size: SizeClass, animate: bool) -> Result<()> {
+        self.place_with(size, animate, false)
+    }
+
+    fn place_with(&mut self, size: SizeClass, animate: bool, hold_content: bool) -> Result<()> {
         let island = &self.cfg.current.island;
         let scale = self.monitor.scale;
         let target = island_rect(self.monitor.rect, scale, island, size);
@@ -648,7 +750,7 @@ impl App {
             self.move_window(frame)?;
         }
         let offset = Vector2 { x: (target.left - frame.left) as f32, y: (target.top - frame.top) as f32 };
-        self.visual.set_shape(tsize, offset, radius, hang, shoulder, animate && !moved)?;
+        self.visual.set_shape_holding(tsize, offset, radius, hang, shoulder, animate && !moved, hold_content)?;
         self.size = size;
         self.target_rect = target;
         self.update_volume_keys();
@@ -663,12 +765,19 @@ impl App {
         Ok(())
     }
 
-    /// A shape animation finished: fade the closed island's content back in.
-    fn finish_shrink(&mut self) {
-        if let Err(e) = self.visual.settle_content() {
-            log::debug(&format!("content settle failed: {e}"));
+    /// A shape animation finished (or the fade-out window closed): settle
+    /// content & retracting shoulders, and fade closed content back in once.
+    fn finish_shrink(&mut self, from_anim: bool) {
+        if from_anim {
+            self.kill_content_swap();
+            if let Err(e) = self.visual.settle_content() {
+                log::debug(&format!("content settle failed: {e}"));
+            }
+        } else if let Err(e) = self.visual.settle_anchor() {
+            log::debug(&format!("content anchor settle failed: {e}"));
         }
-        if self.size != SizeClass::Expanded {
+        if self.size != SizeClass::Expanded && !self.size.is_popup() && !self.content_shown {
+            self.content_shown = true;
             self.redraw();
             let _ = self.visual.fade_content(1.0, FADE_IN_MS, 0);
         }
@@ -686,12 +795,12 @@ impl App {
         let theme = self.cfg.current.active_theme().clone();
         let (cw, ch) = island_size_dip(&self.cfg.current.island, self.size);
         // Draw inside the body: a hanging notch's shoulders take the outer columns.
-        let sh = crate::layout::shoulder_dip(&self.cfg.current.island, self.size);
+        let sh = crate::layout::shoulder_snapped_dip(&self.cfg.current.island, self.size, self.monitor.scale);
         let full = RectF { x: sh, y: 0.0, w: cw - 2.0 * sh, h: ch };
         let size = self.size;
         let active = self.active;
         let order: Vec<PanelId> = self.panels.iter().map(|p| p.id()).collect();
-        let popup_kind = self.popups.current(Self::now_ms()).cloned();
+        let popup_kind = self.popups.peek().cloned();
         let live = self.panels.iter().find_map(|p| p.live());
         // Without a picture there is no colour of its own to take.
         self.follow_music_colour(live.as_ref().filter(|l| l.art.is_some()).map(|l| l.color));
@@ -720,6 +829,9 @@ impl App {
                 SizeClass::Level | SizeClass::Popup if popup_kind.is_some() => {
                     if let Some(k) = &popup_kind {
                         popup::draw(p, full, k);
+                        if let PopupKind::Notification { id, .. } = k {
+                            hits.push(HitRegion { rect: full, action: Action::Notif(crate::notifications::panel::NotifAction::Open(*id)), drag: false });
+                        }
                     }
                 }
                 SizeClass::Collapsed if live.is_some() => {
@@ -775,8 +887,8 @@ impl App {
         let place = match (show, live) {
             (true, Some(l)) => {
                 let (w, h) = island_size_dip(&self.cfg.current.island, SizeClass::Collapsed);
-                let sh = crate::layout::shoulder_dip(&self.cfg.current.island, SizeClass::Collapsed);
                 let s = self.monitor.scale;
+                let sh = crate::layout::shoulder_snapped_dip(&self.cfg.current.island, SizeClass::Collapsed, s);
                 Some(((w - sh - LIVE_PAD - 4.0 - LIVE_BARS_W) * s, (h - LIVE_BARS_H) / 2.0 * s, LIVE_BARS_H * s, s, l.color))
             }
             _ => None,
@@ -796,11 +908,12 @@ impl App {
             changed |= p.on_event(e, &mut ctx);
         }
         let after = self.panels.iter().find_map(|p| p.live()).map(|l| l.color);
-        // About to change size: drawn again once it has.
-        if !self.rest_changed() {
-            if needs_redraw(self.size, changed, before, after) {
-                self.redraw();
-            }
+        let rest_changed = self.rest_changed();
+        // About to change size or mid-closing fade: drawn once settled.
+        if should_redraw_panel_update(self.content_shown, rest_changed, self.size, changed, before, after) {
+            self.redraw();
+        }
+        if self.content_shown && !rest_changed {
             self.update_bars();
         }
         self.refresh_rest();
@@ -816,10 +929,14 @@ impl App {
         }
         // Reminders behind the one showing come once it is closed again.
         self.waiting.extend(self.popups.clear());
+        self.kill_content_swap();
+        self.content_shown = true;
         unsafe {
             let _ = KillTimer(Some(self.hwnd()), TIMER_POPUP);
+            let _ = KillTimer(Some(self.hwnd()), TIMER_DWELL);
         }
         overlay::set_click_through(self.hwnd(), false);
+        self.clear_hover_highlight();
         let _ = self.visual.set_content_opacity(0.0);
         let _ = self.visual.set_bars(None);
         if let Err(e) = self.place(SizeClass::Expanded, true) {
@@ -832,6 +949,18 @@ impl App {
         let _ = self.visual.fade_content(1.0, FADE_IN_MS, FADE_IN_DELAY_MS);
     }
 
+    fn cancel_pointer_interaction(&mut self) {
+        let had_capture = self.dragging.is_some() || self.pressed_in;
+        self.dragging = None;
+        self.press = None;
+        self.pressed_in = false;
+        if had_capture {
+            unsafe {
+                let _ = ReleaseCapture();
+            }
+        }
+    }
+
     fn collapse(&mut self) {
         self.collapse_pending = false;
         self.held_until = None;
@@ -839,18 +968,15 @@ impl App {
             return;
         }
         overlay::set_click_through(self.hwnd(), true);
+        self.clear_hover_highlight();
         self.dwell.block_until_leave();
-        self.dragging = None;
-        self.press = None;
-        self.pressed_in = false;
+        self.cancel_pointer_interaction();
+        self.half_char = None;
         unsafe {
             let _ = KillTimer(Some(self.hwnd()), TIMER_TICK);
         }
-        let _ = self.visual.fade_content(0.0, FADE_OUT_MS, 0);
         self.with_active(|p, ctx| p.on_close(ctx));
-        if let Err(e) = self.place(self.rest_size(), true) {
-            log::debug(&format!("collapse failed: {e}"));
-        }
+        self.begin_closed_transition(self.rest_size());
     }
 
     /// Runs `f` on the active panel with a context.
@@ -864,7 +990,7 @@ impl App {
     /// Windows' own quick settings when the notch can't show them.
     fn open_controls(&mut self) {
         let tab = self.panels.iter().position(|p| p.id() == PanelId::Controls);
-        let can = tab.is_some() && !self.paused && self.presence != Presence::Hidden;
+        let can = tab.is_some() && can_open_tab(self.paused, self.presence);
         let open = self.size == SizeClass::Expanded;
         match (controls_action(can), tab) {
             // A second click closes it, like Windows' own quick settings.
@@ -872,6 +998,7 @@ impl App {
             (ControlsAction::Notch, Some(_)) if open => self.select_tab(PanelId::Controls),
             (ControlsAction::Notch, Some(idx)) => {
                 // Collapsed: open straight onto the tab (expand opens it).
+                self.stood_in = false;
                 self.active = idx;
                 self.expand();
                 if self.size == SizeClass::Expanded {
@@ -890,15 +1017,22 @@ impl App {
     }
 
     fn select_tab(&mut self, id: PanelId) {
+        if !can_select_tab(self.size) || !self.content_shown {
+            return;
+        }
         self.stood_in = false;
         let Some(idx) = self.panels.iter().position(|p| p.id() == id) else { return };
         if idx == self.active {
             return;
         }
+        self.cancel_pointer_interaction();
+        self.half_char = None;
         self.with_active(|p, ctx| p.on_close(ctx));
         self.active = idx;
         self.with_active(|p, ctx| p.on_open(ctx));
-        self.redraw();
+        if should_redraw_surface(self.content_shown, self.rest_changed()) {
+            self.redraw();
+        }
     }
 
     /// A mouse message's point, from the island's top-left (pixels).
@@ -920,7 +1054,10 @@ impl App {
     }
 
     fn panel_action(&mut self, a: &Action) {
-        if self.with_active(|p, ctx| p.on_action(a, ctx)) {
+        if !can_interact_with_panel(self.size, self.content_shown) {
+            return;
+        }
+        if self.with_active(|p, ctx| p.on_action(a, ctx)) && should_redraw_surface(self.content_shown, self.rest_changed()) {
             self.redraw();
         }
     }
@@ -928,11 +1065,29 @@ impl App {
     fn on_click(&mut self, x_px: i32, y_px: i32) {
         let s = self.monitor.scale;
         let Some(hit) = hit_test(&self.hits, x_px as f32 / s, y_px as f32 / s).cloned() else { return };
+        match classify_click(self.size, self.content_shown, &hit.action) {
+            ClickTarget::Ignore => return,
+            ClickTarget::PopupNotif(id) => {
+                let aumid = match self.popups.peek() {
+                    Some(PopupKind::Notification { id: cur, aumid, .. }) if *cur == id => aumid.clone(),
+                    _ => String::new(),
+                };
+                self.waiting.extend(self.popups.clear());
+                unsafe {
+                    let _ = KillTimer(Some(self.hwnd()), TIMER_POPUP);
+                }
+                self.dwell.block_until_leave();
+                self.begin_closed_transition(self.rest_size());
+                crate::notifications::activate::open(id, aumid);
+                return;
+            }
+            ClickTarget::Panel => {}
+        }
         let redraw = match &hit.action {
             Action::SelectTab(id) => {
                 self.select_tab(*id);
                 // Clicked to search: type at once.
-                *id == PanelId::Search && self.with_active(|p, ctx| p.on_action(&Action::Search(SearchAction::Focus), ctx))
+                *id == PanelId::Search && self.panels[self.active].id() == PanelId::Search && self.with_active(|p, ctx| p.on_action(&Action::Search(SearchAction::Focus), ctx))
             }
             Action::Update => {
                 self.install_update();
@@ -940,7 +1095,7 @@ impl App {
             }
             a => self.with_active(|p, ctx| p.on_action(a, ctx)),
         };
-        if redraw {
+        if redraw && should_redraw_surface(self.content_shown, self.rest_changed()) {
             self.redraw();
         }
     }
@@ -955,6 +1110,11 @@ impl App {
             AppEvent::ConfigChanged => self.reload_config(),
             AppEvent::Run(cmd) => self.run_tray(cmd),
             AppEvent::OpenControls => self.open_controls(),
+            AppEvent::OpenTab(id) => {
+                if self.show_tab(id) {
+                    self.held_until = Some(Self::now_ms() + DOCK_HOLD_MS);
+                }
+            }
             AppEvent::CloseIsland => self.collapse(),
             AppEvent::Tool(n) => {
                 self.on_tool(&n);
@@ -1016,8 +1176,16 @@ impl App {
             | AppEvent::ClipboardChanged
             | AppEvent::Notifications(_)
             | AppEvent::NotificationAccess(_)
+            | AppEvent::DismissNotif(_)
             | AppEvent::Controls(_) => self.route_to_panels(&e),
-            AppEvent::Volume { .. } | AppEvent::MicMuted(_) | AppEvent::CapsLock(_) | AppEvent::Brightness(_) | AppEvent::BluetoothConnected { .. } | AppEvent::TrayChanged => {}
+            AppEvent::Volume { .. }
+            | AppEvent::MicMuted(_)
+            | AppEvent::CapsLock(_)
+            | AppEvent::Brightness(_)
+            | AppEvent::BluetoothConnected { .. }
+            | AppEvent::TrayChanged
+            | AppEvent::NetStatus(_)
+            | AppEvent::AudioOutputName(_) => {}
         }
     }
 
@@ -1094,7 +1262,11 @@ impl App {
             let active_id = old_order.get(self.active).copied();
             let old = std::mem::take(&mut self.panels);
             self.panels = arrange_panels(&new_order, old, &self.tx);
-            self.active = active_id.and_then(|id| self.panels.iter().position(|p| p.id() == id)).unwrap_or(0);
+            let same = active_id.and_then(|id| self.panels.iter().position(|p| p.id() == id));
+            self.active = same.unwrap_or(0);
+            if self.size == SizeClass::Expanded && same.is_none() {
+                self.with_active(|p, ctx| p.on_open(ctx));
+            }
         }
         self.update_foreground_watch();
         self.tell_tabs();
@@ -1141,6 +1313,7 @@ impl App {
                 SetTimer(Some(self.hwnd()), TIMER_POLL, POLL_MS, None);
             } else {
                 let _ = KillTimer(Some(self.hwnd()), TIMER_POLL);
+                let _ = KillTimer(Some(self.hwnd()), TIMER_DWELL);
             }
         }
     }
@@ -1150,10 +1323,15 @@ impl App {
         if let Some(m) = choose_monitor(&self.cfg.current) {
             self.monitor = m;
         }
+        self.kill_content_swap();
+        self.content_shown = true;
+        self.clear_hover_highlight();
         if let Err(e) = self.resize_content().and_then(|_| self.place(self.size, false)) {
             log::debug(&format!("place failed: {e}"));
         }
         self.redraw();
+        let _ = self.visual.set_content_opacity(1.0);
+        self.update_bars();
     }
 
     /// Dragged files go to the tabs there are.
@@ -1188,18 +1366,23 @@ impl App {
         self.presence = new;
         if new == Presence::Hidden {
             self.collapse();
-        } else if self.size != SizeClass::Expanded {
-            let _ = self.visual.fade_content(0.0, FADE_OUT_MS, 0);
-            // Coming back from hidden: jump, don't animate from a stale shape.
-            if let Err(e) = self.place(self.rest_size(), !was_hidden) {
-                log::debug(&format!("presence place failed: {e}"));
-            }
+        } else if self.size != SizeClass::Expanded && !self.size.is_popup() {
             if was_hidden {
+                self.kill_content_swap();
+                self.content_shown = true;
+                if let Err(e) = self.place(self.rest_size(), false) {
+                    log::debug(&format!("presence place failed: {e}"));
+                }
                 self.redraw();
                 let _ = self.visual.set_content_opacity(1.0);
+                self.update_bars();
+            } else {
+                self.begin_closed_transition(self.rest_size());
             }
         }
-        let _ = self.visual.set_bars(None);
+        if new == Presence::Hidden || self.size != SizeClass::Collapsed {
+            let _ = self.visual.set_bars(None);
+        }
         self.apply_visibility();
     }
 
@@ -1226,10 +1409,27 @@ impl App {
             }
             return;
         }
-        if self.dwell.update(inside, now, delay) {
+        let notif_popup = self.size == SizeClass::Popup && matches!(self.popups.peek(), Some(PopupKind::Notification { .. }));
+        if notif_popup {
+            overlay::set_click_through(self.hwnd(), !self.target_rect.contains(pt.x, pt.y));
+        }
+        if !notif_popup && self.dwell.update(inside, now, delay) {
+            unsafe {
+                let _ = KillTimer(Some(self.hwnd()), TIMER_DWELL);
+            }
             self.pick_first_tab();
             self.expand();
             return;
+        }
+        unsafe {
+            match (!notif_popup).then(|| self.dwell.remaining_ms(now, delay)).flatten() {
+                Some(ms) => {
+                    SetTimer(Some(self.hwnd()), TIMER_DWELL, ms.max(1), None);
+                }
+                None => {
+                    let _ = KillTimer(Some(self.hwnd()), TIMER_DWELL);
+                }
+            }
         }
         if !self.waiting.is_empty() {
             self.show_waiting();
@@ -1302,7 +1502,9 @@ impl App {
             self.note(GLYPH_UPDATE, "Update ready", &format!("{version}: open the island and click Update"));
         }
         crate::settings::window::refresh();
-        self.redraw();
+        if should_redraw_surface(self.content_shown, self.rest_changed()) {
+            self.redraw();
+        }
     }
 
     /// Notifications were set up, or not.
@@ -1335,6 +1537,30 @@ impl App {
         }
         let mut tme = TRACKMOUSEEVENT { cbSize: size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: TME_LEAVE, hwndTrack: self.hwnd(), dwHoverTime: 0 };
         self.tracking_leave = unsafe { TrackMouseEvent(&mut tme).is_ok() };
+    }
+
+    fn clear_hover_highlight(&mut self) {
+        let _ = self.visual.set_highlight(None, 0.0, Rgba(0, 0, 0, 0));
+    }
+
+    fn update_hover_highlight(&mut self, lparam: LPARAM) {
+        if !can_interact_with_panel(self.size, self.content_shown) {
+            return;
+        }
+        let (x, y) = self.dip_from_lparam(lparam);
+        let s = self.monitor.scale;
+        let col = {
+            let t = self.cfg.current.active_theme().text;
+            Rgba(t.0, t.1, t.2, TAB_HOVER_ALPHA)
+        };
+        let hit = hit_test(&self.hits, x, y).and_then(|h| match h.action {
+            Action::SelectTab(_) => Some((h.rect, TAB_HOVER_RADIUS)),
+            Action::Update => Some((h.rect, h.rect.h / 2.0)),
+            _ => None,
+        });
+        let px = hit.map(|(r, _)| RectF { x: r.x * s, y: r.y * s, w: r.w * s, h: r.h * s });
+        let rad = hit.map_or(0.0, |(_, r)| r * s);
+        let _ = self.visual.set_highlight(px, rad, col);
     }
 
     /// The area that counts as "on the island" right now.
@@ -1372,8 +1598,33 @@ impl App {
                 Some(LRESULT(0))
             }
             WM_APP_ANIM_DONE => {
-                self.finish_shrink();
+                if self.visual.is_current_anim(wparam.0) {
+                    self.finish_shrink(true);
+                }
                 Some(LRESULT(0))
+            }
+            WM_TIMER if wparam.0 == TIMER_CONTENT => {
+                self.kill_content_swap();
+                if self.size != SizeClass::Expanded && !self.size.is_popup() {
+                    self.finish_shrink(false);
+                }
+                Some(LRESULT(0))
+            }
+            WM_TIMER if wparam.0 == TIMER_DWELL => {
+                unsafe {
+                    let _ = KillTimer(Some(self.hwnd()), TIMER_DWELL);
+                }
+                self.on_poll();
+                Some(LRESULT(0))
+            }
+            WM_ACTIVATE if (wparam.0 & 0xFFFF) as u32 == WA_INACTIVE => {
+                if can_interact_with_panel(self.size, self.content_shown) {
+                    self.redraw();
+                    if !self.cursor_inside() && !self.collapse_pending && !held_open(self.held_until, Self::now_ms()) {
+                        self.schedule_collapse();
+                    }
+                }
+                None
             }
             WM_APP_FOREGROUND => {
                 // Once more in a moment: some change after they have said so.
@@ -1385,6 +1636,9 @@ impl App {
                 Some(LRESULT(0))
             }
             WM_LBUTTONDOWN => {
+                if !can_interact_with_panel(self.size, self.content_shown) {
+                    return Some(LRESULT(0));
+                }
                 let (x, y) = self.dip_from_lparam(lparam);
                 if let Some(h) = hit_test(&self.hits, x, y).filter(|h| h.drag).cloned() {
                     unsafe {
@@ -1394,7 +1648,7 @@ impl App {
                     self.drag_to(x, false);
                 }
                 self.press = hit_test(&self.hits, x, y).and_then(|h| drag_out(&h.action)).map(|a| (x, y, a));
-                if self.dragging.is_none() && self.size == SizeClass::Expanded && self.with_active(|p, ctx| p.on_press(x, y, ctx)) {
+                if self.dragging.is_none() && self.with_active(|p, ctx| p.on_press(x, y, ctx)) {
                     unsafe {
                         SetCapture(self.hwnd());
                     }
@@ -1411,7 +1665,9 @@ impl App {
             }
             WM_TIMER if wparam.0 == TIMER_IDLE => {
                 // The next minute (redrawing sets the timer again).
-                self.redraw();
+                if self.size == SizeClass::Idle && should_redraw_surface(self.content_shown, self.rest_changed()) {
+                    self.redraw();
+                }
                 Some(LRESULT(0))
             }
             WM_TIMER if wparam.0 == TIMER_SETTLE => {
@@ -1433,7 +1689,7 @@ impl App {
                 self.route_to_panels(&AppEvent::ClipboardChanged);
                 Some(LRESULT(0))
             }
-            WM_CHAR if self.size == SizeClass::Expanded => {
+            WM_CHAR if can_interact_with_panel(self.size, self.content_shown) => {
                 let c = joined(&mut self.half_char, wparam.0 as u16);
                 if c.is_some_and(|c| self.with_active(|p, ctx| p.on_char(c, ctx))) {
                     self.redraw();
@@ -1482,7 +1738,7 @@ impl App {
                 }
                 Some(LRESULT(0))
             }
-            WM_KEYDOWN if self.size == SizeClass::Expanded => {
+            WM_KEYDOWN if can_interact_with_panel(self.size, self.content_shown) => {
                 let key = VIRTUAL_KEY(wparam.0 as u16);
                 if self.with_active(|p, ctx| p.on_key(key, ctx)) {
                     self.redraw();
@@ -1491,7 +1747,7 @@ impl App {
             }
             // Alt let go after Alt+Space: no menu to go into.
             WM_SYSKEYUP | WM_SYSCHAR if self.size == SizeClass::Expanded => Some(LRESULT(0)),
-            WM_MOUSEWHEEL if self.size == SizeClass::Expanded => {
+            WM_MOUSEWHEEL if can_interact_with_panel(self.size, self.content_shown) => {
                 let delta = ((wparam.0 >> 16) & 0xFFFF) as i16 as i32;
                 // The wheel tells where on the screen, everything else where in the window.
                 let (sx, sy) = ((lparam.0 & 0xFFFF) as i16 as i32, ((lparam.0 >> 16) & 0xFFFF) as i16 as i32);
@@ -1503,6 +1759,10 @@ impl App {
                 Some(LRESULT(0))
             }
             WM_MOUSEMOVE if self.press.is_some() => {
+                if !can_interact_with_panel(self.size, self.content_shown) {
+                    self.press = None;
+                    return Some(LRESULT(0));
+                }
                 let (x, y) = self.dip_from_lparam(lparam);
                 if let Some((_, _, a)) = self.press.take_if(|(px, py, _)| (x - *px).hypot(y - *py) >= DRAG_START_DIP) {
                     self.panel_action(&a);
@@ -1511,30 +1771,48 @@ impl App {
             }
             // Taken away (another window came up): no button-up follows.
             WM_CAPTURECHANGED => {
+                self.dragging = None;
+                self.press = None;
                 self.pressed_in = false;
                 None
             }
             WM_MOUSEMOVE if self.pressed_in => {
+                if !can_interact_with_panel(self.size, self.content_shown) {
+                    self.cancel_pointer_interaction();
+                    return Some(LRESULT(0));
+                }
                 let (x, y) = self.dip_from_lparam(lparam);
                 self.panels[self.active].on_press_move(x, y);
                 self.redraw();
                 Some(LRESULT(0))
             }
             WM_MOUSEMOVE if self.dragging.is_some() => {
+                if !can_interact_with_panel(self.size, self.content_shown) {
+                    self.cancel_pointer_interaction();
+                    return Some(LRESULT(0));
+                }
                 let (x, _) = self.dip_from_lparam(lparam);
                 self.drag_to(x, false);
                 Some(LRESULT(0))
             }
             WM_MOUSEMOVE => {
+                if self.size == SizeClass::Popup {
+                    let (ix, iy) = self.island_px(lparam);
+                    if ix < 0 || iy < 0 || ix >= self.target_rect.width() || iy >= self.target_rect.height() {
+                        overlay::set_click_through(self.hwnd(), true);
+                    }
+                }
                 self.collapse_pending = false;
                 unsafe {
                     let _ = KillTimer(Some(self.hwnd()), TIMER_COLLAPSE);
                 }
                 self.track_leave();
+                self.update_hover_highlight(lparam);
                 Some(LRESULT(0))
             }
             WM_MOUSELEAVE => {
                 self.tracking_leave = false;
+                self.clear_hover_highlight();
                 self.schedule_collapse();
                 Some(LRESULT(0))
             }
@@ -1543,7 +1821,7 @@ impl App {
                     let _ = KillTimer(Some(self.hwnd()), TIMER_COLLAPSE);
                 }
                 self.collapse_pending = false;
-                if !self.cursor_inside() && !self.panels[self.active].holds_open() {
+                if !self.cursor_inside() && !held_open(self.held_until, Self::now_ms()) && !self.panels[self.active].holds_open() {
                     self.collapse();
                 }
                 Some(LRESULT(0))
@@ -1594,7 +1872,7 @@ impl App {
                 Some(LRESULT(0))
             }
             WM_TIMER if wparam.0 == TIMER_TICK => {
-                if self.size == SizeClass::Expanded {
+                if can_interact_with_panel(self.size, self.content_shown) {
                     self.redraw();
                 }
                 Some(LRESULT(0))
@@ -1761,6 +2039,84 @@ mod tests {
         assert!(!needs_redraw(SizeClass::Slim, true, a, a));
         assert!(needs_redraw(SizeClass::Collapsed, true, a, a));
         assert!(!needs_redraw(SizeClass::Expanded, false, a, b));
+    }
+
+    #[test]
+    fn closing_transition_suppresses_panel_redraw_until_content_settles() {
+        let a = Some(Rgba(1, 2, 3, 255));
+        assert!(!should_redraw_panel_update(false, false, SizeClass::Collapsed, true, a, a));
+        assert!(!should_redraw_panel_update(false, false, SizeClass::Idle, true, None, None));
+        assert!(!should_redraw_panel_update(true, true, SizeClass::Collapsed, true, a, a));
+        assert!(should_redraw_panel_update(true, false, SizeClass::Collapsed, true, a, a));
+        assert!(!should_redraw_surface(false, false));
+        assert!(!should_redraw_surface(true, true));
+        assert!(should_redraw_surface(true, false));
+    }
+
+    #[test]
+    fn tabs_only_switch_while_expanded() {
+        for size in SizeClass::ALL {
+            assert_eq!(can_select_tab(size), size == SizeClass::Expanded, "{size:?}");
+        }
+    }
+
+    #[test]
+    fn panel_interaction_requires_expanded_and_shown_content() {
+        for size in SizeClass::ALL {
+            assert_eq!(can_interact_with_panel(size, true), size == SizeClass::Expanded, "{size:?}");
+            assert!(!can_interact_with_panel(size, false), "{size:?}");
+        }
+    }
+
+    #[test]
+    fn closed_island_only_opens_tabs_when_visible_and_unpaused() {
+        assert!(can_open_tab(false, Presence::Normal));
+        assert!(can_open_tab(false, Presence::Slim));
+        assert!(!can_open_tab(true, Presence::Normal));
+        assert!(!can_open_tab(false, Presence::Hidden));
+        assert!(!can_open_tab(true, Presence::Hidden));
+    }
+
+    #[test]
+    fn clicks_are_gated_by_state_and_closing_transition() {
+        use crate::notifications::panel::NotifAction;
+        let notif = Action::Notif(NotifAction::Open(7));
+        let tab_search = Action::SelectTab(PanelId::Search);
+        let focus_search = Action::Search(SearchAction::Focus);
+        let update = Action::Update;
+
+        // Expanded & shown: panel clicks work, including Notifications panel items.
+        assert_eq!(classify_click(SizeClass::Expanded, true, &tab_search), ClickTarget::Panel);
+        assert_eq!(classify_click(SizeClass::Expanded, true, &focus_search), ClickTarget::Panel);
+        assert_eq!(classify_click(SizeClass::Expanded, true, &update), ClickTarget::Panel);
+        assert_eq!(classify_click(SizeClass::Expanded, true, &notif), ClickTarget::Panel);
+
+        // Active notification popup: only NotifAction::Open triggers popup activation.
+        assert_eq!(classify_click(SizeClass::Popup, true, &notif), ClickTarget::PopupNotif(7));
+        assert_eq!(classify_click(SizeClass::Popup, true, &tab_search), ClickTarget::Ignore);
+
+        // During closing transition (content_shown == false) or other closed sizes: stale hits are ignored.
+        for size in SizeClass::ALL {
+            assert_eq!(classify_click(size, false, &notif), ClickTarget::Ignore, "{size:?}");
+            assert_eq!(classify_click(size, false, &tab_search), ClickTarget::Ignore, "{size:?}");
+            assert_eq!(classify_click(size, false, &focus_search), ClickTarget::Ignore, "{size:?}");
+            assert_eq!(classify_click(size, false, &update), ClickTarget::Ignore, "{size:?}");
+        }
+        for size in [SizeClass::Slim, SizeClass::Idle, SizeClass::Collapsed, SizeClass::Level] {
+            assert_eq!(classify_click(size, true, &notif), ClickTarget::Ignore, "{size:?}");
+            assert_eq!(classify_click(size, true, &tab_search), ClickTarget::Ignore, "{size:?}");
+        }
+    }
+
+    #[test]
+    fn shape_of_snaps_hanging_shoulders_to_whole_pixels() {
+        let cfg = crate::config::IslandCfg::default();
+        for scale in [1.0, 1.1, 1.25, 1.33, 1.5, 1.75] {
+            let (_, edge, sh) = shape_of(&cfg, SizeClass::Collapsed, scale);
+            assert_eq!(edge, Some(crate::render::shoulder::Edge::Top));
+            assert!((sh - sh.round()).abs() < 1e-3, "scale {scale}: shoulder {sh}");
+        }
+        assert_eq!(shape_of(&cfg, SizeClass::Slim, 1.25).2, 0.0);
     }
 
     #[test]

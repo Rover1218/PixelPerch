@@ -122,6 +122,13 @@ pub fn frame_rect(monitor: RectI, scale: f32, cfg: &IslandCfg) -> RectI {
 /// Width of the curved "shoulders" where a hanging notch meets the top edge.
 pub const SHOULDER_DIP: f32 = 12.0;
 
+/// `dip` snapped to the nearest whole number of physical pixels at `scale`:
+/// adjacent glass pieces (body and shoulders) then never meet on a
+/// fractional pixel row or column.
+pub fn whole_px_dip(dip: f32, scale: f32) -> f32 {
+    (dip * scale).round() / scale
+}
+
 /// Shoulder width (DIPs) for a state: only a hanging notch has them, and not
 /// as the slim line (too thin to carry a curve).
 pub fn shoulder_dip(cfg: &IslandCfg, size: SizeClass) -> f32 {
@@ -129,6 +136,12 @@ pub fn shoulder_dip(cfg: &IslandCfg, size: SizeClass) -> f32 {
         (Shape::Hanging, SizeClass::Slim) | (Shape::Floating, _) => 0.0,
         (Shape::Hanging, _) => SHOULDER_DIP,
     }
+}
+
+/// Shoulder width (DIPs) snapped to whole physical pixels at `scale`.
+pub fn shoulder_snapped_dip(cfg: &IslandCfg, size: SizeClass, scale: f32) -> f32 {
+    let sh = shoulder_dip(cfg, size);
+    if sh > 0.0 { whole_px_dip(sh, scale) } else { 0.0 }
 }
 
 /// Corner radius in physical pixels, never more than half the island height.
@@ -262,5 +275,17 @@ mod tests {
     fn the_open_island_is_never_too_narrow_for_its_tabs() {
         let width = |w| island_size_dip(&IslandCfg { expanded_w: w, ..IslandCfg::default() }, SizeClass::Expanded).0;
         assert_eq!((width(440.0), width(560.0), width(800.0)), (OPEN_WIDTH_MIN, 560.0, 800.0));
+    }
+
+    #[test]
+    fn snapped_shoulders_always_land_on_whole_pixels() {
+        let hang = IslandCfg { shape: Shape::Hanging, ..Default::default() };
+        let float = IslandCfg { shape: Shape::Floating, ..Default::default() };
+        for scale in [1.0, 1.1, 1.25, 1.33, 1.5, 1.75, 2.0] {
+            let px = shoulder_snapped_dip(&hang, SizeClass::Collapsed, scale) * scale;
+            assert!((px - px.round()).abs() < 1e-3, "scale {scale}: {px}");
+            assert_eq!(shoulder_snapped_dip(&hang, SizeClass::Slim, scale), 0.0);
+            assert_eq!(shoulder_snapped_dip(&float, SizeClass::Expanded, scale), 0.0);
+        }
     }
 }

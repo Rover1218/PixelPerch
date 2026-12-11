@@ -24,6 +24,11 @@ pub fn clock_text() -> (String, String) {
     (time_text(TIME_NOSECONDS), date_text())
 }
 
+/// Time with seconds in the user's own format, e.g. "8:45:12 PM".
+pub fn clock_text_seconds() -> String {
+    time_text(TIME_FORMAT_FLAGS(0))
+}
+
 /// The narrow bar's clock, as Windows shows it there: ("8:45", "12/6").
 pub fn clock_text_short() -> (String, String) {
     let year = unsafe { GetLocalTime() }.wYear;
@@ -104,5 +109,13 @@ mod tests {
         assert_eq!(strip_year("06-12-2026", 2026), "06-12");
         assert_eq!(strip_year("2026-12-06", 2026), "12-06");
         assert_eq!(strip_year("6.12.26", 2026), "6.12");
+    }
+
+    #[test]
+    fn clock_formats_return_non_empty_strings() {
+        let (t, d) = clock_text();
+        assert!(!t.is_empty() && !d.is_empty());
+        assert!(!clock_text_seconds().is_empty());
+        assert!(!long_date().is_empty());
     }
 }

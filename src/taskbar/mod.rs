@@ -13,6 +13,7 @@
 pub mod badges;
 pub mod bar;
 mod buttons;
+pub mod cal_flyout;
 pub mod clock;
 mod drag;
 pub mod drop;
@@ -23,10 +24,12 @@ pub mod hide;
 pub mod icons;
 pub mod layout;
 pub mod lens;
+pub mod netwatch;
 pub mod numkeys;
 pub mod peek;
 mod peekbar;
 pub mod pins;
+pub mod quick;
 pub mod tasks;
 mod tip;
 pub mod tray;
@@ -50,28 +53,34 @@ pub(super) fn pace() -> f32 {
 }
 use std::collections::{HashMap, VecDeque};
 
-use windows::Win32::Foundation::{HANDLE, HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::Foundation::{HANDLE, HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows::Win32::Graphics::Gdi::ScreenToClient;
 use windows::Win32::System::Power::{HPOWERNOTIFY, RegisterPowerSettingNotification, UnregisterPowerSettingNotification};
 use windows::Win32::System::SystemServices::{GUID_ACDC_POWER_SOURCE, GUID_BATTERY_PERCENTAGE_REMAINING, MK_LBUTTON};
-use windows::Win32::UI::Input::KeyboardAndMouse::{TME_HOVER, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VK_LWIN};
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, TME_HOVER, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VK_LWIN, VK_SHIFT};
 
 use windows::Win32::UI::WindowsAndMessaging::{
     DEVICE_NOTIFY_WINDOW_HANDLE, HSHELL_GETMINRECT, HWND_BROADCAST, KillTimer, PBT_POWERSETTINGCHANGE, PostMessageW, RegisterWindowMessageW, SPI_SETWORKAREA, SetTimer, WM_CLOSE,
-    WM_SETTINGCHANGE, WM_LBUTTONUP, WM_MBUTTONUP, WM_CAPTURECHANGED, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_MOUSEMOVE, WM_POWERBROADCAST, WM_RBUTTONUP, WM_TIMER,
+    WM_SETTINGCHANGE, WM_LBUTTONUP, WM_MBUTTONUP, WM_CAPTURECHANGED, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_POWERBROADCAST, WM_RBUTTONUP, WM_TIMER,
 };
 
 use windows::core::w;
 
 use crate::config::{BarHide, Config, TaskbarCfg, Theme};
+use crate::controls::audio::Audio;
+use crate::controls::panel::volume_glyph;
+use crate::controls::service::ControlsState;
 use crate::controls::system::send_keys;
 use crate::events::{AppEvent, EventSender, WM_APP_ANIM_DONE, WM_APP_NUMBER, WM_APP_TASKS};
 use crate::layout::RectI;
 use crate::log;
 use crate::monitors::{self, MonitorInfo};
+use crate::net;
 use crate::notifications::store::NotifItem;
+use crate::popups::volume_keys::next_level;
 use crate::render::device::RenderDevice;
 use crate::ui::painter::TextCache;
-use bar::{Bar, BarHit, BarScene, Mic};
+use bar::{Bar, BarHit, BarScene, Mic, NetLook};
 use geometry::Side;
 use hide::Place;
 use tasks::{ShellEvent, TaskList};
@@ -126,12 +135,26 @@ enum Deferred {
     Displays,
     Shutdown,
     Clock,
-    /// A dock's resize animation ended (its raw HWND).
-    AnimDone(isize),
+    /// A dock's resize animation ended (its raw HWND, and its generation).
+    AnimDone(isize, usize),
     /// Windows reported a battery or power source change.
     Battery,
     /// The microphone was muted or unmuted, or is another one now.
     Mic,
+    /// Master speaker volume or mute changed.
+    Volume(f32, bool),
+    /// Default audio output changed.
+    AudioDevice,
+    /// Friendly name of the default audio output.
+    AudioOutputName(Option<String>),
+    /// Network connectivity / Wi-Fi signal changed.
+    NetStatus(netwatch::NetStatus),
+    /// Screen brightness changed.
+    Brightness(u8),
+    /// Controls service state update (for open Quick Settings flyout).
+    Controls(ControlsState),
+    /// A reminder fired; refresh open calendar flyout if showing.
+    ReminderDue,
     /// A shell hook message (code, lParam).
     Shell(usize, isize),
     /// A window was cloaked or uncloaked.
@@ -193,8 +216,19 @@ struct Host {
     held: Vec<RectI>,
     /// The bar (raw HWND) and part under the pointer.
     hover: Option<(isize, BarHit)>,
-    /// Whether the microphone is muted; `None` without one.
+    /// The microphone is muted; `None` without one.
     mic: Option<bool>,
+    /// Core Audio handle for quick volume & mute changes from the dock.
+    audio: Option<Audio>,
+    /// Speaker `(level, muted)`; `None` without an output device.
+    volume: Option<(f32, bool)>,
+    /// Friendly name of the default audio output, for the Sound tooltip.
+    output_name: Option<String>,
+    /// Accumulates mouse-wheel notches on the Sound icon.
+    wheel_vol: i32,
+    /// Event-driven network watcher and latest network status.
+    net_watch: Option<netwatch::NetWatch>,
+    net_status: netwatch::NetStatus,
     /// (percent, charging) as last drawn; `None` without a battery.
     battery: Option<(u8, bool)>,
     /// Battery and power source notifications, on the first bar.
@@ -255,9 +289,24 @@ fn run(job: Deferred) {
         Deferred::Displays => slot.iter_mut().for_each(Host::on_displays_changed),
         Deferred::Shutdown => drop(slot.take()),
         Deferred::Clock => slot.iter_mut().for_each(Host::tick),
-        Deferred::AnimDone(key) => slot.iter_mut().for_each(|h| h.on_anim_done(key)),
+        Deferred::AnimDone(key, seq) => slot.iter_mut().for_each(|h| h.on_anim_done(key, seq)),
         Deferred::Battery => slot.iter_mut().for_each(Host::refresh_battery),
         Deferred::Mic => slot.iter_mut().for_each(Host::refresh_mic),
+        Deferred::Volume(level, muted) => slot.iter_mut().for_each(|h| h.on_volume(level, muted)),
+        Deferred::AudioDevice => slot.iter_mut().for_each(Host::on_audio_device_changed),
+        Deferred::AudioOutputName(name) => slot.iter_mut().for_each(|h| h.on_output_name(name.clone())),
+        Deferred::NetStatus(s) => {
+            if let Some(h) = slot.as_mut() {
+                h.on_net_status(s);
+            }
+        }
+        Deferred::Brightness(b) => slot.iter_mut().for_each(|h| h.on_brightness(b)),
+        Deferred::Controls(s) => {
+            if let Some(h) = slot.as_mut() {
+                h.on_controls_event(s);
+            }
+        }
+        Deferred::ReminderDue => slot.iter_mut().for_each(Host::on_reminder_due),
         Deferred::Shell(code, lp) => slot.iter_mut().for_each(|h| h.on_shell(code, lp)),
         Deferred::Window(w) => slot.iter_mut().for_each(|h| h.on_window(w)),
         Deferred::Close(w) => slot.iter_mut().for_each(|h| h.on_close(w)),
@@ -280,11 +329,34 @@ fn sync_slot(slot: &mut Option<Host>, cfg: &Config, dev: &RenderDevice, tx: &Eve
         && same_bars(&h.cfg, &cfg.taskbar)
     {
         let pins_changed = h.cfg.pinned != cfg.taskbar.pinned;
+        let (was_sound, was_mic) = (h.cfg.sound, h.cfg.mic);
         h.cfg = cfg.taskbar.clone();
         PACE.with(|p| p.set(h.cfg.speed.pace()));
-        h.bars.iter_mut().for_each(|b| b.visual.set_pace(h.cfg.speed.pace()));
+        h.bars.iter_mut().for_each(|b| {
+            b.visual.set_pace(h.cfg.speed.pace());
+            if !h.cfg.zoom {
+                b.lens = lens::Lens::default();
+            }
+        });
         if pins_changed {
             h.load_pins();
+        }
+        if h.cfg.wifi && h.net_watch.is_none() {
+            h.net_watch = Some(netwatch::NetWatch::start(tx.clone()));
+        } else if !h.cfg.wifi {
+            h.net_watch = None;
+        }
+        if (!was_sound && h.cfg.sound) || (!was_mic && h.cfg.mic) {
+            if h.audio.is_none() {
+                h.audio = Audio::new().ok();
+            }
+            if !was_mic && h.cfg.mic {
+                h.mic = h.audio.as_ref().and_then(Audio::mic_muted);
+            }
+            if !was_sound && h.cfg.sound {
+                h.volume = h.audio.as_ref().and_then(Audio::volume);
+                refresh_output_name(tx.clone());
+            }
         }
         h.set_theme(cfg.active_theme());
         h.refresh_tray();
@@ -302,7 +374,14 @@ fn sync_slot(slot: &mut Option<Host>, cfg: &Config, dev: &RenderDevice, tx: &Eve
 pub fn on_event(e: &AppEvent) {
     match e {
         AppEvent::TrayChanged => run(Deferred::Tray),
-        AppEvent::MicMuted(_) | AppEvent::AudioDeviceChanged => run(Deferred::Mic),
+        AppEvent::MicMuted(_) => run(Deferred::Mic),
+        AppEvent::Volume { level, muted } => run(Deferred::Volume(*level, *muted)),
+        AppEvent::AudioDeviceChanged => run(Deferred::AudioDevice),
+        AppEvent::AudioOutputName(name) => run(Deferred::AudioOutputName(name.clone())),
+        AppEvent::NetStatus(s) => run(Deferred::NetStatus(s.clone())),
+        AppEvent::Brightness(b) => run(Deferred::Brightness(*b)),
+        AppEvent::Controls(s) => run(Deferred::Controls(s.clone())),
+        AppEvent::ReminderDue => run(Deferred::ReminderDue),
         AppEvent::Notifications(all) => {
             NOTES.with_borrow_mut(|n| *n = all.clone());
             run(Deferred::Notifications(all.clone()));
@@ -339,7 +418,7 @@ pub fn route(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
             return Some(LRESULT(0));
         }
         if msg == WM_APP_ANIM_DONE {
-            QUEUE.with_borrow_mut(|q| q.push_back(Deferred::AnimDone(hwnd.0 as isize)));
+            QUEUE.with_borrow_mut(|q| q.push_back(Deferred::AnimDone(hwnd.0 as isize, wp.0)));
             return Some(LRESULT(0));
         }
         if msg == WM_POWERBROADCAST && wp.0 as u32 == PBT_POWERSETTINGCHANGE {
@@ -381,6 +460,10 @@ impl Host {
     /// Windows' bar given back) when no bar could be made.
     fn start(mode: Mode, cfg: &Config, dev: &RenderDevice, tx: &EventSender) -> Option<Host> {
         PACE.with(|p| p.set(cfg.taskbar.speed.pace()));
+        let audio = Audio::new().ok();
+        let mic = audio.as_ref().and_then(Audio::mic_muted);
+        let volume = audio.as_ref().and_then(Audio::volume);
+        let net_watch = cfg.taskbar.wifi.then(|| netwatch::NetWatch::start(tx.clone()));
         let mut h = Host {
             mode,
             side: geometry::resolve_side(cfg.taskbar.edge, explorer::windows_side()),
@@ -398,7 +481,13 @@ impl Host {
             work_guard: workarea::Guard::default(),
             held: Vec::new(),
             hover: None,
-            mic: mic_muted(),
+            mic,
+            audio,
+            volume,
+            output_name: None,
+            wheel_vol: 0,
+            net_watch,
+            net_status: netwatch::NetStatus::default(),
             battery: crate::controls::system::battery(),
             power: Vec::new(),
             tasks: TaskList::new(),
@@ -448,6 +537,7 @@ impl Host {
         h.refresh_hiding();
         h.arm_clock();
         h.watch_power();
+        refresh_output_name(tx.clone());
         Some(h)
     }
 
@@ -578,8 +668,9 @@ impl Host {
             clock: self.cfg.clock.then(|| if self.side.is_vertical() { clock::clock_text_short() } else { clock::clock_text() }),
             accent: self.theme.accent,
             hover: self.hover.filter(|(h, _)| *h == hwnd.0 as isize).map(|(_, p)| p),
-            search: self.cfg.search,
             mic: self.mic_button(),
+            wifi: self.cfg.wifi.then(|| NetLook { icon: self.net_status.icon, internet: self.net_status.internet }),
+            volume: self.cfg.sound.then(|| self.volume.unwrap_or((0.0, true))),
             battery: self.battery,
             tasks,
             tray,
@@ -642,11 +733,168 @@ impl Host {
     }
 
     fn refresh_mic(&mut self) {
-        let now = mic_muted();
+        let now = match &self.audio {
+            Some(a) => a.mic_muted(),
+            None => mic_muted(),
+        };
         if now != self.mic {
             self.mic = now;
             self.refresh_tray();
             self.redraw_all();
+        }
+        if let Some(f) = self.flyout.as_mut()
+            && let Some(q) = f.quick.as_mut()
+            && let Some(m) = now
+            && q.on_mic_event(m)
+        {
+            self.draw_quick();
+        }
+    }
+
+    fn on_volume(&mut self, level: f32, muted: bool) {
+        self.apply_dock_volume((level, muted));
+        if self.tip.is_shown()
+            && let Some((hwnd, BarHit::Volume)) = self.hover
+            && let Some(i) = self.bars.iter().position(|b| b.hwnd.0 as isize == hwnd)
+        {
+            self.on_bar_hover(i);
+        }
+        if let Some(f) = self.flyout.as_mut()
+            && let Some(q) = f.quick.as_mut()
+            && q.on_volume_event(level, muted)
+        {
+            self.draw_quick();
+        }
+    }
+
+    pub(super) fn apply_dock_volume(&mut self, v: (f32, bool)) {
+        let prev = self.volume;
+        self.volume = Some(v);
+        let glyph_changed = prev.is_none_or(|(pl, pm)| volume_glyph(pl, pm) != volume_glyph(v.0, v.1));
+        if glyph_changed && self.cfg.sound {
+            self.redraw_all();
+        }
+    }
+
+    fn on_audio_device_changed(&mut self) {
+        if self.audio.is_none() {
+            self.audio = Audio::new().ok();
+        }
+        self.refresh_mic();
+        self.volume = self.audio.as_ref().and_then(Audio::volume);
+        refresh_output_name(self.tx.clone());
+        if self.cfg.sound {
+            self.redraw_all();
+        }
+        if self.tip.is_shown()
+            && let Some((hwnd, BarHit::Volume)) = self.hover
+            && let Some(i) = self.bars.iter().position(|b| b.hwnd.0 as isize == hwnd)
+        {
+            self.on_bar_hover(i);
+        }
+        if let Some(f) = self.flyout.as_mut()
+            && let Some(q) = f.quick.as_mut()
+            && q.on_volume_state(self.volume)
+        {
+            self.draw_quick();
+        }
+    }
+
+    fn on_output_name(&mut self, name: Option<String>) {
+        if name == self.output_name {
+            return;
+        }
+        self.output_name = name;
+        if self.tip.is_shown()
+            && let Some((hwnd, BarHit::Volume)) = self.hover
+            && let Some(i) = self.bars.iter().position(|b| b.hwnd.0 as isize == hwnd)
+        {
+            self.on_bar_hover(i);
+        }
+    }
+
+    fn on_net_status(&mut self, s: netwatch::NetStatus) {
+        let visual_changed = (s.icon, s.internet) != (self.net_status.icon, self.net_status.internet);
+        let tip_changed = s != self.net_status;
+        self.net_status = s;
+        if visual_changed && self.cfg.wifi {
+            self.redraw_all();
+        }
+        if tip_changed
+            && self.tip.is_shown()
+            && let Some((hwnd, BarHit::Wifi)) = self.hover
+            && let Some(i) = self.bars.iter().position(|b| b.hwnd.0 as isize == hwnd)
+        {
+            self.on_bar_hover(i);
+        }
+    }
+
+    fn on_brightness(&mut self, b: u8) {
+        if let Some(f) = self.flyout.as_mut()
+            && let Some(q) = f.quick.as_mut()
+            && q.on_brightness_event(b)
+        {
+            self.draw_quick();
+        }
+    }
+
+    fn on_controls_event(&mut self, s: ControlsState) {
+        if let Some(f) = self.flyout.as_mut()
+            && let Some(q) = f.quick.as_mut()
+        {
+            let before = q.size_dip();
+            if q.on_controls(s) {
+                if q.size_dip() != before {
+                    self.resize_quick();
+                }
+                self.draw_quick();
+            }
+        }
+    }
+
+    fn on_reminder_due(&mut self) {
+        if let Some(f) = self.flyout.as_mut()
+            && let Some(c) = f.cal.as_mut()
+        {
+            c.reload_reminders();
+            self.draw_calendar();
+        }
+    }
+
+    pub(super) fn toggle_mute(&mut self) {
+        let Some(a) = &self.audio else { return };
+        let Some((level, muted)) = self.volume else { return };
+        let next = !muted;
+        if a.set_speaker_mute(next).is_ok() {
+            self.on_volume(level, next);
+        }
+    }
+
+    fn step_volume(&mut self, delta: i32) {
+        let Some(a) = &self.audio else { return };
+        let Some((level, muted)) = self.volume else { return };
+        self.wheel_vol += delta;
+        let steps = self.wheel_vol / 120;
+        self.wheel_vol -= steps * 120;
+        if steps == 0 {
+            return;
+        }
+        let mut next = level;
+        for _ in 0..steps.abs() {
+            next = next_level(next, steps > 0);
+        }
+        let next_muted = muted && next <= 0.0;
+        if a.set_volume(next).is_ok() {
+            self.on_volume(next, next_muted);
+        }
+    }
+
+    pub(super) fn volume_tip(&self) -> String {
+        let name = self.output_name.as_deref().unwrap_or("Speakers");
+        match self.volume {
+            Some((_level, true)) => format!("{name}: Muted"),
+            Some((level, false)) => format!("{name}: {}%", (level.clamp(0.0, 1.0) * 100.0).round() as i32),
+            None => "No audio output device".into(),
         }
     }
 
@@ -763,6 +1011,12 @@ impl Host {
         self.badges.update(all);
         self.saw_active();
         self.redraw_all();
+        if let Some(f) = self.flyout.as_mut()
+            && let Some(c) = f.cal.as_mut()
+        {
+            c.set_notifications(all.to_vec());
+            self.draw_calendar();
+        }
     }
 
     /// The pointer is at `at` (px along dock `i`), or has left it: the icons
@@ -797,6 +1051,9 @@ impl Host {
             Some(l) => {
                 self.bars[i].lens = l;
                 self.bars[i].draw_lens(&self.dev, &self.text, &self.theme);
+                if let Some(part) = self.hover.filter(|(k, _)| *k == self.bars[i].hwnd.0 as isize).map(|(_, p)| p) {
+                    self.bars[i].show_hover(Some(part), &self.theme);
+                }
             }
             None => unsafe {
                 let _ = KillTimer(Some(self.bars[i].hwnd), TIMER_LENS);
@@ -874,8 +1131,11 @@ impl Host {
     }
 
     /// The window follows a dock that finished shrinking.
-    fn on_anim_done(&mut self, key: isize) {
+    fn on_anim_done(&mut self, key: isize, seq: usize) {
         let Some(i) = self.bars.iter().position(|b| b.hwnd.0 as isize == key) else { return };
+        if !self.bars[i].visual.is_current_anim(seq) {
+            return;
+        }
         match self.bars[i].finish_shrink() {
             Ok(true) => self.redraw(i),
             Ok(false) => {}
@@ -896,7 +1156,7 @@ impl Host {
 
     fn on_message(&mut self, hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
         if self.flyout.as_ref().is_some_and(|f| f.flyout.hwnd == hwnd) {
-            return self.on_flyout(msg, lp);
+            return self.on_flyout(msg, wp, lp);
         }
         if self.peek.as_ref().is_some_and(|p| p.hwnd == hwnd) {
             return self.on_peek(msg, lp);
@@ -931,8 +1191,8 @@ impl Host {
             WM_TIMER if wp.0 == tuck::TIMER_EDGE => self.on_edge_timer(i),
             WM_TIMER if wp.0 == tuck::TIMER_AWAY => self.on_away_timer(i),
             WM_MOUSEMOVE if self.bars[i].hiding.place() != Place::Out => self.on_edge_touch(i),
-            // Clicks on the edge aren't clicks on the tucked dock's buttons.
-            WM_LBUTTONUP | WM_LBUTTONDBLCLK | WM_MBUTTONUP | WM_RBUTTONUP if self.bars[i].hiding.place() != Place::Out => {}
+            // Clicks and wheel on the edge aren't input on the tucked dock's buttons.
+            WM_LBUTTONUP | WM_LBUTTONDBLCLK | WM_MBUTTONUP | WM_RBUTTONUP | WM_MOUSEWHEEL if self.bars[i].hiding.place() != Place::Out => {}
             WM_LBUTTONDOWN => {
                 let (x, y) = point(lp);
                 self.on_press(i, x, y);
@@ -958,39 +1218,61 @@ impl Host {
             WM_LBUTTONUP => {
                 self.tip.hide();
                 let (x, y) = point(lp);
+                let shift = unsafe { GetKeyState(VK_SHIFT.0 as i32) < 0 };
                 match self.bars[i].hit(x, y) {
                     Some(BarHit::Tray(k)) => self.click_tray(k, msg),
                     Some(BarHit::Chevron) => self.toggle_overflow(i),
                     Some(h @ BarHit::Task(g)) => {
                         let anchor = self.bars[i].part_on_screen(h);
-                        self.click_task(i, g, anchor);
+                        self.click_task(i, g, anchor, shift);
                     }
                     Some(BarHit::More) => self.more_menu(i),
-                    Some(h) => click(h, &self.tx),
+                    Some(h @ (BarHit::Wifi | BarHit::Volume | BarHit::Battery)) => self.toggle_quick_settings(i, h),
+                    Some(BarHit::Clock) => self.toggle_calendar(i),
+                    Some(h) => click(h),
                     None => {}
                 }
             }
             WM_MBUTTONUP => {
                 let (x, y) = point(lp);
-                if let Some(BarHit::Task(g)) = self.bars[i].hit(x, y)
-                    && let Some(group) = self.bar_groups(i).get(g).cloned()
-                {
-                    self.launch_group(&group);
+                match self.bars[i].hit(x, y) {
+                    Some(BarHit::Task(g)) => {
+                        if let Some(group) = self.bar_groups(i).get(g).cloned() {
+                            self.launch_group(&group);
+                        }
+                    }
+                    Some(BarHit::Volume) => self.toggle_mute(),
+                    _ => {}
+                }
+            }
+            WM_MOUSEWHEEL => {
+                let (sx, sy) = point(lp);
+                let mut pt = POINT { x: sx, y: sy };
+                unsafe {
+                    let _ = ScreenToClient(hwnd, &mut pt);
+                }
+                if self.bars[i].hit(pt.x, pt.y) == Some(BarHit::Volume) {
+                    self.step_volume((wp.0 >> 16) as i16 as i32);
                 }
             }
             WM_RBUTTONUP => {
                 self.tip.hide();
                 let (x, y) = point(lp);
                 match self.bars[i].hit(x, y) {
+                    Some(BarHit::Start) => self.start_menu(i),
                     Some(BarHit::Task(g)) => self.task_menu(i, g),
                     Some(BarHit::Tray(k)) => self.click_tray(k, msg),
+                    Some(BarHit::Wifi) => self.wifi_menu(i),
+                    Some(BarHit::Volume) => self.volume_menu(i),
+                    Some(BarHit::Battery) => self.battery_menu(i),
+                    Some(BarHit::Clock) => self.clock_menu(i),
                     Some(BarHit::More) => {}
                     _ => self.dock_menu(i, x, y),
                 }
             }
             WM_TIMER if wp.0 == TIMER_CLOCK => self.tick(),
             WM_TIMER if wp.0 == TIMER_FADE => self.drop_faded(),
-            WM_APP_ANIM_DONE => self.on_anim_done(hwnd.0 as isize),
+            WM_APP_ANIM_DONE => self.on_anim_done(hwnd.0 as isize, wp.0),
             WM_APP_TASKS => self.on_window(wp.0 as isize),
             WM_POWERBROADCAST if wp.0 as u32 == PBT_POWERSETTINGCHANGE => self.refresh_battery(),
 
@@ -1006,6 +1288,7 @@ impl Host {
             return;
         }
         self.hover = new;
+        self.wheel_vol = 0;
         self.tip.hide();
         if new.is_some() {
             // Hover tracking ends with each hover: armed again per part.
@@ -1020,19 +1303,23 @@ impl Host {
 }
 
 fn mic_muted() -> Option<bool> {
-    crate::controls::audio::Audio::new().ok()?.mic_muted()
+    Audio::new().ok()?.mic_muted()
 }
 
-fn click(h: BarHit, tx: &EventSender) {
+fn refresh_output_name(tx: EventSender) {
+    net::spawn("dock-audio", move || {
+        let name = Audio::new().ok().and_then(|a| a.default_output_name());
+        tx.send(AppEvent::AudioOutputName(name));
+    });
+}
+
+fn click(h: BarHit) {
     let win = VK_LWIN.0;
     match h {
         BarHit::Start => send_keys(&[win]),
-        BarHit::Search => send_keys(&[win, u16::from(b'S')]),
-        BarHit::Clock => send_keys(&[win, u16::from(b'N')]),
         BarHit::Desktop => send_keys(&[win, u16::from(b'D')]),
         BarHit::Mic => crate::controls::system::open(tray::MIC_SETTINGS),
-        BarHit::Battery => tx.send(AppEvent::OpenControls),
-        BarHit::Task(_) | BarHit::More | BarHit::Tray(_) | BarHit::Chevron => {}
+        BarHit::Task(_) | BarHit::More | BarHit::Tray(_) | BarHit::Chevron | BarHit::Wifi | BarHit::Volume | BarHit::Battery | BarHit::Clock => {}
     }
 }
 
@@ -1040,6 +1327,7 @@ impl Drop for Host {
     /// Takes the bars down; in Real mode gives Windows' bar back, then
     /// ends the watchdog.
     fn drop(&mut self) {
+        self.net_watch = None;
         self.number_keys = None;
         // Apps' icons go back to Windows' bar alone before it returns.
         self.tray = None;

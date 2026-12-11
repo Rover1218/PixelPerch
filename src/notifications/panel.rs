@@ -12,7 +12,7 @@ use crate::clipboard::panel::relative_time;
 use crate::config::Rgba;
 use crate::events::AppEvent;
 use crate::layout::RectF;
-use crate::panels::{Ctx, Panel, PanelId, StripIndicator};
+use crate::panels::{Ctx, Panel, PanelId};
 use crate::popups::PopupKind;
 use crate::setup::identity::{self, Outcome};
 use crate::ui::hit::{Action, HitRegion};
@@ -27,7 +27,6 @@ const CLEAR_CONFIRM_MS: u64 = 3000;
 const DANGER: Rgba = Rgba(0xFF, 0x45, 0x3A, 0xFF);
 const GLYPH_BELL: char = '\u{EA8F}';
 const GLYPH_CLOSE: char = '\u{E711}';
-const GLYPH_DOT: char = '\u{E91F}';
 const GLYPH_MUTE: char = '\u{E7ED}';
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -72,8 +71,6 @@ pub struct NotifPanel {
     access: Access,
     listener: Option<Listener>,
     primed: bool,
-    unread: bool,
-    is_open: bool,
     scroll: f32,
     clear_armed: Option<u64>,
     popups: Vec<PopupKind>,
@@ -87,8 +84,6 @@ impl NotifPanel {
             access: if identity { Access::Waiting } else { Access::NoIdentity },
             listener: identity.then(|| Listener::start(ctx_tx.clone())),
             primed: false,
-            unread: false,
-            is_open: false,
             scroll: 0.0,
             clear_armed: None,
             popups: Vec::new(),
@@ -99,10 +94,7 @@ impl NotifPanel {
         let known: HashSet<u32> = self.store.items.iter().map(|i| i.id).collect();
         let fresh = new_popups(&known, items, &ctx.cfg.notifications.muted_apps, self.primed);
         if ctx.cfg.popups.notifications {
-            self.popups.extend(fresh.iter().map(|i| PopupKind::Notification { app: i.app.clone(), title: i.title.clone() }));
-        }
-        if !fresh.is_empty() && !self.is_open {
-            self.unread = true;
+            self.popups.extend(fresh.iter().map(|i| PopupKind::Notification { id: i.id, aumid: i.aumid.clone(), app: i.app.clone(), title: i.title.clone() }));
         }
         let ids: HashSet<u32> = items.iter().map(|i| i.id).collect();
         self.store.sync(&ids);
@@ -171,13 +163,9 @@ impl Panel for NotifPanel {
         PanelId::Notifications
     }
 
-    fn on_open(&mut self, _ctx: &mut Ctx) {
-        self.is_open = true;
-        self.unread = false;
-    }
+    fn on_open(&mut self, _ctx: &mut Ctx) {}
 
     fn on_close(&mut self, _ctx: &mut Ctx) {
-        self.is_open = false;
         self.clear_armed = None;
     }
 
@@ -236,13 +224,10 @@ impl Panel for NotifPanel {
         let Action::Notif(a) = a else { return false };
         match *a {
             NotifAction::Open(id) => {
-                if let Some(i) = self.store.items.iter().find(|i| i.id == id) {
-                    // Checked and opened as a shell item, never as an
-                    // explorer.exe command line.
-                    if !i.aumid.is_empty() {
-                        crate::taskbar::pins::launch_app(&i.aumid);
-                    }
-                }
+                let aumid = self.store.items.iter().find(|i| i.id == id).map(|i| i.aumid.clone()).unwrap_or_default();
+                super::activate::open(id, aumid);
+                ctx.tx.send(AppEvent::CloseIsland);
+                return false;
             }
             NotifAction::Dismiss(id) => {
                 self.store.remove(id);
@@ -296,6 +281,21 @@ impl Panel for NotifPanel {
                 self.take_list(items, ctx);
                 true
             }
+            AppEvent::DismissNotif(Some(id)) => {
+                self.store.remove(*id);
+                if let Some(l) = &self.listener {
+                    l.dismiss(*id);
+                }
+                true
+            }
+            AppEvent::DismissNotif(None) => {
+                self.clear_armed = None;
+                self.store.clear();
+                if let Some(l) = &self.listener {
+                    l.dismiss_all();
+                }
+                true
+            }
             _ => false,
         }
     }
@@ -313,10 +313,6 @@ impl Panel for NotifPanel {
 
     fn take_popups(&mut self) -> Vec<PopupKind> {
         std::mem::take(&mut self.popups)
-    }
-
-    fn strip_indicator(&self) -> Option<StripIndicator> {
-        self.unread.then_some(StripIndicator { glyph: GLYPH_DOT, color: DANGER })
     }
 }
 

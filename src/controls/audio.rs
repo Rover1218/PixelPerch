@@ -60,6 +60,11 @@ impl Audio {
         unsafe { self.endpoint(eCapture)?.SetMute(on, std::ptr::null()) }
     }
 
+    pub fn default_output_name(&self) -> Option<String> {
+        let d = unsafe { self.enumerator.GetDefaultAudioEndpoint(eRender, eConsole) }.ok()?;
+        friendly_name(&d)
+    }
+
     pub fn list_outputs(&self) -> Vec<Output> {
         let default = unsafe { self.enumerator.GetDefaultAudioEndpoint(eRender, eConsole) }.ok().and_then(|d| device_id(&d));
         let Ok(all) = (unsafe { self.enumerator.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE) }) else { return Vec::new() };

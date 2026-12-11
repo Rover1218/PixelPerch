@@ -2,23 +2,32 @@
 //! app or the dock, and "more"), the windows flyout, and where a minimised
 //! window animates to.
 
-use windows::Win32::Foundation::{LPARAM, LRESULT, RECT};
+use windows::Win32::Foundation::{LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
+use windows::Win32::Graphics::Gdi::ScreenToClient;
 use windows::Win32::System::SystemInformation::GetTickCount64;
-use windows::Win32::UI::Input::KeyboardAndMouse::{TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent};
-use windows::Win32::UI::WindowsAndMessaging::{KillTimer, SHELLHOOKINFO, SetTimer, WM_CLOSE, WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_MOUSEMOVE, WM_RBUTTONUP};
+use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VK_DOWN, VK_LWIN, VK_RETURN, VK_UP};
+use windows::Win32::UI::WindowsAndMessaging::{
+    KillTimer, SHELLHOOKINFO, SetTimer, WM_CAPTURECHANGED, WM_CLOSE, WM_KEYDOWN, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONUP,
+    WM_TIMER,
+};
 
 use super::bar::{BarHit, ICON, TaskCell};
+use super::cal_flyout::{self, CalFlyoutAction, CalState};
 use super::flyout::{self, Flyout, FlyoutKind, MenuOf, RowHit};
 use super::geometry;
+use super::netwatch::NetIcon;
 use super::pins::{self, PinTarget};
+use super::quick::{QuickAction, QuickSeed, QuickState};
 use super::tasks::{self, Group, TaskClick, TaskWindow, click_action};
 use super::tray::host::Icon;
-use super::{Host, TIMER_FADE, WM_MOUSELEAVE, badges, icons, point, winwatch};
-use crate::config::{BarApps, BarHide};
+use super::{Host, NOTES, TIMER_FADE, WM_MOUSELEAVE, badges, icons, point, winwatch};
+use crate::config::{BarApps, BarHide, Rgba};
+use crate::controls::system::{open, send_keys};
 use crate::events::AppEvent;
 use crate::layout::{RectF, RectI};
 use crate::log;
+use crate::panels::PanelId;
 use crate::settings::edit::{save_key, toml_array};
 use crate::ui::painter::{Align, TextStyle};
 use crate::window::tray::TrayCommand;
@@ -42,6 +51,23 @@ const GLYPH_UNPIN: char = '\u{E77A}';
 const GLYPH_SETTINGS: char = '\u{E713}';
 const GLYPH_OPEN: char = '\u{E8A7}';
 const GLYPH_TASKBAR: char = '\u{E75B}';
+const GLYPH_TASKMGR: char = '\u{E9D9}';
+const GLYPH_TERMINAL: char = '\u{E756}';
+const GLYPH_FOLDER: char = '\u{E8B7}';
+const GLYPH_APPS: char = '\u{E71D}';
+const GLYPH_RUN: char = '\u{E751}';
+const GLYPH_DESKTOP: char = '\u{E7F4}';
+const GLYPH_WIFI: char = '\u{E701}';
+const GLYPH_GLOBE: char = '\u{E774}';
+const GLYPH_HELP: char = '\u{E897}';
+const GLYPH_VOLUME: char = '\u{E767}';
+const GLYPH_MUTE: char = '\u{E74F}';
+const GLYPH_BATTERY: char = '\u{E83F}';
+const GLYPH_CLOCK: char = '\u{E823}';
+const TIMER_CALENDAR: usize = 9;
+const CALENDAR_TICK_MS: u32 = 1000;
+const KEYS_RUN: &[u16] = &[VK_LWIN.0, b'R' as u16];
+const KEYS_DESKTOP: &[u16] = &[VK_LWIN.0, b'D' as u16];
 
 /// A line of an app's right-click menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -104,11 +130,16 @@ fn icon_order(pin: Option<String>, entry: Option<String>, exe: &str, own_exe: &s
 pub(super) enum MenuCmd {
     TogglePin(String),
     CloseAll(String),
+    Launch(String),
     Open(String),
     Run(TrayCommand),
     SetAutohide(bool),
     /// Start this program (one already running then shows itself).
     Start(String),
+    OpenTarget(&'static str),
+    OpenTerminal,
+    Keys(&'static [u16]),
+    ToggleMute,
 }
 
 pub(super) struct MenuItem {
@@ -117,7 +148,19 @@ pub(super) struct MenuItem {
     icon: Option<ID2D1Bitmap1>,
     /// The app in front, in the "more" list.
     bold: bool,
+    separator_before: bool,
     cmd: MenuCmd,
+}
+
+impl MenuItem {
+    fn item(label: impl Into<String>, glyph: Option<char>, cmd: MenuCmd) -> Self {
+        Self { label: label.into(), glyph, icon: None, bold: false, separator_before: false, cmd }
+    }
+
+    fn sep(mut self) -> Self {
+        self.separator_before = true;
+        self
+    }
 }
 
 pub(super) fn now_ms() -> u64 {
@@ -139,12 +182,21 @@ pub(super) struct OpenFlyout {
     pub tracking: bool,
     /// The "^" flyout's icons, one per cell.
     pub tray: Vec<Icon>,
+    /// Quick Settings flyout state.
+    pub quick: Option<QuickState>,
+    /// Calendar & Clock flyout state.
+    pub cal: Option<CalState>,
 }
 
 impl OpenFlyout {
+    /// A flyout with nothing of its own in it yet.
+    fn plain(flyout: Flyout, bar: usize, anchor: RectI) -> OpenFlyout {
+        OpenFlyout { flyout, bar, anchor, rows: Vec::new(), items: Vec::new(), hover: None, tracking: false, tray: Vec::new(), quick: None, cal: None }
+    }
+
     /// The "^" flyout with `tray`'s icons.
     pub fn tray(flyout: Flyout, bar: usize, anchor: RectI, tray: Vec<Icon>) -> OpenFlyout {
-        OpenFlyout { flyout, bar, anchor, rows: Vec::new(), items: Vec::new(), hover: None, tracking: false, tray }
+        OpenFlyout { tray, ..OpenFlyout::plain(flyout, bar, anchor) }
     }
 
     fn is_menu(&self) -> bool {
@@ -155,6 +207,11 @@ impl OpenFlyout {
         self.flyout.kind == FlyoutKind::TrayOverflow
     }
 
+    fn menu_layout(&self) -> (Vec<RectF>, Vec<f32>, (f32, f32)) {
+        let seps: Vec<bool> = self.items.iter().map(|it| it.separator_before).collect();
+        flyout::menu_layout(&seps)
+    }
+
     /// What is under a point (DIP), and the part a hover lights up.
     fn hit(&self, x: f32, y: f32) -> Option<(RowHit, RectF)> {
         if self.is_overflow() {
@@ -163,7 +220,7 @@ impl OpenFlyout {
             return Some((RowHit::Open(i), cells[i]));
         }
         if self.is_menu() {
-            let rows = flyout::menu_rows(self.items.len());
+            let (rows, _, _) = self.menu_layout();
             let i = flyout::menu_hit(&rows, x, y)?;
             return Some((RowHit::Open(i), rows[i]));
         }
@@ -295,16 +352,29 @@ impl Host {
     }
 
     /// A left click on app `g` (anchor: its button on screen, for the
-    /// windows flyout).
-    pub(super) fn click_task(&mut self, i: usize, g: usize, anchor: Option<RectI>) {
+    /// windows flyout). With `shift`, starts a new window like Windows' taskbar.
+    pub(super) fn click_task(&mut self, i: usize, g: usize, anchor: Option<RectI>, shift: bool) {
         let Some(group) = self.bar_groups(i).get(g).cloned() else { return };
+        if shift {
+            return self.launch_group(&group);
+        }
         match click_action(&group, self.tasks.active()) {
             TaskClick::Launch => self.launch_group(&group),
             TaskClick::Activate(h) => winwatch::activate(h),
-            TaskClick::Minimize(h) => winwatch::minimize(h),
+            TaskClick::Minimize(h) => {
+                if winwatch::is_minimized(h) {
+                    winwatch::activate(h);
+                } else {
+                    winwatch::minimize(h);
+                }
+            }
             TaskClick::Choose => {
-                // More windows than fit as previews are listed instead.
-                if let Some(a) = anchor
+                if self.peek.as_ref().is_some_and(|p| p.bar == i && p.key == group.key) {
+                    if let TaskClick::Activate(h) = tasks::number_action(&group, self.tasks.active()) {
+                        self.close_peek();
+                        winwatch::activate(h);
+                    }
+                } else if let Some(a) = anchor
                     && !(g < self.bars[i].shown_tasks() && self.show_peek(i, g))
                 {
                     self.toggle_windows_flyout(i, &group.key, a);
@@ -325,23 +395,32 @@ impl Host {
         }
     }
 
-    /// Right click on app `g`: pin or unpin, and close its windows.
+    /// Right click on app `g`: launch/new window, pin or unpin, and close its windows.
     pub(super) fn task_menu(&mut self, i: usize, g: usize) {
         let Some(group) = self.bar_groups(i).get(g).cloned() else { return };
         let key = group.key.clone();
-        let items = task_lines(group.pin.is_some(), group.windows.len())
-            .into_iter()
-            .map(|l| MenuItem {
-                label: l.label().to_string(),
-                glyph: Some(l.glyph()),
-                icon: None,
-                bold: false,
-                cmd: match l {
+        let px = icons::native_icon_px(MENU_ICON, self.bars[i].monitor.scale);
+        let sources = self.icon_sources(&group);
+        let icon = self.icons.get(&self.dev, &group.key, &sources, px);
+        let mut items = Vec::new();
+        if self.launch_entry(&group).is_some() {
+            let label = if group.windows.is_empty() { self.group_name(&group) } else { format!("{} — New window", self.group_name(&group)) };
+            items.push(MenuItem { label, glyph: icon.is_none().then_some(GLYPH_OPEN), icon, bold: true, separator_before: false, cmd: MenuCmd::Launch(key.clone()) });
+        }
+        for (idx, l) in task_lines(group.pin.is_some(), group.windows.len()).into_iter().enumerate() {
+            let mut item = MenuItem::item(
+                l.label(),
+                Some(l.glyph()),
+                match l {
                     TaskLine::Pin | TaskLine::Unpin => MenuCmd::TogglePin(key.clone()),
                     TaskLine::CloseOne | TaskLine::CloseAll => MenuCmd::CloseAll(key.clone()),
                 },
-            })
-            .collect();
+            );
+            if idx == 0 && !items.is_empty() {
+                item = item.sep();
+            }
+            items.push(item);
+        }
         let anchor = self.bars[i].part_on_screen(BarHit::Task(g));
         self.toggle_menu(i, MenuOf::Task(key), items, anchor);
     }
@@ -360,25 +439,95 @@ impl Host {
         for g in &hidden {
             let sources = self.icon_sources(g);
             let icon = self.icons.get(&self.dev, &g.key, &sources, px);
-            items.push(MenuItem { label: self.group_name(g), glyph: None, icon, bold: active.is_some_and(|a| g.windows.contains(&a)), cmd: MenuCmd::Open(g.key.clone()) });
+            items.push(MenuItem {
+                label: self.group_name(g),
+                glyph: None,
+                icon,
+                bold: active.is_some_and(|a| g.windows.contains(&a)),
+                separator_before: false,
+                cmd: MenuCmd::Open(g.key.clone()),
+            });
         }
         let anchor = self.bars[i].part_on_screen(BarHit::More);
         self.toggle_menu(i, MenuOf::More, items, anchor);
     }
 
+    /// Right click on Start: Windows-like Win+X power user menu.
+    pub(super) fn start_menu(&mut self, i: usize) {
+        let items = vec![
+            MenuItem::item("Terminal", Some(GLYPH_TERMINAL), MenuCmd::OpenTerminal),
+            MenuItem::item("Task Manager", Some(GLYPH_TASKMGR), MenuCmd::OpenTarget("taskmgr.exe")),
+            MenuItem::item("Settings", Some(GLYPH_SETTINGS), MenuCmd::OpenTarget("ms-settings:")),
+            MenuItem::item("File Explorer", Some(GLYPH_FOLDER), MenuCmd::OpenTarget("explorer.exe")),
+            MenuItem::item("Installed apps", Some(GLYPH_APPS), MenuCmd::OpenTarget("ms-settings:appsfeatures")).sep(),
+            MenuItem::item("Run", Some(GLYPH_RUN), MenuCmd::Keys(KEYS_RUN)),
+            MenuItem::item("Desktop", Some(GLYPH_DESKTOP), MenuCmd::Keys(KEYS_DESKTOP)).sep(),
+        ];
+        let anchor = self.bars[i].part_on_screen(BarHit::Start);
+        self.toggle_menu(i, MenuOf::Start, items, anchor);
+    }
+
+    /// Right click on the Wi-Fi / Network icon.
+    pub(super) fn wifi_menu(&mut self, i: usize) {
+        let items = vec![
+            MenuItem::item("Network & Internet settings", Some(GLYPH_GLOBE), MenuCmd::OpenTarget("ms-settings:network-status")),
+            MenuItem::item("Wi-Fi settings", Some(GLYPH_WIFI), MenuCmd::OpenTarget("ms-settings:network-wifi")),
+            MenuItem::item("Troubleshoot problems", Some(GLYPH_HELP), MenuCmd::OpenTarget("ms-settings:troubleshoot")),
+            MenuItem::item("Taskbar settings", Some(GLYPH_SETTINGS), MenuCmd::Run(TrayCommand::OpenSettings)).sep(),
+        ];
+        let anchor = self.bars[i].part_on_screen(BarHit::Wifi);
+        self.toggle_menu(i, MenuOf::Wifi, items, anchor);
+    }
+
+    /// Right click on the Sound / Volume icon.
+    pub(super) fn volume_menu(&mut self, i: usize) {
+        let muted = self.volume.is_some_and(|(_, m)| m);
+        let mut items = Vec::new();
+        if self.volume.is_some() {
+            items.push(MenuItem::item(if muted { "Unmute" } else { "Mute" }, Some(if muted { GLYPH_VOLUME } else { GLYPH_MUTE }), MenuCmd::ToggleMute));
+        }
+        items.push(MenuItem::item("Open volume mixer", Some(GLYPH_VOLUME), MenuCmd::OpenTarget("ms-settings:apps-volume")));
+        items.push(MenuItem::item("Sound settings", Some(GLYPH_SETTINGS), MenuCmd::OpenTarget("ms-settings:sound")));
+        items.push(MenuItem::item("Taskbar settings", Some(GLYPH_TASKBAR), MenuCmd::Run(TrayCommand::OpenSettings)).sep());
+        let anchor = self.bars[i].part_on_screen(BarHit::Volume);
+        self.toggle_menu(i, MenuOf::Volume, items, anchor);
+    }
+
+    /// Right click on the Battery icon.
+    pub(super) fn battery_menu(&mut self, i: usize) {
+        let items = vec![
+            MenuItem::item("Power & battery settings", Some(GLYPH_BATTERY), MenuCmd::OpenTarget("ms-settings:powersleep")),
+            MenuItem::item("Taskbar settings", Some(GLYPH_SETTINGS), MenuCmd::Run(TrayCommand::OpenSettings)).sep(),
+        ];
+        let anchor = self.bars[i].part_on_screen(BarHit::Battery);
+        self.toggle_menu(i, MenuOf::Battery, items, anchor);
+    }
+
+    /// Right click on the Clock.
+    pub(super) fn clock_menu(&mut self, i: usize) {
+        let mut items = vec![
+            MenuItem::item("Adjust date and time", Some(GLYPH_CLOCK), MenuCmd::OpenTarget("ms-settings:dateandtime")),
+            MenuItem::item("Notification settings", Some(GLYPH_SETTINGS), MenuCmd::OpenTarget("ms-settings:notifications")),
+            MenuItem::item("Taskbar settings", Some(GLYPH_TASKBAR), MenuCmd::Run(TrayCommand::OpenSettings)).sep(),
+        ];
+        if super::enabled() {
+            items.push(MenuItem::item("Show Windows' taskbar", Some(GLYPH_TASKBAR), MenuCmd::Run(TrayCommand::ShowWindowsTaskbar)));
+        }
+        let anchor = self.bars[i].part_on_screen(BarHit::Clock);
+        self.toggle_menu(i, MenuOf::Clock, items, anchor);
+    }
+
     /// Right click on the dock itself, at (`x`, `y`) in bar `i` (client px).
     pub(super) fn dock_menu(&mut self, i: usize, x: i32, y: i32) {
-        let mut items = vec![MenuItem { label: "Taskbar settings".into(), glyph: Some(GLYPH_SETTINGS), icon: None, bold: false, cmd: MenuCmd::Run(TrayCommand::OpenSettings) }];
         let hides = self.cfg.hiding() != BarHide::Off;
-        items.push(MenuItem {
-            label: if hides { "Turn auto-hide off" } else { "Turn auto-hide on" }.into(),
-            glyph: Some(if hides { GLYPH_PIN } else { GLYPH_UNPIN }),
-            icon: None,
-            bold: false,
-            cmd: MenuCmd::SetAutohide(!hides),
-        });
+        let mut items = vec![
+            MenuItem::item("Task Manager", Some(GLYPH_TASKMGR), MenuCmd::OpenTarget("taskmgr.exe")),
+            MenuItem::item("Show desktop", Some(GLYPH_DESKTOP), MenuCmd::Keys(KEYS_DESKTOP)),
+            MenuItem::item(if hides { "Turn auto-hide off" } else { "Turn auto-hide on" }, Some(if hides { GLYPH_PIN } else { GLYPH_UNPIN }), MenuCmd::SetAutohide(!hides)).sep(),
+            MenuItem::item("Taskbar settings", Some(GLYPH_SETTINGS), MenuCmd::Run(TrayCommand::OpenSettings)),
+        ];
         if super::enabled() {
-            items.push(MenuItem { label: "Show Windows' taskbar".into(), glyph: Some(GLYPH_TASKBAR), icon: None, bold: false, cmd: MenuCmd::Run(TrayCommand::ShowWindowsTaskbar) });
+            items.push(MenuItem::item("Show Windows' taskbar", Some(GLYPH_TASKBAR), MenuCmd::Run(TrayCommand::ShowWindowsTaskbar)));
         }
         let b = &self.bars[i];
         let anchor = geometry::pointer_anchor(b.rect, b.rect.left + x, b.rect.top + y, b.side.is_vertical());
@@ -387,7 +536,7 @@ impl Host {
 
     /// Right click on a tray icon whose app can't be reached for its own menu.
     pub(super) fn silent_menu(&mut self, i: usize, icon: &Icon, anchor: Option<RectI>) {
-        let open = MenuItem { label: "Open".into(), glyph: Some(GLYPH_OPEN), icon: None, bold: false, cmd: MenuCmd::Start(icon.exe.clone()) };
+        let open = MenuItem::item("Open", Some(GLYPH_OPEN), MenuCmd::Start(icon.exe.clone()));
         self.toggle_menu(i, MenuOf::Tray(icon.id), vec![open], anchor);
     }
 
@@ -404,10 +553,11 @@ impl Host {
         if !flyout::should_reopen(last, &kind, now_ms()) {
             return;
         }
-        let size = flyout::menu_size(items.len());
+        let seps: Vec<bool> = items.iter().map(|it| it.separator_before).collect();
+        let (_, _, size) = flyout::menu_layout(&seps);
         match Flyout::open(&self.dev, &self.theme, kind, anchor, &self.bars[i].monitor, self.side, size) {
             Ok(f) => {
-                let open = OpenFlyout { flyout: f, bar: i, anchor, rows: Vec::new(), items, hover: None, tracking: false, tray: Vec::new() };
+                let open = OpenFlyout { items, ..OpenFlyout::plain(f, i, anchor) };
                 self.draw_menu(&open);
                 open.flyout.show();
                 self.replace_flyout(open);
@@ -416,10 +566,95 @@ impl Host {
         }
     }
 
+    /// Opens the Quick Settings flyout anchored to `part` (Wi-Fi, Volume, Battery).
+    pub(super) fn toggle_quick_settings(&mut self, i: usize, part: BarHit) {
+        let kind = FlyoutKind::QuickSettings;
+        if self.flyout.as_ref().is_some_and(|f| f.flyout.kind == kind) {
+            self.close_flyout();
+            return;
+        }
+        let last = self.last_close.as_ref().map(|(k, t)| (k, *t));
+        if !flyout::should_reopen(last, &kind, now_ms()) {
+            return;
+        }
+        let Some(anchor) = self.bars[i].quick_on_screen().or_else(|| self.bars[i].part_on_screen(part)) else { return };
+        self.tip.hide();
+        let (wifi, wifi_name) = match &self.net_status.icon {
+            NetIcon::Wifi(_) => (Some(true), Some(self.net_status.label.clone())),
+            NetIcon::Airplane => (Some(false), None),
+            _ => (None, None),
+        };
+        let seed = QuickSeed { volume: self.volume, mic_muted: self.mic, wifi, wifi_name, battery: self.battery };
+        let mut quick = QuickState::open(self.tx.clone(), seed);
+        let size = quick.size_dip();
+        match Flyout::open(&self.dev, &self.theme, kind, anchor, &self.bars[i].monitor, self.side, size) {
+            Ok(f) => {
+                let _ = f.draw(&self.dev, &self.text, &self.theme, |p| quick.draw(p));
+                f.show();
+                let open = OpenFlyout { quick: Some(quick), ..OpenFlyout::plain(f, i, anchor) };
+                self.replace_flyout(open);
+            }
+            Err(e) => {
+                log::debug(&format!("taskbar quick settings failed: {e}"));
+                self.tx.send(AppEvent::OpenControls);
+            }
+        }
+    }
+
+    /// Opens the Calendar & Clock flyout anchored to the dock's clock.
+    pub(super) fn toggle_calendar(&mut self, i: usize) {
+        let kind = FlyoutKind::Calendar;
+        if self.flyout.as_ref().is_some_and(|f| f.flyout.kind == kind) {
+            self.close_flyout();
+            return;
+        }
+        let last = self.last_close.as_ref().map(|(k, t)| (k, *t));
+        if !flyout::should_reopen(last, &kind, now_ms()) {
+            return;
+        }
+        let Some(anchor) = self.bars[i].part_on_screen(BarHit::Clock) else { return };
+        self.tip.hide();
+        let notes = NOTES.with_borrow(|n| n.clone());
+        let mut cal = CalState::open(notes);
+        let size = (cal_flyout::WIDTH, cal_flyout::HEIGHT);
+        match Flyout::open(&self.dev, &self.theme, kind, anchor, &self.bars[i].monitor, self.side, size) {
+            Ok(f) => {
+                let _ = f.draw(&self.dev, &self.text, &self.theme, |p| cal.draw(p));
+                unsafe {
+                    SetTimer(Some(f.hwnd), TIMER_CALENDAR, CALENDAR_TICK_MS, None);
+                }
+                f.show();
+                let open = OpenFlyout { cal: Some(cal), ..OpenFlyout::plain(f, i, anchor) };
+                self.replace_flyout(open);
+            }
+            Err(e) => log::debug(&format!("taskbar calendar flyout failed: {e}")),
+        }
+    }
+
+    pub(super) fn draw_quick(&mut self) {
+        let Some(f) = self.flyout.as_mut() else { return };
+        let Some(q) = f.quick.as_mut() else { return };
+        if let Err(e) = f.flyout.draw(&self.dev, &self.text, &self.theme, |p| q.draw(p)) {
+            log::debug(&format!("taskbar quick settings draw failed: {e}"));
+        }
+    }
+
+    pub(super) fn draw_calendar(&mut self) {
+        let Some(f) = self.flyout.as_mut() else { return };
+        let Some(c) = f.cal.as_mut() else { return };
+        if let Err(e) = f.flyout.draw(&self.dev, &self.text, &self.theme, |p| c.draw(p)) {
+            log::debug(&format!("taskbar calendar draw failed: {e}"));
+        }
+    }
+
     fn draw_menu(&self, f: &OpenFlyout) {
-        let rows = flyout::menu_rows(f.items.len());
+        let (rows, seps, _) = f.menu_layout();
         let theme = &self.theme;
+        let sep_col = Rgba(theme.subtext.0, theme.subtext.1, theme.subtext.2, 0x38);
         let res = f.flyout.draw(&self.dev, &self.text, theme, |p| {
+            for &sy in &seps {
+                p.round_rect(RectF { x: flyout::PAD + 6.0, y: sy - 0.5, w: flyout::MENU_W - 2.0 * (flyout::PAD + 6.0), h: 1.0 }, 0.5, sep_col);
+            }
             for (r, it) in rows.iter().zip(&f.items) {
                 let lead = RectF { x: r.x + ROW_INDENT, y: r.y + (r.h - MENU_ICON) / 2.0, w: MENU_ICON, h: MENU_ICON };
                 if let Some(bmp) = &it.icon {
@@ -459,15 +694,24 @@ impl Host {
                     groups[g].windows.iter().for_each(|w| winwatch::close(*w));
                 }
             }
+            MenuCmd::Launch(key) => {
+                if let Some(g) = find(&key) {
+                    self.launch_group(&groups[g]);
+                }
+            }
             MenuCmd::Open(key) => {
                 if let Some(g) = find(&key) {
                     let anchor = self.bars[i].part_on_screen(BarHit::More);
-                    self.click_task(i, g, anchor);
+                    self.click_task(i, g, anchor, false);
                 }
             }
             MenuCmd::Run(c) => self.tx.send(AppEvent::Run(c)),
-            MenuCmd::Start(exe) => crate::controls::system::open(&exe),
+            MenuCmd::Start(exe) => open(&exe),
             MenuCmd::SetAutohide(on) => self.save("autohide", if on { "true" } else { "false" }),
+            MenuCmd::OpenTarget(url) => open(url),
+            MenuCmd::OpenTerminal => open_terminal(),
+            MenuCmd::Keys(keys) => send_keys(keys),
+            MenuCmd::ToggleMute => self.toggle_mute(),
         }
     }
 
@@ -524,7 +768,7 @@ impl Host {
         let kind = FlyoutKind::Windows(key.to_string());
         match Flyout::open(&self.dev, &self.theme, kind, anchor, &self.bars[i].monitor, self.side, size) {
             Ok(f) => {
-                let open = OpenFlyout { flyout: f, bar: i, anchor, rows, items: Vec::new(), hover: None, tracking: false, tray: Vec::new() };
+                let open = OpenFlyout { rows, ..OpenFlyout::plain(f, i, anchor) };
                 self.draw_windows_flyout(&open);
                 open.flyout.show();
                 self.replace_flyout(open);
@@ -581,7 +825,19 @@ impl Host {
 
     /// Puts `open` up in place of any flyout showing (which fades away).
     pub(super) fn replace_flyout(&mut self, open: OpenFlyout) {
-        if let Some(old) = self.flyout.replace(open) {
+        if let Some(mut old) = self.flyout.replace(open) {
+            if old.cal.is_some() {
+                unsafe {
+                    let _ = KillTimer(Some(old.flyout.hwnd), TIMER_CALENDAR);
+                }
+            }
+            if let Some(q) = old.quick.as_mut()
+                && q.dragging.take().is_some()
+            {
+                unsafe {
+                    let _ = ReleaseCapture();
+                }
+            }
             self.fade(old.flyout);
         }
     }
@@ -589,7 +845,19 @@ impl Host {
     /// Closes the flyout, remembering it so a click on its button right
     /// after doesn't reopen it.
     pub(super) fn close_flyout(&mut self) {
-        if let Some(f) = self.flyout.take() {
+        if let Some(mut f) = self.flyout.take() {
+            if f.cal.is_some() {
+                unsafe {
+                    let _ = KillTimer(Some(f.flyout.hwnd), TIMER_CALENDAR);
+                }
+            }
+            if let Some(q) = f.quick.as_mut()
+                && q.dragging.take().is_some()
+            {
+                unsafe {
+                    let _ = ReleaseCapture();
+                }
+            }
             let was_tray = f.is_overflow();
             self.last_close = Some((f.flyout.kind.clone(), now_ms()));
             self.fade(f.flyout);
@@ -622,7 +890,13 @@ impl Host {
     }
 
     /// Messages for the open flyout's window.
-    pub(super) fn on_flyout(&mut self, msg: u32, lp: LPARAM) -> Option<LRESULT> {
+    pub(super) fn on_flyout(&mut self, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
+        if self.flyout.as_ref().is_some_and(|f| f.quick.is_some()) {
+            return self.on_quick_flyout(msg, wp, lp);
+        }
+        if self.flyout.as_ref().is_some_and(|f| f.cal.is_some()) {
+            return self.on_cal_flyout(msg, wp, lp);
+        }
         match msg {
             WM_MOUSEMOVE => {
                 let f = self.flyout.as_mut()?;
@@ -647,6 +921,37 @@ impl Host {
                 f.tracking = false;
                 if f.hover.take().is_some() {
                     f.flyout.show_hover(None, &self.theme);
+                }
+            }
+            WM_KEYDOWN if self.flyout.as_ref().is_some_and(OpenFlyout::is_menu) => {
+                let f = self.flyout.as_mut()?;
+                let n = f.items.len();
+                if n == 0 {
+                    return Some(LRESULT(0));
+                }
+                let vk = wp.0 as u16;
+                if vk == VK_DOWN.0 || vk == VK_UP.0 {
+                    let cur = match f.hover {
+                        Some(RowHit::Open(i)) => i,
+                        _ => {
+                            if vk == VK_DOWN.0 {
+                                n - 1
+                            } else {
+                                0
+                            }
+                        }
+                    };
+                    let next = if vk == VK_DOWN.0 { (cur + 1) % n } else { (cur + n - 1) % n };
+                    let (rows, _, _) = f.menu_layout();
+                    f.hover = Some(RowHit::Open(next));
+                    f.flyout.show_hover(rows.get(next).copied(), &self.theme);
+                } else if vk == VK_RETURN.0
+                    && let Some(RowHit::Open(k)) = f.hover
+                    && let Some(cmd) = f.items.get(k).map(|it| it.cmd.clone())
+                {
+                    let bar = f.bar;
+                    self.close_flyout();
+                    self.run_menu(bar, cmd);
                 }
             }
             WM_LBUTTONUP | WM_LBUTTONDBLCLK | WM_RBUTTONUP if self.flyout.as_ref().is_some_and(OpenFlyout::is_overflow) => {
@@ -675,6 +980,232 @@ impl Host {
                     }
                     Some(RowHit::Close(r)) => winwatch::close(f.rows[r]),
                     None => {}
+                }
+            }
+            WM_CLOSE => self.close_flyout(),
+            _ => return None,
+        }
+        Some(LRESULT(0))
+    }
+
+    fn on_quick_flyout(&mut self, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
+        match msg {
+            WM_LBUTTONDOWN => {
+                let f = self.flyout.as_mut()?;
+                let hwnd = f.flyout.hwnd;
+                let (px, py) = point(lp);
+                let (x, y) = f.flyout.to_dip(px, py);
+                let q = f.quick.as_mut()?;
+                if let Some(QuickAction::Slider(s, track)) = q.hit_at(x, y).map(|h| h.action.clone()) {
+                    q.dragging = Some((s, track));
+                    unsafe {
+                        SetCapture(hwnd);
+                    }
+                    let dock_vol = q.drag_to(x, false);
+                    self.draw_quick();
+                    if let Some(v) = dock_vol {
+                        self.apply_dock_volume(v);
+                    }
+                }
+            }
+            WM_MOUSEMOVE => {
+                let (px, py) = point(lp);
+                let (is_drag, dock_vol) = {
+                    let f = self.flyout.as_mut()?;
+                    let (x, y) = f.flyout.to_dip(px, py);
+                    if !f.tracking {
+                        let mut t = TRACKMOUSEEVENT { cbSize: size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: TME_LEAVE, hwndTrack: f.flyout.hwnd, dwHoverTime: 0 };
+                        unsafe {
+                            let _ = TrackMouseEvent(&mut t);
+                        }
+                        f.tracking = true;
+                    }
+                    let q = f.quick.as_mut()?;
+                    if q.dragging.is_some() {
+                        (true, q.drag_to(x, false))
+                    } else {
+                        let hover = q.hit_at(x, y).and_then(|h| h.hover);
+                        f.flyout.show_hover(hover, &self.theme);
+                        (false, None)
+                    }
+                };
+                if is_drag {
+                    self.draw_quick();
+                    if let Some(v) = dock_vol {
+                        self.apply_dock_volume(v);
+                    }
+                }
+            }
+            WM_MOUSELEAVE => {
+                let f = self.flyout.as_mut()?;
+                f.tracking = false;
+                f.flyout.show_hover(None, &self.theme);
+            }
+            WM_CAPTURECHANGED => {
+                if let Some(f) = self.flyout.as_mut()
+                    && let Some(q) = f.quick.as_mut()
+                {
+                    q.dragging = None;
+                }
+            }
+            WM_LBUTTONUP => {
+                let (was_drag, dock_vol) = {
+                    let f = self.flyout.as_mut()?;
+                    let (px, py) = point(lp);
+                    let (x, _y) = f.flyout.to_dip(px, py);
+                    let q = f.quick.as_mut()?;
+                    if q.dragging.is_some() {
+                        let v = q.drag_to(x, true);
+                        unsafe {
+                            let _ = ReleaseCapture();
+                        }
+                        (true, v)
+                    } else {
+                        (false, None)
+                    }
+                };
+                if was_drag {
+                    self.draw_quick();
+                    if let Some(v) = dock_vol {
+                        self.apply_dock_volume(v);
+                    }
+                    return Some(LRESULT(0));
+                }
+                let (redraw, resize, dock_vol, action) = {
+                    let f = self.flyout.as_mut()?;
+                    let (px, py) = point(lp);
+                    let (x, y) = f.flyout.to_dip(px, py);
+                    let q = f.quick.as_mut()?;
+                    let Some(act) = q.hit_at(x, y).map(|h| h.action.clone()) else {
+                        return Some(LRESULT(0));
+                    };
+                    let (r, rs, dv) = q.click(&act);
+                    (r, rs, dv, act)
+                };
+                if matches!(action, QuickAction::Settings | QuickAction::MoreSettings | QuickAction::Help) {
+                    self.close_flyout();
+                    return Some(LRESULT(0));
+                }
+                if resize {
+                    self.resize_quick();
+                }
+                if redraw {
+                    self.draw_quick();
+                }
+                if let Some(v) = dock_vol {
+                    self.apply_dock_volume(v);
+                }
+            }
+            WM_MOUSEWHEEL => {
+                let delta = (wp.0 >> 16) as i16 as i32;
+                let (redraw, dock_vol) = {
+                    let f = self.flyout.as_mut()?;
+                    let (sx, sy) = point(lp);
+                    let mut pt = POINT { x: sx, y: sy };
+                    unsafe {
+                        let _ = ScreenToClient(f.flyout.hwnd, &mut pt);
+                    }
+                    let (x, y) = f.flyout.to_dip(pt.x, pt.y);
+                    f.quick.as_mut()?.on_wheel_at(x, y, delta)
+                };
+                if redraw {
+                    self.draw_quick();
+                }
+                if let Some(v) = dock_vol {
+                    self.apply_dock_volume(v);
+                }
+            }
+            WM_CLOSE => self.close_flyout(),
+            _ => return None,
+        }
+        Some(LRESULT(0))
+    }
+
+    pub(super) fn resize_quick(&mut self) {
+        let Some(f) = self.flyout.as_mut() else { return };
+        let Some(q) = f.quick.as_ref() else { return };
+        let size = q.size_dip();
+        let mon = self.bars[f.bar].monitor.clone();
+        if let Err(e) = f.flyout.resize(&self.dev, f.anchor, &mon, self.side, size) {
+            log::debug(&format!("taskbar quick resize failed: {e}"));
+        }
+        f.flyout.show_hover(None, &self.theme);
+    }
+
+    fn on_cal_flyout(&mut self, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
+        match msg {
+            WM_TIMER if wp.0 == TIMER_CALENDAR => self.draw_calendar(),
+            WM_MOUSEMOVE => {
+                let f = self.flyout.as_mut()?;
+                let (px, py) = point(lp);
+                let (x, y) = f.flyout.to_dip(px, py);
+                if !f.tracking {
+                    let mut t = TRACKMOUSEEVENT { cbSize: size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: TME_LEAVE, hwndTrack: f.flyout.hwnd, dwHoverTime: 0 };
+                    unsafe {
+                        let _ = TrackMouseEvent(&mut t);
+                    }
+                    f.tracking = true;
+                }
+                let hover = f.cal.as_ref()?.hit_at(x, y).and_then(|h| h.hover);
+                f.flyout.show_hover(hover, &self.theme);
+            }
+            WM_MOUSELEAVE => {
+                let f = self.flyout.as_mut()?;
+                f.tracking = false;
+                f.flyout.show_hover(None, &self.theme);
+            }
+            WM_LBUTTONUP => {
+                let (action, redraw) = {
+                    let f = self.flyout.as_mut()?;
+                    let (px, py) = point(lp);
+                    let (x, y) = f.flyout.to_dip(px, py);
+                    let c = f.cal.as_mut()?;
+                    let Some(act) = c.hit_at(x, y).map(|h| h.action.clone()) else {
+                        return Some(LRESULT(0));
+                    };
+                    let r = c.click(&act);
+                    (act, r)
+                };
+                match action {
+                    CalFlyoutAction::OpenCalendarTab => {
+                        self.close_flyout();
+                        self.tx.send(AppEvent::OpenTab(PanelId::Calendar));
+                        return Some(LRESULT(0));
+                    }
+                    CalFlyoutAction::OpenNotif(id) => {
+                        let aumid = self
+                            .flyout
+                            .as_ref()
+                            .and_then(|f| f.cal.as_ref())
+                            .and_then(|c| c.notifications.iter().find(|n| n.id == id))
+                            .map(|n| n.aumid.clone())
+                            .unwrap_or_default();
+                        self.close_flyout();
+                        crate::notifications::activate::open(id, aumid);
+                        return Some(LRESULT(0));
+                    }
+                    CalFlyoutAction::DismissNotif(id) => self.tx.send(AppEvent::DismissNotif(Some(id))),
+                    CalFlyoutAction::ClearAllNotifs => self.tx.send(AppEvent::DismissNotif(None)),
+                    _ => {}
+                }
+                if redraw {
+                    self.draw_calendar();
+                }
+            }
+            WM_MOUSEWHEEL => {
+                let delta = (wp.0 >> 16) as i16 as i32;
+                let redraw = {
+                    let f = self.flyout.as_mut()?;
+                    let (sx, sy) = point(lp);
+                    let mut pt = POINT { x: sx, y: sy };
+                    unsafe {
+                        let _ = ScreenToClient(f.flyout.hwnd, &mut pt);
+                    }
+                    let (x, y) = f.flyout.to_dip(pt.x, pt.y);
+                    f.cal.as_mut()?.on_wheel(x, y, delta)
+                };
+                if redraw {
+                    self.draw_calendar();
                 }
             }
             WM_CLOSE => self.close_flyout(),
@@ -713,6 +1244,20 @@ impl Host {
     }
 }
 
+/// Opens Windows Terminal (`wt.exe`), falling back to PowerShell if absent.
+fn open_terminal() {
+    use windows::Win32::UI::Shell::ShellExecuteW;
+    use windows::Win32::UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow, SW_SHOWNORMAL};
+    use windows::core::w;
+    unsafe {
+        let _ = AllowSetForegroundWindow(ASFW_ANY);
+        let h = ShellExecuteW(None, w!("open"), w!("wt.exe"), None, None, SW_SHOWNORMAL);
+        if (h.0 as isize) <= 32 {
+            open("powershell.exe");
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -733,5 +1278,19 @@ mod tests {
         assert_eq!(task_lines(true, 1), [TaskLine::Unpin, TaskLine::CloseOne]);
         assert_eq!(task_lines(false, 3), [TaskLine::Pin, TaskLine::CloseAll]);
         assert_eq!((TaskLine::Unpin.label(), TaskLine::CloseAll.label()), ("Unpin from taskbar", "Close all windows"));
+    }
+
+    #[test]
+    fn menu_items_preserve_separator_placement() {
+        let items = [
+            MenuItem::item("A", None, MenuCmd::ToggleMute),
+            MenuItem::item("B", None, MenuCmd::OpenTarget("ms-settings:")).sep(),
+            MenuItem::item("C", None, MenuCmd::SetAutohide(true)),
+        ];
+        let seps: Vec<bool> = items.iter().map(|it| it.separator_before).collect();
+        let (rows, sep_ys, _) = flyout::menu_layout(&seps);
+        assert_eq!(rows.len(), 3);
+        assert_eq!(sep_ys.len(), 1);
+        assert!(rows[1].y > rows[0].y + rows[0].h);
     }
 }

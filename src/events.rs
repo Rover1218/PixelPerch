@@ -115,6 +115,14 @@ pub enum AppEvent {
     Identity(crate::setup::identity::Outcome),
     /// An app added, changed or removed a tray icon.
     TrayChanged,
+    /// Network status changed (for the dock's Wi-Fi/Ethernet icon).
+    NetStatus(crate::taskbar::netwatch::NetStatus),
+    /// Default audio output device's friendly name changed.
+    AudioOutputName(Option<String>),
+    /// Open a specific tab in the island (from a dock flyout).
+    OpenTab(crate::panels::PanelId),
+    /// Dismiss one notification (`Some(id)`) or all (`None`) from the dock's Calendar flyout.
+    DismissNotif(Option<u32>),
 }
 
 /// Cloneable, thread-safe handle for sending events to the UI thread.

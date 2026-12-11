@@ -37,6 +37,8 @@ pub enum PopupKind {
         when: String,
     },
     Notification {
+        id: u32,
+        aumid: String,
         app: String,
         title: String,
     },
@@ -131,6 +133,11 @@ impl PopupQueue {
         self.showing.as_ref().map(|(k, _)| k)
     }
 
+    /// The currently active popup without advancing or mutating the queue.
+    pub fn peek(&self) -> Option<&PopupKind> {
+        self.showing.as_ref().map(|(k, _)| k)
+    }
+
     /// When the showing popup ends (for arming a one-shot timer).
     pub fn deadline(&self) -> Option<u64> {
         self.showing.as_ref().map(|(_, d)| *d)
@@ -186,7 +193,7 @@ pub fn popup_content(k: &PopupKind) -> PopupContent {
         PopupKind::Error(msg) => ('\u{E783}', "Settings error".into(), msg.clone(), None),
         PopupKind::Timer { minutes } => ('\u{E916}', "Time's up".into(), format!("Your {minutes} minute timer"), None),
         PopupKind::Reminder { what, when } => ('\u{E787}', what.clone(), when.clone(), None),
-        PopupKind::Notification { app, title } => ('\u{EA8F}', app.clone(), title.clone(), None),
+        PopupKind::Notification { app, title, .. } => ('\u{EA8F}', app.clone(), title.clone(), None),
         PopupKind::Note { glyph, title, detail } => (*glyph, title.clone(), detail.clone(), None),
     };
     PopupContent { glyph, title, detail, level }
@@ -332,5 +339,17 @@ mod tests {
         q.push(PopupKind::Volume { level: 0.1, muted: false }, 0, 1000);
         q.push(PopupKind::Volume { level: 0.9, muted: false }, 10, 1000);
         assert_eq!(q.current(1001), Some(&PopupKind::Volume { level: 0.9, muted: false }));
+    }
+
+    #[test]
+    fn peek_reads_showing_popup_without_advancing_expired_queue() {
+        let mut q = PopupQueue::default();
+        assert_eq!(q.peek(), None);
+        q.push(PopupKind::Notification { id: 7, aumid: "Discord".into(), app: "Discord".into(), title: "Hi".into() }, 0, 1000);
+        q.push(PopupKind::Caps(true), 100, 1000);
+        assert_eq!(q.peek(), Some(&PopupKind::Notification { id: 7, aumid: "Discord".into(), app: "Discord".into(), title: "Hi".into() }));
+        // Calling current() after expiry advances; peek() did not.
+        assert_eq!(q.current(LONG_MS + 1), Some(&PopupKind::Caps(true)));
+        assert_eq!(q.peek(), Some(&PopupKind::Caps(true)));
     }
 }

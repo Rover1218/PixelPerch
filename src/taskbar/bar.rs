@@ -15,13 +15,14 @@ use std::sync::Once;
 use std::f32::consts::FRAC_PI_2;
 
 use windows::Foundation::Numerics::Vector2;
-use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 use windows::Win32::Graphics::Dwm::{DWMWA_USE_HOSTBACKDROPBRUSH, DwmSetWindowAttribute};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CS_DBLCLKS, CreateWindowExW, DefWindowProcW, DestroyWindow, HWND_TOPMOST, IDC_ARROW, LoadCursorW, MA_NOACTIVATE, RegisterClassExW, SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_NOMOVE,
-    SWP_NOSIZE, SWP_SHOWWINDOW, SetWindowPos, WM_MOUSEACTIVATE, WNDCLASSEXW, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+    CS_DBLCLKS, CreateWindowExW, DefWindowProcW, DestroyWindow, HWND_TOPMOST, IDC_ARROW, LWA_ALPHA, LoadCursorW, MA_NOACTIVATE, RegisterClassExW, SWP_HIDEWINDOW, SWP_NOACTIVATE,
+    SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SetLayeredWindowAttributes, SetWindowPos, WM_MOUSEACTIVATE, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP,
+    WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 use windows::core::{BOOL, PCWSTR, Result, w};
 
@@ -30,9 +31,10 @@ use super::hide::{self, Hiding, Place};
 use super::drop;
 use super::layout::{BUTTON_W, Contents, DockParts, layout_dock};
 use super::lens::{GROWTH, Lens};
+use super::netwatch::NetIcon;
 use crate::config::{BarShape, Rgba, TaskbarCfg, Theme};
-use crate::controls::panel::{battery_color, battery_glyph};
-use crate::layout::{RectF, RectI};
+use crate::controls::panel::{WIFI_BARS, battery_color, battery_glyph, volume_glyph};
+use crate::layout::{RectF, RectI, whole_px_dip};
 use crate::log;
 use windows::Win32::Graphics::Gdi::{CreateRectRgn, SetWindowRgn};
 use crate::monitors::MonitorInfo;
@@ -40,6 +42,7 @@ use crate::render::device::RenderDevice;
 use crate::render::island::IslandVisual;
 use crate::render::shoulder::Edge;
 use crate::ui::painter::{Align, Painter, TextCache, TextStyle, draw_on};
+use crate::window::overlay;
 
 pub const CLASS: PCWSTR = w!("PixelPerchBar");
 
@@ -50,14 +53,6 @@ const SHOULDER: f32 = 10.0;
 
 /// How much of a tucked dock's window stays on the screen's edge (px).
 const STRIP_PX: i32 = 2;
-
-/// `dip` moved to the nearest whole number of pixels at `scale`: two glass
-/// pieces that meet there share no half-covered row (a dark seam).
-fn whole_px_dip(dip: f32, scale: f32) -> f32 {
-    (dip * scale).round() / scale
-}
-/// The magnifier on the search button (DIP).
-const SEARCH_ICON: f32 = 19.0;
 /// The Windows logo on the Start button (DIP).
 const LOGO: f32 = 16.0;
 const LOGO_GAP: f32 = 1.5;
@@ -106,23 +101,34 @@ const GLYPH_MIC_OFF: char = '\u{EC54}';
 const MIC_ICON: f32 = 15.0;
 const MUTED: Rgba = Rgba(0xFF, 0x6B, 0x6B, 0xFF);
 const GLYPH_MORE: char = '\u{E712}';
-const GLYPH_SEARCH: char = '\u{E721}';
 const GLYPH_APP: char = '\u{ECAA}';
+const GLYPH_ETHERNET: char = '\u{E839}';
+const GLYPH_AIRPLANE: char = '\u{E709}';
+const GLYPH_GLOBE: char = '\u{E774}';
+const STATUS_ICON: f32 = 15.0;
 
 /// What a point on the dock is.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum BarHit {
     Start,
-    Search,
     Task(usize),
     More,
     Tray(usize),
     Chevron,
     Mic,
+    Wifi,
+    Volume,
     Battery,
     Clock,
     /// The strip that shows the desktop.
     Desktop,
+}
+
+/// The network button, as the dock draws it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct NetLook {
+    pub icon: NetIcon,
+    pub internet: bool,
 }
 
 /// The microphone, as its button shows it.
@@ -139,10 +145,12 @@ pub struct BarScene {
     pub clock: Option<(String, String)>,
     pub accent: Rgba,
     pub hover: Option<BarHit>,
-    /// With the button for Windows' search.
-    pub search: bool,
     /// `None` on a PC without one, or when its button is off.
     pub mic: Option<Mic>,
+    /// Network / Wi-Fi button, when enabled.
+    pub wifi: Option<NetLook>,
+    /// Sound / volume button `(level, muted)`, when enabled and an audio output exists.
+    pub volume: Option<(f32, bool)>,
     /// (percent, charging); `None` on a PC without a battery.
     pub battery: Option<(u8, bool)>,
     /// Every app, pinned ones first. Those that don't fit go under "more".
@@ -200,6 +208,9 @@ pub struct Bar {
     pub hiding: Hiding,
     /// Sliding into its edge; the window becomes a strip when it ends.
     tucking: bool,
+    /// Coming back out from tucked/hidden; the next lay_out jumps straight to the
+    /// up-to-date dock size before sliding in.
+    opening: bool,
     /// The pointer is pushing against its edge; `TIMER_EDGE` runs.
     pub edge_touched: bool,
     pub side: Side,
@@ -234,7 +245,7 @@ fn create_window(r: RectI) -> Result<HWND> {
     unsafe {
         let instance = GetModuleHandleW(None)?;
         let hwnd = CreateWindowExW(
-            WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP,
+            WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP | WS_EX_LAYERED,
             CLASS,
             w!("PixelPerch taskbar"),
             WS_POPUP,
@@ -247,6 +258,7 @@ fn create_window(r: RectI) -> Result<HWND> {
             Some(instance.into()),
             None,
         )?;
+        SetLayeredWindowAttributes(hwnd, COLORREF(0), 255, LWA_ALPHA)?;
         // Opt in to the compositor's blurred host backdrop (the glass).
         let on = BOOL(1);
         let _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_HOSTBACKDROPBRUSH, (&on as *const BOOL).cast(), size_of::<BOOL>() as u32);
@@ -345,6 +357,7 @@ impl Bar {
             clipped: None,
             hiding: Hiding::default(),
             tucking: false,
+            opening: false,
             edge_touched: false,
             side,
             thick,
@@ -409,6 +422,7 @@ impl Bar {
         let place = self.hiding.place();
         let r = if place == Place::Tucked { hide::strip_rect(r, self.monitor.rect, STRIP_PX, self.side) } else { r };
         self.rect = r;
+        overlay::set_click_through(self.hwnd, false);
         let show = if place == Place::Gone { SWP_HIDEWINDOW } else { SWP_SHOWWINDOW };
         unsafe { SetWindowPos(self.hwnd, Some(HWND_TOPMOST), r.left, r.top, r.width(), r.height(), SWP_NOACTIVATE | show)? };
         self.clip(None);
@@ -460,6 +474,11 @@ impl Bar {
         self.rest
     }
 
+    /// The actual visible dock rectangle (physical px).
+    pub fn current_dock(&self) -> RectI {
+        self.dock.unwrap_or(self.rect)
+    }
+
     /// Where the pointer calls a tucked dock.
     pub fn strip(&self) -> RectI {
         hide::strip_rect(self.dock.unwrap_or(self.rect), self.monitor.rect, STRIP_PX, self.side)
@@ -476,25 +495,30 @@ impl Bar {
         }
     }
 
-    /// Back to its full window, the dock itself still past the edge. Draw
-    /// it, then `slide_in`.
+    /// Prepares to slide back out; the next `draw` jumps straight to the
+    /// up-to-date dock size before `slide_in` reveals it.
     pub fn open_up(&mut self) -> Result<()> {
         self.tucking = false;
-        self.dock.map_or(Ok(()), |d| self.jump_to(d))
+        self.opening = true;
+        Ok(())
     }
 
-    pub fn slide_in(&self) -> Result<()> {
+    pub fn slide_in(&mut self) -> Result<()> {
         self.visual.slide(ZERO, 1.0, false)
     }
 
     /// Off to where `hiding` says, coming from `was`.
     pub fn put_away(&mut self, was: Place) -> Result<()> {
+        self.opening = false;
         self.lens = Lens::default();
         if let Some(rest) = self.rest.filter(|r| self.dock.is_some_and(|d| d != *r)) {
             self.jump_to(rest)?;
         }
         let slides = was == Place::Out && self.hiding.place() == Place::Tucked;
         self.tucking = slides;
+        if slides {
+            overlay::set_click_through(self.hwnd, true);
+        }
         self.visual.slide(self.way_out(), 0.0, slides)?;
         match self.dock {
             Some(d) if !slides => self.set_window(d),
@@ -571,8 +595,9 @@ impl Bar {
             tasks: scene.tasks.len(),
             tray: scene.tray.len(),
             chevron: scene.chevron.is_some(),
-            search: scene.search,
             mic: scene.mic.is_some(),
+            wifi: scene.wifi.is_some(),
+            sound: scene.volume.is_some(),
             battery: scene.battery.is_some(),
             clock: scene.clock.is_some(),
             desktop: scene.desktop,
@@ -583,7 +608,13 @@ impl Bar {
         let rest = self.dock_for(parts.len, rest_swell());
         self.rest = Some(rest);
         let swollen = !self.lens.at_rest() || self.dock.is_some_and(|d| across(d, vertical) != across(rest, vertical));
-        let res = if swollen { self.swell_to(dock, parts.len) } else { self.spring_to(dock) };
+        let res = if std::mem::take(&mut self.opening) {
+            self.jump_to(dock)
+        } else if swollen {
+            self.swell_to(dock, parts.len)
+        } else {
+            self.spring_to(dock)
+        };
         if let Err(e) = res {
             log::debug(&format!("taskbar resize failed: {e}"));
         }
@@ -604,13 +635,15 @@ impl Bar {
         let window = self.dock_for(len, rest_swell() + BUMP);
         self.dock = Some(dock);
         self.shrinking = false;
-        if self.rect != window {
+        if !contains(self.rect, window) {
             self.set_window(window)?;
+        } else if self.rect != window {
+            self.clip(Some(window));
         } else {
             self.clip(None);
         }
         let (r, sh) = (self.radius_px(), self.shoulder_px());
-        self.visual.set_shape(size_of_rect(dock), offset_in(dock, window), r, self.hang, sh, false)
+        self.visual.set_shape(size_of_rect(dock), offset_in(dock, self.rect), r, self.hang, sh, false)
     }
 
     /// Paints the last scene again, where everything already is.
@@ -627,31 +660,24 @@ impl Bar {
         }
     }
 
-    /// Glides the glass highlight to the part under the pointer (or fades it).
+    /// Lights up the part under the pointer at once (or fades the light out).
     pub fn show_hover(&mut self, part: Option<BarHit>, theme: &Theme) {
         let s = self.monitor.scale;
-        let vertical = self.side.is_vertical();
-        // It glides straight to the size its icon is growing to.
-        let full = self.lens.on.then(|| self.thick + rest_swell() + BUMP);
         let cell = part.and_then(|hv| self.hits.iter().find(|(_, h)| *h == hv)).map(|(r, hit)| {
-            let cell = match full {
-                Some(t) if vertical => RectF { x: 0.0, w: t, ..*r },
-                Some(t) => RectF { y: 0.0, h: t, ..*r },
-                None => *r,
-            };
-            let app = matches!(hit, BarHit::Start | BarHit::Search | BarHit::Task(_));
-            let grows = app && full.is_some();
-            let r = match hit {
-                BarHit::Battery if !vertical => wide_highlight(cell, self.side, HIGHLIGHT),
-                BarHit::Battery | BarHit::Clock | BarHit::Desktop => wide_highlight(cell, self.side, self.thick - 2.0 * WIDE_INSET),
-                _ => highlight_rect(cell, self.side, if grows { 1.0 + GROWTH } else { 1.0 } * if app { self.icons } else { 1.0 }),
-            };
+            let r = hover_for(&self.parts, *r, *hit, self.side, self.thick, self.icons, &self.lens);
             RectF { x: r.x * s, y: r.y * s, w: r.w * s, h: r.h * s }
         });
         let c = Rgba(theme.text.0, theme.text.1, theme.text.2, HOVER_ALPHA);
         if let Err(e) = self.visual.set_highlight(cell, HIGHLIGHT_RADIUS * s, c) {
             log::debug(&format!("taskbar hover failed: {e}"));
         }
+    }
+
+    /// Screen bounds of the Quick Settings cluster (Wi-Fi, Volume, Battery).
+    pub fn quick_on_screen(&self) -> Option<RectI> {
+        let cells: Vec<RectF> = [self.parts.wifi, self.parts.sound, self.parts.battery].into_iter().flatten().collect();
+        let joined = union_rects(&cells)?;
+        Some(cell_on_screen(self.laid, joined, self.monitor.scale))
     }
 
     /// What is under a client point (physical px).
@@ -726,12 +752,13 @@ impl Drop for Bar {
 /// Every clickable part, in DIPs.
 fn hits_of(p: &DockParts) -> Vec<(RectF, BarHit)> {
     let mut v = vec![(p.start, BarHit::Start)];
-    v.extend(p.search.map(|r| (r, BarHit::Search)));
     v.extend(p.tasks.iter().enumerate().map(|(i, r)| (*r, BarHit::Task(i))));
     v.extend(p.more.map(|r| (r, BarHit::More)));
     v.extend(p.chevron.map(|r| (r, BarHit::Chevron)));
     v.extend(p.tray.iter().enumerate().map(|(i, r)| (*r, BarHit::Tray(i))));
     v.extend(p.mic.map(|r| (r, BarHit::Mic)));
+    v.extend(p.wifi.map(|r| (r, BarHit::Wifi)));
+    v.extend(p.sound.map(|r| (r, BarHit::Volume)));
     v.extend(p.battery.map(|r| (r, BarHit::Battery)));
     v.extend(p.clock.map(|r| (r, BarHit::Clock)));
     v.extend(p.desktop.map(|r| (r, BarHit::Desktop)));
@@ -793,9 +820,6 @@ fn paint(p: &mut Painter, parts: &DockParts, body: RectF, scene: &BarScene, look
     let (lit, dark) = (rim_point(body, 0.0, 0.0, side), rim_point(body, DOCK_RADIUS, 0.0, side));
     p.fading_stroke(&rim_path(body, DOCK_RADIUS, hair / 2.0, side), hair, RIM, lit, dark);
     windows_logo(p, parts.start, scene.accent, look.zoom(parts.start));
-    if let Some(cell) = parts.search {
-        p.icon(GLYPH_SEARCH, cell, SEARCH_ICON * look.zoom(cell), theme.text);
-    }
     for (cell, t) in parts.tasks.iter().zip(&scene.tasks) {
         task(p, *cell, t, scene.accent, look);
     }
@@ -823,6 +847,14 @@ fn paint(p: &mut Painter, parts: &DockParts, body: RectF, scene: &BarScene, look
     if let (Some(cell), Some(m)) = (parts.mic, scene.mic) {
         let (glyph, color) = mic_look(m, scene.accent, theme);
         p.icon(glyph, cell, MIC_ICON, color);
+    }
+    if let (Some(cell), Some(net)) = (parts.wifi, scene.wifi) {
+        let (glyph, color) = net_look(net, theme);
+        p.icon(glyph, cell, STATUS_ICON, color);
+    }
+    if let (Some(cell), Some((level, muted))) = (parts.sound, scene.volume) {
+        let color = if muted { theme.subtext } else { theme.text };
+        p.icon(volume_glyph(level, muted), cell, STATUS_ICON, color);
     }
     if let (Some(cell), Some(level)) = (parts.battery, scene.battery) {
         battery(p, cell, level, theme, side.is_vertical());
@@ -883,6 +915,54 @@ fn task(p: &mut Painter, cell: RectF, t: &TaskCell, accent: Rgba, look: &Look) {
 fn badge_rect(icon: RectF, w: f32) -> RectF {
     let w = (w + 6.0).max(BADGE_H);
     RectF { x: icon.x + icon.w + BADGE_OVER - w, y: icon.y - BADGE_OVER, w, h: BADGE_H }
+}
+
+/// Bounding box of non-empty `rects`.
+fn union_rects(rects: &[RectF]) -> Option<RectF> {
+    let first = *rects.first()?;
+    let (mut x0, mut y0, mut x1, mut y1) = (first.x, first.y, first.x + first.w, first.y + first.h);
+    for r in &rects[1..] {
+        x0 = x0.min(r.x);
+        y0 = y0.min(r.y);
+        x1 = x1.max(r.x + r.w);
+        y1 = y1.max(r.y + r.h);
+    }
+    Some(RectF { x: x0, y: y0, w: x1 - x0, h: y1 - y0 })
+}
+
+/// Unified Windows 11-style pill highlight for Wi-Fi, Volume, and Battery when
+/// at least two of them sit together in the Quick Settings cluster.
+fn quick_pill(parts: &DockParts, side: Side, thick: f32) -> Option<RectF> {
+    let cells: Vec<RectF> = [parts.wifi, parts.sound, parts.battery].into_iter().flatten().collect();
+    if cells.len() < 2 {
+        return None;
+    }
+    let joined = union_rects(&cells)?;
+    let h = if side.is_vertical() { thick - 2.0 * WIDE_INSET } else { HIGHLIGHT };
+    Some(wide_highlight(joined, side, h))
+}
+
+fn hover_for(parts: &DockParts, cell: RectF, hit: BarHit, side: Side, thick: f32, icons: f32, lens: &Lens) -> RectF {
+    if matches!(hit, BarHit::Wifi | BarHit::Volume | BarHit::Battery)
+        && let Some(pill) = quick_pill(parts, side, thick)
+    {
+        return pill;
+    }
+    hover_rect(cell, hit, side, thick, icons, lens)
+}
+
+/// The hover highlight rectangle (DIP) for `hit` in `cell`, staying
+/// centred on the cell as the dock swells and the icon grows.
+fn hover_rect(cell: RectF, hit: BarHit, side: Side, thick: f32, icons: f32, lens: &Lens) -> RectF {
+    let vertical = side.is_vertical();
+    let zoom = 1.0 + GROWTH * lens.eased();
+    let app = matches!(hit, BarHit::Start | BarHit::Task(_));
+    match hit {
+        BarHit::Battery | BarHit::Desktop if !vertical => wide_highlight(cell, side, HIGHLIGHT),
+        BarHit::Clock if !vertical => wide_highlight(cell, side, (thick - 2.0 * WIDE_INSET).max(2.0 * LINE_H + 2.0).min(cell.h - 2.0 * WIDE_INSET)),
+        BarHit::Battery | BarHit::Clock | BarHit::Desktop => wide_highlight(cell, side, thick - 2.0 * WIDE_INSET),
+        _ => highlight_rect(cell, side, if app { zoom * icons } else { 1.0 }),
+    }
 }
 
 /// The square behind an icon (hovered, or its app in front): centred on it,
@@ -950,6 +1030,18 @@ fn mic_look(m: Mic, accent: Rgba, theme: &Theme) -> (char, Rgba) {
         Mic { in_use: true, .. } => (GLYPH_MIC, accent),
         _ => (GLYPH_MIC, theme.text),
     }
+}
+
+/// Network glyph and tint for the dock's network button.
+pub fn net_look(n: NetLook, theme: &Theme) -> (char, Rgba) {
+    let color = if n.internet { theme.text } else { theme.subtext };
+    let glyph = match n.icon {
+        NetIcon::Wifi(bars) => WIFI_BARS[usize::from(bars.min(4))],
+        NetIcon::Ethernet => GLYPH_ETHERNET,
+        NetIcon::Airplane => GLYPH_AIRPLANE,
+        NetIcon::Offline => GLYPH_GLOBE,
+    };
+    (glyph, color)
 }
 
 /// The battery icon (green while charging) and its percentage: side by side,
@@ -1035,12 +1127,18 @@ mod tests {
 
     #[test]
     fn hits_find_the_part_under_the_pointer() {
-        let parts = layout_dock(48.0, 1536.0, false, Contents { battery: true, clock: true, ..Contents::default() }, BUTTON_W);
+        let parts = layout_dock(48.0, 1536.0, false, Contents { wifi: true, sound: true, battery: true, clock: true, ..Contents::default() }, BUTTON_W);
         let hits = hits_of(&parts);
         assert_eq!(hit_at(&hits, parts.start.x + 1.0, 24.0), Some(BarHit::Start));
+        assert_eq!(hit_at(&hits, parts.wifi.unwrap().x + 1.0, 24.0), Some(BarHit::Wifi));
+        assert_eq!(hit_at(&hits, parts.sound.unwrap().x + 1.0, 24.0), Some(BarHit::Volume));
         assert_eq!(hit_at(&hits, parts.battery.unwrap().x + 1.0, 24.0), Some(BarHit::Battery));
         assert_eq!(parts.mic, None);
         let theme = Theme::default();
+        assert_eq!(net_look(NetLook { icon: NetIcon::Wifi(4), internet: true }, &theme), (WIFI_BARS[4], theme.text));
+        assert_eq!(net_look(NetLook { icon: NetIcon::Offline, internet: false }, &theme), (GLYPH_GLOBE, theme.subtext));
+        assert_eq!(net_look(NetLook { icon: NetIcon::Ethernet, internet: true }, &theme), (GLYPH_ETHERNET, theme.text));
+        assert_eq!(net_look(NetLook { icon: NetIcon::Airplane, internet: false }, &theme), (GLYPH_AIRPLANE, theme.subtext));
         let look = |muted, in_use| mic_look(Mic { muted, in_use }, MIC_TEST_ACCENT, &theme);
         assert_eq!((look(true, true), look(false, true)), ((GLYPH_MIC_OFF, MUTED), (GLYPH_MIC, MIC_TEST_ACCENT)));
         assert_eq!(look(false, false), (GLYPH_MIC, theme.text));
@@ -1150,11 +1248,93 @@ mod tests {
     }
 
     #[test]
+    fn hover_highlight_stays_centred_on_offset_cells_and_grows_with_lens() {
+        for side in [Side::Bottom, Side::Top, Side::Left, Side::Right] {
+            let cell = if side.is_vertical() { RectF { x: 4.0, y: 100.0, w: 58.0, h: 36.0 } } else { RectF { x: 100.0, y: 4.0, w: 36.0, h: 58.0 } };
+            let rest = hover_rect(cell, BarHit::Task(0), side, 48.0, 1.0, &Lens::default());
+            let full = hover_rect(cell, BarHit::Task(0), side, 48.0, 1.0, &Lens::full(118.0));
+            let mid = |r: RectF| (r.x + r.w / 2.0, r.y + r.h / 2.0);
+            assert_eq!(mid(rest), mid(cell), "{side:?} rest");
+            assert_eq!(mid(full), mid(cell), "{side:?} full");
+            assert!(full.w > rest.w && full.h > rest.h, "{side:?}");
+            // Non-zooming parts stay centred on the cell too.
+            let tray = hover_rect(cell, BarHit::Tray(0), side, 48.0, 1.0, &Lens::full(118.0));
+            assert_eq!((mid(tray), tray.w), (mid(cell), rest.w), "{side:?} tray");
+        }
+    }
+
+    #[test]
     fn growing_and_shrinking_tell_apart() {
         let big = RectI { left: 700, top: 1010, right: 1220, bottom: 1070 };
         let small = RectI { left: 760, top: 1010, right: 1160, bottom: 1070 };
         assert!(contains(big, small) && !contains(small, big) && contains(big, big));
         assert_eq!(offset_in(small, big), Vector2 { x: 60.0, y: 0.0 });
+    }
+
+    #[test]
+    fn quick_settings_hover_pill_groups_wifi_sound_and_battery() {
+        for thick in [32.0, 48.0] {
+            let cell_h = thick + rest_swell();
+            let parts = layout_dock(cell_h, 1536.0, false, Contents { wifi: true, sound: true, battery: true, clock: true, ..Contents::default() }, BUTTON_W);
+            let w_hl = hover_for(&parts, parts.wifi.unwrap(), BarHit::Wifi, Side::Bottom, thick, 1.0, &Lens::default());
+            let s_hl = hover_for(&parts, parts.sound.unwrap(), BarHit::Volume, Side::Bottom, thick, 1.0, &Lens::default());
+            let b_hl = hover_for(&parts, parts.battery.unwrap(), BarHit::Battery, Side::Bottom, thick, 1.0, &Lens::default());
+            assert_eq!(w_hl, s_hl);
+            assert_eq!(s_hl, b_hl);
+            assert_eq!(w_hl.x, parts.wifi.unwrap().x + WIDE_INSET);
+            assert_eq!(w_hl.x + w_hl.w, parts.battery.unwrap().x + parts.battery.unwrap().w - WIDE_INSET);
+            assert_eq!(w_hl.h, HIGHLIGHT);
+            // Clock highlight at height=32 stays tall enough for its two lines and fits in the cell.
+            let c_cell = parts.clock.unwrap();
+            let c_hl = hover_for(&parts, c_cell, BarHit::Clock, Side::Bottom, thick, 1.0, &Lens::default());
+            assert!(c_hl.h >= 2.0 * LINE_H && c_hl.y >= c_cell.y && c_hl.y + c_hl.h <= c_cell.y + c_cell.h, "{thick}: {c_hl:?}");
+        }
+        // Desktop PC (no battery): Wi-Fi and Sound still share a pill.
+        let no_bat = layout_dock(42.0, 1536.0, false, Contents { wifi: true, sound: true, clock: true, ..Contents::default() }, BUTTON_W);
+        let w_hl = hover_for(&no_bat, no_bat.wifi.unwrap(), BarHit::Wifi, Side::Bottom, 32.0, 1.0, &Lens::default());
+        let s_hl = hover_for(&no_bat, no_bat.sound.unwrap(), BarHit::Volume, Side::Bottom, 32.0, 1.0, &Lens::default());
+        assert_eq!(w_hl, s_hl);
+        assert_eq!(w_hl.w, no_bat.wifi.unwrap().w + no_bat.sound.unwrap().w - 2.0 * WIDE_INSET);
+        // Only one Quick Settings icon present: falls back to its own square highlight.
+        let wifi_only = layout_dock(42.0, 1536.0, false, Contents { wifi: true, ..Contents::default() }, BUTTON_W);
+        let single = hover_for(&wifi_only, wifi_only.wifi.unwrap(), BarHit::Wifi, Side::Bottom, 32.0, 1.0, &Lens::default());
+        assert_eq!(single, highlight_rect(wifi_only.wifi.unwrap(), Side::Bottom, 1.0));
+        // Vertical dock groups vertically too.
+        let vert = layout_dock(48.0, 900.0, true, Contents { wifi: true, sound: true, battery: true, ..Contents::default() }, BUTTON_W);
+        let vw = hover_for(&vert, vert.wifi.unwrap(), BarHit::Wifi, Side::Left, 48.0, 1.0, &Lens::default());
+        let vb = hover_for(&vert, vert.battery.unwrap(), BarHit::Battery, Side::Left, 48.0, 1.0, &Lens::default());
+        assert_eq!(vw, vb);
+    }
+
+    #[test]
+    fn compact_dock_draws_wifi_and_sound_at_height_32() {
+        use crate::ui::painter::shot;
+        let thick = 32.0 + rest_swell();
+        let contents = Contents { tasks: 3, tray: 0, chevron: true, mic: true, wifi: true, sound: true, battery: true, clock: true, desktop: false };
+        let parts = layout_dock(thick, 1200.0, false, contents, BUTTON_W);
+        let hits = hits_of(&parts);
+        assert!(hits.iter().any(|(_, h)| *h == BarHit::Wifi));
+        assert!(hits.iter().any(|(_, h)| *h == BarHit::Volume));
+        assert!(hits.iter().any(|(_, h)| *h == BarHit::Battery));
+        let theme = Theme::default();
+        let scene = BarScene {
+            clock: Some(("00:23".into(), "11/12/2026".into())),
+            accent: theme.accent,
+            hover: Some(BarHit::Volume),
+            mic: Some(Mic { muted: false, in_use: true }),
+            wifi: Some(NetLook { icon: NetIcon::Wifi(4), internet: true }),
+            volume: Some((0.65, false)),
+            battery: Some((84, true)),
+            tasks: Vec::new(),
+            tray: Vec::new(),
+            chevron: Some(false),
+            desktop: false,
+        };
+        let look = Look { theme: &theme, side: Side::Bottom, lens: Lens::default(), hair: 1.0, icons: 1.0 };
+        let px = shot::drawn(&shot::device(), (parts.len.ceil() as u32, thick.ceil() as u32), 1.0, (0, 0), Rgba(0x1C, 0x1C, 0x1E, 0xFF), |p| {
+            paint(p, &parts, RectF { x: 0.0, y: 0.0, w: parts.len, h: thick }, &scene, &look);
+        });
+        assert!(!px.is_empty());
     }
 
     const THICK: f32 = 48.0;
@@ -1170,7 +1350,7 @@ mod tests {
             active,
             flashing: false,
         };
-        let contents = Contents { search: true, tasks: 8, tray: 0, chevron: true, mic: true, battery: true, clock: true, desktop: true };
+        let contents = Contents { tasks: 8, tray: 0, chevron: true, mic: true, wifi: true, sound: true, battery: true, clock: true, desktop: true };
         let w = layout_dock(THICK, 1200.0, false, contents, BUTTON_W).len.ceil();
         let lens = lens(w);
         let thick = THICK + lens.swell();
@@ -1191,8 +1371,9 @@ mod tests {
                 clock: Some(super::super::clock::clock_text()),
                 accent: theme.accent,
                 hover: None,
-                search: true,
                 mic: Some(Mic { muted: false, in_use: false }),
+                wifi: Some(NetLook { icon: NetIcon::Wifi(4), internet: true }),
+                volume: Some((0.72, false)),
                 battery: Some((84, false)),
                 tasks,
                 tray: Vec::new(),

@@ -128,7 +128,7 @@ pub struct Ctx<'a> {
     pub dev: &'a RenderDevice,
 }
 
-/// A small live indicator shown on the collapsed strip (music playing, unread dot).
+/// A small live indicator shown on the collapsed strip (e.g. a missed reminder).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StripIndicator {
     pub glyph: char,

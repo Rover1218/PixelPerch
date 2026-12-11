@@ -11,6 +11,7 @@ use std::fmt;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
+use serde::de::IgnoredAny;
 use serde::{Deserialize, Deserializer};
 
 use crate::wallpaper::sources::Section;
@@ -413,11 +414,17 @@ pub struct TaskbarCfg {
     pub speed: BarSpeed,
     /// A thin strip at the end that shows the desktop.
     pub desktop: bool,
-    /// The button for Windows' search, after Start.
-    pub search: bool,
+    /// The dock's button for Windows' search was taken out. A config.toml
+    /// that still sets it must load, so the key is read and ignored.
+    #[serde(rename = "search")]
+    pub _search: IgnoredAny,
     /// The microphone's button; a click opens its settings.
     pub mic: bool,
-    /// The time and date on the dock too (the notch shows them when idle).
+    /// Network / Wi-Fi status icon; a click opens Quick Settings.
+    pub wifi: bool,
+    /// Sound / volume icon; a click opens Quick Settings, scroll adjusts volume.
+    pub sound: bool,
+    /// The time and date on the dock too (click opens the calendar).
     pub clock: bool,
     /// Dock thickness in DIPs (32..=72): its height, or its width on a side edge.
     pub height: f32,
@@ -445,9 +452,11 @@ impl Default for TaskbarCfg {
             zoom: true,
             speed: BarSpeed::Normal,
             desktop: false,
-            search: true,
+            _search: IgnoredAny,
             mic: true,
-            clock: false,
+            wifi: true,
+            sound: true,
+            clock: true,
             height: 48.0,
             gap: 8.0,
             icons: 100.0,
@@ -734,6 +743,12 @@ mod tests {
         let t = Config::default().taskbar;
         assert!(!t.enabled && !t.preview);
         assert_eq!((t.monitors, t.edge, t.height, t.pinned.clone()), (BarMonitors::All, BarEdge::Auto, 48.0, None));
+    }
+
+    #[test]
+    fn a_config_that_still_sets_the_dock_search_loads() {
+        let t = parse("[taskbar]\nenabled = true\nsearch = false\n").unwrap().taskbar;
+        assert_eq!(t, TaskbarCfg { enabled: true, ..TaskbarCfg::default() });
     }
 
     #[test]
