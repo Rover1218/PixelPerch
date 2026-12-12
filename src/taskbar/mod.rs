@@ -299,6 +299,8 @@ struct Host {
     screens: HashMap<isize, String>,
     /// A button held down, or dragged.
     press: Option<drag::Press>,
+    /// A press on an icon in the "^" flyout.
+    flyout_press: Option<drag::FlyoutPress>,
     /// Something dragged over the dock from elsewhere.
     over: drop::DragOver,
     /// Win+1 to 9, while ours replaces Windows' taskbar.
@@ -524,6 +526,7 @@ impl Host {
             badges: badges::Badges::default(),
             screens: HashMap::new(),
             press: None,
+            flyout_press: None,
             over: drop::DragOver::default(),
             number_keys: None,
         };
@@ -1099,7 +1102,7 @@ impl Host {
 
     fn on_message(&mut self, hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
         if self.flyout.as_ref().is_some_and(|f| f.flyout.hwnd == hwnd) {
-            return self.on_flyout(msg, lp);
+            return self.on_flyout(msg, wp, lp);
         }
         if self.peek.as_ref().is_some_and(|p| p.hwnd == hwnd) {
             return self.on_peek(msg, lp);

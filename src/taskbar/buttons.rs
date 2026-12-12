@@ -2,12 +2,13 @@
 //! app or the dock, and "more"), the windows flyout, and where a minimised
 //! window animates to.
 
-use windows::Win32::Foundation::{LPARAM, LRESULT, RECT};
+use windows::Win32::Foundation::{LPARAM, LRESULT, RECT, WPARAM};
+use windows::Win32::System::SystemServices::MK_LBUTTON;
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 use windows::Win32::System::SystemInformation::GetTickCount64;
 use windows::Win32::UI::Input::KeyboardAndMouse::{TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent};
 use windows::Win32::UI::WindowsAndMessaging::{
-    KillTimer, SHELLHOOKINFO, SetTimer, WM_CLOSE, WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_MOUSEMOVE, WM_RBUTTONUP,
+    KillTimer, SHELLHOOKINFO, SetTimer, WM_CAPTURECHANGED, WM_CLOSE, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_RBUTTONUP,
 };
 
 use super::bar::{BarHit, ICON, TaskCell};
@@ -819,9 +820,33 @@ impl Host {
     }
 
     /// Messages for the open flyout's window.
-    pub(super) fn on_flyout(&mut self, msg: u32, lp: LPARAM) -> Option<LRESULT> {
+    pub(super) fn on_flyout(&mut self, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
+        let overflow = self.flyout.as_ref().is_some_and(OpenFlyout::is_overflow);
+        let icon_at = |f: &OpenFlyout| {
+            let (px, py) = point(lp);
+            let (x, y) = f.flyout.to_dip(px, py);
+            match f.hit(x, y) {
+                Some((RowHit::Open(k), _)) => Some(k),
+                _ => None,
+            }
+        };
         match msg {
+            WM_LBUTTONDOWN if overflow => {
+                let icon = self.flyout.as_ref().and_then(icon_at);
+                self.flyout_press(icon, point(lp));
+            }
+            WM_MOUSEMOVE if overflow && wp.0 & MK_LBUTTON.0 as usize != 0 && self.flyout_press.is_some() => {
+                let f = self.flyout.as_ref()?;
+                let (hwnd, over) = (f.flyout.hwnd, icon_at(f));
+                self.flyout_drag(hwnd, point(lp), over);
+            }
+            // The end of a drag isn't a click.
+            WM_LBUTTONUP if overflow && self.flyout_release() => {}
+            WM_CAPTURECHANGED if overflow => {
+                self.flyout_release();
+            }
             WM_MOUSEMOVE => {
+                self.flyout_press = None;
                 let f = self.flyout.as_mut()?;
                 let (px, py) = point(lp);
                 let (x, y) = f.flyout.to_dip(px, py);

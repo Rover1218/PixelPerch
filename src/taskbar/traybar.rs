@@ -59,14 +59,16 @@ fn point(lp: LPARAM) -> (i32, i32) {
 }
 
 impl Host {
-    /// Tray icon `from` on the dock dragged to where icon `to` is.
-    pub(super) fn move_tray_icon(&mut self, from: usize, to: usize) {
-        let shown = &self.tray_view.shown;
-        if from == to || from >= shown.len() || to >= shown.len() {
+    /// Tray icon `from`, on the dock or (`in_more`) in the "^" flyout,
+    /// dragged to where icon `to` is.
+    pub(super) fn move_tray_icon(&mut self, in_more: bool, from: usize, to: usize) {
+        let keys = |v: &[Icon]| v.iter().map(order_key).collect::<Vec<String>>();
+        let (dock, more) = (keys(&self.tray_view.shown), keys(&self.tray_view.more));
+        let len = if in_more { more.len() } else { dock.len() };
+        if from == to || from >= len || to >= len {
             return;
         }
-        let keys: Vec<String> = shown.iter().map(order_key).collect();
-        self.cfg.tray_order = super::drag::moved(&keys, from, to);
+        self.cfg.tray_order = super::drag::tray_order_after(&dock, &more, &self.cfg.tray_order, in_more, from, to);
         self.refresh_tray();
         self.refresh_overflow();
     }
@@ -112,6 +114,7 @@ impl Host {
         let s = &view.settings;
         let (shown, more) = split_icons(&all, |i| settings::is_promoted(s, guid_of(i.id), i.uid, &i.exe));
         let shown = in_order(shown, &self.cfg.tray_order);
+        let more = in_order(more, &self.cfg.tray_order);
         view.mic_use = shown.iter().find(|i| is_mic_sign(i.id)).map(|i| i.tip.clone());
         view.shown = shown;
         view.more = more;
@@ -279,10 +282,12 @@ impl Host {
     /// Keeps an open "^" flyout in step with the icons.
     pub(super) fn refresh_overflow(&mut self) {
         let Some(f) = self.flyout.as_ref().filter(|f| f.flyout.kind == FlyoutKind::TrayOverflow) else { return };
-        let ids = |v: &[Icon]| v.iter().map(|i| i.id).collect::<Vec<_>>();
+        // The same icons, in any order: drawn again in place (a drag in it
+        // goes on).
+        let ids = |v: &[Icon]| v.iter().map(|i| i.id).collect::<HashSet<_>>();
         if self.tray_view.more.is_empty() {
             self.close_flyout();
-        } else if ids(&f.tray) == ids(&self.tray_view.more) {
+        } else if f.tray.len() == self.tray_view.more.len() && ids(&f.tray) == ids(&self.tray_view.more) {
             let mut open = self.flyout.take();
             if let Some(o) = open.as_mut() {
                 o.tray = self.tray_view.more.clone();

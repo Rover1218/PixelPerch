@@ -30,6 +30,26 @@ pub fn slot_at(cells: &[RectF], pos: f32, vertical: bool) -> Option<usize> {
     Some(cells.iter().position(|r| pos < end(r)).unwrap_or(last))
 }
 
+/// The tray order after icon `from` is dragged to `to`, on the dock or (`in_more`)
+/// in the "^" flyout: the dock's icons, then the flyout's, then those of apps
+/// not running now, as `before` had them.
+pub fn tray_order_after(dock: &[String], more: &[String], before: &[String], in_more: bool, from: usize, to: usize) -> Vec<String> {
+    let (dock, more) = if in_more { (dock.to_vec(), moved(more, from, to)) } else { (moved(dock, from, to), more.to_vec()) };
+    let mut all = [dock, more].concat();
+    let away: Vec<String> = before.iter().filter(|k| !all.contains(k)).cloned().collect();
+    all.extend(away);
+    all
+}
+
+/// A press on an icon in the "^" flyout: which, where (px), and whether it
+/// is being dragged.
+#[derive(Clone, Copy)]
+pub(super) struct FlyoutPress {
+    icon: usize,
+    at: (i32, i32),
+    dragging: bool,
+}
+
 /// `list` with the item at `from` moved to `to`.
 pub fn moved<T: Clone>(list: &[T], from: usize, to: usize) -> Vec<T> {
     let mut v = list.to_vec();
@@ -41,6 +61,49 @@ pub fn moved<T: Clone>(list: &[T], from: usize, to: usize) -> Vec<T> {
 }
 
 impl Host {
+    /// The button went down on the "^" flyout's icon `icon`, at `at` (px).
+    pub(super) fn flyout_press(&mut self, icon: Option<usize>, at: (i32, i32)) {
+        self.flyout_press = icon.map(|icon| FlyoutPress { icon, at, dragging: false });
+    }
+
+    /// The pointer moved in the "^" flyout with the button down, over icon
+    /// `over`; whether a drag is on.
+    pub(super) fn flyout_drag(&mut self, hwnd: windows::Win32::Foundation::HWND, at: (i32, i32), over: Option<usize>) -> bool {
+        let far = unsafe { GetSystemMetrics(SM_CXDRAG) }.max(4) * 2;
+        let Some(mut p) = self.flyout_press else { return false };
+        if !p.dragging {
+            if (at.0 - p.at.0).abs().max((at.1 - p.at.1).abs()) < far {
+                return false;
+            }
+            p.dragging = true;
+            unsafe {
+                SetCapture(hwnd);
+            }
+            self.tip.hide();
+        }
+        if let Some(to) = over.filter(|to| *to != p.icon) {
+            self.move_tray_icon(true, p.icon, to);
+            p.icon = to;
+        }
+        self.flyout_press = Some(p);
+        true
+    }
+
+    /// The button came up in the "^" flyout; whether it ends a drag (and so
+    /// isn't a click).
+    pub(super) fn flyout_release(&mut self) -> bool {
+        let Some(_) = self.flyout_press.take().filter(|p| p.dragging) else { return false };
+        unsafe {
+            let _ = ReleaseCapture();
+        }
+        self.save_tray_order();
+        true
+    }
+
+    pub(super) fn save_tray_order(&self) {
+        self.save("tray_order", &crate::settings::edit::toml_array(&self.cfg.tray_order));
+    }
+
     pub(super) fn on_press(&mut self, i: usize, x: i32, y: i32) {
         self.press = match self.bars[i].hit(x, y) {
             Some(BarHit::Task(g)) => self.bar_groups(i).get(g).map(|g| Press { bar: i, key: g.key.clone(), at: (x, y), dragging: false, tray: false }),
@@ -104,7 +167,7 @@ impl Host {
         if from == to {
             return;
         }
-        self.move_tray_icon(from, to);
+        self.move_tray_icon(false, from, to);
         self.redraw(i);
         self.set_hover(i, Some(BarHit::Tray(to)));
     }
@@ -117,7 +180,7 @@ impl Host {
             let _ = ReleaseCapture();
         }
         if p.tray {
-            self.save("tray_order", &crate::settings::edit::toml_array(&self.cfg.tray_order));
+            self.save_tray_order();
             return true;
         }
         if self.tasks.groups().iter().any(|g| g.key == p.key && g.pin.is_some())
@@ -140,6 +203,16 @@ mod tests {
         assert_eq!(slot_at(&cells, 100.0, true), Some(1));
         assert_eq!(slot_at(&cells, 900.0, true), Some(2));
         assert_eq!(slot_at(&[], 10.0, true), None);
+    }
+
+    #[test]
+    fn a_tray_drag_keeps_the_order_of_the_other_place_and_of_apps_not_running() {
+        let v = |s: &[&str]| s.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        let (dock, more, before) = (v(&["a", "b"]), v(&["c", "d", "e"]), v(&["gone", "a", "b", "c", "d", "e"]));
+        // In the "^" flyout: e goes first there.
+        assert_eq!(tray_order_after(&dock, &more, &before, true, 2, 0), v(&["a", "b", "e", "c", "d", "gone"]));
+        // On the dock.
+        assert_eq!(tray_order_after(&dock, &more, &before, false, 0, 1), v(&["b", "a", "c", "d", "e", "gone"]));
     }
 
     #[test]
