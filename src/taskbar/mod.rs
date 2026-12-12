@@ -15,6 +15,7 @@ mod appbar;
 pub mod badges;
 pub mod bar;
 mod buttons;
+mod catcher;
 pub mod clock;
 mod drag;
 pub mod drop;
@@ -291,6 +292,8 @@ struct Host {
     over: drop::DragOver,
     /// Win+1 to 9, while ours replaces Windows' taskbar.
     number_keys: Option<numkeys::NumberKeys>,
+    /// On while Windows' Start or Search is in front, lying over the dock.
+    catcher: Option<catcher::Catcher>,
 }
 
 /// Runs `f` on the host unless it is already running; `None` when busy.
@@ -482,6 +485,7 @@ impl Host {
             lang: shown_lang(cfg.taskbar.language),
             battery: crate::controls::system::battery(),
             quick_was_open: false,
+            catcher: None,
             power: Vec::new(),
             tasks: TaskList::new(),
             front: None,
@@ -822,10 +826,22 @@ impl Host {
         let front = winwatch::foreground();
         if front != self.front {
             self.front = front;
+            self.catch_for_panels(front);
             self.bars.iter().for_each(Bar::raise_strip);
             self.recheck_tray_settings();
             // Each app can keep its own language.
             self.refresh_lang();
+        }
+    }
+
+    /// Start or Search came to the front: hand the dock what falls on it.
+    fn catch_for_panels(&mut self, front: Option<isize>) {
+        let bars: Vec<HWND> = self.bars.iter().map(|b| b.hwnd).collect();
+        match (front.is_some_and(catcher::is_shell_panel_window), self.catcher.is_some()) {
+            (true, false) => self.catcher = catcher::Catcher::start(&bars).map_err(|e| log::debug(&format!("taskbar: {e}"))).ok(),
+            (true, true) => catcher::Catcher::watch(&bars),
+            (false, true) => self.catcher = None,
+            (false, false) => {}
         }
     }
 
