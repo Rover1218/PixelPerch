@@ -29,7 +29,8 @@ const FIELD_GAP: f32 = 8.0;
 const ROW_H: f32 = 30.0;
 /// What was opened before, in two columns.
 const RECENT_HEAD: f32 = 22.0;
-const RECENT_ROW: f32 = 27.0;
+/// The shortest a recent row gets; rows grow from it to fill the list.
+const RECENT_ROW: f32 = 26.0;
 const COLUMNS: usize = 2;
 const COLUMN_GAP: f32 = 12.0;
 const FORGET_W: f32 = 24.0;
@@ -89,6 +90,13 @@ pub struct SearchPanel {
 
 fn faint(c: Rgba, a: u8) -> Rgba {
     Rgba(c.0, c.1, c.2, a)
+}
+
+/// How many recent rows fit in `room`, and how tall each is so that
+/// they fill it with no gap under the last one.
+fn recent_fit(room: f32) -> (usize, f32) {
+    let rows = ((room / RECENT_ROW).floor() as usize).max(1);
+    (rows, room.max(RECENT_ROW) / rows as f32)
 }
 
 /// The first row on view so that `selected` shows among `rows`.
@@ -269,9 +277,10 @@ impl SearchPanel {
         let clear = RectF { x: head.x + head.w - clear_w + 9.0, w: clear_w, ..head };
         hits.push(HitRegion { rect: clear, action: Action::Search(SearchAction::ForgetAll), drag: false });
         let w = (list.w - COLUMN_GAP * (COLUMNS - 1) as f32) / COLUMNS as f32;
+        let (_, row_h) = recent_fit(list.h - RECENT_HEAD);
         for i in 0..self.found.len().min(self.rows * COLUMNS) {
             let (column, row) = (i / self.rows, i % self.rows);
-            let r = RectF { x: list.x + column as f32 * (w + COLUMN_GAP), y: list.y + RECENT_HEAD + row as f32 * RECENT_ROW, w, h: RECENT_ROW };
+            let r = RectF { x: list.x + column as f32 * (w + COLUMN_GAP), y: list.y + RECENT_HEAD + row as f32 * row_h, w, h: row_h };
             self.draw_recent_row(p, r, i, hits);
         }
     }
@@ -350,7 +359,7 @@ impl Panel for SearchPanel {
         hits.push(HitRegion { rect: bar, action: Action::Search(SearchAction::Focus), drag: false });
         let list = RectF { y: area.y + FIELD_H + FIELD_GAP, h: area.h - FIELD_H - FIELD_GAP, ..area };
         if self.shows_recent() && !self.found.is_empty() {
-            self.rows = (((list.h - RECENT_HEAD) / RECENT_ROW).floor() as usize).max(1);
+            self.rows = recent_fit(list.h - RECENT_HEAD).0;
             self.draw_recent(p, list, hits);
             return;
         }
@@ -458,6 +467,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn recent_fits_five_rows_at_the_default_height_and_fills_the_list() {
+        // The island's default open height (260) less the tabs, margins,
+        // search field and the "Recent" line.
+        let room = 260.0 - 40.0 - 6.0 - 16.0 - FIELD_H - FIELD_GAP - RECENT_HEAD;
+        let (rows, h) = recent_fit(room);
+        assert_eq!(rows, 5);
+        assert!((rows as f32 * h - room).abs() < 0.01, "no gap under the last row");
+        assert_eq!(recent_fit(10.0).0, 1, "always one row");
+    }
+
+    #[test]
     fn the_selected_row_is_always_on_view() {
         assert_eq!(scrolled(0, 0, 5, 12), 0);
         assert_eq!(scrolled(0, 5, 5, 12), 1);
@@ -512,10 +532,10 @@ mod tests {
         let names = ["Holiday plan.docx", "A file with quite a long name that has to be cut somewhere.pdf", "Budget.xlsx", "Photos", "Song.mp3", "Notes.txt", "Invoice.pdf", "Report.docx", "Slides.pptx", "Plan.png"];
         let mut s = opened(&names);
         let mut hits = Vec::new();
-        crate::ui::painter::shot::take("search-recent", 528, 202, |p| s.draw(p, RectF { x: 0.0, y: 0.0, w: 528.0, h: 202.0 }, &mut hits));
+        crate::ui::painter::shot::take("search-recent", 528, 198, |p| s.draw(p, RectF { x: 0.0, y: 0.0, w: 528.0, h: 198.0 }, &mut hits));
         let has = |a: SearchAction| hits.iter().any(|h| matches!(&h.action, Action::Search(b) if *b == a));
         assert!(has(SearchAction::Open(9)) && has(SearchAction::Forget(9)) && has(SearchAction::ForgetAll));
-        assert!(hits.iter().all(|h| h.rect.y + h.rect.h <= 202.0));
+        assert!(hits.iter().all(|h| h.rect.y + h.rect.h <= 198.0));
     }
 
     #[test]
