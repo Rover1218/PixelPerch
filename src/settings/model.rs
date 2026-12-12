@@ -147,6 +147,7 @@ pub fn pages() -> Vec<Page> {
                         get: |c| if c.island.dodge == Dodge::Slim { "slim" } else { "off" },
                     },
                 ),
+                row(k!("Keep room for the island"), k!("Maximised and snapped windows stop below it"), toggle("island", "reserve", |c| c.island.reserve)),
                 row(k!("Thin line thickness"), k!("How thick the line is over maximised windows"), slider("island", "slim_h", SLIM_H_MIN, SLIM_H_MAX, 1.0, "", |c| c.island.slim_h.clamp(SLIM_H_MIN, SLIM_H_MAX))),
                 row(
                     k!("When nothing is playing"),
@@ -564,7 +565,7 @@ mod tests {
 
     #[test]
     fn rows_are_grouped_into_cards() {
-        assert_eq!(cards_of("General"), [0..3, 3..7, 7..9, 9..10]);
+        assert_eq!(cards_of("General"), [0..3, 3..8, 8..10, 10..11]);
         // The theme cards stand alone; sizes and corners each have their own card.
         assert_eq!(cards_of("Appearance"), [0..1, 1..3, 3..7, 7..10]);
         let behaviour = cards_of("Behaviour");

@@ -642,3 +642,5 @@ Shown when you have more than one; a click switches	एक से अधिक �
 Start button	स्टार्ट बटन
 The Windows logo in your accent colour, or in Windows' blue	Windows लोगो आपके एक्सेंट रंग में या Windows के नीले रंग में
 Windows blue	Windows नीला
+Keep room for the island	आइलैंड के लिए जगह छोड़ें
+Maximised and snapped windows stop below it	बड़ी और स्नैप की गई विंडो उसके नीचे रुकती हैं

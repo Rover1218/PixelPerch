@@ -642,3 +642,5 @@ Shown when you have more than one; a click switches	Affichée si vous en avez pl
 Start button	Bouton Démarrer
 The Windows logo in your accent colour, or in Windows' blue	Le logo Windows dans votre couleur d'accentuation ou en bleu Windows
 Windows blue	Bleu Windows
+Keep room for the island	Réserver de la place pour l'îlot
+Maximised and snapped windows stop below it	Les fenêtres agrandies et ancrées s'arrêtent en dessous

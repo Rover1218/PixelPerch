@@ -129,6 +129,25 @@ pub fn below_top_bar(screen: RectI, work: RectI, clear: i32) -> RectI {
     if held > 0 && held <= screen.height() / 4 { RectI { top: work.top + clear, ..screen } } else { screen }
 }
 
+/// Gap kept below the closed island when it keeps room (DIP).
+const RESERVE_GAP_DIP: f32 = 4.0;
+
+/// The strip kept free at the top for the island (#28): the screen's width,
+/// down to the closed island's bottom and a small gap.
+pub fn reserved_strip(monitor: RectI, scale: f32, cfg: &IslandCfg) -> RectI {
+    let closed = island_rect(monitor, scale, cfg, SizeClass::Collapsed);
+    RectI { bottom: closed.bottom + (RESERVE_GAP_DIP * scale).round() as i32, ..monitor }
+}
+
+/// Where the island may sit. While it keeps room, the top of the work area
+/// is its own strip, so the island stays at the top of the screen.
+pub fn island_space(screen: RectI, work: Option<RectI>, clear: i32, keeping_room: bool) -> RectI {
+    match work {
+        Some(w) if !keeping_room => below_top_bar(screen, w, clear),
+        _ => screen,
+    }
+}
+
 /// The island's window: room for it at every size, so the window never
 /// moves while the island grows or shrinks. (A moved window and the island's
 /// new place inside it reach the screen a frame apart: the island jumped.)
@@ -236,6 +255,26 @@ mod tests {
         let r = island_rect(m, 1.25, &cfg, SizeClass::Slim);
         assert_eq!((r.width(), r.height(), r.top), (150, 8, 0));
         assert_eq!(corner_radius(&cfg, SizeClass::Slim, 1.25), 3.75);
+    }
+
+    #[test]
+    fn the_kept_room_is_the_screen_wide_strip_down_to_the_closed_island_and_a_gap() {
+        let m = RectI { left: -1920, top: 0, right: 0, bottom: 1080 };
+        let cfg = IslandCfg { shape: Shape::Floating, ..Default::default() };
+        let closed = island_rect(m, 1.5, &cfg, SizeClass::Collapsed);
+        let strip = reserved_strip(m, 1.5, &cfg);
+        assert_eq!((strip.left, strip.top, strip.right), (-1920, 0, 0));
+        assert_eq!(strip.bottom, closed.bottom + 6, "4 DIP gap at 150%");
+    }
+
+    #[test]
+    fn an_island_keeping_room_stays_at_the_top_of_its_own_strip() {
+        let screen = RectI { left: 0, top: 0, right: 1920, bottom: 1080 };
+        // The work area starts below the island's own strip.
+        let work = RectI { top: 50, ..screen };
+        assert_eq!(island_space(screen, Some(work), 6, true), screen);
+        assert_eq!(island_space(screen, Some(work), 6, false), RectI { top: 56, ..screen }, "another bar: below it");
+        assert_eq!(island_space(screen, None, 6, false), screen);
     }
 
     #[test]

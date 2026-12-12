@@ -11,7 +11,7 @@
 //! the outer call returns.
 
 
-mod appbar;
+pub mod appbar;
 pub mod badges;
 pub mod bar;
 mod buttons;

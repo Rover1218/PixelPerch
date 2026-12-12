@@ -642,3 +642,5 @@ Shown when you have more than one; a click switches	有多种时显示；单击�
 Start button	开始按钮
 The Windows logo in your accent colour, or in Windows' blue	Windows 徽标使用你的主题色或 Windows 蓝色
 Windows blue	Windows 蓝色
+Keep room for the island	为灵动岛预留空间
+Maximised and snapped windows stop below it	最大化和贴靠的窗口停在它下方

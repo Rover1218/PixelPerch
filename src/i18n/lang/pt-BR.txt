@@ -642,3 +642,5 @@ Shown when you have more than one; a click switches	Aparece quando você tem mai
 Start button	Botão Iniciar
 The Windows logo in your accent colour, or in Windows' blue	O logotipo do Windows na sua cor de destaque ou no azul do Windows
 Windows blue	Azul do Windows
+Keep room for the island	Reservar espaço para a ilha
+Maximised and snapped windows stop below it	Janelas maximizadas e encaixadas ficam abaixo dela

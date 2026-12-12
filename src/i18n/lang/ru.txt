@@ -642,3 +642,5 @@ Shown when you have more than one; a click switches	Показывается, е
 Start button	Кнопка «Пуск»
 The Windows logo in your accent colour, or in Windows' blue	Логотип Windows в цвете акцента или в синем цвете Windows
 Windows blue	Синий Windows
+Keep room for the island	Оставлять место для острова
+Maximised and snapped windows stop below it	Развёрнутые и прикреплённые окна начинаются под ним

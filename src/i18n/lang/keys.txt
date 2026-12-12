@@ -206,6 +206,7 @@ Its settings are kept for the next time.
 Keep on the shelf
 Keep password copies
 Keep pill
+Keep room for the island
 Keep what you copy
 Kept in the Tools tab
 Keyboard language
@@ -233,6 +234,7 @@ Magnifier
 Main screen
 Make it…
 Make them… (one PDF for all)
+Maximised and snapped windows stop below it
 Measuring…
 Memory
 Microphone

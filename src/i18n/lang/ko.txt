@@ -642,3 +642,5 @@ Shown when you have more than one; a click switches	둘 이상일 때 표시되�
 Start button	시작 단추
 The Windows logo in your accent colour, or in Windows' blue	Windows 로고를 강조 색 또는 Windows 파란색으로
 Windows blue	Windows 파란색
+Keep room for the island	아일랜드 공간 확보
+Maximised and snapped windows stop below it	최대화하거나 스냅한 창은 그 아래에서 멈춥니다

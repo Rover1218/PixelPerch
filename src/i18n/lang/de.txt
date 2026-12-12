@@ -642,3 +642,5 @@ Shown when you have more than one; a click switches	Wird bei mehr als einer ange
 Start button	Start-Schaltfläche
 The Windows logo in your accent colour, or in Windows' blue	Das Windows-Logo in Ihrer Akzentfarbe oder in Windows-Blau
 Windows blue	Windows-Blau
+Keep room for the island	Platz für die Insel freihalten
+Maximised and snapped windows stop below it	Maximierte und angedockte Fenster enden darunter

@@ -642,3 +642,5 @@ Shown when you have more than one; a click switches	複数あるときに表示�
 Start button	スタート ボタン
 The Windows logo in your accent colour, or in Windows' blue	Windows ロゴをアクセントカラーまたは Windows の青で表示
 Windows blue	Windows の青
+Keep room for the island	アイランド用のスペースを確保
+Maximised and snapped windows stop below it	最大化やスナップしたウィンドウはその下に収まります
