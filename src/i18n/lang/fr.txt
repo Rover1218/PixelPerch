@@ -657,3 +657,7 @@ Quick settings	Paramètres rapides
 Wired	Câble
 Not connected	Non connecté
 Mono	Gris
+Quick settings button	Bouton Paramètres rapides
+Opens what the battery opens; PCs without a battery get it in its place	Ouvre ce qu'ouvre la batterie ; les PC sans batterie l'ont à sa place
+Without a battery	Sans batterie
+Never	Jamais

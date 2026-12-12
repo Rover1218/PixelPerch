@@ -657,3 +657,7 @@ Quick settings	クイック設定
 Wired	有線
 Not connected	接続されていません
 Mono	モノクロ
+Quick settings button	クイック設定ボタン
+Opens what the battery opens; PCs without a battery get it in its place	バッテリーと同じものを開きます。バッテリーのない PC ではその位置に表示されます
+Without a battery	バッテリーがないとき
+Never	表示しない

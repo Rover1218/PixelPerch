@@ -274,6 +274,7 @@ Needs Office or LibreOffice (free)
 Needs a password: opening Windows' Wi-Fi list
 Network and internet
 Network on the dock
+Never
 New note
 New notifications drop down from the island
 New notifications from your apps show up here
@@ -351,6 +352,7 @@ Open network
 Open width
 Open {}
 Opens the Search tab from any app
+Opens what the battery opens; PCs without a battery get it in its place
 Over maximised windows
 PC screen only
 Paired
@@ -387,6 +389,7 @@ Push the pointer against the edge to bring the dock back
 Quick
 Quick Controls
 Quick settings
+Quick settings button
 Quit
 RAM
 Rain
@@ -606,6 +609,7 @@ Wired
 With Auto-hide off: maximised windows fill the screen
 With Auto-hide on
 With more than one screen
+Without a battery
 Without it, the strip lights up only under the pointer
 Working on it…
 Write something down…

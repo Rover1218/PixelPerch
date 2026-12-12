@@ -408,6 +408,27 @@ pub enum BarWidth {
     Maximized,
 }
 
+/// When the dock has a quick settings button (#33).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum QuickButton {
+    /// In the battery's place, on PCs without one.
+    #[default]
+    Auto,
+    Always,
+    Never,
+}
+
+impl QuickButton {
+    pub fn shows(self, has_battery: bool) -> bool {
+        match self {
+            QuickButton::Auto => !has_battery,
+            QuickButton::Always => true,
+            QuickButton::Never => false,
+        }
+    }
+}
+
 /// The Start button's colours (#21).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
@@ -498,6 +519,8 @@ pub struct TaskbarCfg {
     pub mic: bool,
     /// The network's button; a click shows its speed.
     pub network: bool,
+    /// The quick settings button; a click does what the battery's does.
+    pub quick: QuickButton,
     /// What a click on the battery opens.
     pub battery: BatteryOpens,
     /// The keyboard language, when there is more than one (#21).
@@ -546,6 +569,7 @@ impl Default for TaskbarCfg {
             retired_search: None,
             mic: true,
             network: true,
+            quick: QuickButton::Auto,
             battery: BatteryOpens::Island,
             language: true,
             start_logo: StartLogo::Accent,
@@ -912,6 +936,16 @@ speed = \"quick\"
 ").unwrap().taskbar.speed, BarSpeed::Quick);
         assert!(BarSpeed::Calm.pace() > BarSpeed::Normal.pace() && BarSpeed::Normal.pace() > BarSpeed::Quick.pace());
         assert_eq!(BarSpeed::Normal.pace(), 1.0);
+    }
+
+    #[test]
+    fn the_quick_settings_button_takes_the_place_of_a_missing_battery_unless_told() {
+        let t = parse("").unwrap().taskbar;
+        assert_eq!(t.quick, QuickButton::Auto);
+        assert_eq!((QuickButton::Auto.shows(true), QuickButton::Auto.shows(false)), (false, true));
+        assert_eq!((QuickButton::Always.shows(true), QuickButton::Never.shows(false)), (true, false));
+        let always = parse("[taskbar]\nquick = \"always\"\n").unwrap().taskbar;
+        assert_eq!(always.quick, QuickButton::Always);
     }
 
     #[test]

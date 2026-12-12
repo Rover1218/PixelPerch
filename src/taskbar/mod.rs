@@ -738,7 +738,7 @@ impl Host {
             start_logo: self.cfg.start_logo,
             battery: self.battery,
             net: self.cfg.network.then_some(self.net),
-            quick: self.battery.is_none(),
+            quick: self.cfg.quick.shows(self.battery.is_some()),
             tasks,
             tray,
             chevron,

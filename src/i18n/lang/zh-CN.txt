@@ -657,3 +657,7 @@ Quick settings	快速设置
 Wired	有线
 Not connected	未连接
 Mono	黑白
+Quick settings button	快速设置按钮
+Opens what the battery opens; PCs without a battery get it in its place	打开与电池相同的内容；没有电池的电脑会在其位置显示
+Without a battery	无电池时
+Never	从不

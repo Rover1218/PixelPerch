@@ -657,3 +657,7 @@ Quick settings	Schnelleinstellungen
 Wired	Kabel
 Not connected	Nicht verbunden
 Mono	Grau
+Quick settings button	Schnelleinstellungen-Taste
+Opens what the battery opens; PCs without a battery get it in its place	Öffnet, was der Akku öffnet; PCs ohne Akku bekommen sie an seiner Stelle
+Without a battery	Ohne Akku
+Never	Nie

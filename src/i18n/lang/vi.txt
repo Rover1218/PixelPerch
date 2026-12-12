@@ -657,3 +657,7 @@ Volume per app	Âm lượng theo ứng dụng
 Wi-Fi or cable; a click shows how fast it is	Wi-Fi hoặc cáp; nhấp để xem tốc độ
 Windows blue	Xanh Windows
 Wired	Có dây
+Quick settings button	Nút cài đặt nhanh
+Opens what the battery opens; PCs without a battery get it in its place	Mở giống như pin; PC không có pin sẽ có nút này ở vị trí của pin
+Without a battery	Khi không có pin
+Never	Không bao giờ
