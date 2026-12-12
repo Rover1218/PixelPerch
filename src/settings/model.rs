@@ -630,7 +630,7 @@ mod tests {
     #[test]
     fn every_language_is_offered_after_following_windows() {
         let all = languages();
-        assert_eq!(all.len(), 12);
+        assert_eq!(all.len(), 13);
         assert_eq!(all[0], ("system", "Same as Windows"));
         assert!(all.iter().any(|&(v, name)| v == "zh-CN" && name == "简体中文"));
         for (v, _) in &all {

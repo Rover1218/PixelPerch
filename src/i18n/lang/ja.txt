@@ -29,7 +29,6 @@ Animation speed	アニメーションの速度
 Anime	アニメ
 App	アプリ
 Appearance	外観
-Apps	アプリ
 Apps listed in the Task Manager tab	タスク マネージャー タブに表示するアプリの数
 Apps on each screen	各画面のアプリ
 Apps, Windows settings and your files, by name	アプリ、Windows の設定、ファイルを名前で検索
@@ -317,7 +316,6 @@ Notifications: set up	通知：設定済み
 Ocean	オーシャン
 Of the words in the island, the dock and Settings	アイランド、ドック、設定の表示言語
 Off	オフ
-Off: hidden only while the dock is on; with the dock off the icon stays, for Settings and Quit	オフの場合：ドックがオンの間だけ隠れます。ドックがオフのときは、設定と終了のためにアイコンが残ります
 Off: nothing is counted. It never leaves your PC.	オフ：何も記録しません。データが PC の外に出ることはありません。
 Office couldn't be started	Office を起動できませんでした
 Office couldn't convert that file	Office でそのファイルを変換できませんでした
@@ -380,7 +378,6 @@ Quick Controls	クイック コントロール
 Quit	終了
 RAM	RAM
 Rain	雨
-Ready to paste; each one is kept in the data folder too	すぐに貼り付け可能。データ フォルダーにも保存されます
 Recent	最近
 Recovery	回復
 Reminder	リマインダー
@@ -664,3 +661,8 @@ Volume, Wi-Fi and more in one click	音量、Wi-Fi などをワンクリック�
 Desktop PCs only	デスクトップ PC のみ
 Find an app	アプリを検索
 No app matches	一致するアプリはありません
+Apps not kept	保存しないアプリ
+Their copies stay out of the history	そのコピーは履歴に残りません
+None. Use the button on a clipboard item to skip its app.	なし。クリップボード項目のボタンでそのアプリを除外できます。
+Ready to paste; each one is saved in your Screenshots folder too	すぐに貼り付け可能。スクリーンショット フォルダーにも保存されます
+Without it, right-click the island for Settings and Quit	オフのときは、アイランドを右クリックして設定と終了

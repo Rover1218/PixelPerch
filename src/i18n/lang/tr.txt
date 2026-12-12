@@ -30,7 +30,6 @@ Animation speed	Animasyon hızı
 Anime	Anime
 App	Uygulama
 Appearance	Görünüm
-Apps	Uygulamalar
 Apps listed in the Task Manager tab	Görev Yöneticisi sekmesinde listelenen uygulamalar
 Apps on each screen	Her ekrandaki uygulamalar
 Apps, Windows settings and your files, by name	Uygulamalar, Windows ayarları ve dosyalarınız, ada göre
@@ -335,7 +334,6 @@ Notifications: set up	Bildirimler: ayarlandı
 Ocean	Okyanus
 Of the words in the island, the dock and Settings	Ada, dock ve Ayarlar'daki metinlerin dili
 Off	Kapalı
-Off: hidden only while the dock is on; with the dock off the icon stays, for Settings and Quit	Kapalı: yalnızca dock açıkken gizlenir; dock kapalıyken simge Ayarlar ve Çıkış için kalır
 Off: nothing is counted. It never leaves your PC.	Kapalı: hiçbir şey sayılmaz. Hiçbir veri bilgisayarınızdan çıkmaz.
 Office couldn't be started	Office başlatılamadı
 Office couldn't convert that file	Office bu dosyayı dönüştüremedi
@@ -401,7 +399,6 @@ Quick settings button	Hızlı ayarlar düğmesi
 Quit	Çıkış
 RAM	RAM
 Rain	Yağmur
-Ready to paste; each one is kept in the data folder too	Yapıştırmaya hazır; her biri veri klasöründe de saklanır
 Recent	Son kullanılanlar
 Recovery	Kurtarma
 Reminder	Anımsatıcı
@@ -662,3 +659,10 @@ under 1 min	1 dk'dan az
 {}d	{} g
 {}h	{} sa
 {}m	{} dk
+Apps not kept	Saklanmayan uygulamalar
+Their copies stay out of the history	Kopyaları geçmişe girmez
+None. Use the button on a clipboard item to skip its app.	Yok. Bir pano öğesindeki düğmeyle uygulamasını atlayın.
+Ready to paste; each one is saved in your Screenshots folder too	Yapıştırmaya hazır; her biri Ekran Görüntüleri klasörünüze de kaydedilir
+Without it, right-click the island for Settings and Quit	Kapalıyken Ayarlar ve Çıkış için adaya sağ tıklayın
+Find an app	Uygulama bul
+No app matches	Eşleşen uygulama yok

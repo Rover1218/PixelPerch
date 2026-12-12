@@ -29,7 +29,6 @@ Animation speed	动画速度
 Anime	动漫
 App	应用
 Appearance	外观
-Apps	应用
 Apps listed in the Task Manager tab	任务管理器标签页中显示的应用数
 Apps on each screen	每个屏幕上的应用
 Apps, Windows settings and your files, by name	按名称查找应用、Windows 设置和文件
@@ -317,7 +316,6 @@ Notifications: set up	通知：已设置
 Ocean	海洋
 Of the words in the island, the dock and Settings	灵动岛、程序坞和设置中的文字
 Off	关
-Off: hidden only while the dock is on; with the dock off the icon stays, for Settings and Quit	关闭后：仅在程序坞开启时隐藏；程序坞关闭时图标保留，以便打开设置和退出
 Off: nothing is counted. It never leaves your PC.	关：不统计任何内容。数据绝不会离开你的电脑。
 Office couldn't be started	无法启动 Office
 Office couldn't convert that file	Office 无法转换该文件
@@ -380,7 +378,6 @@ Quick Controls	快捷控制
 Quit	退出
 RAM	RAM
 Rain	雨
-Ready to paste; each one is kept in the data folder too	可直接粘贴；每张也会保存在数据文件夹中
 Recent	最近
 Recovery	恢复
 Reminder	提醒
@@ -664,3 +661,8 @@ Volume, Wi-Fi and more in one click	一键调整音量、Wi-Fi 等
 Desktop PCs only	仅台式电脑
 Find an app	查找应用
 No app matches	没有匹配的应用
+Apps not kept	不保留的应用
+Their copies stay out of the history	它们的复制内容不进入历史记录
+None. Use the button on a clipboard item to skip its app.	无。使用剪贴板项目上的按钮可跳过其应用。
+Ready to paste; each one is saved in your Screenshots folder too	可直接粘贴；每张也会保存在“屏幕截图”文件夹中
+Without it, right-click the island for Settings and Quit	关闭后，右键单击岛以打开设置和退出

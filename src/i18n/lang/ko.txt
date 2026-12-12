@@ -29,7 +29,6 @@ Animation speed	애니메이션 속도
 Anime	애니
 App	앱
 Appearance	외관
-Apps	앱
 Apps listed in the Task Manager tab	작업 관리자 탭에 표시되는 앱
 Apps on each screen	화면별 앱
 Apps, Windows settings and your files, by name	앱, Windows 설정, 파일을 이름으로 검색
@@ -317,7 +316,6 @@ Notifications: set up	알림: 설정됨
 Ocean	바다
 Of the words in the island, the dock and Settings	아일랜드, 독, 설정에 표시되는 언어
 Off	끔
-Off: hidden only while the dock is on; with the dock off the icon stays, for Settings and Quit	끔: 독이 켜져 있을 때만 숨겨집니다. 독이 꺼져 있으면 설정과 종료를 위해 아이콘이 남습니다
 Off: nothing is counted. It never leaves your PC.	끄면 아무것도 기록하지 않습니다. 데이터는 PC 밖으로 나가지 않습니다.
 Office couldn't be started	Office를 시작할 수 없습니다
 Office couldn't convert that file	Office에서 이 파일을 변환할 수 없습니다
@@ -380,7 +378,6 @@ Quick Controls	빠른 컨트롤
 Quit	종료
 RAM	RAM
 Rain	비
-Ready to paste; each one is kept in the data folder too	붙여 넣을 수 있습니다. 데이터 폴더에도 하나씩 보관됩니다
 Recent	최근 항목
 Recovery	복구
 Reminder	미리 알림
@@ -664,3 +661,8 @@ Volume, Wi-Fi and more in one click	볼륨, Wi-Fi 등을 한 번의 클릭으로
 Desktop PCs only	데스크톱 PC만
 Find an app	앱 찾기
 No app matches	일치하는 앱 없음
+Apps not kept	저장하지 않는 앱
+Their copies stay out of the history	해당 복사본은 기록에 남지 않습니다
+None. Use the button on a clipboard item to skip its app.	없음. 클립보드 항목의 버튼으로 그 앱을 제외하세요.
+Ready to paste; each one is saved in your Screenshots folder too	바로 붙여넣기 가능, 스크린샷 폴더에도 저장됩니다
+Without it, right-click the island for Settings and Quit	없으면 아일랜드를 마우스 오른쪽 단추로 클릭해 설정과 종료

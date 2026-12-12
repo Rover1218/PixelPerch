@@ -29,7 +29,6 @@ Animation speed	Vitesse d'animation
 Anime	Anime
 App	Application
 Appearance	Apparence
-Apps	Applications
 Apps listed in the Task Manager tab	Applications de l'onglet Gestionnaire des tâches
 Apps on each screen	Applications sur chaque écran
 Apps, Windows settings and your files, by name	Applications, paramètres Windows et vos fichiers, par nom
@@ -317,7 +316,6 @@ Notifications: set up	Notifications : configurées
 Ocean	Océan
 Of the words in the island, the dock and Settings	Des textes de l'îlot, du dock et des Paramètres
 Off	Désactivé
-Off: hidden only while the dock is on; with the dock off the icon stays, for Settings and Quit	Désactivé : masqué uniquement quand le dock est activé ; dock désactivé, l'icône reste, pour Paramètres et Quitter
 Off: nothing is counted. It never leaves your PC.	Désactivé : rien n'est compté. Rien ne quitte votre PC.
 Office couldn't be started	Impossible de démarrer Office
 Office couldn't convert that file	Office n'a pas pu convertir ce fichier
@@ -380,7 +378,6 @@ Quick Controls	Contrôles rapides
 Quit	Quitter
 RAM	RAM
 Rain	Pluie
-Ready to paste; each one is kept in the data folder too	Prêtes à coller ; chacune est aussi conservée dans le dossier de données
 Recent	Récents
 Recovery	Récupération
 Reminder	Rappel
@@ -664,3 +661,8 @@ Volume, Wi-Fi and more in one click	Volume, Wi-Fi et plus en un clic
 Desktop PCs only	PC de bureau uniquement
 Find an app	Trouver une app
 No app matches	Aucune app ne correspond
+Apps not kept	Apps non conservées
+Their copies stay out of the history	Leurs copies restent hors de l'historique
+None. Use the button on a clipboard item to skip its app.	Aucune. Utilisez le bouton d'un élément du presse-papiers pour ignorer son app.
+Ready to paste; each one is saved in your Screenshots folder too	Prêtes à coller ; chacune est aussi enregistrée dans votre dossier Captures d'écran
+Without it, right-click the island for Settings and Quit	Sans elle, clic droit sur l'île pour Paramètres et Quitter

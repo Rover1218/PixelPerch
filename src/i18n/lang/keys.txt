@@ -23,8 +23,8 @@ Animation speed
 Anime
 App
 Appearance
-Apps
 Apps listed in the Task Manager tab
+Apps not kept
 Apps on each screen
 Apps, Windows settings and your files, by name
 Area
@@ -134,6 +134,7 @@ Extend
 Fetched from LRCLIB using only the song title and artist
 File shelf
 Files
+Find an app
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).
 Fit
 Fitted to its apps, or along the whole edge like Windows' taskbar
@@ -287,6 +288,7 @@ Night light
 Night light can't be changed on this Windows build
 No Wi-Fi adapter
 No app is playing sound
+No app matches
 No lyrics for this track
 No matches
 No more fit
@@ -298,6 +300,7 @@ No screenshot
 No sound device
 No wireless displays found
 None. Use the bell-off button on a notification to mute its app.
+None. Use the button on a clipboard item to skip its app.
 Normal
 Not adjustable on this screen
 Not all converted
@@ -328,7 +331,6 @@ Notifications: set up
 Ocean
 Of the words in the island, the dock and Settings
 Off
-Off: hidden only while the dock is on; with the dock off the icon stays, for Settings and Quit
 Off: nothing is counted. It never leaves your PC.
 Office couldn't be started
 Office couldn't convert that file
@@ -394,7 +396,7 @@ Quick settings button
 Quit
 RAM
 Rain
-Ready to paste; each one is kept in the data folder too
+Ready to paste; each one is saved in your Screenshots folder too
 Recent
 Recovery
 Reminder
@@ -500,6 +502,7 @@ The update couldn't be put in place. Nothing has changed.
 The update is being fetched again
 The weather service didn't answer
 The window couldn't be opened.
+Their copies stay out of the history
 Theme
 Theme, shape and size of the island
 Themes
@@ -611,6 +614,7 @@ Wired
 With Auto-hide off: maximised windows fill the screen
 With Auto-hide on
 With more than one screen
+Without it, right-click the island for Settings and Quit
 Without it, the strip lights up only under the pointer
 Working on it…
 Write something down…

@@ -29,7 +29,6 @@ Animation speed	एनिमेशन गति
 Anime	एनीमे
 App	ऐप
 Appearance	रूप
-Apps	ऐप्स
 Apps listed in the Task Manager tab	कार्य प्रबंधक टैब में दिखने वाले ऐप्स
 Apps on each screen	हर स्क्रीन पर ऐप्स
 Apps, Windows settings and your files, by name	ऐप्स, Windows सेटिंग्स और आपकी फ़ाइलें, नाम से
@@ -317,7 +316,6 @@ Notifications: set up	सूचनाएँ: सेट अप हैं
 Ocean	समुद्र
 Of the words in the island, the dock and Settings	आइलैंड, डॉक और सेटिंग्स में दिखने वाले शब्दों की
 Off	बंद
-Off: hidden only while the dock is on; with the dock off the icon stays, for Settings and Quit	बंद: केवल डॉक चालू होने पर छिपता है; डॉक बंद होने पर आइकन बना रहता है, सेटिंग्स और बाहर निकलने के लिए
 Off: nothing is counted. It never leaves your PC.	बंद: कुछ नहीं गिना जाता। यह कभी आपके PC से बाहर नहीं जाता।
 Office couldn't be started	Office प्रारंभ नहीं हो सका
 Office couldn't convert that file	Office वह फ़ाइल कन्वर्ट नहीं कर सका
@@ -380,7 +378,6 @@ Quick Controls	त्वरित नियंत्रण
 Quit	बाहर निकलें
 RAM	RAM
 Rain	बारिश
-Ready to paste; each one is kept in the data folder too	पेस्ट के लिए तैयार; हर एक डेटा फ़ोल्डर में भी रखा जाता है
 Recent	हाल के
 Recovery	पुनर्प्राप्ति
 Reminder	रिमाइंडर
@@ -664,3 +661,8 @@ Volume, Wi-Fi and more in one click	वॉल्यूम, Wi-Fi और बह�
 Desktop PCs only	सिर्फ़ डेस्कटॉप PC
 Find an app	ऐप ढूँढें
 No app matches	कोई ऐप नहीं मिला
+Apps not kept	जो ऐप सहेजे नहीं जाते
+Their copies stay out of the history	उनकी कॉपी इतिहास में नहीं रहती
+None. Use the button on a clipboard item to skip its app.	कोई नहीं। क्लिपबोर्ड आइटम के बटन से उसका ऐप छोड़ें।
+Ready to paste; each one is saved in your Screenshots folder too	पेस्ट के लिए तैयार; हर एक आपके Screenshots फ़ोल्डर में भी सहेजा जाता है
+Without it, right-click the island for Settings and Quit	इसके बिना, सेटिंग्स और बंद करने के लिए आइलैंड पर राइट-क्लिक करें

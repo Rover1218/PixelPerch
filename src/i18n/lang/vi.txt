@@ -28,7 +28,6 @@ Animation speed	Tốc độ hoạt ảnh
 Anime	Anime
 App	Ứng dụng
 Appearance	Giao diện
-Apps	Ứng dụng
 Apps listed in the Task Manager tab	Ứng dụng hiển thị trong tab Trình quản lý tác vụ
 Apps on each screen	Ứng dụng trên mỗi màn hình
 Apps, Windows settings and your files, by name	Ứng dụng, cài đặt Windows và tệp của bạn, theo tên
@@ -319,7 +318,6 @@ Notifications: set up	Thông báo: đã thiết lập
 Ocean	Đại dương
 Of the words in the island, the dock and Settings	Ngôn ngữ của island, dock và Cài đặt
 Off	Tắt
-Off: hidden only while the dock is on; with the dock off the icon stays, for Settings and Quit	Tắt: chỉ ẩn khi dock đang bật; khi dock tắt, biểu tượng vẫn hiện để vào Cài đặt và Thoát
 Off: nothing is counted. It never leaves your PC.	Tắt: không đếm gì cả. Dữ liệu không bao giờ rời khỏi máy bạn.
 Office couldn't be started	Không thể khởi động Office
 Office couldn't convert that file	Office không thể chuyển đổi tệp đó
@@ -383,7 +381,6 @@ Quick Controls	Điều khiển nhanh
 Quit	Thoát
 RAM	RAM
 Rain	Mưa
-Ready to paste; each one is kept in the data folder too	Sẵn sàng để dán; mỗi ảnh cũng được lưu trong thư mục dữ liệu
 Recent	Gần đây
 Recovery	Khôi phục
 Reminder	Lời nhắc
@@ -664,3 +661,8 @@ Volume, Wi-Fi and more in one click	Âm lượng, Wi-Fi và hơn thế trong m�
 Desktop PCs only	Chỉ máy tính để bàn
 Find an app	Tìm ứng dụng
 No app matches	Không có ứng dụng nào khớp
+Apps not kept	Ứng dụng không lưu
+Their copies stay out of the history	Bản sao của chúng không vào lịch sử
+None. Use the button on a clipboard item to skip its app.	Không có. Dùng nút trên một mục bộ nhớ tạm để bỏ qua ứng dụng đó.
+Ready to paste; each one is saved in your Screenshots folder too	Sẵn sàng để dán; mỗi ảnh cũng được lưu vào thư mục Ảnh chụp màn hình
+Without it, right-click the island for Settings and Quit	Khi tắt, nhấp chuột phải vào đảo để mở Cài đặt và Thoát

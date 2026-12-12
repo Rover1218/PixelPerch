@@ -29,7 +29,6 @@ Animation speed	Velocidad de animación
 Anime	Anime
 App	Aplicación
 Appearance	Apariencia
-Apps	Aplicaciones
 Apps listed in the Task Manager tab	Aplicaciones de la pestaña Administrador de tareas
 Apps on each screen	Aplicaciones en cada pantalla
 Apps, Windows settings and your files, by name	Aplicaciones, configuración de Windows y tus archivos, por nombre
@@ -317,7 +316,6 @@ Notifications: set up	Notificaciones: configuradas
 Ocean	Océano
 Of the words in the island, the dock and Settings	De los textos de la isla, el dock y Configuración
 Off	Desactivado
-Off: hidden only while the dock is on; with the dock off the icon stays, for Settings and Quit	Desactivado: oculto solo con el dock activado; con el dock desactivado, el icono permanece, para Configuración y Salir
 Off: nothing is counted. It never leaves your PC.	Desactivado: no se cuenta nada. Nunca sale de tu PC.
 Office couldn't be started	No se pudo iniciar Office
 Office couldn't convert that file	Office no pudo convertir ese archivo
@@ -380,7 +378,6 @@ Quick Controls	Controles rápidos
 Quit	Salir
 RAM	RAM
 Rain	Lluvia
-Ready to paste; each one is kept in the data folder too	Listas para pegar; cada una también se guarda en la carpeta de datos
 Recent	Recientes
 Recovery	Recuperación
 Reminder	Recordatorio
@@ -664,3 +661,8 @@ Volume, Wi-Fi and more in one click	Volumen, Wi-Fi y más en un clic
 Desktop PCs only	Solo PC de escritorio
 Find an app	Buscar una app
 No app matches	Ninguna app coincide
+Apps not kept	Apps no guardadas
+Their copies stay out of the history	Sus copias quedan fuera del historial
+None. Use the button on a clipboard item to skip its app.	Ninguna. Usa el botón de un elemento del portapapeles para omitir su app.
+Ready to paste; each one is saved in your Screenshots folder too	Listas para pegar; cada una se guarda también en tu carpeta Capturas de pantalla
+Without it, right-click the island for Settings and Quit	Sin él, haz clic derecho en la isla para Configuración y Salir

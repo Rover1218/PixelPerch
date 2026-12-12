@@ -29,7 +29,6 @@ Animation speed	Скорость анимации
 Anime	Аниме
 App	Приложение
 Appearance	Внешний вид
-Apps	Приложения
 Apps listed in the Task Manager tab	Приложения на вкладке «Диспетчер задач»
 Apps on each screen	Приложения на каждом экране
 Apps, Windows settings and your files, by name	Приложения, параметры Windows и ваши файлы по имени
@@ -317,7 +316,6 @@ Notifications: set up	Уведомления: настроены
 Ocean	Океан
 Of the words in the island, the dock and Settings	Текста на острове, в доке и в параметрах
 Off	Откл.
-Off: hidden only while the dock is on; with the dock off the icon stays, for Settings and Quit	Выкл.: скрыт только при включённом доке; при выключенном доке значок остаётся для настроек и выхода
 Off: nothing is counted. It never leaves your PC.	Откл.: ничего не подсчитывается. Данные не покидают ваш ПК.
 Office couldn't be started	Не удалось запустить Office
 Office couldn't convert that file	Office не удалось преобразовать этот файл
@@ -380,7 +378,6 @@ Quick Controls	Быстрое управление
 Quit	Выход
 RAM	ОЗУ
 Rain	Дождь
-Ready to paste; each one is kept in the data folder too	Можно вставлять; каждый также сохраняется в папке данных
 Recent	Недавние
 Recovery	Восстановление
 Reminder	Напоминание
@@ -664,3 +661,8 @@ Volume, Wi-Fi and more in one click	Громкость, Wi-Fi и другое в
 Desktop PCs only	Только настольные ПК
 Find an app	Найти приложение
 No app matches	Нет подходящих приложений
+Apps not kept	Приложения без сохранения
+Their copies stay out of the history	Их копии не попадают в журнал
+None. Use the button on a clipboard item to skip its app.	Нет. Кнопка на элементе буфера обмена исключает его приложение.
+Ready to paste; each one is saved in your Screenshots folder too	Готовы для вставки; каждый также сохраняется в папке «Снимки экрана»
+Without it, right-click the island for Settings and Quit	Без него щёлкните остров правой кнопкой для настроек и выхода
