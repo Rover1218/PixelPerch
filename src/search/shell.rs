@@ -94,6 +94,18 @@ fn apps() -> Result<Vec<AppItem>> {
     Ok(out)
 }
 
+/// The apps Windows lists, as (name, AppUserModelID); none if they can't
+/// be read. Call with COM started on this thread.
+pub fn app_list() -> Vec<(String, String)> {
+    match apps() {
+        Ok(list) => list.into_iter().map(|a| (a.name, a.id)).collect(),
+        Err(e) => {
+            log::debug(&format!("listing apps failed: {e}"));
+            Vec::new()
+        }
+    }
+}
+
 /// Opens the folder `path` is in, with it selected.
 pub fn show_in_folder(path: &str) {
     let shown = || -> Result<()> {

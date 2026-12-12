@@ -43,6 +43,12 @@ pub enum Control {
     Updates,
     /// Calendars followed by their link, and how to add one.
     Calendars,
+    /// The AI tab's assistants, each shown or hidden; the user's own with × (#27).
+    AiAssistants,
+    /// Assistants found on this PC, and Paste link.
+    AiAdd,
+    /// The music player the island follows.
+    Player,
     /// The languages as chips (`general.language`).
     Language,
 }
@@ -65,7 +71,19 @@ impl Row {
 impl Control {
     /// Shows more than one line of things, so it has a card to itself.
     pub fn is_block(&self) -> bool {
-        matches!(self, Control::Themes | Control::Muted | Control::Skipped | Control::DataFolder | Control::Updates | Control::Calendars | Control::Language)
+        matches!(
+            self,
+            Control::Themes
+                | Control::Muted
+                | Control::Skipped
+                | Control::DataFolder
+                | Control::Updates
+                | Control::Calendars
+                | Control::Language
+                | Control::AiAssistants
+                | Control::AiAdd
+                | Control::Player
+        )
     }
 }
 
@@ -443,6 +461,16 @@ pub fn pages() -> Vec<Page> {
                 .collect(),
         },
         Page {
+            title: k!("AI"),
+            glyph: '\u{E99A}',
+            subtitle: k!("Which assistants the AI tab shows"),
+            colour: Rgba(0x6E, 0x5B, 0xF0, 0xFF),
+            rows: vec![
+                row(k!("Assistants"), k!("Click one to show or hide it in the AI tab"), Control::AiAssistants),
+                row(k!("Add your own"), k!("AI apps on this PC, a website, or any program"), Control::AiAdd),
+            ],
+        },
+        Page {
             title: k!("Music"),
             glyph: '\u{E8D6}',
             subtitle: k!("Lyrics and colours while something plays"),
@@ -454,6 +482,7 @@ pub fn pages() -> Vec<Page> {
                     toggle("music", "lyrics", |c| c.music.lyrics),
                 ),
                 row(k!("Island in the music's colour"), k!("While something plays"), toggle("music", "tint", |c| c.music.tint)),
+                row(k!("Player to follow"), k!("When several apps have music, the island shows this one"), Control::Player),
             ],
         },
         Page {

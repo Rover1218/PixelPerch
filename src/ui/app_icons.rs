@@ -25,13 +25,22 @@ thread_local! {
     static ASK: RefCell<Option<Sender<String>>> = const { RefCell::new(None) };
 }
 
-/// Where Windows keeps the picture of the app `aumid`.
+/// Where Windows keeps the picture of the app `aumid`; a `shell:` entry or
+/// a program's full path (the AI tab's apps) is that place already.
 pub fn icon_source(aumid: &str) -> Option<String> {
+    let b = aumid.as_bytes();
+    let path = b.len() > 3 && b[0].is_ascii_alphabetic() && &aumid[1..3] == ":\\";
+    if aumid.starts_with("shell:") || path {
+        return Some(aumid.to_string());
+    }
     valid_app_id(aumid).then(|| format!("shell:AppsFolder\\{aumid}"))
 }
 
-/// Starts the reading thread; its answers come as `AppEvent::AppIcon`.
+/// Starts the reading thread, once; its answers come as `AppEvent::AppIcon`.
 pub fn start(tx: EventSender) {
+    if ASK.with_borrow(Option::is_some) {
+        return;
+    }
     let (ask, asked) = channel::<String>();
     let spawned = std::thread::Builder::new().name("app-icons".into()).spawn(move || {
         unsafe {
@@ -82,5 +91,8 @@ mod tests {
         assert_eq!(icon_source("Microsoft.WindowsCalculator_8wekyb3d8bbwe!App").as_deref(), Some("shell:AppsFolder\\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"));
         assert_eq!(icon_source(""), None);
         assert_eq!(icon_source(" padded "), None);
+        // The AI tab's own apps name their place in full.
+        assert_eq!(icon_source(r"C:\Apps\Jan.exe").as_deref(), Some(r"C:\Apps\Jan.exe"));
+        assert_eq!(icon_source(r"shell:AppsFolder\Claude_pzs8sxrjxfjjc!Claude").as_deref(), Some(r"shell:AppsFolder\Claude_pzs8sxrjxfjjc!Claude"));
     }
 }

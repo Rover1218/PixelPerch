@@ -666,3 +666,21 @@ Ready to paste; each one is saved in your Screenshots folder too	Yapıştırmaya
 Without it, right-click the island for Settings and Quit	Kapalıyken Ayarlar ve Çıkış için adaya sağ tıklayın
 Find an app	Uygulama bul
 No app matches	Eşleşen uygulama yok
+AI apps on this PC, a website, or any program	Bu bilgisayardaki yapay zekâ uygulamaları, bir web sitesi veya herhangi bir program
+Add your own	Kendininkini ekle
+Apps show up here once they play something.	Uygulamalar bir şey çaldığında burada görünür.
+Assistants	Asistanlar
+Automatic	Otomatik
+Click one to show or hide it in the AI tab	Yapay zekâ sekmesinde göstermek veya gizlemek için birine tıklayın
+Click to add	Eklemek için tıklayın
+It is in the AI tab already.	Zaten yapay zekâ sekmesinde.
+Looking for apps on this PC…	Bu bilgisayardaki uygulamalar aranıyor…
+No AI apps found on this PC.	Bu bilgisayarda yapay zekâ uygulaması bulunamadı.
+Or copy a website's link or a program's path, then press Paste link.	Ya da bir web sitesinin bağlantısını veya bir programın yolunu kopyalayıp Bağlantıyı yapıştır'a basın.
+Player to follow	İzlenecek oynatıcı
+The AI tab is full: hide one to add another.	Yapay zekâ sekmesi dolu: başka birini eklemek için birini gizleyin.
+The clipboard has no link or program path.	Panoda bağlantı veya program yolu yok.
+The one playing	Çalan
+Website	Web sitesi
+When several apps have music, the island shows this one	Birden çok uygulamada müzik varken ada bunu gösterir
+Which assistants the AI tab shows	Yapay zekâ sekmesinin gösterdiği asistanlar

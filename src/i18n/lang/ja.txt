@@ -666,3 +666,21 @@ Their copies stay out of the history	そのコピーは履歴に残りません
 None. Use the button on a clipboard item to skip its app.	なし。クリップボード項目のボタンでそのアプリを除外できます。
 Ready to paste; each one is saved in your Screenshots folder too	すぐに貼り付け可能。スクリーンショット フォルダーにも保存されます
 Without it, right-click the island for Settings and Quit	オフのときは、アイランドを右クリックして設定と終了
+AI apps on this PC, a website, or any program	この PC の AI アプリ、Web サイト、または任意のプログラム
+Add your own	自分で追加
+Apps show up here once they play something.	何かを再生するとアプリがここに表示されます。
+Assistants	アシスタント
+Automatic	自動
+Click one to show or hide it in the AI tab	クリックで AI タブに表示・非表示
+Click to add	クリックして追加
+It is in the AI tab already.	すでに AI タブにあります。
+Looking for apps on this PC…	この PC のアプリを探しています…
+No AI apps found on this PC.	この PC に AI アプリは見つかりませんでした。
+Or copy a website's link or a program's path, then press Paste link.	または Web サイトのリンクかプログラムのパスをコピーして「リンクを貼り付け」を押してください。
+Player to follow	追従するプレーヤー
+The AI tab is full: hide one to add another.	AI タブがいっぱいです。追加するには 1 つを非表示にしてください。
+The clipboard has no link or program path.	クリップボードにリンクやプログラムのパスがありません。
+The one playing	再生中のもの
+Website	Web サイト
+When several apps have music, the island shows this one	複数のアプリで音楽があるとき、アイランドはこれを表示します
+Which assistants the AI tab shows	AI タブに表示するアシスタント

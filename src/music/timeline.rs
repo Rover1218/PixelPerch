@@ -53,6 +53,19 @@ pub fn pick_session(list: &[SessionState], current: Option<&str>) -> Option<usiz
         .or_else(|| most_recent(false))
 }
 
+/// The session of the player the user chose (#27), when it has one: among
+/// several of its own (browser tabs), the playing one, else the latest.
+pub fn prefer(list: &[SessionState], player: &str) -> Option<usize> {
+    if player.is_empty() {
+        return None;
+    }
+    list.iter()
+        .enumerate()
+        .filter(|(_, s)| s.id.eq_ignore_ascii_case(player))
+        .max_by_key(|(_, s)| (s.playing, s.last_active_ms))
+        .map(|(i, _)| i)
+}
+
 /// How many times to look again for art that a player sends late.
 pub const ART_RETRIES: u8 = 4;
 
@@ -77,6 +90,20 @@ pub fn choose_art<T: PartialEq>(read: Option<T>, current: Option<T>, before: Opt
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn session(id: &str, playing: bool, last_active_ms: u64) -> SessionState {
+        SessionState { id: id.into(), playing, last_active_ms }
+    }
+
+    #[test]
+    fn the_chosen_player_is_shown_even_while_another_plays() {
+        let list = [session("Chrome", true, 50), session("ytm.exe", false, 10), session("ytm.exe", false, 20)];
+        assert_eq!(prefer(&list, "YTM.exe"), Some(2));
+        assert_eq!(prefer(&list, ""), None);
+        assert_eq!(prefer(&list, "Spotify.exe"), None, "not open: the usual rule picks");
+        let both = [session("ytm.exe", false, 90), session("ytm.exe", true, 10)];
+        assert_eq!(prefer(&both, "ytm.exe"), Some(1), "its playing session first");
+    }
 
     #[test]
     fn art_is_looked_at_a_few_times_after_each_new_track() {

@@ -303,6 +303,29 @@ pub struct MusicCfg {
     pub lyrics: bool,
     /// The island takes on the music's colour while it plays.
     pub tint: bool,
+    /// The player the island follows when several have music: its
+    /// AppUserModelID as Windows' media controls give it; "" = the one
+    /// playing (#27).
+    pub player: String,
+}
+
+/// The AI tab (#27): which of the well-known assistants it shows, and the
+/// user's own, apps on this PC or websites.
+#[derive(Clone, Debug, PartialEq, Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+pub struct AiCfg {
+    /// Built-in assistants left out, by their id (`crate::ai::Link::id`).
+    pub hidden: Vec<String>,
+    /// Added ones, after the built-in ones.
+    pub apps: Vec<AiApp>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+pub struct AiApp {
+    pub name: String,
+    /// What opens: `https://…`, a program's path or `shell:AppsFolder\<id>`.
+    pub target: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -738,6 +761,7 @@ pub struct Config {
     pub search: SearchCfg,
     pub preview: PreviewCfg,
     pub screenshots: ScreenshotsCfg,
+    pub ai: AiCfg,
 }
 
 impl Default for Config {
@@ -761,6 +785,7 @@ impl Default for Config {
             search: SearchCfg::default(),
             preview: PreviewCfg::default(),
             screenshots: ScreenshotsCfg::default(),
+            ai: AiCfg::default(),
         };
         c.add_builtin_themes();
         c

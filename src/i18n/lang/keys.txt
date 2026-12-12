@@ -6,12 +6,14 @@
 A note before events
 A thin strip at the end of the dock
 AI
+AI apps on this PC, a website, or any program
 About this PC
 Accent colour
 Accessibility
 Activation
 Add a reminder, e.g. Meeting 15:30
 Add a time, like 6pm or tomorrow
+Add your own
 Airplane mode
 All
 All apps
@@ -26,10 +28,13 @@ Appearance
 Apps listed in the Task Manager tab
 Apps not kept
 Apps on each screen
+Apps show up here once they play something.
 Apps, Windows settings and your files, by name
 Area
+Assistants
 Auto
 Auto-hide
+Automatic
 Background
 Battery opens
 Behaviour
@@ -62,6 +67,8 @@ Clear all?
 Clear sky
 Clear unpinned?
 Clear?
+Click one to show or hide it in the AI tab
+Click to add
 Clicking an item also pastes it where you were typing
 Clipboard
 Clipboard history
@@ -204,6 +211,7 @@ Island in the music's colour
 It couldn't be put in that folder: {}
 It couldn't be saved
 It couldn't be started: {}
+It is in the AI tab already.
 It is in {}
 It starts with Windows, for this account only.
 It stays on your PC. Off in Settings, Tabs.
@@ -234,6 +242,7 @@ Loading controls…
 Location
 Lock screen
 Look for updates
+Looking for apps on this PC…
 Looking outside…
 Looking…
 Looking… Windows may ask for your location first
@@ -286,6 +295,7 @@ Next to the original, which is unchanged
 Next: {}
 Night light
 Night light can't be changed on this Windows build
+No AI apps found on this PC.
 No Wi-Fi adapter
 No app is playing sound
 No app matches
@@ -356,6 +366,7 @@ Open network
 Open width
 Open {}
 Opens the Search tab from any app
+Or copy a website's link or a program's path, then press Paste link.
 Over maximised windows
 PC screen only
 Paired
@@ -379,6 +390,7 @@ PixelPerch isn't in that folder any more
 PixelPerch needs Windows 11.
 PixelPerch's controls on the island, or Windows' quick settings
 PixelPerch's own dock
+Player to follow
 Popup time
 Popups
 Power and battery
@@ -490,12 +502,15 @@ That kind of file can't be converted
 That link gives a web page, not a calendar: copy the secret (iCal) address.
 That picture couldn't be written
 That time is over
+The AI tab is full: hide one to add another.
 The Windows logo in your accent colour, or in Windows' blue
+The clipboard has no link or program path.
 The closed island stays a thin line; hover it to see the music
 The dock sits in the middle of this edge
 The last ones show here
 The link didn't answer: check the internet connection, or copy it again.
 The notch already shows the time when nothing is playing
+The one playing
 The picture service didn't answer
 The shelf is full
 The update couldn't be put in place. Nothing has changed.
@@ -570,13 +585,16 @@ Wait for this one first
 Wallpaper
 Wallpapers
 Weather
+Website
 What drops down from the island
 What the closed island shows
 What you copy, kept for later
 Whatever you start shows up here
 When nothing is playing
+When several apps have music, the island shows this one
 Where PixelPerch goes
 Where things are kept, and the version
+Which assistants the AI tab shows
 Which monitor shows the island
 Which tabs the open island has, and their keys
 While something plays

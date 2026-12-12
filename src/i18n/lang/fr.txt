@@ -666,3 +666,21 @@ Their copies stay out of the history	Leurs copies restent hors de l'historique
 None. Use the button on a clipboard item to skip its app.	Aucune. Utilisez le bouton d'un élément du presse-papiers pour ignorer son app.
 Ready to paste; each one is saved in your Screenshots folder too	Prêtes à coller ; chacune est aussi enregistrée dans votre dossier Captures d'écran
 Without it, right-click the island for Settings and Quit	Sans elle, clic droit sur l'île pour Paramètres et Quitter
+AI apps on this PC, a website, or any program	Apps d'IA sur ce PC, un site web ou n'importe quel programme
+Add your own	Ajouter les vôtres
+Apps show up here once they play something.	Les apps apparaissent ici dès qu'elles lisent quelque chose.
+Assistants	Assistants
+Automatic	Automatique
+Click one to show or hide it in the AI tab	Cliquez sur l'un d'eux pour l'afficher ou le masquer dans l'onglet IA
+Click to add	Cliquer pour ajouter
+It is in the AI tab already.	Il est déjà dans l'onglet IA.
+Looking for apps on this PC…	Recherche des apps sur ce PC…
+No AI apps found on this PC.	Aucune app d'IA trouvée sur ce PC.
+Or copy a website's link or a program's path, then press Paste link.	Ou copiez le lien d'un site web ou le chemin d'un programme, puis appuyez sur Coller le lien.
+Player to follow	Lecteur à suivre
+The AI tab is full: hide one to add another.	L'onglet IA est plein : masquez-en un pour en ajouter un autre.
+The clipboard has no link or program path.	Le presse-papiers ne contient ni lien ni chemin de programme.
+The one playing	Celui qui joue
+Website	Site web
+When several apps have music, the island shows this one	Quand plusieurs apps ont de la musique, l'île montre celle-ci
+Which assistants the AI tab shows	Les assistants que montre l'onglet IA

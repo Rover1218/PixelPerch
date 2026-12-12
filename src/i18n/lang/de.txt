@@ -666,3 +666,21 @@ Their copies stay out of the history	Ihre Kopien bleiben aus dem Verlauf
 None. Use the button on a clipboard item to skip its app.	Keine. Mit der Taste an einem Eintrag der Zwischenablage wird seine App übersprungen.
 Ready to paste; each one is saved in your Screenshots folder too	Bereit zum Einfügen; jeder wird auch in deinem Screenshots-Ordner gespeichert
 Without it, right-click the island for Settings and Quit	Ohne es: Rechtsklick auf die Insel für Einstellungen und Beenden
+AI apps on this PC, a website, or any program	KI-Apps auf diesem PC, eine Website oder ein beliebiges Programm
+Add your own	Eigene hinzufügen
+Apps show up here once they play something.	Apps erscheinen hier, sobald sie etwas abspielen.
+Assistants	Assistenten
+Automatic	Automatisch
+Click one to show or hide it in the AI tab	Klicken Sie auf einen, um ihn im KI-Tab ein- oder auszublenden
+Click to add	Zum Hinzufügen klicken
+It is in the AI tab already.	Er ist schon im KI-Tab.
+Looking for apps on this PC…	Suche Apps auf diesem PC…
+No AI apps found on this PC.	Keine KI-Apps auf diesem PC gefunden.
+Or copy a website's link or a program's path, then press Paste link.	Oder kopieren Sie den Link einer Website oder den Pfad eines Programms und klicken Sie dann auf „Link einfügen“.
+Player to follow	Player, dem gefolgt wird
+The AI tab is full: hide one to add another.	Der KI-Tab ist voll: Blenden Sie einen aus, um einen weiteren hinzuzufügen.
+The clipboard has no link or program path.	Die Zwischenablage enthält keinen Link und keinen Programmpfad.
+The one playing	Der gerade spielt
+Website	Website
+When several apps have music, the island shows this one	Wenn mehrere Apps Musik haben, zeigt die Insel diese
+Which assistants the AI tab shows	Welche Assistenten der KI-Tab zeigt

@@ -276,7 +276,7 @@ pub fn valid_app_id(id: &str) -> bool {
 
 /// Opens what the shell finds at `parsing` by invoking its item directly,
 /// so nothing is ever parsed as a command line.
-fn invoke_item(parsing: &str) -> bool {
+pub fn invoke_item(parsing: &str) -> bool {
     unsafe {
         let item: windows::core::Result<IShellItem> = SHCreateItemFromParsingName(&HSTRING::from(parsing), None);
         let Ok(item) = item else { return false };

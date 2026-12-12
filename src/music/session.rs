@@ -17,10 +17,43 @@ use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 use windows::Win32::System::SystemInformation::{GetSystemTimeAsFileTime, GetTickCount64};
 use windows::core::Result;
 
-use super::timeline::{ART_RETRIES, SessionState, art_retry_due, choose_art, pick_session};
+use super::timeline::{ART_RETRIES, SessionState, art_retry_due, choose_art, pick_session, prefer};
 use super::{MediaSnapshot, MusicAction};
 use crate::events::{AppEvent, EventSender};
 use crate::log;
+
+/// The player the island follows (`music.player`, #27); "" = the usual rule.
+static PLAYER: Mutex<String> = Mutex::new(String::new());
+/// Every player that had a session since PixelPerch started, for Settings.
+static SEEN: Mutex<Vec<String>> = Mutex::new(Vec::new());
+/// The running service, so a new choice shows at once.
+static LIVE: Mutex<Option<Weak<Shared>>> = Mutex::new(None);
+
+/// Follows `player` from now on ("" = the one playing).
+pub fn set_player(player: &str) {
+    let changed = PLAYER.lock().is_ok_and(|mut p| {
+        let changed = *p != player;
+        *p = player.to_string();
+        changed
+    });
+    let live = LIVE.lock().ok().and_then(|l| l.clone());
+    if let (true, Some(weak)) = (changed, live) {
+        let spawned = std::thread::Builder::new().name("music-pick".into()).spawn(move || {
+            unsafe {
+                let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+            }
+            refresh(&weak);
+        });
+        if let Err(e) = spawned {
+            log::debug(&format!("music: {e}"));
+        }
+    }
+}
+
+/// The players seen with music since PixelPerch started, oldest first.
+pub fn players_seen() -> Vec<String> {
+    SEEN.lock().map(|s| s.clone()).unwrap_or_default()
+}
 
 /// Largest thumbnail we read (bytes); art is small, this guards odd sources.
 const MAX_ART_BYTES: u32 = 4 * 1024 * 1024;
@@ -89,6 +122,9 @@ impl MusicService {
     pub fn start(tx: EventSender) -> Self {
         let shared = Arc::new(Shared { tx, state: Mutex::new(State::default()), shown: Mutex::new(Shown::default()) });
         let weak = Arc::downgrade(&shared);
+        if let Ok(mut live) = LIVE.lock() {
+            *live = Some(weak.clone());
+        }
         let spawned = std::thread::Builder::new().name("music".into()).spawn(move || {
             unsafe {
                 let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
@@ -227,6 +263,13 @@ fn refresh(weak: &Weak<Shared>) {
         t.playing = playing;
     }
     st.sessions = kept;
+    if let Ok(mut seen) = SEEN.lock() {
+        for t in &st.sessions {
+            if !t.id.is_empty() && !seen.iter().any(|s| s.eq_ignore_ascii_case(&t.id)) {
+                seen.push(t.id.clone());
+            }
+        }
+    }
 
     let current = manager.GetCurrentSession().ok().and_then(|s| st.sessions.iter().position(|t| t.session == s));
     let current_id = current.map(|i| st.sessions[i].id.clone());
@@ -236,8 +279,10 @@ fn refresh(weak: &Weak<Shared>) {
         .map(|t| SessionState { id: t.id.clone(), playing: t.playing, last_active_ms: t.last_active_ms })
         .collect();
     // Prefer exactly Windows' current session object when ids repeat (browser tabs).
-    let pick = pick_session(&states, current_id.as_deref())
-        .map(|i| if !states[i].playing && current.is_some() { current.unwrap_or(i) } else { i });
+    let player = PLAYER.lock().map(|p| p.clone()).unwrap_or_default();
+    let pick = prefer(&states, &player).or_else(|| {
+        pick_session(&states, current_id.as_deref()).map(|i| if !states[i].playing && current.is_some() { current.unwrap_or(i) } else { i })
+    });
 
     let snap = pick.and_then(|i| snapshot(&mut st, i));
     if let Ok(mut shown) = shared.shown.lock() {

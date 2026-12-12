@@ -666,3 +666,21 @@ Their copies stay out of the history	Suas cópias ficam fora do histórico
 None. Use the button on a clipboard item to skip its app.	Nenhum. Use o botão de um item da área de transferência para ignorar o app dele.
 Ready to paste; each one is saved in your Screenshots folder too	Prontas para colar; cada uma também é salva na sua pasta Capturas de Tela
 Without it, right-click the island for Settings and Quit	Sem ele, clique com o botão direito na ilha para Configurações e Sair
+AI apps on this PC, a website, or any program	Apps de IA neste PC, um site ou qualquer programa
+Add your own	Adicionar os seus
+Apps show up here once they play something.	Os apps aparecem aqui quando tocam algo.
+Assistants	Assistentes
+Automatic	Automático
+Click one to show or hide it in the AI tab	Clique em um para mostrar ou ocultar na guia IA
+Click to add	Clique para adicionar
+It is in the AI tab already.	Já está na guia IA.
+Looking for apps on this PC…	Procurando apps neste PC…
+No AI apps found on this PC.	Nenhum app de IA encontrado neste PC.
+Or copy a website's link or a program's path, then press Paste link.	Ou copie o link de um site ou o caminho de um programa e pressione Colar link.
+Player to follow	Player a seguir
+The AI tab is full: hide one to add another.	A guia IA está cheia: oculte um para adicionar outro.
+The clipboard has no link or program path.	A área de transferência não tem um link nem caminho de programa.
+The one playing	O que está tocando
+Website	Site
+When several apps have music, the island shows this one	Quando vários apps têm música, a ilha mostra este
+Which assistants the AI tab shows	Quais assistentes a guia IA mostra

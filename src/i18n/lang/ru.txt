@@ -666,3 +666,21 @@ Their copies stay out of the history	Их копии не попадают в ж
 None. Use the button on a clipboard item to skip its app.	Нет. Кнопка на элементе буфера обмена исключает его приложение.
 Ready to paste; each one is saved in your Screenshots folder too	Готовы для вставки; каждый также сохраняется в папке «Снимки экрана»
 Without it, right-click the island for Settings and Quit	Без него щёлкните остров правой кнопкой для настроек и выхода
+AI apps on this PC, a website, or any program	ИИ-приложения на этом ПК, сайт или любая программа
+Add your own	Добавить свои
+Apps show up here once they play something.	Приложения появятся здесь, когда что-то воспроизведут.
+Assistants	Ассистенты
+Automatic	Автоматически
+Click one to show or hide it in the AI tab	Нажмите, чтобы показать или скрыть его во вкладке ИИ
+Click to add	Нажмите, чтобы добавить
+It is in the AI tab already.	Он уже есть во вкладке ИИ.
+Looking for apps on this PC…	Поиск приложений на этом ПК…
+No AI apps found on this PC.	ИИ-приложения на этом ПК не найдены.
+Or copy a website's link or a program's path, then press Paste link.	Или скопируйте ссылку на сайт или путь к программе и нажмите «Вставить ссылку».
+Player to follow	Какой плеер показывать
+The AI tab is full: hide one to add another.	Вкладка ИИ заполнена: скройте один, чтобы добавить другой.
+The clipboard has no link or program path.	В буфере обмена нет ссылки или пути к программе.
+The one playing	Тот, что играет
+Website	Сайт
+When several apps have music, the island shows this one	Когда музыка есть в нескольких приложениях, остров показывает это
+Which assistants the AI tab shows	Какие ассистенты показывает вкладка ИИ

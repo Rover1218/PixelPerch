@@ -666,3 +666,21 @@ Their copies stay out of the history	它们的复制内容不进入历史记录
 None. Use the button on a clipboard item to skip its app.	无。使用剪贴板项目上的按钮可跳过其应用。
 Ready to paste; each one is saved in your Screenshots folder too	可直接粘贴；每张也会保存在“屏幕截图”文件夹中
 Without it, right-click the island for Settings and Quit	关闭后，右键单击岛以打开设置和退出
+AI apps on this PC, a website, or any program	此电脑上的 AI 应用、网站或任何程序
+Add your own	添加你自己的
+Apps show up here once they play something.	应用播放内容后会显示在这里。
+Assistants	助手
+Automatic	自动
+Click one to show or hide it in the AI tab	点击可在 AI 标签页中显示或隐藏
+Click to add	点击添加
+It is in the AI tab already.	它已在 AI 标签页中。
+Looking for apps on this PC…	正在查找此电脑上的应用…
+No AI apps found on this PC.	此电脑上未找到 AI 应用。
+Or copy a website's link or a program's path, then press Paste link.	或复制网站链接或程序路径，然后按“粘贴链接”。
+Player to follow	要跟随的播放器
+The AI tab is full: hide one to add another.	AI 标签页已满：隐藏一个才能再添加。
+The clipboard has no link or program path.	剪贴板中没有链接或程序路径。
+The one playing	正在播放的那个
+Website	网站
+When several apps have music, the island shows this one	多个应用都有音乐时，岛显示这一个
+Which assistants the AI tab shows	AI 标签页显示哪些助手
