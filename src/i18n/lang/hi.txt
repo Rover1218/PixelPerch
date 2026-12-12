@@ -658,7 +658,7 @@ Wired	केबल
 Not connected	कनेक्ट नहीं है
 Mono	मोनो
 Quick settings button	त्वरित सेटिंग्स बटन
-Opens what the battery opens; PCs without a battery get it in its place	वही खोलता है जो बैटरी खोलती है; बिना बैटरी वाले PC में यह उसकी जगह आता है
-Without a battery	बिना बैटरी के
 Never	कभी नहीं
 Add a reminder, e.g. Meeting 15:30	रिमाइंडर जोड़ें, जैसे मीटिंग 15:30
+Volume, Wi-Fi and more in one click	वॉल्यूम, Wi-Fi और बहुत कुछ एक क्लिक में
+Desktop PCs only	सिर्फ़ डेस्कटॉप PC

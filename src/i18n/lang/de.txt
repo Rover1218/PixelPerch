@@ -658,7 +658,7 @@ Wired	Kabel
 Not connected	Nicht verbunden
 Mono	Grau
 Quick settings button	Schnelleinstellungen-Taste
-Opens what the battery opens; PCs without a battery get it in its place	Öffnet, was der Akku öffnet; PCs ohne Akku bekommen sie an seiner Stelle
-Without a battery	Ohne Akku
 Never	Nie
 Add a reminder, e.g. Meeting 15:30	Erinnerung hinzufügen, z. B. Besprechung 15:30
+Volume, Wi-Fi and more in one click	Lautstärke, WLAN und mehr mit einem Klick
+Desktop PCs only	Nur Desktop-PCs

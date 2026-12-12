@@ -658,7 +658,7 @@ Wired	Cabo
 Not connected	Não conectado
 Mono	Cinza
 Quick settings button	Botão de configurações rápidas
-Opens what the battery opens; PCs without a battery get it in its place	Abre o mesmo que a bateria; PCs sem bateria o têm no lugar dela
-Without a battery	Sem bateria
 Never	Nunca
 Add a reminder, e.g. Meeting 15:30	Adicione um lembrete, ex.: Reunião 15:30
+Volume, Wi-Fi and more in one click	Volume, Wi-Fi e mais em um clique
+Desktop PCs only	Só PCs de mesa

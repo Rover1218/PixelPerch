@@ -658,7 +658,7 @@ Wired	Câble
 Not connected	Non connecté
 Mono	Gris
 Quick settings button	Bouton Paramètres rapides
-Opens what the battery opens; PCs without a battery get it in its place	Ouvre ce qu'ouvre la batterie ; les PC sans batterie l'ont à sa place
-Without a battery	Sans batterie
 Never	Jamais
 Add a reminder, e.g. Meeting 15:30	Ajouter un rappel, ex. Réunion 15:30
+Volume, Wi-Fi and more in one click	Volume, Wi-Fi et plus en un clic
+Desktop PCs only	PC de bureau uniquement

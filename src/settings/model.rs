@@ -348,11 +348,11 @@ pub fn pages() -> Vec<Page> {
                 ),
                 row(
                     k!("Quick settings button"),
-                    k!("Opens what the battery opens; PCs without a battery get it in its place"),
+                    k!("Volume, Wi-Fi and more in one click"),
                     Control::Choice {
                         table: "taskbar",
                         key: "quick",
-                        options: &[("auto", k!("Without a battery")), ("always", k!("Always")), ("never", k!("Never"))],
+                        options: &[("auto", k!("Desktop PCs only")), ("always", k!("Always")), ("never", k!("Never"))],
                         get: |c| match c.taskbar.quick {
                             QuickButton::Auto => "auto",
                             QuickButton::Always => "always",

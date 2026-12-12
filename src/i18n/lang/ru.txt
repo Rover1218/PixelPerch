@@ -658,7 +658,7 @@ Wired	Кабель
 Not connected	Нет подключения
 Mono	Серый
 Quick settings button	Кнопка быстрых настроек
-Opens what the battery opens; PCs without a battery get it in its place	Открывает то же, что и батарея; на ПК без батареи стоит на её месте
-Without a battery	Без батареи
 Never	Никогда
 Add a reminder, e.g. Meeting 15:30	Добавьте напоминание, например: Встреча 15:30
+Volume, Wi-Fi and more in one click	Громкость, Wi-Fi и другое в один щелчок
+Desktop PCs only	Только настольные ПК

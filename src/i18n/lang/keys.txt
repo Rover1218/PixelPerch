@@ -111,6 +111,7 @@ Date and time
 Default apps
 Delete it?
 Delete settings and history too
+Desktop PCs only
 Disconnect
 Display
 Drag all
@@ -353,7 +354,6 @@ Open network
 Open width
 Open {}
 Opens the Search tab from any app
-Opens what the battery opens; PCs without a battery get it in its place
 Over maximised windows
 PC screen only
 Paired
@@ -562,6 +562,7 @@ Volume
 Volume mixer
 Volume per app
 Volume with the wheel
+Volume, Wi-Fi and more in one click
 Wait for this one first
 Wallpaper
 Wallpapers
@@ -610,7 +611,6 @@ Wired
 With Auto-hide off: maximised windows fill the screen
 With Auto-hide on
 With more than one screen
-Without a battery
 Without it, the strip lights up only under the pointer
 Working on it…
 Write something down…
