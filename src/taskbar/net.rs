@@ -136,7 +136,7 @@ impl Host {
         let text = self.speed_tip(Some(rates.unwrap_or_default()));
         let Some(anchor) = self.bars[i].part_on_screen(BarHit::Net) else { return };
         let mon = self.bars[i].monitor.clone();
-        self.tip.show(&self.dev, &self.text, &self.theme, &text, anchor, &mon, self.side);
+        self.tip.update(&self.dev, &self.text, &self.theme, &text, anchor, &mon, self.side);
     }
 
     /// The network's name, and its speed each way when given.
