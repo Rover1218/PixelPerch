@@ -1219,7 +1219,7 @@ fn click(h: BarHit, tx: &EventSender, battery: BatteryOpens, quick_was_open: boo
     let win = VK_LWIN.0;
     match h {
         BarHit::Start => send_keys(&[win]),
-        BarHit::Search => send_keys(&[win, u16::from(b'S')]),
+        BarHit::Search => winwatch::open_search(),
         BarHit::Clock => send_keys(&[win, u16::from(b'N')]),
         BarHit::Desktop => send_keys(&[win, u16::from(b'D')]),
         BarHit::Mic => crate::controls::system::open(tray::MIC_SETTINGS),

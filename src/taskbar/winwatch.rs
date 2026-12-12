@@ -7,11 +7,9 @@ use std::cell::Cell;
 
 use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HWND, LPARAM, PROPERTYKEY, WPARAM};
 use windows::Win32::Storage::Packaging::Appx::GetApplicationUserModelId;
-use windows::Win32::System::Threading::{
-    AttachThreadInput, GetCurrentThreadId, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
-};
+use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
-use windows::Win32::UI::Input::KeyboardAndMouse::{INPUT, INPUT_0, INPUT_MOUSE, MOUSEINPUT, SendInput};
+use windows::Win32::UI::Input::KeyboardAndMouse::{VK_ESCAPE, VK_LWIN};
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -175,51 +173,91 @@ pub fn activate(h: isize) {
             return;
         }
         // With Start or Search open Windows refuses to hand the foreground
-        // over, and SwitchToThisWindow then only flashes the button.
+        // over (nothing else gets past that), and SwitchToThisWindow then only
+        // flashes the button. Closing the panel first lets the switch through.
+        let Some(panel) = shell_panel_in_front() else {
+            SwitchToThisWindow(hwnd, true);
+            return;
+        };
         let front = GetForegroundWindow();
-        let kind = if front.is_invalid() { String::from("none") } else { class_of(front) };
-        // A do-nothing mouse input of our own lifts Windows' foreground lock.
-        nudge_input();
-        let nudged = SetForegroundWindow(hwnd).as_bool();
-        let joined = if nudged { Ok(true) } else { with_front_input(|| SetForegroundWindow(hwnd).as_bool()) };
-        crate::log::debug(&format!("taskbar: activate refused; front {kind}; after nudge {nudged}; joined {joined:?}"));
-        if !nudged && joined != Ok(true) {
+        crate::controls::system::send_keys(&[VK_ESCAPE.0]);
+        let closed = wait_until(|| GetForegroundWindow() != front);
+        let done = SetForegroundWindow(hwnd).as_bool();
+        crate::log::debug(&format!("taskbar: activate past {panel:?}; closed {closed}; done {done}"));
+        if !done {
             SwitchToThisWindow(hwnd, true);
         }
     }
 }
 
-/// Sends a mouse input that neither moves nor clicks.
-fn nudge_input() {
-    let input = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT::default() } };
-    unsafe {
-        SendInput(&[input], size_of::<INPUT>() as i32);
+/// Start and Search, Windows' own panels that hold on to the foreground.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ShellPanel {
+    Start,
+    Search,
+}
+
+/// The panel a program path belongs to.
+fn panel_of_exe(path: &str) -> Option<ShellPanel> {
+    let name = path.rsplit(['\\', '/']).next()?.to_ascii_lowercase();
+    match name.as_str() {
+        "startmenuexperiencehost.exe" => Some(ShellPanel::Start),
+        "searchhost.exe" => Some(ShellPanel::Search),
+        _ => None,
     }
 }
 
-/// Runs `f` with this thread's input joined to the foreground window's
-/// thread; `Err` says why it could not join.
-fn with_front_input(f: impl FnOnce() -> bool) -> Result<bool, &'static str> {
-    unsafe {
-        let front = GetForegroundWindow();
-        if front.is_invalid() {
-            return Err("no front");
-        }
-        let theirs = GetWindowThreadProcessId(front, None);
-        let mine = GetCurrentThreadId();
-        if theirs == 0 {
-            return Err("no thread");
-        }
-        if theirs == mine {
-            return Err("ours");
-        }
-        if !AttachThreadInput(mine, theirs, true).as_bool() {
-            return Err("refused");
-        }
-        let done = f();
-        let _ = AttachThreadInput(mine, theirs, false);
-        Ok(done)
+/// Start or Search, when one of them is the window in front.
+pub fn shell_panel_in_front() -> Option<ShellPanel> {
+    let front = unsafe { GetForegroundWindow() };
+    if front.is_invalid() {
+        return None;
     }
+    let mut pid = 0u32;
+    unsafe { GetWindowThreadProcessId(front, Some(&mut pid)) };
+    panel_of_exe(&exe_path(pid)?)
+}
+
+/// How the dock's Search button opens Search.
+#[derive(Debug, PartialEq, Eq)]
+pub enum SearchRoute {
+    /// Win+S straight away: switches an open panel, or closes Search.
+    Direct,
+    /// Start, then Win+S. Opened on its own, Search reaches the screen
+    /// bottom and covers the dock; opened from Start it stops above it.
+    StartFirst,
+}
+
+pub fn search_route(front: Option<ShellPanel>) -> SearchRoute {
+    match front {
+        None => SearchRoute::StartFirst,
+        Some(_) => SearchRoute::Direct,
+    }
+}
+
+/// Opens Search the way that keeps it off the dock.
+pub fn open_search() {
+    let win = VK_LWIN.0;
+    if search_route(shell_panel_in_front()) == SearchRoute::StartFirst {
+        crate::controls::system::send_keys(&[win]);
+        if !wait_until(|| shell_panel_in_front() == Some(ShellPanel::Start)) {
+            crate::log::debug("taskbar: Start did not open, opening Search on its own");
+        }
+    }
+    crate::controls::system::send_keys(&[win, u16::from(b'S')]);
+}
+
+/// Polls `done` for a short while; true once it holds.
+fn wait_until(mut done: impl FnMut() -> bool) -> bool {
+    const STEP: std::time::Duration = std::time::Duration::from_millis(15);
+    const TRIES: u32 = 40;
+    for _ in 0..TRIES {
+        if done() {
+            return true;
+        }
+        std::thread::sleep(STEP);
+    }
+    done()
 }
 
 pub fn minimize(h: isize) {
@@ -335,5 +373,19 @@ mod tests {
         // certain to have none.
         assert_eq!(process_aumid(0), None);
         assert_eq!(process_aumid(u32::MAX), None);
+    }
+
+    #[test]
+    fn start_and_search_are_told_apart_by_their_program() {
+        assert_eq!(panel_of_exe(r"C:\Windows\SystemApps\Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy\StartMenuExperienceHost.exe"), Some(ShellPanel::Start));
+        assert_eq!(panel_of_exe(r"C:\Windows\SystemApps\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\SearchHost.exe"), Some(ShellPanel::Search));
+        assert_eq!(panel_of_exe(r"C:\Windows\explorer.exe"), None);
+    }
+
+    #[test]
+    fn search_goes_through_start_unless_start_or_search_is_open() {
+        assert_eq!(search_route(None), SearchRoute::StartFirst);
+        assert_eq!(search_route(Some(ShellPanel::Start)), SearchRoute::Direct);
+        assert_eq!(search_route(Some(ShellPanel::Search)), SearchRoute::Direct);
     }
 }
