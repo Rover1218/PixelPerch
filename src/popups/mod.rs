@@ -208,8 +208,18 @@ pub fn draw(p: &mut Painter, r: RectF, k: &PopupKind) {
     let theme = p.theme.clone();
     let accent = if matches!(k, PopupKind::Error(_)) { Rgba(0xFF, 0x6B, 0x6B, 0xFF) } else { theme.accent };
     let tile = RectF { x: r.x + 12.0, y: r.y + (r.h - 40.0) / 2.0, w: 40.0, h: 40.0 };
-    p.round_rect(tile, 12.0, Rgba(accent.0, accent.1, accent.2, 0x2E));
-    p.icon(c.glyph, tile, 18.0, accent);
+    // A notification shows its app's own picture once it is ready (#24).
+    let app = match k {
+        PopupKind::Notification { aumid, .. } => crate::ui::app_icons::get(aumid),
+        _ => None,
+    };
+    match app {
+        Some(bmp) => p.scaled_image(&bmp, RectF { x: tile.x + 4.0, y: tile.y + 4.0, w: 32.0, h: 32.0 }),
+        None => {
+            p.round_rect(tile, 12.0, Rgba(accent.0, accent.1, accent.2, 0x2E));
+            p.icon(c.glyph, tile, 18.0, accent);
+        }
+    }
 
     let text_x = tile.x + tile.w + 12.0;
     let text_w = r.x + r.w - 16.0 - text_x;

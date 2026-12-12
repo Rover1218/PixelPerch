@@ -71,6 +71,11 @@ pub fn list_height(groups: &[(String, Vec<&NotifItem>)]) -> f32 {
     groups.iter().map(|(_, v)| GROUP_H + v.len() as f32 * (ITEM_H + GAP)).sum()
 }
 
+/// The sending app's picture in a notification's row (DIP).
+const APP_ICON: f32 = 28.0;
+/// Shown until the app's picture is ready, or when it has none.
+const GLYPH_NOTE: char = '\u{EA8F}';
+
 pub struct NotifPanel {
     store: NotifStore,
     access: Access,
@@ -86,6 +91,9 @@ pub struct NotifPanel {
 impl NotifPanel {
     pub fn new(ctx_tx: &crate::events::EventSender) -> Self {
         let identity = has_package_identity();
+        if identity {
+            crate::ui::app_icons::start(ctx_tx.clone());
+        }
         NotifPanel {
             store: NotifStore::default(),
             access: if identity { Access::Waiting } else { Access::NoIdentity },
@@ -161,8 +169,14 @@ impl NotifPanel {
         let theme = p.theme.clone();
         p.round_rect(r, 12.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x12));
         hits.push(HitRegion { rect: r, action: Action::Notif(NotifAction::Open(it.id)), drag: false });
-        let x = r.x + 12.0;
-        let w = r.w - 12.0 - 94.0;
+        // The app's own picture says who sent it (#24).
+        let pic = RectF { x: r.x + 12.0, y: r.y + (r.h - APP_ICON) / 2.0, w: APP_ICON, h: APP_ICON };
+        match crate::ui::app_icons::get(&it.aumid) {
+            Some(bmp) => p.scaled_image(&bmp, pic),
+            None => p.icon(GLYPH_NOTE, pic, 16.0, theme.subtext),
+        }
+        let x = pic.x + pic.w + 10.0;
+        let w = r.x + r.w - 94.0 - x;
         let title = TextStyle { size: 12.5, weight: 700, color: theme.text, ..TextStyle::default() };
         p.text(&it.title, RectF { x, y: r.y + 8.0, w, h: 18.0 }, &title);
         let body = TextStyle { size: 12.0, color: theme.subtext, ..TextStyle::default() };

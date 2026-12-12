@@ -1160,6 +1160,10 @@ impl App {
                 }
             }
             AppEvent::WallpaperColours => self.on_wallpaper_colours(),
+            AppEvent::AppIcon { aumid, size, pixels } => {
+                crate::ui::app_icons::add(&self.dev, aumid, size, &pixels);
+                self.redraw();
+            }
             AppEvent::Update(s) => self.on_update(s),
             AppEvent::Identity(ref how) => {
                 self.on_identity(how);
