@@ -1,12 +1,14 @@
-//! Dragging app buttons along the dock to put them in another order. The
-//! others make way as the pointer passes them. Pinned apps keep their new
-//! order for good; the rest, until they close.
+//! Dragging app buttons, and tray icons, along the dock to put them in
+//! another order. The others make way as the pointer passes them. Pinned
+//! apps and tray icons keep their new order for good; the rest, until they
+//! close.
 
 use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture};
 use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXDRAG};
 
 use super::Host;
 use super::bar::BarHit;
+use super::tray::order_key;
 use crate::layout::RectF;
 
 /// A button held down, and dragged once the pointer has moved enough.
@@ -16,6 +18,8 @@ pub(super) struct Press {
     key: String,
     at: (i32, i32),
     dragging: bool,
+    /// A tray icon, `key` its order key.
+    tray: bool,
 }
 
 /// The button a pointer at `pos` (along the dock) is on, the ends reaching
@@ -38,8 +42,11 @@ pub fn moved<T: Clone>(list: &[T], from: usize, to: usize) -> Vec<T> {
 
 impl Host {
     pub(super) fn on_press(&mut self, i: usize, x: i32, y: i32) {
-        let Some(BarHit::Task(g)) = self.bars[i].hit(x, y) else { return };
-        self.press = self.bar_groups(i).get(g).map(|g| Press { bar: i, key: g.key.clone(), at: (x, y), dragging: false });
+        self.press = match self.bars[i].hit(x, y) {
+            Some(BarHit::Task(g)) => self.bar_groups(i).get(g).map(|g| Press { bar: i, key: g.key.clone(), at: (x, y), dragging: false, tray: false }),
+            Some(BarHit::Tray(k)) => self.tray_view.shown.get(k).map(|ic| Press { bar: i, key: order_key(ic), at: (x, y), dragging: false, tray: true }),
+            _ => None,
+        };
     }
 
     /// The pointer moved with the button down; whether a drag is on.
@@ -63,9 +70,12 @@ impl Host {
     }
 
     fn drag_to(&mut self, i: usize, x: i32, y: i32) {
-        let Some(key) = self.press.as_ref().map(|p| p.key.clone()) else { return };
+        let Some((key, tray)) = self.press.as_ref().map(|p| (p.key.clone(), p.tray)) else { return };
         let vertical = self.side.is_vertical();
         let pos = if vertical { y } else { x } as f32 / self.bars[i].monitor.scale;
+        if tray {
+            return self.drag_tray_to(i, &key, pos, vertical);
+        }
         let groups = self.bar_groups(i);
         let Some(to) = slot_at(&self.bars[i].parts.tasks, pos, vertical) else { return };
         let Some(from) = groups.iter().position(|g| g.key == key) else { return };
@@ -88,12 +98,27 @@ impl Host {
         self.set_hover(i, Some(BarHit::Task(to)));
     }
 
+    fn drag_tray_to(&mut self, i: usize, key: &str, pos: f32, vertical: bool) {
+        let Some(to) = slot_at(&self.bars[i].parts.tray, pos, vertical) else { return };
+        let Some(from) = self.tray_view.shown.iter().position(|ic| order_key(ic) == key) else { return };
+        if from == to {
+            return;
+        }
+        self.move_tray_icon(from, to);
+        self.redraw(i);
+        self.set_hover(i, Some(BarHit::Tray(to)));
+    }
+
     /// The button came up, or the drag was broken off. Whether it ends a
     /// drag (and so isn't a click).
     pub(super) fn end_press(&mut self) -> bool {
         let Some(p) = self.press.take().filter(|p| p.dragging) else { return false };
         unsafe {
             let _ = ReleaseCapture();
+        }
+        if p.tray {
+            self.save("tray_order", &crate::settings::edit::toml_array(&self.cfg.tray_order));
+            return true;
         }
         if self.tasks.groups().iter().any(|g| g.key == p.key && g.pin.is_some())
             && let Some(list) = self.cfg.pinned.clone()

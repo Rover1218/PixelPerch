@@ -522,6 +522,8 @@ pub struct TaskbarCfg {
     /// Windows' own pins as the dock last saw them, so only pins made there
     /// since are added to the dock (#30).
     pub windows_pins: Option<Vec<String>>,
+    /// The tray icons on the dock in the order they were dragged into (#34).
+    pub tray_order: Vec<String>,
 }
 
 impl Default for TaskbarCfg {
@@ -555,6 +557,7 @@ impl Default for TaskbarCfg {
             icons: 100.0,
             pinned: None,
             windows_pins: None,
+            tray_order: Vec::new(),
         }
     }
 }

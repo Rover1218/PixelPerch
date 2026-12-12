@@ -15,7 +15,7 @@ use super::tray::click::{TrayClick, post_click};
 use super::tray::host::Icon;
 use super::tray::parse::TrayId;
 use super::tray::settings::{self, IconSetting};
-use super::tray::{is_mic_sign, sign_page, split_icons};
+use super::tray::{in_order, is_mic_sign, order_key, sign_page, split_icons};
 use super::{Host, clock, icons};
 use crate::layout::RectI;
 use crate::log;
@@ -59,6 +59,18 @@ fn point(lp: LPARAM) -> (i32, i32) {
 }
 
 impl Host {
+    /// Tray icon `from` on the dock dragged to where icon `to` is.
+    pub(super) fn move_tray_icon(&mut self, from: usize, to: usize) {
+        let shown = &self.tray_view.shown;
+        if from == to || from >= shown.len() || to >= shown.len() {
+            return;
+        }
+        let keys: Vec<String> = shown.iter().map(order_key).collect();
+        self.cfg.tray_order = super::drag::moved(&keys, from, to);
+        self.refresh_tray();
+        self.refresh_overflow();
+    }
+
     /// Windows' choice of icons may have changed (the person was just in
     /// Settings): read it again, and redraw if the dock's icons change.
     pub(super) fn recheck_tray_settings(&mut self) {
@@ -99,6 +111,7 @@ impl Host {
         }
         let s = &view.settings;
         let (shown, more) = split_icons(&all, |i| settings::is_promoted(s, guid_of(i.id), i.uid, &i.exe));
+        let shown = in_order(shown, &self.cfg.tray_order);
         view.mic_use = shown.iter().find(|i| is_mic_sign(i.id)).map(|i| i.tip.clone());
         view.shown = shown;
         view.more = more;

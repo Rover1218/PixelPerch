@@ -56,6 +56,23 @@ pub fn windows_sign(id: parse::TrayId) -> Option<Sign> {
     }
 }
 
+/// What an icon is known by in the order the person dragged the icons into:
+/// its GUID, or else its program and number (its window changes each time
+/// the app starts).
+pub fn order_key<I>(icon: &store::TrayIcon<I>) -> String {
+    match icon.id {
+        parse::TrayId::Guid(g) => format!("{{{g:032x}}}"),
+        parse::TrayId::Window(..) => format!("{}|{}", icon.exe.to_lowercase(), icon.uid),
+    }
+}
+
+/// `icons` in the dragged `order`; icons not in it follow, as they came.
+pub fn in_order<I>(icons: Vec<store::TrayIcon<I>>, order: &[String]) -> Vec<store::TrayIcon<I>> {
+    let mut keyed: Vec<(usize, store::TrayIcon<I>)> = icons.into_iter().map(|i| (order.iter().position(|k| *k == order_key(&i)).unwrap_or(usize::MAX), i)).collect();
+    keyed.sort_by_key(|(at, _)| *at);
+    keyed.into_iter().map(|(_, i)| i).collect()
+}
+
 /// The icons on the bar and those under "^", each in the order apps added
 /// them. Hidden icons show nowhere, nor do signs the notch replaces.
 pub fn split_icons<I: Clone>(icons: &[store::TrayIcon<I>], promoted: impl Fn(&store::TrayIcon<I>) -> bool) -> (Vec<store::TrayIcon<I>>, Vec<store::TrayIcon<I>>) {
@@ -72,6 +89,25 @@ mod tests {
 
     fn icon(uid: u32, hidden: bool) -> TrayIcon<u8> {
         TrayIcon { id: TrayId::Window(1, uid), hwnd: 1, uid, callback: 0, icon: None, tip: String::new(), hidden, version: 0, exe: String::new() }
+    }
+
+    #[test]
+    fn an_icon_is_known_by_its_guid_or_its_program_and_number() {
+        let by_app = TrayIcon { exe: "C:\\Apps\\Chat.EXE".into(), ..icon(7, false) };
+        assert_eq!(order_key(&by_app), "c:\\apps\\chat.exe|7");
+        // The window changes each time the app starts; the key doesn't.
+        assert_eq!(order_key(&TrayIcon { id: TrayId::Window(99, 7), ..by_app.clone() }), order_key(&by_app));
+        let by_guid = TrayIcon { id: TrayId::Guid(0xAB), ..by_app };
+        assert_eq!(order_key(&by_guid), "{000000000000000000000000000000ab}");
+    }
+
+    #[test]
+    fn icons_keep_the_order_they_were_dragged_into_and_new_ones_come_last() {
+        let named = |uid: u32| TrayIcon { exe: format!("{uid}.exe"), ..icon(uid, false) };
+        let icons = vec![named(1), named(2), named(3), named(4)];
+        let order = ["3.exe|3".to_string(), "gone.exe|9".into(), "1.exe|1".into()];
+        let uids: Vec<u32> = in_order(icons, &order).iter().map(|i| i.uid).collect();
+        assert_eq!(uids, [3, 1, 2, 4]);
     }
 
     #[test]
