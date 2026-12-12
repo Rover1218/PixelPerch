@@ -1530,7 +1530,7 @@ impl App {
 
     /// The tray icon's menu, at the cursor.
     fn show_app_menu(&mut self) {
-        if let Some(cmd) = self.tray.show_menu(self.paused, taskbar::enabled(), matches!(update::status(), Status::Ready(_))) {
+        if let Some(cmd) = self.tray.show_menu(self.paused, taskbar::enabled(), matches!(update::status(), Status::Ready(_)), crate::window::tray::wants_dark_menu(self.cfg.current.active_theme())) {
             self.run_tray(cmd);
         }
     }
