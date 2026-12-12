@@ -334,6 +334,7 @@ pub fn pages() -> Vec<Page> {
                     },
                 ),
                 row(k!("Microphone on the dock"), k!("Shows when it's muted or in use; a click opens its settings"), toggle("taskbar", "mic", |c| c.taskbar.mic)),
+                row(k!("Network on the dock"), k!("Wi-Fi or cable; a click shows how fast it is"), toggle("taskbar", "network", |c| c.taskbar.network)),
                 row(k!("Keyboard language"), k!("Shown when you have more than one; a click switches"), toggle("taskbar", "language", |c| c.taskbar.language)),
                 row(
                     k!("Battery opens"),
@@ -548,7 +549,7 @@ mod tests {
             .collect();
         assert_eq!(
             keys,
-            ["enabled", "shape", "width", "edge", "autohide", "hide", "under", "monitors", "apps", "badges", "start_logo", "mic", "language", "battery", "clock", "wheel_volume", "desktop", "desktop_line", "zoom", "speed", "height", "icons", "gap"]
+            ["enabled", "shape", "width", "edge", "autohide", "hide", "under", "monitors", "apps", "badges", "start_logo", "mic", "network", "language", "battery", "clock", "wheel_volume", "desktop", "desktop_line", "zoom", "speed", "height", "icons", "gap"]
         );
     }
 

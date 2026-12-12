@@ -140,15 +140,21 @@ pub fn memory() -> (u64, u64) {
     }
 }
 
-/// Total octets moved on hardware interfaces that are up. Filter-layer
-/// duplicates (QoS, WFP) and loopback are skipped so nothing counts twice.
+/// Total octets moved on hardware interfaces that are up.
 pub fn net_octets() -> u64 {
+    let (down, up) = net_octets_each_way();
+    down + up
+}
+
+/// Octets received and sent on hardware interfaces that are up. Filter-layer
+/// duplicates (QoS, WFP) and loopback are skipped so nothing counts twice.
+pub fn net_octets_each_way() -> (u64, u64) {
     const HARDWARE: u8 = 1;
     const FILTER: u8 = 2;
     const LOOPBACK: u32 = 24;
     let mut table: *mut MIB_IF_TABLE2 = std::ptr::null_mut();
     if unsafe { GetIfTable2(&mut table) }.is_err() || table.is_null() {
-        return 0;
+        return (0, 0);
     }
     let total = unsafe {
         let t = &*table;
@@ -158,8 +164,7 @@ pub fn net_octets() -> u64 {
                 let f = r.InterfaceAndOperStatusFlags._bitfield;
                 r.Type != LOOPBACK && r.OperStatus == IfOperStatusUp && f & HARDWARE != 0 && f & FILTER == 0
             })
-            .map(|r| r.InOctets + r.OutOctets)
-            .sum()
+            .fold((0, 0), |(down, up), r| (down + r.InOctets, up + r.OutOctets))
     };
     unsafe { FreeMibTable(table as *const c_void) };
     total

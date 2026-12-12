@@ -37,6 +37,8 @@ pub const WM_APP_QUIT: u32 = WM_APP + 11;
 pub const WM_APP_APPBAR: u32 = WM_APP + 12;
 /// Windows' own taskbar pins changed (#30).
 pub const WM_APP_PINS: u32 = WM_APP + 13;
+/// The network connection changed, for the dock's network button.
+pub const WM_APP_NET: u32 = WM_APP + 14;
 
 #[derive(Debug)]
 pub enum AppEvent {

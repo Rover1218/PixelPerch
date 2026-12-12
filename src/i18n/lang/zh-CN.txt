@@ -651,3 +651,8 @@ Fitted to its apps, or along the whole edge like Windows' taskbar	适应应用�
 Fit	适应
 Full width	全宽
 Full over maximised windows	有最大化窗口时全宽
+Network on the dock	程序坞上的网络
+Wi-Fi or cable; a click shows how fast it is	Wi-Fi 或有线；点击显示速度
+Quick settings	快速设置
+Wired	有线
+Not connected	未连接

@@ -651,3 +651,8 @@ Fitted to its apps, or along the whole edge like Windows' taskbar	アプリに�
 Fit	合わせる
 Full width	全幅
 Full over maximised windows	最大化ウィンドウ上で全幅
+Network on the dock	ドックにネットワーク
+Wi-Fi or cable; a click shows how fast it is	Wi-Fi または有線。クリックで速度を表示します
+Quick settings	クイック設定
+Wired	有線
+Not connected	接続されていません

@@ -103,6 +103,13 @@ const ZOOM_MIN: f32 = 1.02;
 const GLYPH_MIC: char = '\u{E720}';
 const GLYPH_MIC_OFF: char = '\u{EC54}';
 const MIC_ICON: f32 = 15.0;
+const GLYPH_WIFI: char = '\u{E701}';
+const GLYPH_WIFI_1: char = '\u{E871}';
+const GLYPH_WIFI_2: char = '\u{E872}';
+const GLYPH_WIFI_3: char = '\u{E873}';
+const GLYPH_WIRED: char = '\u{E839}';
+/// Quick settings: sliders.
+const GLYPH_QUICK: char = '\u{E9E9}';
 const MUTED: Rgba = Rgba(0xFF, 0x6B, 0x6B, 0xFF);
 const GLYPH_MORE: char = '\u{E712}';
 const GLYPH_APP: char = '\u{ECAA}';
@@ -118,6 +125,10 @@ pub enum BarHit {
     Mic,
     /// The keyboard language.
     Lang,
+    /// The network; a click shows its speed.
+    Net,
+    /// Quick settings, on a PC without a battery.
+    Quick,
     Battery,
     Clock,
     /// The strip that shows the desktop.
@@ -130,6 +141,15 @@ pub struct Mic {
     pub muted: bool,
     /// An app is listening.
     pub in_use: bool,
+}
+
+/// The network, as its button shows it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Net {
+    /// Wi-Fi, with its signal bars (0..=4) when Windows knows them.
+    Wifi(Option<u8>),
+    Wired,
+    Offline,
 }
 
 /// Everything a dock shows, built by the host for each draw.
@@ -146,6 +166,10 @@ pub struct BarScene {
     pub start_logo: StartLogo,
     /// (percent, charging); `None` on a PC without a battery.
     pub battery: Option<(u8, bool)>,
+    /// `None` when its button is off.
+    pub net: Option<Net>,
+    /// The quick settings button, in the battery's place on a PC.
+    pub quick: bool,
     /// Every app, pinned ones first. Those that don't fit go under "more".
     pub tasks: Vec<TaskCell>,
     /// The tray icons kept on the dock (a missing picture leaves a gap).
@@ -587,6 +611,8 @@ impl Bar {
             chevron: scene.chevron.is_some(),
             mic: scene.mic.is_some(),
             lang: scene.lang.is_some(),
+            net: scene.net.is_some(),
+            quick: scene.quick,
             battery: scene.battery.is_some(),
             clock: scene.clock.is_some(),
             desktop: scene.desktop,
@@ -763,6 +789,8 @@ fn hits_of(p: &DockParts) -> Vec<(RectF, BarHit)> {
     v.extend(p.chevron.map(|r| (r, BarHit::Chevron)));
     v.extend(p.tray.iter().enumerate().map(|(i, r)| (*r, BarHit::Tray(i))));
     v.extend(p.mic.map(|r| (r, BarHit::Mic)));
+    v.extend(p.net.map(|r| (r, BarHit::Net)));
+    v.extend(p.quick.map(|r| (r, BarHit::Quick)));
     v.extend(p.lang.map(|r| (r, BarHit::Lang)));
     v.extend(p.battery.map(|r| (r, BarHit::Battery)));
     v.extend(p.clock.map(|r| (r, BarHit::Clock)));
@@ -855,6 +883,13 @@ fn paint(p: &mut Painter, parts: &DockParts, body: RectF, scene: &BarScene, look
     }
     if let (Some(cell), Some(l)) = (parts.lang, &scene.lang) {
         language(p, cell, theme, l, side.is_vertical());
+    }
+    if let (Some(cell), Some(n)) = (parts.net, scene.net) {
+        let (glyph, color) = net_look(n, theme);
+        p.icon(glyph, cell, MIC_ICON, color);
+    }
+    if let Some(cell) = parts.quick.filter(|_| scene.quick) {
+        p.icon(GLYPH_QUICK, cell, MIC_ICON, theme.text);
     }
     if let (Some(cell), Some(level)) = (parts.battery, scene.battery) {
         battery(p, cell, level, theme, side.is_vertical());
@@ -990,6 +1025,18 @@ fn windows_logo(p: &mut Painter, cell: RectF, colours: [Rgba; 4], zoom: f32) {
     }
 }
 
+/// Wi-Fi by its bars, a cable when wired, a faint Wi-Fi when offline.
+fn net_look(n: Net, theme: &Theme) -> (char, Rgba) {
+    match n {
+        Net::Wifi(Some(0 | 1)) => (GLYPH_WIFI_1, theme.text),
+        Net::Wifi(Some(2)) => (GLYPH_WIFI_2, theme.text),
+        Net::Wifi(Some(3)) => (GLYPH_WIFI_3, theme.text),
+        Net::Wifi(_) => (GLYPH_WIFI, theme.text),
+        Net::Wired => (GLYPH_WIRED, theme.text),
+        Net::Offline => (GLYPH_WIFI, theme.subtext),
+    }
+}
+
 /// Red while muted, the accent while an app listens.
 fn mic_look(m: Mic, accent: Rgba, theme: &Theme) -> (char, Rgba) {
     match m {
@@ -1044,6 +1091,17 @@ mod tests {
     use super::*;
 
     const MIC_TEST_ACCENT: Rgba = Rgba(1, 2, 3, 0xFF);
+
+    #[test]
+    fn the_network_button_shows_its_signal() {
+        let t = Theme::default();
+        assert_eq!(net_look(Net::Wifi(Some(4)), &t).0, GLYPH_WIFI);
+        assert_eq!(net_look(Net::Wifi(None), &t).0, GLYPH_WIFI);
+        assert_eq!(net_look(Net::Wifi(Some(1)), &t).0, GLYPH_WIFI_1);
+        assert_eq!(net_look(Net::Wifi(Some(3)), &t).0, GLYPH_WIFI_3);
+        assert_eq!(net_look(Net::Wired, &t), (GLYPH_WIRED, t.text));
+        assert_eq!(net_look(Net::Offline, &t), (GLYPH_WIFI, t.subtext));
+    }
 
     #[test]
     fn a_two_line_highlight_is_never_shorter_than_its_text() {
@@ -1250,7 +1308,7 @@ mod tests {
             active,
             flashing: false,
         };
-        let contents = Contents { tasks: 8, tray: 0, chevron: true, mic: true, lang: true, battery: true, clock: true, desktop: true };
+        let contents = Contents { tasks: 8, tray: 0, chevron: true, mic: true, lang: true, net: true, quick: false, battery: true, clock: true, desktop: true };
         let w = layout_dock(THICK, 1200.0, false, contents, BUTTON_W).len.ceil();
         let lens = lens(w);
         let thick = THICK + lens.swell();
@@ -1275,6 +1333,8 @@ mod tests {
                 lang: Some(super::super::lang::LangLabel { lang: "ENG".into(), region: "IN".into() }),
                 start_logo: StartLogo::Accent,
                 battery: Some((84, false)),
+                net: Some(Net::Wifi(Some(3))),
+                quick: false,
                 tasks,
                 tray: Vec::new(),
                 chevron: Some(false),

@@ -272,6 +272,7 @@ Nearby sharing
 Needs Office or LibreOffice (free)
 Needs a password: opening Windows' Wi-Fi list
 Network and internet
+Network on the dock
 New note
 New notifications drop down from the island
 New notifications from your apps show up here
@@ -297,6 +298,7 @@ Normal
 Not adjustable on this screen
 Not all converted
 Not available
+Not connected
 Not converted
 Not converted: {}
 Not converted: {} and {} more
@@ -383,6 +385,7 @@ Project page
 Push the pointer against the edge to bring the dock back
 Quick
 Quick Controls
+Quick settings
 Quit
 RAM
 Rain
@@ -570,6 +573,7 @@ Which tabs the open island has, and their keys
 While something plays
 Wi-Fi
 Wi-Fi is off
+Wi-Fi or cable; a click shows how fast it is
 Widgets
 Windows
 Windows Security
@@ -597,6 +601,7 @@ Windows refused the change ({})
 Windows' folder wasn't found
 Windows' picture support is missing
 Windows' search isn't running, so files are left out
+Wired
 With Auto-hide off: maximised windows fill the screen
 With Auto-hide on
 With more than one screen

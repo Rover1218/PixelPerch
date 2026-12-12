@@ -651,3 +651,8 @@ Fitted to its apps, or along the whole edge like Windows' taskbar	ऐप्स �
 Fit	फ़िट
 Full width	पूरी चौड़ाई
 Full over maximised windows	बड़ी विंडो पर पूरी चौड़ाई
+Network on the dock	डॉक पर नेटवर्क
+Wi-Fi or cable; a click shows how fast it is	Wi-Fi या केबल; क्लिक करने पर उसकी स्पीड दिखती है
+Quick settings	त्वरित सेटिंग्स
+Wired	केबल
+Not connected	कनेक्ट नहीं है

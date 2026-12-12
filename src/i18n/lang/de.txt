@@ -651,3 +651,8 @@ Fitted to its apps, or along the whole edge like Windows' taskbar	An die Apps an
 Fit	Anpassen
 Full width	Volle Breite
 Full over maximised windows	Voll über maximierten Fenstern
+Network on the dock	Netzwerk im Dock
+Wi-Fi or cable; a click shows how fast it is	WLAN oder Kabel; ein Klick zeigt, wie schnell es ist
+Quick settings	Schnelleinstellungen
+Wired	Kabel
+Not connected	Nicht verbunden

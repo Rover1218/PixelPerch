@@ -494,6 +494,8 @@ pub struct TaskbarCfg {
     pub retired_search: Option<serde::de::IgnoredAny>,
     /// The microphone's button; a click opens its settings.
     pub mic: bool,
+    /// The network's button; a click shows its speed.
+    pub network: bool,
     /// What a click on the battery opens.
     pub battery: BatteryOpens,
     /// The keyboard language, when there is more than one (#21).
@@ -539,6 +541,7 @@ impl Default for TaskbarCfg {
             desktop_line: true,
             retired_search: None,
             mic: true,
+            network: true,
             battery: BatteryOpens::Island,
             language: true,
             start_logo: StartLogo::Accent,

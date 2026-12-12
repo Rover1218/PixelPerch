@@ -12,6 +12,7 @@
 
 
 pub mod appbar;
+mod net;
 pub mod badges;
 pub mod bar;
 mod buttons;
@@ -68,7 +69,7 @@ use windows::core::w;
 
 use crate::config::{BatteryOpens, Config, TaskbarCfg, Theme};
 use crate::controls::system::send_keys;
-use crate::events::{AppEvent, EventSender, WM_APP_ANIM_DONE, WM_APP_APPBAR, WM_APP_NUMBER, WM_APP_PINS, WM_APP_TASKS};
+use crate::events::{AppEvent, EventSender, WM_APP_ANIM_DONE, WM_APP_APPBAR, WM_APP_NET, WM_APP_NUMBER, WM_APP_PINS, WM_APP_TASKS};
 use windows::Win32::UI::Shell::ABN_POSCHANGED;
 use crate::layout::RectI;
 use crate::log;
@@ -76,7 +77,7 @@ use crate::monitors::{self, MonitorInfo};
 use crate::notifications::store::NotifItem;
 use crate::render::device::RenderDevice;
 use crate::ui::painter::TextCache;
-use bar::{Bar, BarHit, BarScene, Mic};
+use bar::{Bar, BarHit, BarScene, Mic, Net};
 use geometry::Side;
 use hide::Place;
 use tasks::{ShellEvent, TaskList};
@@ -99,6 +100,9 @@ const TIMER_SPACE: usize = 9;
 const TIMER_DEAD: usize = 11;
 /// A look at the keyboard language after switching it from the dock.
 const TIMER_LANG: usize = 12;
+/// The network button's speed, read again each second while it shows.
+const TIMER_NET: usize = 14;
+const NET_MS: u32 = 1000;
 const LANG_MS: u32 = 300;
 const DEAD_MS: u32 = 1000;
 /// How many looks: a big app can take a few seconds to end.
@@ -155,6 +159,8 @@ enum Deferred {
     Mic,
     /// Windows' own taskbar pins changed.
     Pins,
+    /// The network connection changed.
+    Net,
     /// A shell hook message (code, lParam).
     Shell(usize, isize),
     /// A window was cloaked or uncloaked.
@@ -256,6 +262,10 @@ struct Host {
     battery: Option<(u8, bool)>,
     /// Windows' quick settings had focus as the battery was pressed.
     quick_was_open: bool,
+    /// The network as its button last showed it.
+    net: Net,
+    /// The network's speed, while its popup shows.
+    speed: Option<net::Speed>,
     /// Battery and power source notifications, on the first bar.
     power: Vec<HPOWERNOTIFY>,
     /// Running windows and pins, grouped into buttons.
@@ -332,6 +342,7 @@ fn run(job: Deferred) {
         Deferred::Notifications(all) => slot.iter_mut().for_each(|h| h.on_notifications(&all)),
         Deferred::Number(n, new) => slot.iter_mut().for_each(|h| h.on_number(n, new)),
         Deferred::Pins => slot.iter_mut().for_each(Host::on_windows_pins),
+        Deferred::Net => slot.iter_mut().for_each(Host::on_net_changed),
     });
 }
 
@@ -435,6 +446,10 @@ pub fn route(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
             QUEUE.with_borrow_mut(|q| q.push_back(Deferred::Window(wp.0 as isize)));
             return Some(LRESULT(0));
         }
+        if msg == WM_APP_NET {
+            QUEUE.with_borrow_mut(|q| q.push_back(Deferred::Net));
+            return Some(LRESULT(0));
+        }
         if msg == WM_APP_PINS {
             QUEUE.with_borrow_mut(|q| q.push_back(Deferred::Pins));
             return Some(LRESULT(0));
@@ -489,6 +504,8 @@ impl Host {
             lang: shown_lang(cfg.taskbar.language),
             battery: crate::controls::system::battery(),
             quick_was_open: false,
+            net: net::link(),
+            speed: None,
             power: Vec::new(),
             tasks: TaskList::new(),
             front: None,
@@ -717,6 +734,8 @@ impl Host {
             lang: self.lang.clone(),
             start_logo: self.cfg.start_logo,
             battery: self.battery,
+            net: self.cfg.network.then_some(self.net),
+            quick: self.battery.is_none(),
             tasks,
             tray,
             chevron,
@@ -810,6 +829,8 @@ impl Host {
         self.keep_space();
         self.battery = crate::controls::system::battery();
         self.lang = shown_lang(self.cfg.language);
+        // Signal bars change without a word from Windows.
+        self.net = net::link();
         self.redraw_all();
         self.arm_clock();
     }
@@ -920,10 +941,12 @@ impl Host {
             winwatch::stop(HWND(old as *mut _));
             SHELL_MSG.set(0);
             pins::watch_windows_pins(0);
+            net::watch(0);
         }
         if let Some(f) = first {
             SHELL_MSG.set(winwatch::start(HWND(f as *mut _)));
             pins::watch_windows_pins(f);
+            net::watch(f);
             self.watching = first;
         }
         self.watch_numbers();
@@ -1103,6 +1126,8 @@ impl Host {
             WM_TIMER if wp.0 == TIMER_LENS => self.on_lens_timer(i),
             WM_APP_NUMBER => self.on_number(wp.0, lp.0 != 0),
             WM_APP_PINS => self.on_windows_pins(),
+            WM_APP_NET => self.on_net_changed(),
+            WM_TIMER if wp.0 == TIMER_NET => self.on_speed_timer(),
             // The end of a drag isn't a click.
             WM_LBUTTONUP if self.end_press() => {}
             WM_CAPTURECHANGED => {
@@ -1130,7 +1155,7 @@ impl Host {
             WM_LBUTTONUP | WM_LBUTTONDBLCLK | WM_MBUTTONUP | WM_RBUTTONUP if self.bars[i].hiding.place() != Place::Out => {}
             WM_LBUTTONDOWN => {
                 let (x, y) = point(lp);
-                self.quick_was_open = self.bars[i].hit(x, y) == Some(BarHit::Battery) && quick::is_open();
+                self.quick_was_open = matches!(self.bars[i].hit(x, y), Some(BarHit::Battery | BarHit::Quick)) && quick::is_open();
                 self.on_press(i, x, y);
             }
             WM_MOUSEMOVE => {
@@ -1163,6 +1188,7 @@ impl Host {
                     }
                     Some(BarHit::More) => self.more_menu(i),
                     Some(BarHit::Lang) => self.lang_menu(i),
+                    Some(BarHit::Net) => self.toggle_speed(i),
                     Some(h) => click(h, &self.tx, self.cfg.battery, self.quick_was_open),
                     None => {}
                 }
@@ -1257,11 +1283,11 @@ fn click(h: BarHit, tx: &EventSender, battery: BatteryOpens, quick_was_open: boo
         BarHit::Clock => send_keys(&[win, u16::from(b'N')]),
         BarHit::Desktop => send_keys(&[win, u16::from(b'D')]),
         BarHit::Mic => crate::controls::system::open(tray::MIC_SETTINGS),
-        BarHit::Battery => match battery {
+        BarHit::Battery | BarHit::Quick => match battery {
             BatteryOpens::Island => tx.send(AppEvent::OpenControls),
             BatteryOpens::Windows => quick::toggle(quick_was_open),
         },
-        BarHit::Task(_) | BarHit::More | BarHit::Tray(_) | BarHit::Chevron | BarHit::Lang => {}
+        BarHit::Task(_) | BarHit::More | BarHit::Tray(_) | BarHit::Chevron | BarHit::Lang | BarHit::Net => {}
     }
 }
 

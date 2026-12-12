@@ -651,3 +651,8 @@ Fitted to its apps, or along the whole edge like Windows' taskbar	По разм�
 Fit	По размеру
 Full width	Во всю ширину
 Full over maximised windows	Во всю ширину над развёрнутыми окнами
+Network on the dock	Сеть в доке
+Wi-Fi or cable; a click shows how fast it is	Wi-Fi или кабель; по щелчку показывает скорость
+Quick settings	Быстрые настройки
+Wired	Кабель
+Not connected	Нет подключения

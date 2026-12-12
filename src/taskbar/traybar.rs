@@ -330,6 +330,10 @@ impl Host {
             },
             BarHit::Lang => tr("Keyboard language").into(),
             BarHit::Battery => String::new(),
+            // While its speed shows, that is the tip.
+            BarHit::Net if self.speed.is_some() => return,
+            BarHit::Net => self.speed_tip(None),
+            BarHit::Quick => tr("Quick settings").into(),
             BarHit::Desktop => tr("Show desktop").into(),
         };
         let Some(anchor) = self.bars[i].part_on_screen(part) else { return };
