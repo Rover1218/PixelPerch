@@ -325,6 +325,7 @@ On GitHub, every 10 minutes; they are installed when you say so	На GitHub, к�
 On the island, 10 minutes before each one starts	На острове, за 10 минут до начала каждого
 On the left, under “Settings for my calendars”, pick a calendar.	Слева в разделе «Настройки моих календарей» выберите календарь.
 One moment	Минутку
+Only icons on the buttons	Только значки на кнопках
 Only read: PixelPerch never changes your calendar.	Только чтение: PixelPerch никогда не изменяет ваш календарь.
 Only that screen's	Только этого экрана
 Open	Открыть
@@ -521,6 +522,7 @@ Turn on the color filter shortcut in Settings once	Один раз включи�
 Type your town to see it here	Введите свой город, чтобы видеть погоду здесь
 Typing	Ввод
 Under “Publish a calendar”, pick a calendar and “Can view all details”, then Publish.	В разделе «Опубликовать календарь» выберите календарь и «Может просматривать все сведения», затем нажмите «Опубликовать».
+Under the record: the apps' icons, without their names	Под пластинкой: значки приложений, без их названий
 Unknown title	Без названия
 Unpin from taskbar	Открепить от панели задач
 Unread badges	Значки непрочитанного
