@@ -461,10 +461,11 @@ impl Bar {
         Ok(())
     }
 
-    /// A tucked dock's strip goes above other topmost windows again: one of
-    /// them over it would take the pointer that calls the dock.
-    pub fn raise_strip(&self) {
-        if self.hiding.place() == Place::Tucked {
+    /// The dock (or a tucked dock's strip) goes above other topmost windows
+    /// again: one over it would take the pointer, as Windows' Search does,
+    /// reaching down to the screen's edge while its taskbar is hidden (#26).
+    pub fn raise(&self) {
+        if goes_on_top(self.hiding.place()) {
             unsafe {
                 let _ = SetWindowPos(self.hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
             }
@@ -1046,8 +1047,21 @@ fn clock(p: &mut Painter, cell: RectF, theme: &Theme, (time, date): &(String, St
     p.text(date, RectF { y: mid, h: LINE_H, ..cell }, &sub);
 }
 
+/// Whether a dock at `place` is on screen to go back on top.
+fn goes_on_top(place: Place) -> bool {
+    place != Place::Gone
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_dock_goes_back_on_top_whenever_it_is_on_screen() {
+        // Start and Search open over it, out or tucked (#26).
+        assert!(goes_on_top(Place::Out));
+        assert!(goes_on_top(Place::Tucked));
+        assert!(!goes_on_top(Place::Gone));
+    }
+
     use super::*;
 
     const MIC_TEST_ACCENT: Rgba = Rgba(1, 2, 3, 0xFF);
