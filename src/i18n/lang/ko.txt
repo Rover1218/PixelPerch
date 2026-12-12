@@ -671,6 +671,7 @@ None. Use the button on a clipboard item to skip its app.	없음. 클립보드 �
 Ready to paste; each one is saved in your Screenshots folder too	바로 붙여넣기 가능, 스크린샷 폴더에도 저장됩니다
 Without it, right-click the island for Settings and Quit	없으면 아일랜드를 마우스 오른쪽 단추로 클릭해 설정과 종료
 AI apps on this PC, a website, or any program	이 PC의 AI 앱, 웹사이트 또는 모든 프로그램
+Add a task, e.g. Pay rent friday	할 일 추가 (예: 월세 내기 18:00)
 Add your own	직접 추가
 Apps show up here once they play something.	무언가를 재생하면 앱이 여기에 나타납니다.
 Assistants	어시스턴트
@@ -680,6 +681,7 @@ Click to add	클릭하여 추가
 It is in the AI tab already.	이미 AI 탭에 있습니다.
 Looking for apps on this PC…	이 PC에서 앱을 찾는 중…
 No AI apps found on this PC.	이 PC에서 AI 앱을 찾지 못했습니다.
+Nothing to do	할 일이 없습니다
 Or copy a website's link or a program's path, then press Paste link.	또는 웹사이트 링크나 프로그램 경로를 복사한 다음 링크 붙여넣기를 누르세요.
 Player to follow	따라갈 플레이어
 The AI tab is full: hide one to add another.	AI 탭이 가득 찼습니다. 추가하려면 하나를 숨기세요.
@@ -691,3 +693,5 @@ Which assistants the AI tab shows	AI 탭에 표시할 어시스턴트
 Pop up when Windows' banners are off	Windows 배너가 꺼져 있어도 팝업
 Turn off an app's banners in Windows to see it only here	앱의 배너를 Windows에서 끄면 여기에서만 표시됩니다
 Support PixelPerch	PixelPerch 후원하기
+Todo	할 일
+{} done	완료 {}개

@@ -671,6 +671,7 @@ None. Use the button on a clipboard item to skip its app.	なし。クリップ�
 Ready to paste; each one is saved in your Screenshots folder too	すぐに貼り付け可能。スクリーンショット フォルダーにも保存されます
 Without it, right-click the island for Settings and Quit	オフのときは、アイランドを右クリックして設定と終了
 AI apps on this PC, a website, or any program	この PC の AI アプリ、Web サイト、または任意のプログラム
+Add a task, e.g. Pay rent friday	タスクを追加 (例: 家賃を払う 18:00)
 Add your own	自分で追加
 Apps show up here once they play something.	何かを再生するとアプリがここに表示されます。
 Assistants	アシスタント
@@ -680,6 +681,7 @@ Click to add	クリックして追加
 It is in the AI tab already.	すでに AI タブにあります。
 Looking for apps on this PC…	この PC のアプリを探しています…
 No AI apps found on this PC.	この PC に AI アプリは見つかりませんでした。
+Nothing to do	やることはありません
 Or copy a website's link or a program's path, then press Paste link.	または Web サイトのリンクかプログラムのパスをコピーして「リンクを貼り付け」を押してください。
 Player to follow	追従するプレーヤー
 The AI tab is full: hide one to add another.	AI タブがいっぱいです。追加するには 1 つを非表示にしてください。
@@ -691,3 +693,5 @@ Which assistants the AI tab shows	AI タブに表示するアシスタント
 Pop up when Windows' banners are off	Windows のバナーがオフでもポップアップ
 Turn off an app's banners in Windows to see it only here	アプリのバナーを Windows でオフにすると、ここだけに表示されます
 Support PixelPerch	PixelPerch を支援
+Todo	ToDo
+{} done	完了 {} 件

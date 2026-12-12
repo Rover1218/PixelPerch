@@ -12,6 +12,7 @@ Accent colour
 Accessibility
 Activation
 Add a reminder, e.g. Meeting 15:30
+Add a task, e.g. Pay rent friday
 Add a time, like 6pm or tomorrow
 Add your own
 Airplane mode
@@ -330,6 +331,7 @@ Nothing copied yet
 Nothing counted here yet
 Nothing on this day
 Nothing playing
+Nothing to do
 Notification access is off
 Notifications
 Notifications aren't set up: {}. You can do it later in the Notifications tab.
@@ -550,6 +552,7 @@ To {}  ·  {}%
 Today
 Today {} to {}
 Today's
+Todo
 Tomorrow
 Tools
 Top
@@ -662,6 +665,7 @@ under 1 min
 {} bytes
 {} days ago
 {} documents
+{} done
 {} events
 {} files saved
 {} free

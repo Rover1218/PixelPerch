@@ -671,6 +671,7 @@ None. Use the button on a clipboard item to skip its app.	无。使用剪贴板�
 Ready to paste; each one is saved in your Screenshots folder too	可直接粘贴；每张也会保存在“屏幕截图”文件夹中
 Without it, right-click the island for Settings and Quit	关闭后，右键单击岛以打开设置和退出
 AI apps on this PC, a website, or any program	此电脑上的 AI 应用、网站或任何程序
+Add a task, e.g. Pay rent friday	添加待办，例如：交房租 18:00
 Add your own	添加你自己的
 Apps show up here once they play something.	应用播放内容后会显示在这里。
 Assistants	助手
@@ -680,6 +681,7 @@ Click to add	点击添加
 It is in the AI tab already.	它已在 AI 标签页中。
 Looking for apps on this PC…	正在查找此电脑上的应用…
 No AI apps found on this PC.	此电脑上未找到 AI 应用。
+Nothing to do	没有待办
 Or copy a website's link or a program's path, then press Paste link.	或复制网站链接或程序路径，然后按“粘贴链接”。
 Player to follow	要跟随的播放器
 The AI tab is full: hide one to add another.	AI 标签页已满：隐藏一个才能再添加。
@@ -691,3 +693,5 @@ Which assistants the AI tab shows	AI 标签页显示哪些助手
 Pop up when Windows' banners are off	即使 Windows 横幅已关闭也弹出
 Turn off an app's banners in Windows to see it only here	在 Windows 中关闭某个应用的横幅，即可只在这里看到它
 Support PixelPerch	支持 PixelPerch
+Todo	待办
+{} done	已完成 {} 项

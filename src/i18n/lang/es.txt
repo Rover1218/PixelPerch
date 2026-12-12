@@ -671,6 +671,7 @@ None. Use the button on a clipboard item to skip its app.	Ninguna. Usa el botón
 Ready to paste; each one is saved in your Screenshots folder too	Listas para pegar; cada una se guarda también en tu carpeta Capturas de pantalla
 Without it, right-click the island for Settings and Quit	Sin él, haz clic derecho en la isla para Configuración y Salir
 AI apps on this PC, a website, or any program	Apps de IA en este PC, un sitio web o cualquier programa
+Add a task, e.g. Pay rent friday	Añade una tarea, p. ej. Pagar el alquiler 18:00
 Add your own	Añadir los tuyos
 Apps show up here once they play something.	Las apps aparecen aquí cuando reproducen algo.
 Assistants	Asistentes
@@ -680,6 +681,7 @@ Click to add	Clic para añadir
 It is in the AI tab already.	Ya está en la pestaña IA.
 Looking for apps on this PC…	Buscando apps en este PC…
 No AI apps found on this PC.	No se encontraron apps de IA en este PC.
+Nothing to do	Nada pendiente
 Or copy a website's link or a program's path, then press Paste link.	O copia el enlace de un sitio web o la ruta de un programa y pulsa Pegar vínculo.
 Player to follow	Reproductor a seguir
 The AI tab is full: hide one to add another.	La pestaña IA está llena: oculta uno para añadir otro.
@@ -691,3 +693,5 @@ Which assistants the AI tab shows	Qué asistentes muestra la pestaña IA
 Pop up when Windows' banners are off	Mostrar aunque los banners de Windows estén desactivados
 Turn off an app's banners in Windows to see it only here	Desactiva los banners de una app en Windows para verla solo aquí
 Support PixelPerch	Apoyar PixelPerch
+Todo	Tareas
+{} done	{} hechas

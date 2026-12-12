@@ -669,6 +669,7 @@ Without it, right-click the island for Settings and Quit	Kapalıyken Ayarlar ve 
 Find an app	Uygulama bul
 No app matches	Eşleşen uygulama yok
 AI apps on this PC, a website, or any program	Bu bilgisayardaki yapay zekâ uygulamaları, bir web sitesi veya herhangi bir program
+Add a task, e.g. Pay rent friday	Görev ekleyin, ör. Kirayı öde 18:00
 Add your own	Kendininkini ekle
 Apps show up here once they play something.	Uygulamalar bir şey çaldığında burada görünür.
 Assistants	Asistanlar
@@ -678,6 +679,7 @@ Click to add	Eklemek için tıklayın
 It is in the AI tab already.	Zaten yapay zekâ sekmesinde.
 Looking for apps on this PC…	Bu bilgisayardaki uygulamalar aranıyor…
 No AI apps found on this PC.	Bu bilgisayarda yapay zekâ uygulaması bulunamadı.
+Nothing to do	Yapılacak bir şey yok
 Or copy a website's link or a program's path, then press Paste link.	Ya da bir web sitesinin bağlantısını veya bir programın yolunu kopyalayıp Bağlantıyı yapıştır'a basın.
 Player to follow	İzlenecek oynatıcı
 The AI tab is full: hide one to add another.	Yapay zekâ sekmesi dolu: başka birini eklemek için birini gizleyin.
@@ -691,3 +693,5 @@ Turn off an app's banners in Windows to see it only here	Yalnızca burada görme
 Search on the dock	Görev çubuğunda arama
 Opens Windows' search	Windows aramasını açar
 Support PixelPerch	PixelPerch'ü destekle
+Todo	Yapılacaklar
+{} done	{} tamamlandı
