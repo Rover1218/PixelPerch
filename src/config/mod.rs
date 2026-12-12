@@ -307,6 +307,8 @@ pub struct MusicCfg {
     /// AppUserModelID as Windows' media controls give it; "" = the one
     /// playing (#27).
     pub player: String,
+    /// The buttons under the record show only the app icons, no names.
+    pub icons_only: bool,
 }
 
 /// The AI tab (#27): which of the well-known assistants it shows, and the

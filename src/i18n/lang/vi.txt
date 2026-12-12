@@ -327,6 +327,7 @@ On GitHub, every 10 minutes; they are installed when you say so	Trên GitHub, m�
 On the island, 10 minutes before each one starts	Trên island, 10 phút trước khi mỗi sự kiện bắt đầu
 On the left, under “Settings for my calendars”, pick a calendar.	Ở bên trái, dưới “Cài đặt cho lịch của tôi” (“Settings for my calendars”), hãy chọn một lịch.
 One moment	Chờ một chút
+Only icons on the buttons	Chỉ biểu tượng trên các nút
 Only read: PixelPerch never changes your calendar.	Chỉ đọc: PixelPerch không bao giờ thay đổi lịch của bạn.
 Only that screen's	Chỉ của màn hình đó
 Open	Mở
@@ -525,6 +526,7 @@ Turn on the color filter shortcut in Settings once	Hãy bật phím tắt bộ l
 Type your town to see it here	Nhập thị trấn của bạn để xem ở đây
 Typing	Nhập liệu
 Under “Publish a calendar”, pick a calendar and “Can view all details”, then Publish.	Dưới “Xuất bản lịch” (“Publish a calendar”), chọn một lịch và “Có thể xem tất cả chi tiết” (“Can view all details”), rồi nhấn Xuất bản (Publish).
+Under the record: the apps' icons, without their names	Dưới đĩa: biểu tượng của các ứng dụng, không có tên
 Unknown title	Không rõ tiêu đề
 Unpin from taskbar	Bỏ ghim khỏi thanh tác vụ
 Unread badges	Huy hiệu chưa đọc

@@ -325,6 +325,7 @@ On GitHub, every 10 minutes; they are installed when you say so	GitHub पर, �
 On the island, 10 minutes before each one starts	आइलैंड पर, हर इवेंट शुरू होने से 10 मिनट पहले
 On the left, under “Settings for my calendars”, pick a calendar.	बाईं ओर, “Settings for my calendars” के नीचे एक कैलेंडर चुनें।
 One moment	एक क्षण
+Only icons on the buttons	बटनों पर केवल आइकन
 Only read: PixelPerch never changes your calendar.	केवल पढ़ता है: PixelPerch आपका कैलेंडर कभी नहीं बदलता।
 Only that screen's	केवल उस स्क्रीन के
 Open	खोलें
@@ -521,6 +522,7 @@ Turn on the color filter shortcut in Settings once	सेटिंग्स म�
 Type your town to see it here	यहाँ देखने के लिए अपना शहर लिखें
 Typing	टाइपिंग
 Under “Publish a calendar”, pick a calendar and “Can view all details”, then Publish.	“Publish a calendar” के नीचे, एक कैलेंडर और “Can view all details” चुनें, फिर Publish दबाएँ।
+Under the record: the apps' icons, without their names	रिकॉर्ड के नीचे: ऐप्स के आइकन, उनके नाम के बिना
 Unknown title	अज्ञात शीर्षक
 Unpin from taskbar	टास्कबार से अनपिन करें
 Unread badges	अपठित बैज

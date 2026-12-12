@@ -325,6 +325,7 @@ On GitHub, every 10 minutes; they are installed when you say so	No GitHub, a cad
 On the island, 10 minutes before each one starts	Na ilha, 10 minutos antes de cada um começar
 On the left, under “Settings for my calendars”, pick a calendar.	À esquerda, em “Configurações das minhas agendas”, escolha uma agenda.
 One moment	Um momento
+Only icons on the buttons	Apenas ícones nos botões
 Only read: PixelPerch never changes your calendar.	Somente leitura: o PixelPerch nunca altera seu calendário.
 Only that screen's	Só os daquela tela
 Open	Abrir
@@ -521,6 +522,7 @@ Turn on the color filter shortcut in Settings once	Ative o atalho do filtro de c
 Type your town to see it here	Digite sua cidade para vê-la aqui
 Typing	Digitação
 Under “Publish a calendar”, pick a calendar and “Can view all details”, then Publish.	Em “Publicar um calendário”, escolha um calendário e “Pode exibir todos os detalhes”, depois Publicar.
+Under the record: the apps' icons, without their names	Sob o disco: os ícones dos apps, sem os nomes
 Unknown title	Título desconhecido
 Unpin from taskbar	Desafixar da barra de tarefas
 Unread badges	Selos de não lidas

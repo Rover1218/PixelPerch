@@ -325,6 +325,7 @@ On GitHub, every 10 minutes; they are installed when you say so	GitHub で 10 �
 On the island, 10 minutes before each one starts	各予定の 10 分前にアイランドに表示
 On the left, under “Settings for my calendars”, pick a calendar.	左側の「マイカレンダーの設定」でカレンダーを選びます。
 One moment	お待ちください
+Only icons on the buttons	ボタンにはアイコンのみ
 Only read: PixelPerch never changes your calendar.	読み取りのみ：PixelPerch がカレンダーを変更することはありません。
 Only that screen's	その画面のアプリのみ
 Open	開く
@@ -521,6 +522,7 @@ Turn on the color filter shortcut in Settings once	設定でカラー フィル�
 Type your town to see it here	市区町村を入力するとここに表示されます
 Typing	入力
 Under “Publish a calendar”, pick a calendar and “Can view all details”, then Publish.	「予定表を公開する」で予定表と「すべての詳細を閲覧可能」を選び、[公開] を押します。
+Under the record: the apps' icons, without their names	レコードの下：アプリのアイコンだけ、名前なし
 Unknown title	不明なタイトル
 Unpin from taskbar	タスクバーからピン留めを外す
 Unread badges	未読バッジ
