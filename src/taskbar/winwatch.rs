@@ -7,7 +7,9 @@ use std::cell::Cell;
 
 use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HWND, LPARAM, PROPERTYKEY, WPARAM};
 use windows::Win32::Storage::Packaging::Appx::GetApplicationUserModelId;
-use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+use windows::Win32::System::Threading::{
+    AttachThreadInput, GetCurrentThreadId, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
@@ -168,9 +170,36 @@ pub fn activate(h: isize) {
         if IsIconic(hwnd).as_bool() {
             let _ = ShowWindow(hwnd, SW_RESTORE);
         }
-        if !SetForegroundWindow(hwnd).as_bool() {
+        if SetForegroundWindow(hwnd).as_bool() {
+            return;
+        }
+        // With Start or Search open Windows refuses to hand the foreground
+        // over, and SwitchToThisWindow then only flashes the button. Sharing
+        // input with the window in front for a moment lets the switch through.
+        let borrowed = with_front_input(|| SetForegroundWindow(hwnd).as_bool());
+        crate::log::debug(&format!("taskbar: activate refused, retry with front input = {borrowed:?}"));
+        if borrowed != Some(true) {
             SwitchToThisWindow(hwnd, true);
         }
+    }
+}
+
+/// Runs `f` with this thread's input joined to the foreground window's
+/// thread; `None` when there is no other thread to join.
+fn with_front_input(f: impl FnOnce() -> bool) -> Option<bool> {
+    unsafe {
+        let front = GetForegroundWindow();
+        if front.is_invalid() {
+            return None;
+        }
+        let theirs = GetWindowThreadProcessId(front, None);
+        let mine = GetCurrentThreadId();
+        if theirs == 0 || theirs == mine || !AttachThreadInput(mine, theirs, true).as_bool() {
+            return None;
+        }
+        let done = f();
+        let _ = AttachThreadInput(mine, theirs, false);
+        Some(done)
     }
 }
 
