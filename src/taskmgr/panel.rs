@@ -91,6 +91,13 @@ impl History {
     }
 }
 
+/// The first row shown after a wheel turn of `delta` (120 a notch, positive
+/// = up), with `total` rows and room for `visible`.
+pub fn scroll_rows(first: usize, delta: i32, total: usize, visible: usize) -> usize {
+    let last = total.saturating_sub(visible) as i64;
+    (first as i64 - i64::from(delta / 120)).clamp(0, last) as usize
+}
+
 pub fn rows_that_fit(height: f32, cap: usize) -> usize {
     ((height / ROW_H).floor().max(0.0) as usize).min(cap)
 }
@@ -116,6 +123,11 @@ pub struct TaskPanel {
     icons: HashMap<String, Option<ID2D1Bitmap1>>,
     end: EndState,
     end_procs: Vec<ProcId>,
+    /// The first app row shown, the rows there are and room for: the
+    /// wheel scrolls the list when it is longer than the island.
+    first: usize,
+    total: usize,
+    visible: usize,
 }
 
 impl TaskPanel {
@@ -128,6 +140,9 @@ impl TaskPanel {
             icons: HashMap::new(),
             end: EndState::Idle,
             end_procs: Vec::new(),
+            first: 0,
+            total: 0,
+            visible: 0,
         }
     }
 
@@ -375,7 +390,9 @@ impl Panel for TaskPanel {
         self.draw_list_head(p, head, hits);
         let top = head.y + LIST_HEAD_H + 2.0;
         let n = rows_that_fit(area.y + area.h - top, s.apps.len());
-        for (i, row) in s.apps.iter().take(n).enumerate() {
+        (self.total, self.visible) = (s.apps.len(), n);
+        self.first = self.first.min(s.apps.len().saturating_sub(n));
+        for (i, row) in s.apps.iter().skip(self.first).take(n).enumerate() {
             let r = RectF { x: area.x - 4.0, y: top + i as f32 * ROW_H, w: area.w + 8.0, h: ROW_H };
             self.draw_row(p, r, row, hits);
         }
@@ -389,6 +406,14 @@ impl Panel for TaskPanel {
             }
             _ => false,
         }
+    }
+
+    fn on_wheel(&mut self, delta: i32) -> bool {
+        if self.total <= self.visible {
+            return false;
+        }
+        self.first = scroll_rows(self.first, delta, self.total, self.visible);
+        true
     }
 
     fn on_event(&mut self, e: &AppEvent, ctx: &mut Ctx) -> bool {
@@ -456,6 +481,16 @@ mod tests {
         assert_eq!(h.points(100.0)[58..], [0.0, 0.1], "peak below the floor uses the floor");
         h.push(400.0);
         assert_eq!(h.points(100.0)[57..], [0.0, 0.025, 1.0]);
+    }
+
+    #[test]
+    fn the_wheel_scrolls_the_list_a_row_a_notch_and_stops_at_the_ends() {
+        assert_eq!(scroll_rows(0, -120, 12, 5), 1);
+        assert_eq!(scroll_rows(0, -240, 12, 5), 2);
+        assert_eq!(scroll_rows(3, 120, 12, 5), 2);
+        assert_eq!(scroll_rows(0, 120, 12, 5), 0);
+        assert_eq!(scroll_rows(7, -120, 12, 5), 7);
+        assert_eq!(scroll_rows(0, -120, 4, 5), 0);
     }
 
     #[test]
