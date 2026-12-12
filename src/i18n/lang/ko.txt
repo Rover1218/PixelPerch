@@ -661,3 +661,4 @@ Quick settings button	빠른 설정 버튼
 Opens what the battery opens; PCs without a battery get it in its place	배터리와 같은 것을 엽니다. 배터리가 없는 PC에서는 그 자리에 표시됩니다
 Without a battery	배터리가 없을 때
 Never	표시 안 함
+Add a reminder, e.g. Meeting 15:30	알림 추가 (예: 회의 15:30)

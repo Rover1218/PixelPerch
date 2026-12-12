@@ -661,3 +661,4 @@ Quick settings button	快速设置按钮
 Opens what the battery opens; PCs without a battery get it in its place	打开与电池相同的内容；没有电池的电脑会在其位置显示
 Without a battery	无电池时
 Never	从不
+Add a reminder, e.g. Meeting 15:30	添加提醒，例如：会议 15:30

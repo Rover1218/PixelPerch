@@ -10,6 +10,7 @@ About this PC
 Accent colour
 Accessibility
 Activation
+Add a reminder, e.g. Meeting 15:30
 Add a time, like 6pm or tomorrow
 Airplane mode
 All

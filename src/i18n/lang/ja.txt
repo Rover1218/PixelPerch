@@ -661,3 +661,4 @@ Quick settings button	クイック設定ボタン
 Opens what the battery opens; PCs without a battery get it in its place	バッテリーと同じものを開きます。バッテリーのない PC ではその位置に表示されます
 Without a battery	バッテリーがないとき
 Never	表示しない
+Add a reminder, e.g. Meeting 15:30	リマインダーを追加 (例: 会議 15:30)
