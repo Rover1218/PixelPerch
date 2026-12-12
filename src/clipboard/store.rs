@@ -35,6 +35,9 @@ pub struct ClipItem {
     /// history: shown masked, kept encrypted on disk, never searched.
     #[serde(default)]
     pub private: bool,
+    /// The program it was copied from (file name), when known.
+    #[serde(default)]
+    pub app: Option<String>,
 }
 
 #[derive(Debug, Default)]
@@ -207,11 +210,11 @@ mod tests {
     use super::*;
 
     fn text(id: u64, s: &str) -> ClipItem {
-        ClipItem { id, kind: classify_text(s), text: Some(s.into()), files: vec![], image_file: None, pinned: false, at_ms: id as i64, private: false }
+        ClipItem { id, kind: classify_text(s), text: Some(s.into()), files: vec![], image_file: None, pinned: false, at_ms: id as i64, private: false , app: None}
     }
 
     fn image(id: u64, file: &str) -> ClipItem {
-        ClipItem { id, kind: ClipKind::Image, text: None, files: vec![], image_file: Some(file.into()), pinned: false, at_ms: id as i64, private: false }
+        ClipItem { id, kind: ClipKind::Image, text: None, files: vec![], image_file: Some(file.into()), pinned: false, at_ms: id as i64, private: false , app: None}
     }
 
     fn secret(id: u64, s: &str) -> ClipItem {
@@ -335,7 +338,7 @@ mod tests {
         let mut s = ClipStore::new(10);
         s.add(text(1, "Hello World"));
         s.add(text(2, "https://hello.example"));
-        s.add(ClipItem { id: 3, kind: ClipKind::Files, text: None, files: vec![r"C:\x\HELLO.txt".into()], image_file: None, pinned: false, at_ms: 3, private: false });
+        s.add(ClipItem { id: 3, kind: ClipKind::Files, text: None, files: vec![r"C:\x\HELLO.txt".into()], image_file: None, pinned: false, at_ms: 3, private: false , app: None});
         assert_eq!(s.search("hello", None).len(), 3);
         let links = s.search("HELLO", Some(ClipKind::Link));
         assert_eq!(links.len(), 1);

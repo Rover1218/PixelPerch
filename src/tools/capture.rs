@@ -157,8 +157,12 @@ fn edges(h: HWND) -> Option<RectI> {
     }
 }
 
+/// Windows' own Screenshots folder (Pictures\Screenshots), where Snipping
+/// Tool and Win+PrtScn save theirs: one place for all, nothing twice (#22).
+/// The data folder only if Windows can't say where that is.
 pub fn folder() -> PathBuf {
-    crate::config::data_dir().join("screenshots")
+    let windows = crate::setup::install::known(&windows::Win32::UI::Shell::FOLDERID_Screenshots);
+    windows.unwrap_or_else(|| crate::config::data_dir().join("screenshots"))
 }
 
 /// "Screenshot 2026-12-07 at 03.45.12"

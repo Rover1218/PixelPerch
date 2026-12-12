@@ -45,6 +45,8 @@ const GLYPH_LINK: char = '\u{E71B}';
 const GLYPH_IMAGE: char = '\u{EB9F}';
 const GLYPH_FILES: char = '\u{E8B7}';
 const GLYPH_PIN: char = '\u{E718}';
+/// "Blocked": keep no more copies from this app.
+const GLYPH_SKIP_APP: char = '\u{E733}';
 const GLYPH_PINNED: char = '\u{E840}';
 const GLYPH_DELETE: char = '\u{E74D}';
 const GLYPH_SEARCH: char = '\u{E721}';
@@ -70,6 +72,8 @@ pub enum ClipAction {
     Delete(u64),
     ClearUnpinned,
     TogglePause,
+    /// Keep no more copies from the app item `0` came from (#22).
+    SkipApp(u64),
     DragStart(u64),
 }
 
@@ -201,10 +205,10 @@ impl ClipPanel {
     }
 
     fn item(&self, id: u64, kind: ClipKind) -> ClipItem {
-        ClipItem { id, kind, text: None, files: vec![], image_file: None, pinned: false, at_ms: now_unix_ms(), private: false }
+        ClipItem { id, kind, text: None, files: vec![], image_file: None, pinned: false, at_ms: now_unix_ms(), private: false, app: None }
     }
 
-    fn capture(&mut self, c: Captured, private: bool, dev: &RenderDevice) {
+    fn capture(&mut self, c: Captured, private: bool, app: Option<String>, dev: &RenderDevice) {
         let id = self.next_id;
         let item = match c {
             Captured::Files(files) => ClipItem { files, ..self.item(id, ClipKind::Files) },
@@ -228,7 +232,7 @@ impl ClipPanel {
             }
         };
         self.next_id += 1;
-        let dropped = self.store.add(ClipItem { private, ..item });
+        let dropped = self.store.add(ClipItem { private, app, ..item });
         self.delete_files(dropped);
         self.prune_image_dir();
         self.load_thumb(id, dev);
@@ -427,6 +431,11 @@ impl ClipPanel {
         let (g, c) = if it.pinned { (GLYPH_PINNED, theme.accent) } else { (GLYPH_PIN, theme.subtext) };
         p.icon(g, pin, 11.0, c);
         hits.push(HitRegion { rect: pin, action: Action::Clip(ClipAction::Pin(it.id, !it.pinned)), drag: false });
+        if it.app.is_some() {
+            let skip = RectF { x: pin.x - 24.0, ..pin };
+            p.icon(GLYPH_SKIP_APP, skip, 11.0, theme.subtext);
+            hits.push(HitRegion { rect: skip, action: Action::Clip(ClipAction::SkipApp(it.id)), drag: false });
+        }
     }
 
     fn draw_empty(&self, p: &mut Painter, r: RectF) {
@@ -504,6 +513,25 @@ impl Panel for ClipPanel {
                     }
                 }
             }
+            ClipAction::SkipApp(id) => {
+                let Some(app) = self.store.items.iter().find(|i| i.id == *id).and_then(|i| i.app.clone()) else { return true };
+                let mut skip = ctx.cfg.clipboard.skip_apps.clone();
+                if !skip.contains(&app) {
+                    skip.push(app.clone());
+                }
+                if let Err(e) = crate::settings::edit::save_key("clipboard", "skip_apps", &crate::settings::edit::toml_array(&skip)) {
+                    log::debug(&format!("clipboard: {e}"));
+                }
+                // Its copies that aren't pinned go too.
+                let gone: Vec<u64> = self.store.items.iter().filter(|i| !i.pinned && i.app.as_deref() == Some(&app)).map(|i| i.id).collect();
+                for id in gone {
+                    let f = self.store.remove(id);
+                    self.delete_files(f.into_iter().collect());
+                    self.thumbs.remove(&id);
+                }
+                self.dirty = true;
+                self.save(false);
+            }
             ClipAction::Pin(id, on) => {
                 self.store.pin(*id, *on);
                 self.dirty = true;
@@ -542,9 +570,9 @@ impl Panel for ClipPanel {
             self.max_items = ctx.cfg.clipboard.max_items;
             self.store.set_max(self.max_items);
         }
-        match watch::read(ctx.hwnd, self.paused, ctx.cfg.clipboard.capture_private) {
-            Some((c, private)) => {
-                self.capture(c, private, ctx.dev);
+        match watch::read(ctx.hwnd, self.paused, ctx.cfg.clipboard.capture_private, &ctx.cfg.clipboard.skip_apps) {
+            Some((c, private, app)) => {
+                self.capture(c, private, app, ctx.dev);
                 true
             }
             None => {
@@ -625,7 +653,7 @@ mod tests {
     fn picture_clipboard() {
         use crate::ui::painter::shot;
         let now = now_unix_ms();
-        let item = |id: u64, kind, text: &str, ago: i64, pinned| ClipItem { id, kind, text: Some(text.into()), files: Vec::new(), image_file: None, pinned, at_ms: now - ago * 60_000, private: false };
+        let item = |id: u64, kind, text: &str, ago: i64, pinned| ClipItem { id, kind, text: Some(text.into()), files: Vec::new(), image_file: None, pinned, at_ms: now - ago * 60_000, private: false , app: None};
         let mut c = ClipPanel::new();
         c.store = ClipStore::new(50);
         c.store.items = vec![

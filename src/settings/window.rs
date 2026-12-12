@@ -91,6 +91,8 @@ enum Hit {
     Panel(&'static str, bool),
     Theme(String),
     Unmute(String),
+    /// Keep the clipboard copies of this app again.
+    Unskip(String),
     OpenData,
     OpenConfig,
     Project,
@@ -501,6 +503,10 @@ impl Win {
                 let list: Vec<String> = self.view.cfg.notifications.muted_apps.iter().filter(|a| **a != app).cloned().collect();
                 self.write("notifications", "muted_apps", &toml_array(&list));
             }
+            Hit::Unskip(app) => {
+                let list: Vec<String> = self.view.cfg.clipboard.skip_apps.iter().filter(|a| **a != app).cloned().collect();
+                self.write("clipboard", "skip_apps", &toml_array(&list));
+            }
             Hit::OpenData => shell_open(&config::data_dir().to_string_lossy()),
             Hit::OpenConfig => shell_open(&config::config_path().to_string_lossy()),
             Hit::Project => shell_open(crate::update::PAGE),
@@ -749,7 +755,14 @@ impl View {
             }
             Control::Slider { .. } => self.draw_slider(p, right, cy, i, row, hits),
             Control::Themes => self.draw_themes(p, r, hits),
-            Control::Muted => self.draw_muted(p, r, hits),
+            Control::Muted => {
+                let hint = tr("None. Use the bell-off button on a notification to mute its app.");
+                self.draw_chips(p, r, &self.cfg.notifications.muted_apps, hint, Hit::Unmute, hits);
+            }
+            Control::Skipped => {
+                let hint = tr("None. Use the button on a clipboard item to skip its app.");
+                self.draw_chips(p, r, &self.cfg.clipboard.skip_apps, hint, Hit::Unskip, hits);
+            }
             Control::DataFolder => draw_data(p, &self.ptr, r, hits),
             Control::Updates => draw_updates(p, &self.ptr, r, &crate::update::status(), hits),
             Control::Language => self.draw_languages(p, r, hits),
@@ -835,17 +848,17 @@ impl View {
         }
     }
 
-    fn draw_muted(&self, p: &mut Painter, r: RectF, hits: &mut Vec<(RectF, Hit)>) {
-        let muted = &self.cfg.notifications.muted_apps;
+    /// A list of apps as chips, each with × to take it off; `hint` when empty.
+    fn draw_chips(&self, p: &mut Painter, r: RectF, list: &[String], hint: &str, off: fn(String) -> Hit, hits: &mut Vec<(RectF, Hit)>) {
         let y = r.y + 58.0;
-        if muted.is_empty() {
+        if list.is_empty() {
             let st = TextStyle { size: 12.0, color: faint(0x80), ..TextStyle::default() };
-            p.text(tr("None. Use the bell-off button on a notification to mute its app."), RectF { x: r.x + INSET, y, w: r.w - 2.0 * INSET, h: 20.0 }, &st);
+            p.text(hint, RectF { x: r.x + INSET, y, w: r.w - 2.0 * INSET, h: 20.0 }, &st);
             return;
         }
         let st = TextStyle { size: 12.0, color: WHITE, ..TextStyle::default() };
         let mut x = r.x + INSET;
-        for app in muted {
+        for app in list {
             let w = p.text_width(app, &st).ceil() + 40.0;
             let chip = RectF { x, y, w, h: 28.0 };
             p.round_rect(chip, R_CONTROL, faint(0x14));
@@ -853,7 +866,7 @@ impl View {
             p.text(app, RectF { x: chip.x + 12.0, w: chip.w - 34.0, ..chip }, &st);
             let x_btn = RectF { x: chip.x + chip.w - 26.0, w: 24.0, ..chip };
             widgets::cross(p, &self.ptr, x_btn, 9.0);
-            hits.push((x_btn, Hit::Unmute(app.clone())));
+            hits.push((x_btn, off(app.clone())));
             x += w + 8.0;
         }
     }
@@ -923,7 +936,7 @@ fn themes_in_row(w: f32) -> usize {
 fn row_height(r: &Row, w: f32, themes: usize) -> f32 {
     match r.control {
         Control::Themes => 66.0 + themes.div_ceil(themes_in_row(w)) as f32 * SWATCH_STEP,
-        Control::Muted => 100.0,
+        Control::Muted | Control::Skipped => 100.0,
         Control::DataFolder => 150.0,
         Control::Updates => 112.0,
         Control::Calendars => calendars::height(feeds::feeds().len()),

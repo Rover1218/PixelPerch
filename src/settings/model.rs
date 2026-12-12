@@ -33,6 +33,8 @@ pub enum Control {
     Panel(&'static str),
     /// Theme cards with colour swatches (top-level `theme`).
     Themes,
+    /// Apps whose copies the clipboard skips, as chips; × keeps them again.
+    Skipped,
     /// Muted apps as chips; × unmutes.
     Muted,
     /// Data folder path and buttons.
@@ -63,7 +65,7 @@ impl Row {
 impl Control {
     /// Shows more than one line of things, so it has a card to itself.
     pub fn is_block(&self) -> bool {
-        matches!(self, Control::Themes | Control::Muted | Control::DataFolder | Control::Updates | Control::Calendars | Control::Language)
+        matches!(self, Control::Themes | Control::Muted | Control::Skipped | Control::DataFolder | Control::Updates | Control::Calendars | Control::Language)
     }
 }
 
@@ -413,7 +415,7 @@ pub fn pages() -> Vec<Page> {
                             get: |c| chosen_key(SHOT_KEYS, c.screenshots.key),
                         },
                     ),
-                    row(k!("Copy screenshots"), k!("Ready to paste; each one is kept in the data folder too"), toggle("screenshots", "copy", |c| c.screenshots.copy)),
+                    row(k!("Copy screenshots"), k!("Ready to paste; each one is saved in your Screenshots folder too"), toggle("screenshots", "copy", |c| c.screenshots.copy)),
                     row(k!("Preview files with Space"), k!("In Explorer and on the desktop; arrow keys go on, Space or Esc closes"), toggle("preview", "enabled", |c| c.preview.enabled)).apart(),
                     row(k!("New wallpaper every day"), k!("From the section you switch \"Daily\" on for in the Wallpapers tab"), toggle("wallpapers", "daily", |c| c.wallpapers.daily)),
                     row(
@@ -474,6 +476,7 @@ pub fn pages() -> Vec<Page> {
                 row(k!("Paste on click"), k!("Clicking an item also pastes it where you were typing"), toggle("clipboard", "paste_on_click", |c| c.clipboard.paste_on_click)),
                 row(k!("Keep password copies"), k!("Hidden on screen and encrypted for your Windows account"), toggle("clipboard", "capture_private", |c| c.clipboard.capture_private)),
                 row(k!("Items to keep"), k!("Pinned items are always kept"), slider("clipboard", "max_items", 20.0, 500.0, 10.0, "", |c| c.clipboard.max_items as f32)),
+                row(k!("Apps not kept"), k!("Their copies stay out of the history"), Control::Skipped),
             ],
         },
         Page {

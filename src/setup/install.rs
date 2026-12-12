@@ -30,7 +30,7 @@ const APPS_KEY: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Uninstal
 /// The app has this long to end by itself.
 const ENDING: Duration = Duration::from_secs(10);
 
-fn known(folder: &GUID) -> Option<PathBuf> {
+pub fn known(folder: &GUID) -> Option<PathBuf> {
     unsafe {
         let p = SHGetKnownFolderPath(folder, KF_FLAG_DEFAULT, None).ok()?;
         let path = p.to_string().ok().map(PathBuf::from);

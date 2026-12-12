@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use windows::Win32::Foundation::{HANDLE, HGLOBAL, HWND};
 use windows::Win32::System::DataExchange::{
-    AddClipboardFormatListener, CloseClipboard, EmptyClipboard, EnumClipboardFormats, GetClipboardData,
+    AddClipboardFormatListener, CloseClipboard, EmptyClipboard, EnumClipboardFormats, GetClipboardData, GetClipboardOwner,
     GetClipboardFormatNameW, IsClipboardFormatAvailable, OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
 };
 use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock};
@@ -14,7 +14,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     VK_V,
 };
 use windows::Win32::UI::Shell::{DragQueryFileW, HDROP};
-use windows::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetForegroundWindow};
+use windows::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetForegroundWindow, GetWindowThreadProcessId};
 use windows::core::{HSTRING, Result};
 
 /// Our own marker, so copying an item back isn't recorded again.
@@ -37,6 +37,28 @@ pub fn capture_decision(paused: bool, names: &[String], can_include: Option<u32>
     }
     let private = can_include == Some(0) || names.iter().any(|n| PRIVATE_FORMATS.contains(&n.as_str()));
     (!private || keep_private).then_some(private)
+}
+
+/// Programs that save their pictures as files themselves: a copy kept in
+/// the history too would be the same picture twice (#22).
+const SAVES_ITS_PICTURES: [&str; 2] = ["snippingtool.exe", "screenclippinghost.exe"];
+
+/// Whether a copy from the program `owner` (file name, lowercase) is kept:
+/// not from an app the person said to skip, nor a picture a screenshot tool
+/// has already saved.
+pub fn keep_copy(owner: Option<&str>, picture: bool, skip: &[String]) -> bool {
+    let Some(owner) = owner else { return true };
+    !skip.iter().any(|s| s.eq_ignore_ascii_case(owner)) && !(picture && SAVES_ITS_PICTURES.contains(&owner))
+}
+
+/// The program that put what is on the clipboard there (file name,
+/// lowercase), while the clipboard is open.
+fn owner_app() -> Option<String> {
+    let w = unsafe { GetClipboardOwner() }.ok()?;
+    let mut pid = 0u32;
+    unsafe { GetWindowThreadProcessId(w, Some(&mut pid)) };
+    let path = crate::taskmgr::sys::exe_path(pid)?;
+    path.rsplit(['\\', '/']).next().map(str::to_lowercase)
 }
 
 /// A `CF_HDROP` payload: a DROPFILES header then the wide paths, each
@@ -185,7 +207,7 @@ fn text() -> Option<String> {
     Some(String::from_utf16_lossy(&wide))
 }
 
-fn read_open(paused: bool, keep_private: bool) -> Option<(Captured, bool)> {
+fn read_open(paused: bool, keep_private: bool, skip: &[String]) -> Option<(Captured, bool, Option<String>)> {
     let can = format("CanIncludeInClipboardHistory");
     let can_include = unsafe { IsClipboardFormatAvailable(can) }
         .is_ok()
@@ -206,7 +228,8 @@ fn read_open(paused: bool, keep_private: bool) -> Option<(Captured, bool)> {
     } else {
         None
     };
-    got.map(|c| (c, private))
+    let app = owner_app();
+    got.filter(|c| keep_copy(app.as_deref(), matches!(c, Captured::Image(_)), skip)).map(|c| (c, private, app))
 }
 
 /// The text on the clipboard, for pasting.
@@ -223,12 +246,12 @@ pub fn read_text(hwnd: HWND) -> Option<String> {
 
 /// Reads the clipboard after `WM_CLIPBOARDUPDATE`; `None` when skipped,
 /// empty, or another app keeps it locked.
-/// Returns the content and whether it is private.
-pub fn read(hwnd: HWND, paused: bool, keep_private: bool) -> Option<(Captured, bool)> {
+/// Returns the content, whether it is private, and the program it came from.
+pub fn read(hwnd: HWND, paused: bool, keep_private: bool, skip: &[String]) -> Option<(Captured, bool, Option<String>)> {
     if paused || !open(hwnd) {
         return None;
     }
-    let out = read_open(paused, keep_private);
+    let out = read_open(paused, keep_private, skip);
     unsafe {
         let _ = CloseClipboard();
     }
@@ -326,6 +349,19 @@ mod tests {
 
     fn le32(b: &[u8], at: usize) -> u32 {
         u32::from_le_bytes(b[at..at + 4].try_into().unwrap())
+    }
+
+    #[test]
+    fn copies_from_skipped_apps_and_pictures_screenshot_tools_saved_are_not_kept() {
+        let skip = ["chat.exe".to_string()];
+        assert!(!keep_copy(Some("chat.exe"), false, &skip));
+        assert!(keep_copy(Some("notepad.exe"), false, &skip));
+        // Snipping Tool saves its pictures as files already (#22).
+        assert!(!keep_copy(Some("snippingtool.exe"), true, &skip));
+        assert!(!keep_copy(Some("screenclippinghost.exe"), true, &skip));
+        // Its text, or pictures from elsewhere, are kept.
+        assert!(keep_copy(Some("snippingtool.exe"), false, &skip));
+        assert!(keep_copy(None, true, &skip));
     }
 
     #[test]
