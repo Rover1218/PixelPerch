@@ -331,10 +331,7 @@ fn run(job: Deferred) {
         Deferred::Explorer => slot.iter_mut().for_each(Host::check_explorer),
         Deferred::Notifications(all) => slot.iter_mut().for_each(|h| h.on_notifications(&all)),
         Deferred::Number(n, new) => slot.iter_mut().for_each(|h| h.on_number(n, new)),
-        Deferred::Pins => slot.iter_mut().for_each(|h| {
-            h.load_pins();
-            h.redraw_all();
-        }),
+        Deferred::Pins => slot.iter_mut().for_each(Host::on_windows_pins),
     });
 }
 
@@ -869,6 +866,13 @@ impl Host {
         self.place_tray();
     }
 
+    /// Windows' own pins changed: picks up any new ones.
+    fn on_windows_pins(&mut self) {
+        log::debug("taskbar: Windows' pins changed");
+        self.load_pins();
+        self.redraw_all();
+    }
+
     /// Feeds the pins to the task list. The first time, they're imported
     /// from Windows' own taskbar; after that, apps pinned there since (from
     /// Start, say) join the dock's list (#30). Both are saved to the config.
@@ -882,8 +886,14 @@ impl Host {
                 pins::merge_new_pins(list, &windows, seen, pins::same_app)
             }
         };
+        log::debug(&format!(
+            "taskbar: pins {} -> {}, Windows has {}, seen {}",
+            self.cfg.pinned.as_ref().map_or(0, Vec::len),
+            entries.len(),
+            windows.len(),
+            self.cfg.windows_pins.as_ref().map_or(0, Vec::len)
+        ));
         if self.cfg.pinned.as_ref() != Some(&entries) {
-            log::debug(&format!("taskbar: {} pins after reading Windows' {}", entries.len(), windows.len()));
             if let Err(e) = save_key("taskbar", "pinned", &toml_array(&entries)) {
                 log::debug(&format!("taskbar: {e}"));
             }
@@ -1092,6 +1102,7 @@ impl Host {
             WM_TIMER if wp.0 == peekbar::TIMER_AIM => self.on_aim_timer(i),
             WM_TIMER if wp.0 == TIMER_LENS => self.on_lens_timer(i),
             WM_APP_NUMBER => self.on_number(wp.0, lp.0 != 0),
+            WM_APP_PINS => self.on_windows_pins(),
             // The end of a drag isn't a click.
             WM_LBUTTONUP if self.end_press() => {}
             WM_CAPTURECHANGED => {

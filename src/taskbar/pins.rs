@@ -202,6 +202,7 @@ pub fn watch_windows_pins(hwnd: isize) {
                 crate::log::debug("taskbar: can't watch Windows' pins");
                 return;
             }
+            crate::log::debug("taskbar: watching Windows' pins");
             // Blocks until the key's values change.
             while unsafe { RegNotifyChangeKeyValue(key, false, REG_NOTIFY_CHANGE_LAST_SET, None, false) }.is_ok() {
                 let target = PIN_TARGET.load(Ordering::Relaxed);
