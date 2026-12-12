@@ -822,7 +822,7 @@ impl Host {
         let front = winwatch::foreground();
         if front != self.front {
             self.front = front;
-            self.bars.iter().for_each(Bar::raise);
+            self.bars.iter().for_each(Bar::raise_strip);
             self.recheck_tray_settings();
             // Each app can keep its own language.
             self.refresh_lang();
