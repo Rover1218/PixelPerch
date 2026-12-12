@@ -274,8 +274,9 @@ fn panel_ids(cfg: &Config) -> Vec<PanelId> {
 /// Whether the tray icon shows: the setting, or the dock is off. With the
 /// dock off there is no other menu, so the icon is the way to Settings,
 /// Pause, Restart and Quit. A preview dock counts as on: its menu is there.
+/// Without it, a right-click on the island (or the dock) has its menu.
 fn tray_visible(cfg: &Config) -> bool {
-    cfg.general.show_tray_icon || !(cfg.taskbar.enabled || cfg.taskbar.preview)
+    cfg.general.show_tray_icon
 }
 
 /// Builds panels in config order, reusing existing ones (they keep their
@@ -1954,6 +1955,11 @@ impl App {
                 }
                 Some(LRESULT(0))
             }
+            // The tray icon's menu, also when that icon is hidden (#22).
+            WM_RBUTTONUP => {
+                self.show_app_menu();
+                Some(LRESULT(0))
+            }
             WM_APP_TRAY => {
                 let mouse = (lparam.0 as u32) & 0xFFFF;
                 if mouse == WM_RBUTTONUP || mouse == WM_LBUTTONUP {
@@ -2091,6 +2097,16 @@ mod tests {
     use crate::config::Rgba;
 
     #[test]
+    fn the_tray_icon_can_be_hidden_with_or_without_the_dock() {
+        let mut cfg = Config::default();
+        cfg.general.show_tray_icon = false;
+        // A right-click on the island has its menu (#22).
+        assert!(!tray_visible(&cfg));
+        cfg.general.show_tray_icon = true;
+        assert!(tray_visible(&cfg));
+    }
+
+    #[test]
     fn the_thin_line_takes_the_music_colour_only_when_asked() {
         let song = Rgba(0xE0, 0xE0, 0xE0, 0xFF);
         assert_eq!(slim_glow(Some(song), true), Some(Rgba(0xE0, 0xE0, 0xE0, 0xCC)));
@@ -2100,19 +2116,6 @@ mod tests {
 
     fn notice(aumid: &str) -> PopupKind {
         PopupKind::Notification { app: "App".into(), title: "Hi".into(), aumid: aumid.into() }
-    }
-
-    #[test]
-    fn the_tray_icon_stays_when_the_dock_is_off() {
-        let mut cfg = Config::default();
-        assert!(tray_visible(&cfg), "the setting is on by default");
-        cfg.general.show_tray_icon = false;
-        assert!(tray_visible(&cfg), "dock off: the icon is the only way to Settings and Quit");
-        cfg.taskbar.enabled = true;
-        assert!(!tray_visible(&cfg), "dock on: the switch decides");
-        cfg.taskbar.enabled = false;
-        cfg.taskbar.preview = true;
-        assert!(!tray_visible(&cfg), "a preview dock has its menu too");
     }
 
     #[test]

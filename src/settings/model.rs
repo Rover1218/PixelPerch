@@ -122,7 +122,7 @@ pub fn pages() -> Vec<Page> {
                 row(k!("Look for updates"), k!("On GitHub, every 10 minutes; they are installed when you say so"), toggle("general", "updates", |c| c.general.updates)),
                 row(
                     k!("Show tray icon"),
-                    k!("Off: hidden only while the dock is on; with the dock off the icon stays, for Settings and Quit"),
+                    k!("Without it, right-click the island for Settings and Quit"),
                     toggle("general", "show_tray_icon", |c| c.general.show_tray_icon),
                 ),
                 row(
