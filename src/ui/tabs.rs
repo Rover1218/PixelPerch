@@ -9,6 +9,8 @@ use crate::ui::painter::{Align, Painter, TextStyle};
 
 pub const TAB_ROW_HEIGHT: f32 = 40.0;
 const TAB_SIZE: f32 = 32.0;
+/// The room between a tab's content and the island's sides and bottom.
+const PANEL_INSET: f32 = 16.0;
 const TAB_GAP: f32 = 4.0;
 
 /// Kept free on both sides of the tabs: an arrow to update with fits there.
@@ -67,7 +69,8 @@ pub fn draw_tabs(p: &mut Painter, full: RectF, order: &[PanelId], active: PanelI
         hits.push(HitRegion { rect: r, action: Action::SelectTab(id), drag: false });
         x += step;
     }
-    RectF { x: full.x + 16.0, y: full.y + TAB_ROW_HEIGHT + 6.0, w: full.w - 32.0, h: full.h - TAB_ROW_HEIGHT - 18.0 }
+    // The same room at the sides and below (#22).
+    RectF { x: full.x + PANEL_INSET, y: full.y + TAB_ROW_HEIGHT + 6.0, w: full.w - 2.0 * PANEL_INSET, h: full.h - TAB_ROW_HEIGHT - 6.0 - PANEL_INSET }
 }
 
 /// One wheel notch (Windows' WHEEL_DELTA).
