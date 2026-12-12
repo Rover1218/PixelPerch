@@ -467,14 +467,21 @@ pub fn toggle_panel(current: &[String], name: &str, on: bool) -> Vec<String> {
     if on { with_panel(current, name) } else { current.iter().filter(|p| p.as_str() != name).cloned().collect() }
 }
 
-/// The slider value under `frac` (0..=1 along the track), snapped to `step`.
-/// The Open height to save with `rows` Task Manager rows, when the
-/// `current` one is too short to show them all.
-pub fn height_for_rows(rows: usize, current: f32) -> Option<f32> {
-    let need = crate::taskmgr::panel::open_height_for(rows);
-    (need > current).then_some(need)
+/// The Open height to save when Task Manager rows go from `old` to `rows`:
+/// taller when `current` is too short to show them all; shorter again when
+/// `current` is just what the `old` rows needed (never below the usual
+/// height). None keeps `current`, which may be the user's own.
+pub fn height_for_rows(old: usize, rows: usize, current: f32) -> Option<f32> {
+    let need = crate::taskmgr::panel::open_height_for;
+    if need(rows) > current {
+        return Some(need(rows));
+    }
+    let normal = crate::config::IslandCfg::default().expanded_h;
+    let fitted = need(rows).max(normal);
+    (rows < old && current == need(old) && fitted < current).then_some(fitted)
 }
 
+/// The slider value under `frac` (0..=1 along the track), snapped to `step`.
 pub fn slider_value(frac: f32, min: f32, max: f32, step: f32) -> f32 {
     let v = min + frac.clamp(0.0, 1.0) * (max - min);
     ((v - min) / step).round() * step + min
@@ -547,9 +554,21 @@ mod tests {
 
     #[test]
     fn more_task_manager_rows_raise_the_open_height_only_when_needed() {
-        assert_eq!(height_for_rows(12, 260.0), Some(crate::taskmgr::panel::open_height_for(12)));
-        assert_eq!(height_for_rows(4, 260.0), None);
-        assert_eq!(height_for_rows(8, 400.0), None);
+        assert_eq!(height_for_rows(8, 12, 260.0), Some(crate::taskmgr::panel::open_height_for(12)));
+        assert_eq!(height_for_rows(8, 4, 260.0), None);
+        assert_eq!(height_for_rows(4, 8, 400.0), None);
+    }
+
+    #[test]
+    fn fewer_task_manager_rows_shrink_a_height_the_rows_had_raised() {
+        let need = crate::taskmgr::panel::open_height_for;
+        let normal = crate::config::IslandCfg::default().expanded_h;
+        // Raised to fit 12 rows, back to 8: it shrinks, never below normal.
+        assert_eq!(height_for_rows(12, 8, need(12)), Some(need(8).max(normal)));
+        assert_eq!(height_for_rows(12, 4, need(12)), Some(need(4).max(normal)));
+        // A height the user chose stays as it is.
+        assert_ne!(need(12), 350.0);
+        assert_eq!(height_for_rows(12, 8, 350.0), None);
     }
 
     #[test]

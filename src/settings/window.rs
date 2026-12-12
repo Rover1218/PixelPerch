@@ -553,10 +553,11 @@ impl Win {
         self.view.ptr = if touch::from_finger() { Pointer::default() } else { Pointer { down: false, ..self.view.ptr } };
         let Some((i, _, v)) = drag else { return };
         if let Some((t, k, _, _, step)) = self.view.slider_of(i) {
+            let old_rows = self.view.cfg.taskmgr.rows;
             self.write(t, k, &slider_toml(v, step));
-            // More rows than the open island has room for: it grows to show them.
+            // The open island grows to show more rows, and shrinks back after.
             if (t, k) == ("taskmgr", "rows")
-                && let Some(h) = super::model::height_for_rows(v as usize, self.view.cfg.island.expanded_h)
+                && let Some(h) = super::model::height_for_rows(old_rows, v as usize, self.view.cfg.island.expanded_h)
             {
                 self.write("island", "expanded_h", &slider_toml(h, 10.0));
             }
