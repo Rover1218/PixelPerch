@@ -57,6 +57,8 @@ const STRIP_PX: i32 = 2;
 fn whole_px_dip(dip: f32, scale: f32) -> f32 {
     (dip * scale).round() / scale
 }
+/// The magnifier on the search button (DIP).
+const SEARCH_ICON: f32 = 19.0;
 /// The Windows logo on the Start button (DIP).
 const LOGO: f32 = 16.0;
 const LOGO_GAP: f32 = 1.5;
@@ -112,12 +114,14 @@ const GLYPH_WIRED: char = '\u{E839}';
 const GLYPH_QUICK: char = '\u{E9E9}';
 const MUTED: Rgba = Rgba(0xFF, 0x6B, 0x6B, 0xFF);
 const GLYPH_MORE: char = '\u{E712}';
+const GLYPH_SEARCH: char = '\u{E721}';
 const GLYPH_APP: char = '\u{ECAA}';
 
 /// What a point on the dock is.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum BarHit {
     Start,
+    Search,
     Task(usize),
     More,
     Tray(usize),
@@ -158,6 +162,8 @@ pub struct BarScene {
     pub clock: Option<(String, String)>,
     pub accent: Rgba,
     pub hover: Option<BarHit>,
+    /// With the button for Windows' search.
+    pub search: bool,
     /// `None` on a PC without one, or when its button is off.
     pub mic: Option<Mic>,
     /// The keyboard language, with more than one to switch between.
@@ -609,6 +615,7 @@ impl Bar {
             tasks: scene.tasks.len(),
             tray: scene.tray.len(),
             chevron: scene.chevron.is_some(),
+            search: scene.search,
             mic: scene.mic.is_some(),
             lang: scene.lang.is_some(),
             net: scene.net.is_some(),
@@ -685,7 +692,7 @@ impl Bar {
                 Some(t) => RectF { y: 0.0, h: t, ..*r },
                 None => *r,
             };
-            let app = matches!(hit, BarHit::Start | BarHit::Task(_));
+            let app = matches!(hit, BarHit::Start | BarHit::Search | BarHit::Task(_));
             let grows = app && full.is_some();
             let r = match hit {
                 BarHit::Battery if !vertical => wide_highlight(cell, self.side, HIGHLIGHT),
@@ -784,6 +791,7 @@ impl Drop for Bar {
 /// Every clickable part, in DIPs.
 fn hits_of(p: &DockParts) -> Vec<(RectF, BarHit)> {
     let mut v = vec![(p.start, BarHit::Start)];
+    v.extend(p.search.map(|r| (r, BarHit::Search)));
     v.extend(p.tasks.iter().enumerate().map(|(i, r)| (*r, BarHit::Task(i))));
     v.extend(p.more.map(|r| (r, BarHit::More)));
     v.extend(p.chevron.map(|r| (r, BarHit::Chevron)));
@@ -853,6 +861,9 @@ fn paint(p: &mut Painter, parts: &DockParts, body: RectF, scene: &BarScene, look
     let (lit, dark) = (rim_point(body, 0.0, 0.0, side), rim_point(body, DOCK_RADIUS, 0.0, side));
     p.fading_stroke(&rim_path(body, DOCK_RADIUS, hair / 2.0, side), hair, RIM, lit, dark);
     windows_logo(p, parts.start, logo_colours(scene.start_logo, scene.accent), look.zoom(parts.start));
+    if let Some(cell) = parts.search {
+        p.icon(GLYPH_SEARCH, cell, SEARCH_ICON * look.zoom(cell), theme.text);
+    }
     for (cell, t) in parts.tasks.iter().zip(&scene.tasks) {
         task(p, *cell, t, scene.accent, look);
     }
@@ -1308,7 +1319,7 @@ mod tests {
             active,
             flashing: false,
         };
-        let contents = Contents { tasks: 8, tray: 0, chevron: true, mic: true, lang: true, net: true, quick: false, battery: true, clock: true, desktop: true };
+        let contents = Contents { search: true, tasks: 8, tray: 0, chevron: true, mic: true, lang: true, net: true, quick: false, battery: true, clock: true, desktop: true };
         let w = layout_dock(THICK, 1200.0, false, contents, BUTTON_W).len.ceil();
         let lens = lens(w);
         let thick = THICK + lens.swell();
@@ -1329,6 +1340,7 @@ mod tests {
                 clock: Some(super::super::clock::clock_text()),
                 accent: theme.accent,
                 hover: None,
+                search: true,
                 mic: Some(Mic { muted: false, in_use: false }),
                 lang: Some(super::super::lang::LangLabel { lang: "ENG".into(), region: "IN".into() }),
                 start_logo: StartLogo::Accent,

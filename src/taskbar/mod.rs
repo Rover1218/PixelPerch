@@ -85,6 +85,8 @@ use explorer::Marker;
 use watchdog::Watchdog;
 
 /// Redraws the clock at the top of each minute (on the first bar).
+/// Between the dock's strip and Windows' Search moved clear of it.
+const SEARCH_GAP_DIP: f32 = 8.0;
 const TIMER_CLOCK: usize = 1;
 /// Drops flyouts once their closing fade is over.
 const TIMER_FADE: usize = 2;
@@ -733,6 +735,7 @@ impl Host {
             clock: self.cfg.clock.then(|| if self.side.is_vertical() { clock::clock_text_short() } else { clock::clock_text() }),
             accent: self.theme.accent,
             hover: self.hover.filter(|(h, _)| *h == hwnd.0 as isize).map(|(_, p)| p),
+            search: self.cfg.search,
             mic: self.mic_button(),
             lang: self.lang.clone(),
             start_logo: self.cfg.start_logo,
@@ -848,6 +851,7 @@ impl Host {
         }
         self.check_explorer();
         self.refresh_hiding();
+        self.keep_search_clear();
         // Also called as the front window moves: the rest is only for a new one.
         let front = winwatch::foreground();
         if front != self.front {
@@ -857,6 +861,19 @@ impl Host {
             // Each app can keep its own language.
             self.refresh_lang();
         }
+    }
+
+    /// Windows' Search, placed for Windows' hidden taskbar, would cover the
+    /// dock on its screen: it goes just clear of it.
+    fn keep_search_clear(&self) {
+        winwatch::move_search(|panel| {
+            let bar = self.bars.iter().find(|b| {
+                let m = b.monitor.rect;
+                panel.left < m.right && m.left < panel.right && panel.top < m.bottom && m.top < panel.bottom
+            })?;
+            let gap = (SEARCH_GAP_DIP * bar.monitor.scale).round() as i32;
+            geometry::clear_of(panel, bar.area, bar.side, gap)
+        });
     }
 
     fn on_displays_changed(&mut self) {
@@ -1283,6 +1300,7 @@ fn click(h: BarHit, tx: &EventSender, battery: BatteryOpens, quick_was_open: boo
     let win = VK_LWIN.0;
     match h {
         BarHit::Start => send_keys(&[win]),
+        BarHit::Search => winwatch::open_search(),
         BarHit::Clock => send_keys(&[win, u16::from(b'N')]),
         BarHit::Desktop => send_keys(&[win, u16::from(b'D')]),
         BarHit::Mic => crate::controls::system::open(tray::MIC_SETTINGS),

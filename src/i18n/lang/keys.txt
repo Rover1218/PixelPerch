@@ -365,6 +365,7 @@ Open height
 Open network
 Open width
 Open {}
+Opens Windows' search
 Opens the Search tab from any app
 Or copy a website's link or a program's path, then press Paste link.
 Over maximised windows
@@ -436,6 +437,7 @@ Screenshot taken
 Scroll over the dock to turn the volume
 Search
 Search key
+Search on the dock
 Search the web for “{}”
 Second screen only
 Secured

@@ -339,6 +339,7 @@ Open data folder	Abrir carpeta de datos
 Open height	Alto (abierta)
 Open width	Ancho (abierta)
 Open {}	Abrir {}
+Opens Windows' search	Abre la búsqueda de Windows
 Opens the Search tab from any app	Abre la pestaña Buscar desde cualquier aplicación
 Over maximised windows	Sobre ventanas maximizadas
 PC screen only	Solo pantalla de PC
@@ -403,6 +404,7 @@ Screenshot key	Tecla de captura
 Screenshot taken	Captura realizada
 Search	Buscar
 Search key	Tecla de búsqueda
+Search on the dock	Búsqueda en el dock
 Search the web for “{}”	Buscar “{}” en la web
 Second screen only	Solo segunda pantalla
 Secured	Segura

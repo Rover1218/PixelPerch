@@ -339,6 +339,7 @@ Open data folder	Datenordner öffnen
 Open height	Höhe (offen)
 Open width	Breite (offen)
 Open {}	{} öffnen
+Opens Windows' search	Öffnet die Windows-Suche
 Opens the Search tab from any app	Öffnet den Tab „Suche“ aus jeder App
 Over maximised windows	Über maximierten Fenstern
 PC screen only	Nur PC-Bildschirm
@@ -403,6 +404,7 @@ Screenshot key	Screenshot-Taste
 Screenshot taken	Screenshot erstellt
 Search	Suche
 Search key	Suchtaste
+Search on the dock	Suche im Dock
 Search the web for “{}”	Im Web nach „{}“ suchen
 Second screen only	Nur zweiter Bildschirm
 Secured	Gesichert

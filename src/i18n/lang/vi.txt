@@ -686,3 +686,5 @@ When several apps have music, the island shows this one	Khi nhiều ứng dụng
 Which assistants the AI tab shows	Thẻ AI hiện những trợ lý nào
 Pop up when Windows' banners are off	Vẫn bật lên khi biểu ngữ của Windows đã tắt
 Turn off an app's banners in Windows to see it only here	Tắt biểu ngữ của một ứng dụng trong Windows để chỉ thấy nó ở đây
+Search on the dock	Tìm kiếm trên thanh dock
+Opens Windows' search	Mở tìm kiếm của Windows

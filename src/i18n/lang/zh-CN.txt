@@ -339,6 +339,7 @@ Open data folder	打开数据文件夹
 Open height	展开时高度
 Open width	展开时宽度
 Open {}	打开 {}
+Opens Windows' search	打开 Windows 搜索
 Opens the Search tab from any app	在任何应用中打开“搜索”标签页
 Over maximised windows	窗口最大化时
 PC screen only	仅电脑屏幕
@@ -403,6 +404,7 @@ Screenshot key	截图快捷键
 Screenshot taken	已截图
 Search	搜索
 Search key	搜索快捷键
+Search on the dock	程序坞上的搜索
 Search the web for “{}”	在网上搜索“{}”
 Second screen only	仅第二屏幕
 Secured	安全

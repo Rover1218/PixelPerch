@@ -339,6 +339,7 @@ Open data folder	Abrir pasta de dados
 Open height	Altura (aberta)
 Open width	Largura (aberta)
 Open {}	Abrir {}
+Opens Windows' search	Abre a pesquisa do Windows
 Opens the Search tab from any app	Abre a guia Pesquisar de qualquer aplicativo
 Over maximised windows	Sobre janelas maximizadas
 PC screen only	Somente tela do PC
@@ -403,6 +404,7 @@ Screenshot key	Tecla de captura
 Screenshot taken	Captura feita
 Search	Pesquisar
 Search key	Tecla de pesquisa
+Search on the dock	Pesquisa no dock
 Search the web for “{}”	Pesquisar “{}” na web
 Second screen only	Somente segunda tela
 Secured	Protegida

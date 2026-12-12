@@ -134,8 +134,42 @@ pub fn beside(anchor: RectI, w: i32, h: i32, screen: RectI, gap: i32, side: Side
     flyout_rect(mid, w, h, inner, gap, side)
 }
 
+/// Where a panel (Windows' Search) goes to stay `gap` px clear of a dock
+/// along `side` in `area`: its new top-left, or None when it is clear.
+pub fn clear_of(panel: RectI, area: RectI, side: Side, gap: i32) -> Option<(i32, i32)> {
+    let across = |a0: i32, a1: i32, b0: i32, b1: i32| a0 < b1 && b0 < a1;
+    let (w, h) = (panel.right - panel.left, panel.bottom - panel.top);
+    let (x, y) = (panel.left, panel.top);
+    let spot = match side {
+        Side::Bottom if across(panel.left, panel.right, area.left, area.right) => (x, y.min(area.top - gap - h)),
+        Side::Top if across(panel.left, panel.right, area.left, area.right) => (x, y.max(area.bottom + gap)),
+        Side::Left if across(panel.top, panel.bottom, area.top, area.bottom) => (x.max(area.right + gap), y),
+        Side::Right if across(panel.top, panel.bottom, area.top, area.bottom) => (x.min(area.left - gap - w), y),
+        _ => (x, y),
+    };
+    (spot != (x, y)).then_some(spot)
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn search_is_lifted_just_clear_of_the_dock_and_left_alone_when_clear() {
+        use super::{Side, clear_of};
+        use crate::layout::RectI;
+        let r = |left, top, right, bottom| RectI { left, top, right, bottom };
+        let search = r(0, 142, 1000, 1080);
+        // A dock along the bottom, 70 px of room.
+        assert_eq!(clear_of(search, r(0, 1010, 1920, 1080), Side::Bottom, 10), Some((0, 62)));
+        // Already above it, or beside it: stays.
+        assert_eq!(clear_of(r(0, 62, 1000, 1000), r(0, 1010, 1920, 1080), Side::Bottom, 10), None);
+        assert_eq!(clear_of(search, r(1200, 1010, 1900, 1080), Side::Bottom, 10), None);
+        // Docks on the other edges push it the other ways.
+        assert_eq!(clear_of(search, r(0, 0, 1920, 60), Side::Top, 10), None, "below a top dock already");
+        assert_eq!(clear_of(r(0, 0, 1000, 938), r(0, 0, 1920, 60), Side::Top, 10), Some((0, 70)));
+        assert_eq!(clear_of(search, r(0, 0, 60, 1080), Side::Left, 10), Some((70, 142)));
+        assert_eq!(clear_of(r(1000, 142, 1920, 1080), r(1860, 0, 1920, 1080), Side::Right, 10), Some((930, 142)));
+    }
+
     use super::*;
     use crate::config::{BarEdge, BarMonitors};
     use crate::layout::RectI;

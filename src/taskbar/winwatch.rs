@@ -5,11 +5,11 @@
 
 use std::cell::Cell;
 
-use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HWND, LPARAM, PROPERTYKEY, WPARAM};
+use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HWND, LPARAM, PROPERTYKEY, RECT, WPARAM};
 use windows::Win32::Storage::Packaging::Appx::GetApplicationUserModelId;
 use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
-use windows::Win32::UI::Input::KeyboardAndMouse::VK_ESCAPE;
+use windows::Win32::UI::Input::KeyboardAndMouse::{VK_ESCAPE, VK_LWIN};
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -17,13 +17,14 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GW_OWNER, GWL_EXSTYLE, GetAncestor, GetClassNameW, GetForegroundWindow, GetPropW, GetWindow, GetWindowLongPtrW,
     GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, OBJID_WINDOW, PostMessageW,
     IsIconic, RegisterShellHookWindow, RegisterWindowMessageW, SW_MINIMIZE, SW_RESTORE, SetForegroundWindow, ShowWindow,
-    SwitchToThisWindow, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_CLOSE, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
+    GetWindowRect, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos, SwitchToThisWindow, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_CLOSE, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
     WS_EX_TOOLWINDOW,
 };
 use windows::core::{BOOL, PWSTR, w};
 
 use super::tasks::{TaskWindow, WinFacts, counts_as_task};
 use crate::events::WM_APP_TASKS;
+use crate::layout::RectI;
 use crate::taskmgr::sys::exe_path;
 
 /// `PKEY_AppUserModel_ID` (propkey.h), the app a window belongs to.
@@ -218,6 +219,32 @@ pub fn shell_panel_in_front() -> Option<ShellPanel> {
     panel_of_exe(&exe_path(pid)?)
 }
 
+/// Opens Windows' Search straight away, as Windows' own button does. Placed
+/// for Windows' hidden taskbar it would cover the dock; the dock moves it
+/// clear when it comes to the front (`lift_search`).
+pub fn open_search() {
+    crate::controls::system::send_keys(&[VK_LWIN.0, u16::from(b'S')]);
+}
+
+/// Moves Search, when it is in front, to `spot` (its new top-left, physical
+/// px). Windows keeps it there the next times it opens.
+pub fn move_search(spot: impl FnOnce(RectI) -> Option<(i32, i32)>) {
+    if shell_panel_in_front() != Some(ShellPanel::Search) {
+        return;
+    }
+    unsafe {
+        let front = GetForegroundWindow();
+        let mut r = RECT::default();
+        if GetWindowRect(front, &mut r).is_err() {
+            return;
+        }
+        let Some((x, y)) = spot(RectI { left: r.left, top: r.top, right: r.right, bottom: r.bottom }) else { return };
+        if let Err(e) = SetWindowPos(front, None, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE) {
+            crate::log::debug(&format!("taskbar: search stays where it is: {e}"));
+        }
+    }
+}
+
 /// Polls `done` for a short while; true once it holds.
 fn wait_until(mut done: impl FnMut() -> bool) -> bool {
     const STEP: std::time::Duration = std::time::Duration::from_millis(15);
@@ -352,4 +379,5 @@ mod tests {
         assert_eq!(panel_of_exe(r"C:\Windows\SystemApps\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\SearchHost.exe"), Some(ShellPanel::Search));
         assert_eq!(panel_of_exe(r"C:\Windows\explorer.exe"), None);
     }
+
 }
