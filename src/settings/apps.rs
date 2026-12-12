@@ -75,7 +75,7 @@ pub fn draw_assistants(p: &mut Painter, ptr: &Pointer, r: RectF, cfg: &Config, h
     for (j, a) in cfg.ai.apps.iter().enumerate() {
         let chip = chip_at(r, top, LINKS.len() + j);
         let kind = if ai::is_site(&a.target) { tr("Website") } else { tr("App") };
-        widgets::chip(p, ptr, chip, &a.name, Some(kind), false);
+        widgets::own_chip(p, ptr, chip, &a.name, Some(kind));
         let x = RectF { x: chip.x + chip.w - 30.0, w: 26.0, ..chip };
         widgets::cross(p, ptr, x, 9.0);
         hits.push((x, AppsHit::Remove(j)));

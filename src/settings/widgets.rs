@@ -214,25 +214,42 @@ pub fn button(p: &mut Painter, ptr: &Pointer, x: f32, y: f32, label: &str) -> Re
     b
 }
 
+/// The colour of the user's own entries, so they stand apart from the
+/// built-in ones in the accent colour.
+pub const OWN: Rgba = Rgba(0x8A, 0x6C, 0xF0, 0xFF);
+
 /// A choice among many, as a chip of a grid: `name`, and under it `sub`
 /// if any; the chosen one is in the accent colour with a check mark.
 pub fn chip(p: &mut Painter, ptr: &Pointer, r: RectF, name: &str, sub: Option<&str>, on: bool) {
+    chip_as(p, ptr, r, name, sub, on.then_some(p.theme.accent), on)
+}
+
+/// The user's own entry: marked in its own colour, without a check mark
+/// (the × beside it takes it away).
+pub fn own_chip(p: &mut Painter, ptr: &Pointer, r: RectF, name: &str, sub: Option<&str>) {
+    chip_as(p, ptr, r, name, sub, Some(OWN), false)
+}
+
+fn chip_as(p: &mut Painter, ptr: &Pointer, r: RectF, name: &str, sub: Option<&str>, tone: Option<Rgba>, tick: bool) {
     let look = ptr.look(r);
-    let accent = p.theme.accent;
-    if on {
-        p.round_rect(r, R_CONTROL, Rgba(accent.0, accent.1, accent.2, if look == Look::Pressed { 0x30 } else { 0x40 }));
-        p.sheen(r, R_CONTROL, WHITE, 0x14);
-        p.round_rect_stroke(r, R_CONTROL, 1.5, accent);
-    } else {
-        p.round_rect(r, R_CONTROL, lit(0x0A, look));
-        p.sheen(r, R_CONTROL, WHITE, 0x08);
-        p.round_rect_stroke(r, R_CONTROL, 1.0, faint(if look == Look::Idle { 0x14 } else { 0x24 }));
+    let marked = tone.is_some();
+    match tone {
+        Some(t) => {
+            p.round_rect(r, R_CONTROL, Rgba(t.0, t.1, t.2, if look == Look::Pressed { 0x30 } else { 0x40 }));
+            p.sheen(r, R_CONTROL, WHITE, 0x14);
+            p.round_rect_stroke(r, R_CONTROL, 1.5, t);
+        }
+        None => {
+            p.round_rect(r, R_CONTROL, lit(0x0A, look));
+            p.sheen(r, R_CONTROL, WHITE, 0x08);
+            p.round_rect_stroke(r, R_CONTROL, 1.0, faint(if look == Look::Idle { 0x14 } else { 0x24 }));
+        }
     }
     // The check mark sits at the end of the last line, which leaves it room.
-    let check = if on { 22.0 } else { 0.0 };
+    let check = if tick { 22.0 } else { 0.0 };
     let words = RectF { x: r.x + 12.0, w: r.w - 24.0, ..r };
     let short = RectF { w: words.w - check, ..words };
-    let st = TextStyle { size: 12.5, weight: if on { 600 } else { 400 }, color: if on { WHITE } else { faint(0xDC) }, ..TextStyle::default() };
+    let st = TextStyle { size: 12.5, weight: if marked { 600 } else { 400 }, color: if marked { WHITE } else { faint(0xDC) }, ..TextStyle::default() };
     let last = match sub {
         Some(sub) => {
             p.text(name, RectF { y: r.y + r.h / 2.0 - 16.0, h: 17.0, ..words }, &st);
@@ -246,8 +263,10 @@ pub fn chip(p: &mut Painter, ptr: &Pointer, r: RectF, name: &str, sub: Option<&s
             short
         }
     };
-    if on {
-        p.icon('\u{E73E}', RectF { x: r.x + r.w - 30.0, w: 22.0, ..last }, 12.0, accent);
+    if tick
+        && let Some(t) = tone
+    {
+        p.icon('\u{E73E}', RectF { x: r.x + r.w - 30.0, w: 22.0, ..last }, 12.0, t);
     }
 }
 
