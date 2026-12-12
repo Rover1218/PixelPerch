@@ -662,3 +662,5 @@ Never	Никогда
 Add a reminder, e.g. Meeting 15:30	Добавьте напоминание, например: Встреча 15:30
 Volume, Wi-Fi and more in one click	Громкость, Wi-Fi и другое в один щелчок
 Desktop PCs only	Только настольные ПК
+Find an app	Найти приложение
+No app matches	Нет подходящих приложений

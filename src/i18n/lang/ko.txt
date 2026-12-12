@@ -662,3 +662,5 @@ Never	표시 안 함
 Add a reminder, e.g. Meeting 15:30	알림 추가 (예: 회의 15:30)
 Volume, Wi-Fi and more in one click	볼륨, Wi-Fi 등을 한 번의 클릭으로
 Desktop PCs only	데스크톱 PC만
+Find an app	앱 찾기
+No app matches	일치하는 앱 없음

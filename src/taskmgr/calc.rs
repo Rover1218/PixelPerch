@@ -79,6 +79,38 @@ pub fn display_fallback(image: &str) -> String {
     }
 }
 
+/// How well `name` matches what was typed: 0 from its start, 1 from the
+/// start of one of its words, 2 anywhere, 3 its letters in order; None: not
+/// at all (#22).
+pub fn match_score(name: &str, typed: &str) -> Option<u8> {
+    let (name, q) = (name.to_lowercase(), typed.trim().to_lowercase());
+    if q.is_empty() {
+        return None;
+    }
+    if name.starts_with(&q) {
+        return Some(0);
+    }
+    if name.split(|c: char| !c.is_alphanumeric()).any(|w| w.starts_with(&q)) {
+        return Some(1);
+    }
+    if name.contains(&q) {
+        return Some(2);
+    }
+    let mut rest = name.chars();
+    q.chars().filter(|c| !c.is_whitespace()).all(|c| rest.any(|n| n == c)).then_some(3)
+}
+
+/// Of every app, the `n` that match what was typed best (by name or
+/// program); equal matches, the bigger first.
+pub fn find_rows(rows: Vec<AppRow>, typed: &str, n: usize) -> Vec<AppRow> {
+    let mut found: Vec<(u8, AppRow)> = rows
+        .into_iter()
+        .filter_map(|r| Some(([match_score(&r.display, typed), match_score(&r.key, typed)].into_iter().flatten().min()?, r)))
+        .collect();
+    found.sort_by(|(a, x), (b, y)| a.cmp(b).then(y.mem.cmp(&x.mem)).then_with(|| x.key.cmp(&y.key)));
+    found.into_iter().map(|(_, r)| r).take(n).collect()
+}
+
 pub fn top_n(mut rows: Vec<AppRow>, sort: SortBy, n: usize) -> Vec<AppRow> {
     rows.sort_by(|a, b| {
         let primary = match sort {
@@ -182,6 +214,25 @@ mod tests {
         let prev = HashMap::from([(ProcId { pid: 7, create_time: 1 }, 1_000)]);
         let rows = group(&prev, &[raw(7, 2, "a.exe", 9_000_000, 1)], 10_000_000, 1);
         assert_eq!(rows[0].cpu, 0.0, "a new process with a reused pid starts from zero");
+    }
+
+    #[test]
+    fn a_name_matches_best_from_its_start_then_a_word_then_anywhere_then_in_order() {
+        assert_eq!(match_score("Discord", "dis"), Some(0));
+        assert_eq!(match_score("Google Chrome", "chr"), Some(1));
+        assert_eq!(match_score("notepad.exe", "pad"), Some(2));
+        assert_eq!(match_score("Visual Studio Code", "vsc"), Some(3));
+        assert_eq!(match_score("Spotify", "xyz"), None);
+        assert_eq!(match_score("Spotify", ""), None);
+    }
+
+    #[test]
+    fn a_search_looks_through_every_app_best_match_first() {
+        let named = |key: &str, display: &str, mem: u64| AppRow { display: display.into(), ..row(key, 0.0, mem) };
+        let rows = vec![named("code.exe", "Visual Studio Code", 900), named("codec.exe", "Codec host", 10), named("x.exe", "Other", 5)];
+        let found: Vec<String> = find_rows(rows, "code", 5).into_iter().map(|r| r.key).collect();
+        // Both start with it: the bigger first; the third doesn't match.
+        assert_eq!(found, ["code.exe", "codec.exe"]);
     }
 
     fn row(key: &str, cpu: f32, mem: u64) -> AppRow {

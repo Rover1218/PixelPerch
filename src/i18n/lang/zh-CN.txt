@@ -662,3 +662,5 @@ Never	从不
 Add a reminder, e.g. Meeting 15:30	添加提醒，例如：会议 15:30
 Volume, Wi-Fi and more in one click	一键调整音量、Wi-Fi 等
 Desktop PCs only	仅台式电脑
+Find an app	查找应用
+No app matches	没有匹配的应用

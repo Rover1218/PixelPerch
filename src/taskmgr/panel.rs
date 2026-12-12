@@ -14,6 +14,7 @@ use crate::events::AppEvent;
 use crate::layout::RectF;
 use crate::panels::{Ctx, Panel, PanelId};
 use crate::render::image::exe_icon;
+use crate::ui::field::Field;
 use crate::ui::hit::{Action, HitRegion};
 use crate::ui::painter::{Align, Painter, TextStyle};
 use crate::i18n::tr;
@@ -26,6 +27,8 @@ pub enum TaskAction {
     ForceEnd,
     Cancel,
     OpenTaskManager,
+    /// The search box was clicked.
+    Find,
 }
 
 pub const MIB: u64 = 1024 * 1024;
@@ -48,6 +51,9 @@ const TILE_VALUE: f32 = 12.0;
 const GLYPH_CLOSE: char = '\u{E711}';
 const GLYPH_OPEN: char = '\u{E8A7}';
 const GLYPH_APP: char = '\u{ECAA}';
+const GLYPH_FIND: char = '\u{E721}';
+/// The search box in the list's head (DIP).
+const FIND_W: f32 = 170.0;
 
 pub fn fmt_mem(bytes: u64) -> String {
     if bytes < 1024 * MIB {
@@ -128,6 +134,8 @@ pub struct TaskPanel {
     first: usize,
     total: usize,
     visible: usize,
+    /// Typed to find an app among all of them, not only the top ones (#22).
+    find: Field,
 }
 
 impl TaskPanel {
@@ -143,6 +151,7 @@ impl TaskPanel {
             first: 0,
             total: 0,
             visible: 0,
+            find: Field::default(),
         }
     }
 
@@ -203,6 +212,15 @@ impl TaskPanel {
             }
             TaskAction::Cancel => self.end = end_step(&self.end, EndEvent::Cancel, now),
             TaskAction::OpenTaskManager => endtask::open_task_manager(),
+            TaskAction::Find => {}
+        }
+    }
+
+    /// The search changed: the sampler looks again.
+    fn search(&mut self) {
+        self.first = 0;
+        if let Some(s) = &self.sampler {
+            s.find(&self.find.text);
         }
     }
 }
@@ -257,8 +275,12 @@ impl TaskPanel {
 
     fn draw_list_head(&self, p: &mut Painter, r: RectF, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
-        let st = TextStyle { size: 11.0, weight: 600, color: theme.subtext, ..TextStyle::default() };
-        p.text(tr("Apps"), RectF { w: 80.0, ..r }, &st);
+        let find = RectF { w: FIND_W, ..r };
+        let shade = if self.find.active() { 0x2A } else { 0x14 };
+        p.round_rect(find, r.h / 2.0, faint(theme.text, shade));
+        p.icon(GLYPH_FIND, RectF { x: find.x + 4.0, w: 14.0, ..find }, 9.0, theme.subtext);
+        self.find.draw(p, RectF { x: find.x + 20.0, w: find.w - 26.0, ..find }, tr("Find an app"), 11.0);
+        hits.push(HitRegion { rect: find, action: Action::Task(TaskAction::Find), drag: false });
         let open = RectF { x: r.x + r.w - 24.0, y: r.y, w: 24.0, h: r.h };
         p.icon(GLYPH_OPEN, open, 12.0, theme.subtext);
         hits.push(HitRegion { rect: open, action: Action::Task(TaskAction::OpenTaskManager), drag: false });
@@ -365,6 +387,8 @@ impl Panel for TaskPanel {
     }
 
     fn on_close(&mut self, _ctx: &mut Ctx) {
+        self.find.release();
+        self.find.text.clear();
         if let Some(s) = self.sampler.take() {
             s.stop();
         }
@@ -389,6 +413,10 @@ impl Panel for TaskPanel {
         let head = RectF { x: area.x, y: area.y + TILE_H + GAP, w: area.w, h: LIST_HEAD_H };
         self.draw_list_head(p, head, hits);
         let top = head.y + LIST_HEAD_H + 2.0;
+        if s.apps.is_empty() && !self.find.text.trim().is_empty() {
+            let st = TextStyle { size: 12.0, color: theme.subtext, align: Align::Center, ..TextStyle::default() };
+            p.text(tr("No app matches"), RectF { y: top, h: ROW_H * 2.0, ..area }, &st);
+        }
         let n = rows_that_fit(area.y + area.h - top, s.apps.len());
         (self.total, self.visible) = (s.apps.len(), n);
         self.first = self.first.min(s.apps.len().saturating_sub(n));
@@ -398,14 +426,37 @@ impl Panel for TaskPanel {
         }
     }
 
-    fn on_action(&mut self, a: &Action, _ctx: &mut Ctx) -> bool {
+    fn on_action(&mut self, a: &Action, ctx: &mut Ctx) -> bool {
         match a {
+            Action::Task(TaskAction::Find) => {
+                self.find.focus(ctx.hwnd);
+                true
+            }
             Action::Task(t) => {
                 self.act(t);
                 true
             }
             _ => false,
         }
+    }
+
+    fn on_char(&mut self, c: char, _ctx: &mut Ctx) -> bool {
+        if !self.find.active() {
+            return false;
+        }
+        match c {
+            // Esc empties the box, then lets go of it.
+            '\u{1b}' if self.find.text.is_empty() => self.find.release(),
+            '\u{1b}' => self.find.text.clear(),
+            '\r' => {}
+            c => self.find.type_char(c),
+        }
+        self.search();
+        true
+    }
+
+    fn holds_open(&self) -> bool {
+        self.find.has_keyboard()
     }
 
     fn on_wheel(&mut self, delta: i32) -> bool {

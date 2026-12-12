@@ -662,3 +662,5 @@ Never	Nunca
 Add a reminder, e.g. Meeting 15:30	Añade un recordatorio, p. ej. Reunión 15:30
 Volume, Wi-Fi and more in one click	Volumen, Wi-Fi y más en un clic
 Desktop PCs only	Solo PC de escritorio
+Find an app	Buscar una app
+No app matches	Ninguna app coincide

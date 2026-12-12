@@ -662,3 +662,5 @@ Never	Không bao giờ
 Add a reminder, e.g. Meeting 15:30	Thêm lời nhắc, ví dụ: Họp 15:30
 Volume, Wi-Fi and more in one click	Âm lượng, Wi-Fi và hơn thế trong một cú nhấp
 Desktop PCs only	Chỉ máy tính để bàn
+Find an app	Tìm ứng dụng
+No app matches	Không có ứng dụng nào khớp

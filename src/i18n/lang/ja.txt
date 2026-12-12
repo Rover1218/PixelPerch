@@ -662,3 +662,5 @@ Never	表示しない
 Add a reminder, e.g. Meeting 15:30	リマインダーを追加 (例: 会議 15:30)
 Volume, Wi-Fi and more in one click	音量、Wi-Fi などをワンクリックで
 Desktop PCs only	デスクトップ PC のみ
+Find an app	アプリを検索
+No app matches	一致するアプリはありません

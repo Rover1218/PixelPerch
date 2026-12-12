@@ -662,3 +662,5 @@ Never	कभी नहीं
 Add a reminder, e.g. Meeting 15:30	रिमाइंडर जोड़ें, जैसे मीटिंग 15:30
 Volume, Wi-Fi and more in one click	वॉल्यूम, Wi-Fi और बहुत कुछ एक क्लिक में
 Desktop PCs only	सिर्फ़ डेस्कटॉप PC
+Find an app	ऐप ढूँढें
+No app matches	कोई ऐप नहीं मिला

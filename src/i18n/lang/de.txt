@@ -662,3 +662,5 @@ Never	Nie
 Add a reminder, e.g. Meeting 15:30	Erinnerung hinzufügen, z. B. Besprechung 15:30
 Volume, Wi-Fi and more in one click	Lautstärke, WLAN und mehr mit einem Klick
 Desktop PCs only	Nur Desktop-PCs
+Find an app	Eine App finden
+No app matches	Keine App passt
