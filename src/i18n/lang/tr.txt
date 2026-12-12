@@ -343,6 +343,7 @@ On GitHub, every 10 minutes; they are installed when you say so	GitHub'da, 10 da
 On the island, 10 minutes before each one starts	Adada, her biri başlamadan 10 dakika önce
 On the left, under “Settings for my calendars”, pick a calendar.	Solda, “Takvimlerimin ayarları” altında bir takvim seçin.
 One moment	Bir saniye
+Only icons on the buttons	Düğmelerde yalnızca simgeler
 Only read: PixelPerch never changes your calendar.	Salt okunur: PixelPerch takviminizi asla değiştirmez.
 Only that screen's	Yalnızca o ekrandakiler
 Open	Aç
@@ -546,6 +547,7 @@ Turn on the color filter shortcut in Settings once	Ayarlar'da renk filtresi kıs
 Type your town to see it here	Burada görmek için şehrinizi yazın
 Typing	Yazma
 Under “Publish a calendar”, pick a calendar and “Can view all details”, then Publish.	“Takvim yayımla” altında bir takvim ve “Tüm ayrıntıları görüntüleyebilir” seçeneğini seçin, ardından Yayımla'ya basın.
+Under the record: the apps' icons, without their names	Plağın altında: uygulamaların simgeleri, adları olmadan
 Unknown title	Bilinmeyen başlık
 Unpin from taskbar	Görev çubuğundan sabitlemeyi kaldır
 Unread badges	Okunmamış rozetleri

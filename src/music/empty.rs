@@ -7,8 +7,10 @@ use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 
 use crate::config::Rgba;
 use crate::layout::RectF;
+use crate::music::panel::app_name;
 use crate::render::device::RenderDevice;
 use crate::taskbar::icons::{opens, shell_icon};
+use crate::taskbar::pins;
 use crate::ui::brand::{Brand, Brands};
 use crate::ui::hit::{Action, HitRegion};
 use crate::ui::painter::{Painter, TextStyle};
@@ -42,23 +44,60 @@ const APPS: [(&str, &str); 4] = [
 const YOUTUBE_MUSIC: &str = "https://music.youtube.com/";
 const YOUTUBE: &str = "https://www.youtube.com/";
 const SITES: [(&str, &str); 2] = [("YouTube Music", YOUTUBE_MUSIC), ("YouTube", YOUTUBE)];
+const APPS_FOLDER: &str = "shell:AppsFolder\\";
 
 /// Somewhere to start something.
 pub struct Place {
-    name: &'static str,
-    pub target: &'static str,
+    name: Option<String>,
+    pub target: String,
     icon: Option<ID2D1Bitmap1>,
 }
 
-/// What to offer: one music app that is on this PC, then websites, which
-/// work on every PC.
-fn choose(there: impl Fn(&str) -> bool) -> Vec<(&'static str, &'static str)> {
-    let app = APPS.into_iter().find(|(_, t)| there(t));
-    app.into_iter().chain(SITES).take(PILLS).collect()
+/// What the followed player's button opens: its Applications folder entry,
+/// or a pinned shortcut for the same program. A player named only by its exe
+/// (ytm-rs.exe) has no entry there; its pin does.
+fn player_target(player: &str, pinned: &[String], there: impl Fn(&str) -> bool) -> Option<String> {
+    if player.is_empty() {
+        return None;
+    }
+    let app = format!("{APPS_FOLDER}{player}");
+    if there(&app) {
+        return Some(app);
+    }
+    if there(player) {
+        return Some(player.to_string());
+    }
+    pinned.iter().find(|e| same_program(e, player) && there(e)).cloned()
 }
 
-pub fn places(dev: &RenderDevice) -> Vec<Place> {
-    choose(opens).into_iter().map(|(name, target)| Place { name, target, icon: if logo(target).is_some() { None } else { shell_icon(dev, target, ICON_PX).ok() } }).collect()
+/// Whether a pin opens the program `player` names, by app id or exe name.
+fn same_program(entry: &str, player: &str) -> bool {
+    let k = pins::keys_for(entry);
+    let name = |p: &str| std::path::Path::new(p).file_name().map(|n| n.to_string_lossy().to_lowercase());
+    k.aumid.as_deref().is_some_and(|a| a.eq_ignore_ascii_case(player))
+        || match (k.exe.as_deref().and_then(name), name(player)) {
+            (Some(a), Some(b)) => a == b,
+            _ => false,
+        }
+}
+
+/// What to offer: the player the island follows (or one music app that is on
+/// this PC), then websites, which work on every PC.
+fn choose(there: impl Fn(&str) -> bool, player: &str, pinned: &[String]) -> Vec<(String, String)> {
+    let followed = player_target(player, pinned, &there).map(|t| (app_name(player), t));
+    let app = followed.or_else(|| APPS.into_iter().find(|(_, t)| there(t)).map(|(n, t)| (n.to_string(), t.to_string())));
+    app.into_iter().chain(SITES.iter().map(|(n, t)| (n.to_string(), t.to_string()))).take(PILLS).collect()
+}
+
+pub fn places(dev: &RenderDevice, player: &str, pinned: &[String], icons_only: bool) -> Vec<Place> {
+    choose(opens, player, pinned)
+        .into_iter()
+        .map(|(name, target)| Place {
+            icon: if logo(&target).is_some() { None } else { shell_icon(dev, &target, ICON_PX).ok() },
+            name: (!icons_only).then_some(name),
+            target,
+        })
+        .collect()
 }
 
 /// A website's logo; apps bring their own icon.
@@ -138,19 +177,21 @@ fn draw_pills(p: &mut Painter, r: RectF, places: &[Place], brands: &mut Brands, 
     let st = TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() };
     let mut x = r.x;
     for (i, place) in places.iter().enumerate() {
-        let tw = p.text_width(place.name, &st).ceil() + 1.0;
-        let pill = RectF { x, y: r.y, w: PILL_PAD + PILL_ICON + 7.0 + tw + PILL_PAD, h: PILL_H };
+        let label = place.name.as_deref().map(|n| (n, p.text_width(n, &st).ceil() + 1.0));
+        let pill = RectF { x, y: r.y, w: PILL_PAD * 2.0 + PILL_ICON + label.map_or(0.0, |(_, w)| w + 7.0), h: PILL_H };
         if pill.x + pill.w > r.x + r.w {
             break;
         }
         p.round_rect(pill, PILL_H / 2.0, Rgba(theme.text.0, theme.text.1, theme.text.2, PILL_ALPHA));
         let icon = RectF { x: x + PILL_PAD, y: r.y + (PILL_H - PILL_ICON) / 2.0, w: PILL_ICON, h: PILL_ICON };
-        match (&place.icon, logo(place.target)) {
+        match (&place.icon, logo(&place.target)) {
             (Some(bmp), _) => p.scaled_image(bmp, icon),
             (None, Some(b)) => brands.draw(p, b, icon),
             (None, None) => p.icon(GLYPH_APP, icon, 13.0, theme.subtext),
         }
-        p.text(place.name, RectF { x: icon.x + PILL_ICON + 7.0, w: tw, ..pill }, &st);
+        if let Some((name, w)) = label {
+            p.text(name, RectF { x: icon.x + PILL_ICON + 7.0, w, ..pill }, &st);
+        }
         hits.push(HitRegion { rect: pill, action: Action::Listen(i), drag: false });
         x += pill.w + PILL_GAP;
     }
@@ -176,10 +217,31 @@ mod tests {
 
     #[test]
     fn one_installed_app_then_websites() {
-        let names = |there: fn(&str) -> bool| choose(there).into_iter().map(|p| p.0).collect::<Vec<_>>();
-        assert_eq!(names(|_| true), ["Spotify", "YouTube Music", "YouTube"]);
-        assert_eq!(names(|t| t.contains("Zune")), ["Media Player", "YouTube Music", "YouTube"]);
-        assert_eq!(names(|_| false), ["YouTube Music", "YouTube"]);
+        let names = |there: fn(&str) -> bool, player: &str| choose(there, player, &[]).into_iter().map(|p| p.0).collect::<Vec<_>>();
+        assert_eq!(names(|_| true, ""), ["Spotify", "YouTube Music", "YouTube"]);
+        assert_eq!(names(|t| t.contains("Zune"), ""), ["Media Player", "YouTube Music", "YouTube"]);
+        assert_eq!(names(|_| false, ""), ["YouTube Music", "YouTube"]);
+    }
+
+    #[test]
+    fn the_followed_player_takes_the_app_slot() {
+        let names = |there: fn(&str) -> bool, player: &str| choose(there, player, &[]).into_iter().map(|p| p.0).collect::<Vec<_>>();
+        let zune = "Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic";
+        assert_eq!(names(|_| true, zune), ["Media Player", "YouTube Music", "YouTube"]);
+        // One that Windows doesn't know is left out; the usual app takes its place.
+        assert_eq!(names(|t| t.contains("Zune"), "Gone.App!X"), ["Media Player", "YouTube Music", "YouTube"]);
+    }
+
+    #[test]
+    fn a_player_named_by_its_exe_is_found_through_its_pin() {
+        let exe = r"C:\Apps\ytm-rs\ytm-rs.exe".to_string();
+        let pin = [exe.clone()];
+        // No Applications folder entry for it, but the pin opens it.
+        let names: Vec<String> = choose(|t| t == exe, "ytm-rs.exe", &pin).into_iter().map(|p| p.0).collect();
+        assert_eq!(names, ["Ytm-rs", "YouTube Music", "YouTube"]);
+        // Without that pin, the usual app is offered instead.
+        let first = choose(|t| t == exe, "ytm-rs.exe", &[]).into_iter().next().map(|p| p.0);
+        assert_eq!(first.as_deref(), Some("YouTube Music"));
     }
 
     #[test]
@@ -191,8 +253,22 @@ mod tests {
     }
 
     #[test]
+    fn a_button_without_a_name_is_only_its_icon() {
+        let places = vec![
+            Place { name: Some("YouTube Music".into()), target: YOUTUBE_MUSIC.into(), icon: None },
+            Place { name: None, target: YOUTUBE.into(), icon: None },
+        ];
+        let mut hits = Vec::new();
+        crate::ui::painter::shot::take("music-pills", 528, PILL_H as u32, |p| {
+            draw_pills(p, RectF { x: 0.0, y: 0.0, w: 528.0, h: PILL_H }, &places, &mut Brands::default(), &mut hits)
+        });
+        assert_eq!(hits[1].rect.w, PILL_PAD * 2.0 + PILL_ICON);
+        assert!(hits[0].rect.w > hits[1].rect.w);
+    }
+
+    #[test]
     fn every_place_can_be_clicked() {
-        let places: Vec<Place> = choose(|_| true).into_iter().map(|(name, target)| Place { name, target, icon: None }).collect();
+        let places: Vec<Place> = choose(|_| true, "", &[]).into_iter().map(|(name, target)| Place { name: Some(name), target, icon: None }).collect();
         let mut hits = Vec::new();
         crate::ui::painter::shot::take("music-empty", 528, 202, |p| draw(p, RectF { x: 0.0, y: 0.0, w: 528.0, h: 202.0 }, None, &places, &mut Brands::default(), &mut hits));
         assert_eq!(hits.iter().map(|h| h.action.clone()).collect::<Vec<_>>(), [Action::Listen(0), Action::Listen(1), Action::Listen(2)]);
