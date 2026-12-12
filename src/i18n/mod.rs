@@ -56,10 +56,11 @@ pub enum Lang {
     Ja,
     Ko,
     Ru,
+    Vi,
 }
 
 impl Lang {
-    pub const ALL: [Lang; 10] = [Lang::En, Lang::PtBr, Lang::ZhCn, Lang::Es, Lang::Fr, Lang::De, Lang::Hi, Lang::Ja, Lang::Ko, Lang::Ru];
+    pub const ALL: [Lang; 11] = [Lang::En, Lang::PtBr, Lang::ZhCn, Lang::Es, Lang::Fr, Lang::De, Lang::Hi, Lang::Ja, Lang::Ko, Lang::Ru, Lang::Vi];
 
     /// Its value for `general.language`.
     pub fn code(self) -> &'static str {
@@ -74,6 +75,7 @@ impl Lang {
             Lang::Ja => "ja",
             Lang::Ko => "ko",
             Lang::Ru => "ru",
+            Lang::Vi => "vi",
         }
     }
 
@@ -90,6 +92,7 @@ impl Lang {
             Lang::Ja => "日本語",
             Lang::Ko => "한국어",
             Lang::Ru => "Русский",
+            Lang::Vi => "Tiếng Việt",
         }
     }
 
@@ -107,6 +110,7 @@ impl Lang {
             Lang::Ja => "ja-JP",
             Lang::Ko => "ko-KR",
             Lang::Ru => "ru-RU",
+            Lang::Vi => "vi-VN",
         }
     }
 
@@ -127,6 +131,7 @@ impl Lang {
             Lang::Ja => include_str!("lang/ja.txt"),
             Lang::Ko => include_str!("lang/ko.txt"),
             Lang::Ru => include_str!("lang/ru.txt"),
+            Lang::Vi => include_str!("lang/vi.txt"),
         }
     }
 
@@ -187,6 +192,7 @@ pub fn from_locale(name: &str) -> Option<Lang> {
         "ja" => Lang::Ja,
         "ko" => Lang::Ko,
         "ru" => Lang::Ru,
+        "vi" => Lang::Vi,
         _ => return None,
     })
 }
@@ -230,7 +236,7 @@ fn entry(line: &str) -> Option<(&str, &str)> {
 }
 
 fn table(lang: Lang) -> &'static HashMap<&'static str, &'static str> {
-    static TABLES: [OnceLock<HashMap<&'static str, &'static str>>; 10] = [const { OnceLock::new() }; 10];
+    static TABLES: [OnceLock<HashMap<&'static str, &'static str>>; 11] = [const { OnceLock::new() }; 11];
     TABLES[lang as usize].get_or_init(|| parse(lang.file()))
 }
 
@@ -323,6 +329,8 @@ mod tests {
         assert_eq!(from_locale("ko-KR"), Some(Lang::Ko));
         assert_eq!(from_locale("ru-RU"), Some(Lang::Ru));
         assert_eq!(from_locale("ru_UA"), Some(Lang::Ru));
+        assert_eq!(from_locale("vi-VN"), Some(Lang::Vi));
+        assert_eq!(from_locale("vi"), Some(Lang::Vi));
         assert_eq!(from_locale("nl-NL"), None);
         assert_eq!(from_locale(""), None);
     }
@@ -336,6 +344,8 @@ mod tests {
         assert_eq!(resolve("pt-BR", "en-US"), Lang::PtBr);
         assert_eq!(resolve("pt-br", "en-US"), Lang::PtBr);
         assert_eq!(resolve("klingon", "ko-KR"), Lang::Ko);
+        assert_eq!(resolve("system", "vi-VN"), Lang::Vi);
+        assert_eq!(resolve("vi", "en-US"), Lang::Vi);
         assert_eq!(resolve("", "fr-FR"), Lang::Fr);
     }
 
