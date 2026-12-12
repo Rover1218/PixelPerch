@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 
-use super::audio::{Audio, Output, set_default_output};
+use super::audio::{AppVolume, Audio, Output, set_default_output};
 use super::display::Display;
 use super::radios::{Kind, Radios};
 use super::access::{self, AccessItem, AccessState};
@@ -27,6 +27,8 @@ use crate::taskmgr::sys::ProcReader;
 #[derive(Clone, Debug, PartialEq)]
 pub enum ControlAction {
     Volume(f32),
+    /// One app's level: its program, 0..=1.
+    AppVolume(String, f32),
     SpeakerMute(bool),
     OutputDevice(String),
     MicMute(bool),
@@ -68,6 +70,8 @@ pub enum DetailKind {
 pub struct ControlsState {
     pub volume: Option<(f32, bool)>,
     pub outputs: Vec<Output>,
+    /// The apps playing sound, each with its own level.
+    pub apps: Vec<AppVolume>,
     pub mic_muted: Option<bool>,
     pub brightness: Option<f32>,
     pub wifi: Option<bool>,
@@ -110,7 +114,9 @@ pub fn coalesce(actions: Vec<ControlAction>) -> Vec<ControlAction> {
             A::SpeakerMute(_) | A::MicMute(_) | A::Wifi(_) | A::Bluetooth(_) | A::Airplane(_) | A::NightLight(_)
                 | A::Hotspot(_) | A::Nearby(_) | A::EnergySaver(_) | A::LiveCaptions(_)
         );
-        if matches!(a, A::Volume(_) | A::Brightness(_)) {
+        if let A::AppVolume(key, _) = &a {
+            out.retain(|b| !matches!(b, A::AppVolume(k, _) if k == key));
+        } else if matches!(a, A::Volume(_) | A::Brightness(_)) {
             out.retain(|b| !same(b));
         } else if switch && out.last().is_some_and(same) {
             // Only neighbours: Wi-Fi before airplane mode isn't Wi-Fi after it.
@@ -382,6 +388,7 @@ fn apply(d: &mut Devices, a: &ControlAction) -> Result<(), String> {
     let win = |r: windows::core::Result<()>| r.map_err(|e| e.message().to_string());
     match a {
         ControlAction::Volume(v) => win(audio()?.set_volume(*v)),
+        ControlAction::AppVolume(key, v) => win(audio()?.set_app_volume(key, *v)),
         ControlAction::SpeakerMute(m) => win(audio()?.set_speaker_mute(*m)),
         ControlAction::MicMute(m) => win(audio()?.set_mic_mute(*m)),
         ControlAction::OutputDevice(id) => match set_default_output(id) {
@@ -504,6 +511,7 @@ fn read(d: &mut Devices, answered: u64, error: Option<String>) -> ControlsState 
     ControlsState {
         volume: d.audio.as_ref().and_then(|a| a.volume()),
         outputs: d.audio.as_ref().map(|a| a.list_outputs()).unwrap_or_default(),
+        apps: d.audio.as_ref().map(|a| a.apps()).unwrap_or_default(),
         mic_muted: d.audio.as_ref().and_then(|a| a.mic_muted()),
         brightness: d.brightness,
         wifi,
@@ -673,5 +681,11 @@ mod tests {
         };
         assert_eq!(until("Bluetooth", false, slow), Ok(()));
         assert_eq!(asked.get(), 3);
+    }
+
+    #[test]
+    fn only_the_newest_level_of_each_app_goes_out() {
+        let a = |k: &str, v: f32| ControlAction::AppVolume(k.into(), v);
+        assert_eq!(coalesce(vec![a("x", 0.1), a("y", 0.2), a("x", 0.3)]), vec![a("y", 0.2), a("x", 0.3)]);
     }
 }

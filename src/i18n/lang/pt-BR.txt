@@ -644,3 +644,5 @@ The Windows logo in your accent colour, or in Windows' blue	O logotipo do Window
 Windows blue	Azul do Windows
 Keep room for the island	Reservar espaço para a ilha
 Maximised and snapped windows stop below it	Janelas maximizadas e encaixadas ficam abaixo dela
+Volume per app	Volume por aplicativo
+No app is playing sound	Nenhum aplicativo está tocando som

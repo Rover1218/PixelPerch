@@ -644,3 +644,5 @@ The Windows logo in your accent colour, or in Windows' blue	Логотип Windo
 Windows blue	Синий Windows
 Keep room for the island	Оставлять место для острова
 Maximised and snapped windows stop below it	Развёрнутые и прикреплённые окна начинаются под ним
+Volume per app	Громкость приложений
+No app is playing sound	Ни одно приложение не воспроизводит звук

@@ -276,6 +276,7 @@ Next: {}
 Night light
 Night light can't be changed on this Windows build
 No Wi-Fi adapter
+No app is playing sound
 No lyrics for this track
 No matches
 No more fit
@@ -546,6 +547,7 @@ Violet
 Voice access
 Volume
 Volume mixer
+Volume per app
 Volume with the wheel
 Wait for this one first
 Wallpaper

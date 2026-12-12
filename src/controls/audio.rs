@@ -2,12 +2,13 @@
 
 use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
 use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
+use windows::Win32::Foundation::S_OK;
 use windows::Win32::Media::Audio::{
-    DEVICE_STATE_ACTIVE, EDataFlow, IMMDevice, IMMDeviceEnumerator, MMDeviceEnumerator, eCapture,
-    eConsole, eRender,
+    AudioSessionStateExpired, DEVICE_STATE_ACTIVE, EDataFlow, IAudioSessionControl2, IAudioSessionManager2, IMMDevice,
+    IMMDeviceEnumerator, ISimpleAudioVolume, MMDeviceEnumerator, eCapture, eConsole, eRender,
 };
 use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance, CoTaskMemFree, STGM_READ};
-use windows::core::{PCWSTR, Result};
+use windows::core::{Interface, PCWSTR, Result};
 
 use crate::i18n::tr;
 use crate::support::{Support, guard};
@@ -18,6 +19,39 @@ pub struct Output {
     pub id: String,
     pub name: String,
     pub default: bool,
+}
+
+/// An app playing through the speakers: its program (`key`), the name
+/// shown, and its own level.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AppVolume {
+    pub key: String,
+    pub name: String,
+    pub level: f32,
+    pub muted: bool,
+}
+
+/// One audio session; an app can have several.
+struct Session {
+    key: String,
+    name: String,
+    level: f32,
+    muted: bool,
+}
+
+/// One row per program, its sessions together (the loudest stands for it),
+/// in name order so rows keep their places between reads.
+fn app_rows(sessions: Vec<Session>) -> Vec<AppVolume> {
+    let mut rows: Vec<AppVolume> = Vec::new();
+    for s in sessions {
+        match rows.iter_mut().find(|r| r.key.eq_ignore_ascii_case(&s.key)) {
+            Some(r) if s.level > r.level => (r.level, r.muted) = (s.level, s.muted),
+            Some(_) => {}
+            None => rows.push(AppVolume { key: s.key, name: s.name, level: s.level, muted: s.muted }),
+        }
+    }
+    rows.sort_by_key(|r| r.name.to_lowercase());
+    rows
 }
 
 pub struct Audio {
@@ -64,6 +98,38 @@ impl Audio {
         unsafe { self.endpoint(eCapture)?.SetMute(on, std::ptr::null()) }
     }
 
+    /// The apps playing through the default speakers, each with its level.
+    pub fn apps(&self) -> Vec<AppVolume> {
+        app_rows(self.sessions().into_iter().map(|(s, _)| s).collect())
+    }
+
+    /// Sets every session of the program `key` to `v` (0..=1).
+    pub fn set_app_volume(&self, key: &str, v: f32) -> Result<()> {
+        for (s, vol) in self.sessions() {
+            if s.key.eq_ignore_ascii_case(key) {
+                unsafe {
+                    vol.SetMasterVolume(v.clamp(0.0, 1.0), std::ptr::null())?;
+                    if v > 0.0 && s.muted {
+                        vol.SetMute(false, std::ptr::null())?;
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The default speakers' live app sessions, without Windows' own sounds.
+    fn sessions(&self) -> Vec<(Session, ISimpleAudioVolume)> {
+        let read = || -> Result<Vec<(Session, ISimpleAudioVolume)>> {
+            let device = unsafe { self.enumerator.GetDefaultAudioEndpoint(eRender, eConsole)? };
+            let manager: IAudioSessionManager2 = unsafe { device.Activate(CLSCTX_ALL, None)? };
+            let list = unsafe { manager.GetSessionEnumerator()? };
+            let n = unsafe { list.GetCount()? };
+            Ok((0..n).filter_map(|i| session(unsafe { list.GetSession(i) }.ok()?.cast().ok()?)).collect())
+        };
+        read().unwrap_or_default()
+    }
+
     pub fn list_outputs(&self) -> Vec<Output> {
         let default = unsafe { self.enumerator.GetDefaultAudioEndpoint(eRender, eConsole) }.ok().and_then(|d| device_id(&d));
         let Ok(all) = (unsafe { self.enumerator.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE) }) else { return Vec::new() };
@@ -76,6 +142,24 @@ impl Audio {
                 Some(Output { default: default.as_deref() == Some(id.as_str()), id, name })
             })
             .collect()
+    }
+}
+
+/// A session with its program and level; None for Windows' own sounds, a
+/// session that has ended, or one whose program can't be read.
+fn session(c: IAudioSessionControl2) -> Option<(Session, ISimpleAudioVolume)> {
+    unsafe {
+        if c.IsSystemSoundsSession() == S_OK || c.GetState().ok()? == AudioSessionStateExpired {
+            return None;
+        }
+        let key = crate::taskmgr::sys::exe_path(c.GetProcessId().ok()?)?;
+        let name = crate::taskmgr::sys::file_description(&key)
+            .filter(|d| !d.trim().is_empty())
+            .unwrap_or_else(|| std::path::Path::new(&key).file_stem().map_or_else(|| key.clone(), |s| s.to_string_lossy().into_owned()));
+        let vol: ISimpleAudioVolume = c.cast().ok()?;
+        let level = vol.GetMasterVolume().ok()?;
+        let muted = vol.GetMute().ok()?.as_bool();
+        Some((Session { key, name, level, muted }, vol))
     }
 }
 
@@ -138,5 +222,34 @@ mod policy {
         fn GetPropertyValue(&self) -> HRESULT;
         fn SetPropertyValue(&self) -> HRESULT;
         fn SetDefaultEndpoint(&self, id: PCWSTR, role: ERole) -> HRESULT;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn session(key: &str, name: &str, level: f32) -> Session {
+        Session { key: key.into(), name: name.into(), level, muted: false }
+    }
+
+    #[test]
+    fn an_apps_sessions_share_one_row_and_rows_go_by_name() {
+        let rows = app_rows(vec![session("c:\\b.exe", "Beta", 0.5), session("c:\\a.exe", "Alpha", 0.2), session("C:\\B.EXE", "Beta", 0.9)]);
+        let got: Vec<(&str, f32)> = rows.iter().map(|r| (r.name.as_str(), r.level)).collect();
+        assert_eq!(got, [("Alpha", 0.2), ("Beta", 0.9)], "the loudest session stands for the app");
+        assert_eq!(rows[1].key, "c:\\b.exe");
+    }
+
+    /// Live check on this PC (run with --ignored): a count only, never names.
+    #[test]
+    #[ignore]
+    fn live_apps_playing_sound_are_read() {
+        use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
+        let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+        let apps = Audio::new().expect("audio").apps();
+        let named = apps.iter().filter(|a| !a.name.is_empty()).count();
+        println!("apps with sound sessions: {}, named: {named}", apps.len());
+        assert_eq!(named, apps.len());
     }
 }

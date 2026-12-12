@@ -21,6 +21,8 @@ use crate::ui::painter::{Align, Painter, TextStyle};
 pub enum Slider {
     Volume,
     Brightness,
+    /// The level of the app in that row of the apps list.
+    App(usize),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -48,6 +50,8 @@ pub enum CtlAction {
     SpeakerMute,
     ShowOutputs,
     PickOutput(usize),
+    /// Opens or closes the list of apps with their own levels.
+    ShowApps,
     /// The tile's switch.
     Toggle(TileId),
     /// The tile's › part, or a tile that opens something.
@@ -282,6 +286,10 @@ const HELP_W: f32 = 120.0;
 const HELP_H: f32 = 28.0;
 const DOTS_W: f32 = 14.0;
 const ROW_H: f32 = 28.0;
+/// An app's row in the apps list: its name over its slider.
+const APP_ROW_H: f32 = 38.0;
+/// The button beside the output chip that opens the apps list.
+const APPS_BTN: f32 = 28.0;
 const DETAIL_ROW_H: f32 = 42.0;
 const HEAD_H: f32 = 30.0;
 const WHEEL_STEP: f32 = 42.0;
@@ -293,6 +301,7 @@ const GLYPH_SUN: char = '\u{E706}';
 const GLYPH_SPEAKERS: char = '\u{E7F5}';
 const GLYPH_CHEVRON: char = '\u{E76C}';
 const GLYPH_BACK: char = '\u{E72B}';
+const GLYPH_APPS: char = '\u{E71D}';
 const GLYPH_CHECK: char = '\u{E73E}';
 const GLYPH_GEAR: char = '\u{E713}';
 const GLYPH_REFRESH: char = '\u{E72C}';
@@ -318,6 +327,11 @@ pub fn merged(mut incoming: ControlsState, dragging: Option<(Slider, f32)>) -> C
     match dragging {
         Some((Slider::Volume, v)) => incoming.volume = incoming.volume.map(|(_, m)| (v, m)),
         Some((Slider::Brightness, v)) => incoming.brightness = incoming.brightness.map(|_| v),
+        Some((Slider::App(i), v)) => {
+            if let Some(a) = incoming.apps.get_mut(i) {
+                a.level = v;
+            }
+        }
         None => {}
     }
     incoming
@@ -438,6 +452,7 @@ pub struct ControlsPanel {
     dragging: Option<(Slider, f32)>,
     last_send: Option<u64>,
     outputs_open: bool,
+    apps_open: bool,
     page: usize,
     detail: Option<DetailKind>,
     detail_scroll: f32,
@@ -453,6 +468,7 @@ impl ControlsPanel {
             dragging: None,
             last_send: None,
             outputs_open: false,
+            apps_open: false,
             page: 0,
             detail: None,
             detail_scroll: 0.0,
@@ -468,21 +484,29 @@ impl ControlsPanel {
 
     fn slide(&mut self, s: Slider, f: f32, done: bool) -> bool {
         let Some(st) = &mut self.state else { return false };
-        match s {
+        let action = match s {
             Slider::Volume => match st.volume {
-                Some((_, muted)) => st.volume = Some((f, muted && f <= 0.0)),
+                Some((_, muted)) => {
+                    st.volume = Some((f, muted && f <= 0.0));
+                    ControlAction::Volume(f)
+                }
                 None => return false,
             },
             Slider::Brightness if st.brightness.is_none() => return false,
-            Slider::Brightness => st.brightness = Some(f),
-        }
+            Slider::Brightness => {
+                st.brightness = Some(f);
+                ControlAction::Brightness(f)
+            }
+            Slider::App(i) => {
+                let Some(a) = st.apps.get_mut(i) else { return false };
+                (a.level, a.muted) = (f, a.muted && f <= 0.0);
+                ControlAction::AppVolume(a.key.clone(), f)
+            }
+        };
         self.dragging = (!done).then_some((s, f));
         let now = tick_ms();
         if should_send(self.last_send, now, done) {
-            self.act(match s {
-                Slider::Volume => ControlAction::Volume(f),
-                Slider::Brightness => ControlAction::Brightness(f),
-            });
+            self.act(action);
             self.last_send = if done { None } else { Some(now) };
         }
         true
@@ -514,10 +538,14 @@ impl ControlsPanel {
         heading(p, r, btn, tr("Volume"), has.then(|| percent(level)).as_deref());
         let bar = RectF { x: r.x + 14.0, y: btn.y + btn.h + 6.0, w: r.w - 28.0, h: 16.0 };
         draw_slider(p, bar, level, has && !muted, Slider::Volume, has, hits);
-        let chip = RectF { x: r.x + 10.0, y: bar.y + bar.h + 6.0, w: r.w - 20.0, h: 24.0 };
+        let chip = RectF { x: r.x + 10.0, y: bar.y + bar.h + 6.0, w: r.w - 20.0 - APPS_BTN - 6.0, h: 24.0 };
         if chip.y + chip.h > r.y + r.h {
             return;
         }
+        let apps = RectF { x: chip.x + chip.w + 6.0, w: APPS_BTN, ..chip };
+        p.round_rect(apps, 12.0, fade(theme.text, 0x10));
+        p.icon(GLYPH_APPS, apps, 11.0, theme.subtext);
+        hits.push(HitRegion { rect: apps, action: Action::Ctl(CtlAction::ShowApps), drag: false });
         let name = st.outputs.iter().find(|o| o.default).map_or(tr("No output device"), |o| o.name.as_str());
         p.round_rect(chip, 12.0, fade(theme.text, 0x10));
         p.icon(GLYPH_SPEAKERS, RectF { w: 26.0, ..chip }, 11.0, theme.subtext);
@@ -571,6 +599,33 @@ impl ControlsPanel {
             }
             hits.push(HitRegion { rect: row, action: Action::Ctl(CtlAction::PickOutput(i)), drag: false });
             y += ROW_H + 2.0;
+        }
+    }
+
+    /// Each app playing sound, with its own level (in place of the cards).
+    fn draw_apps(&self, p: &mut Painter, r: RectF, st: &ControlsState, hits: &mut Vec<HitRegion>) {
+        let theme = p.theme.clone();
+        card(p, r);
+        let head = RectF { x: r.x + 8.0, y: r.y + 6.0, w: r.w - 16.0, h: 26.0 };
+        p.icon(GLYPH_BACK, RectF { w: 24.0, ..head }, 11.0, theme.text);
+        let t = TextStyle { size: 12.5, weight: 700, color: theme.text, ..TextStyle::default() };
+        p.text(tr("Volume per app"), RectF { x: head.x + 28.0, w: head.w - 28.0, ..head }, &t);
+        hits.push(HitRegion { rect: head, action: Action::Ctl(CtlAction::ShowApps), drag: false });
+        let body = RectF { x: r.x + 14.0, y: head.y + head.h + 4.0, w: r.w - 28.0, h: r.h - head.h - 14.0 };
+        if st.apps.is_empty() {
+            let t = TextStyle { size: 11.5, color: theme.subtext, ..TextStyle::default() };
+            return p.text(tr("No app is playing sound"), RectF { h: ROW_H, ..body }, &t);
+        }
+        let name = TextStyle { size: 11.5, color: theme.text, ..TextStyle::default() };
+        let mut y = body.y;
+        for (i, a) in st.apps.iter().enumerate() {
+            if y + APP_ROW_H > body.y + body.h {
+                break;
+            }
+            p.text(&a.name, RectF { x: body.x, y, w: body.w, h: 16.0 }, &name);
+            let bar = RectF { x: body.x, y: y + 17.0, w: body.w, h: 16.0 };
+            draw_slider(p, bar, a.level, !a.muted, Slider::App(i), true, hits);
+            y += APP_ROW_H;
         }
     }
 
@@ -910,6 +965,7 @@ impl Panel for ControlsPanel {
         self.dragging = None;
         self.last_send = None;
         self.outputs_open = false;
+        self.apps_open = false;
         self.detail = None;
         self.pending = None;
     }
@@ -925,7 +981,9 @@ impl Panel for ControlsPanel {
         let left_w = (area.w * 0.42).floor();
         let left = RectF { w: left_w, h: area.h - FOOT_H - GAP, ..area };
         let right = RectF { x: area.x + left_w + GAP + 4.0, w: area.w - left_w - GAP - 4.0, ..area };
-        if self.outputs_open {
+        if self.apps_open {
+            self.draw_apps(p, left, &st, hits);
+        } else if self.outputs_open {
             self.draw_outputs(p, left, &st, hits);
         } else {
             let vol_h = (left.h * 0.6).floor();
@@ -943,6 +1001,11 @@ impl Panel for ControlsPanel {
             CtlAction::Slide(s, f, done) => self.slide(*s, *f, *done),
             CtlAction::ShowOutputs => {
                 self.outputs_open = !self.outputs_open;
+                true
+            }
+            CtlAction::ShowApps => {
+                self.apps_open = !self.apps_open;
+                self.outputs_open = false;
                 true
             }
             CtlAction::PickOutput(i) => self.pick_output(*i),
@@ -1249,5 +1312,12 @@ mod tests {
         let order = present_first(tiles(c.state.as_ref().unwrap()));
         let ids: Vec<TileId> = order.iter().take(5).map(|t| t.id).collect();
         assert_eq!(ids, [TileId::Accessibility, TileId::LiveCaptions, TileId::Cast, TileId::Project, TileId::Wifi]);
+    }
+
+    #[test]
+    fn an_app_slider_being_dragged_keeps_its_place() {
+        let app = |level| crate::controls::audio::AppVolume { key: "k".into(), name: "App".into(), level, muted: false };
+        let incoming = ControlsState { apps: vec![app(0.1)], ..state() };
+        assert_eq!(merged(incoming, Some((Slider::App(0), 0.7))).apps[0].level, 0.7);
     }
 }

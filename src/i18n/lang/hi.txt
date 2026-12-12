@@ -644,3 +644,5 @@ The Windows logo in your accent colour, or in Windows' blue	Windows लोगो
 Windows blue	Windows नीला
 Keep room for the island	आइलैंड के लिए जगह छोड़ें
 Maximised and snapped windows stop below it	बड़ी और स्नैप की गई विंडो उसके नीचे रुकती हैं
+Volume per app	हर ऐप का वॉल्यूम
+No app is playing sound	कोई ऐप आवाज़ नहीं चला रहा

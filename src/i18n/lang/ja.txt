@@ -644,3 +644,5 @@ The Windows logo in your accent colour, or in Windows' blue	Windows ロゴをア
 Windows blue	Windows の青
 Keep room for the island	アイランド用のスペースを確保
 Maximised and snapped windows stop below it	最大化やスナップしたウィンドウはその下に収まります
+Volume per app	アプリごとの音量
+No app is playing sound	音を再生しているアプリはありません
