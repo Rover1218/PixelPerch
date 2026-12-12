@@ -554,12 +554,6 @@ impl Win {
         let Some((i, _, v)) = drag else { return };
         if let Some((t, k, _, _, step)) = self.view.slider_of(i) {
             self.write(t, k, &slider_toml(v, step));
-            // More rows than the open island has room for: it grows to show them.
-            if (t, k) == ("taskmgr", "rows")
-                && let Some(h) = super::model::height_for_rows(v as usize, self.view.cfg.island.expanded_h)
-            {
-                self.write("island", "expanded_h", &slider_toml(h, 10.0));
-            }
         }
         self.redraw();
     }

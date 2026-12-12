@@ -91,14 +91,6 @@ impl History {
     }
 }
 
-/// The island's Open height that shows `rows` apps in this tab, on the
-/// slider's steps of 10 and at most its 400.
-pub fn open_height_for(rows: usize) -> f32 {
-    let tab = crate::ui::tabs::TAB_ROW_HEIGHT + 18.0;
-    let list = TILE_H + GAP + LIST_HEAD_H + 2.0 + ROW_H * rows as f32;
-    (((tab + list) / 10.0).ceil() * 10.0).min(400.0)
-}
-
 pub fn rows_that_fit(height: f32, cap: usize) -> usize {
     ((height / ROW_H).floor().max(0.0) as usize).min(cap)
 }
@@ -464,18 +456,6 @@ mod tests {
         assert_eq!(h.points(100.0)[58..], [0.0, 0.1], "peak below the floor uses the floor");
         h.push(400.0);
         assert_eq!(h.points(100.0)[57..], [0.0, 0.025, 1.0]);
-    }
-
-    #[test]
-    fn the_open_height_for_some_rows_shows_them_all() {
-        for rows in 4..=12 {
-            let h = open_height_for(rows);
-            // The tab's space in an island that tall, as draw_tabs leaves it.
-            let list = h - crate::ui::tabs::TAB_ROW_HEIGHT - 18.0 - (TILE_H + GAP + LIST_HEAD_H + 2.0);
-            assert_eq!(rows_that_fit(list, rows), rows, "{rows} rows in {h}");
-            // On the Open height slider: steps of 10, up to 400.
-            assert!(h % 10.0 == 0.0 && h <= 400.0, "{h}");
-        }
     }
 
     #[test]
