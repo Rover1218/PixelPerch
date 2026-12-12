@@ -496,6 +496,9 @@ pub struct TaskbarCfg {
     /// Pinned apps: paths or `shell:AppsFolder\<id>`. Absent until imported
     /// once from Windows' own pins.
     pub pinned: Option<Vec<String>>,
+    /// Windows' own pins as the dock last saw them, so only pins made there
+    /// since are added to the dock (#30).
+    pub windows_pins: Option<Vec<String>>,
 }
 
 impl Default for TaskbarCfg {
@@ -526,6 +529,7 @@ impl Default for TaskbarCfg {
             gap: 8.0,
             icons: 100.0,
             pinned: None,
+            windows_pins: None,
         }
     }
 }

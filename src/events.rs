@@ -35,6 +35,8 @@ pub const WM_APP_PICKER: u32 = WM_APP + 10;
 pub const WM_APP_QUIT: u32 = WM_APP + 11;
 /// Windows' news for a dock registered as an app bar.
 pub const WM_APP_APPBAR: u32 = WM_APP + 12;
+/// Windows' own taskbar pins changed (#30).
+pub const WM_APP_PINS: u32 = WM_APP + 13;
 
 #[derive(Debug)]
 pub enum AppEvent {

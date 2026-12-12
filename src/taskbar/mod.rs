@@ -68,7 +68,7 @@ use windows::core::w;
 
 use crate::config::{BatteryOpens, Config, TaskbarCfg, Theme};
 use crate::controls::system::send_keys;
-use crate::events::{AppEvent, EventSender, WM_APP_ANIM_DONE, WM_APP_APPBAR, WM_APP_NUMBER, WM_APP_TASKS};
+use crate::events::{AppEvent, EventSender, WM_APP_ANIM_DONE, WM_APP_APPBAR, WM_APP_NUMBER, WM_APP_PINS, WM_APP_TASKS};
 use windows::Win32::UI::Shell::ABN_POSCHANGED;
 use crate::layout::RectI;
 use crate::log;
@@ -153,6 +153,8 @@ enum Deferred {
     Battery,
     /// The microphone was muted or unmuted, or is another one now.
     Mic,
+    /// Windows' own taskbar pins changed.
+    Pins,
     /// A shell hook message (code, lParam).
     Shell(usize, isize),
     /// A window was cloaked or uncloaked.
@@ -329,6 +331,10 @@ fn run(job: Deferred) {
         Deferred::Explorer => slot.iter_mut().for_each(Host::check_explorer),
         Deferred::Notifications(all) => slot.iter_mut().for_each(|h| h.on_notifications(&all)),
         Deferred::Number(n, new) => slot.iter_mut().for_each(|h| h.on_number(n, new)),
+        Deferred::Pins => slot.iter_mut().for_each(|h| {
+            h.load_pins();
+            h.redraw_all();
+        }),
     });
 }
 
@@ -430,6 +436,10 @@ pub fn route(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
         }
         if msg == WM_APP_TASKS {
             QUEUE.with_borrow_mut(|q| q.push_back(Deferred::Window(wp.0 as isize)));
+            return Some(LRESULT(0));
+        }
+        if msg == WM_APP_PINS {
+            QUEUE.with_borrow_mut(|q| q.push_back(Deferred::Pins));
             return Some(LRESULT(0));
         }
         if msg == WM_APP_NUMBER {
@@ -860,20 +870,33 @@ impl Host {
     }
 
     /// Feeds the pins to the task list. The first time, they're imported
-    /// from Windows' own taskbar and saved to the config.
+    /// from Windows' own taskbar; after that, apps pinned there since (from
+    /// Start, say) join the dock's list (#30). Both are saved to the config.
     fn load_pins(&mut self) {
+        use crate::settings::edit::{save_key, toml_array};
+        let windows = pins::import_windows_pins();
         let entries = match &self.cfg.pinned {
-            Some(list) => list.clone(),
-            None => {
-                let list = pins::import_windows_pins();
-                log::debug(&format!("taskbar: imported {} pins from Windows", list.len()));
-                if let Err(e) = crate::settings::edit::save_key("taskbar", "pinned", &crate::settings::edit::toml_array(&list)) {
-                    log::debug(&format!("taskbar: {e}"));
-                }
-                self.cfg.pinned = Some(list.clone());
-                list
+            None => windows.clone(),
+            Some(list) => {
+                let seen = self.cfg.windows_pins.as_deref().unwrap_or(list);
+                pins::merge_new_pins(list, &windows, seen, pins::same_app)
             }
         };
+        if self.cfg.pinned.as_ref() != Some(&entries) {
+            log::debug(&format!("taskbar: {} pins after reading Windows' {}", entries.len(), windows.len()));
+            if let Err(e) = save_key("taskbar", "pinned", &toml_array(&entries)) {
+                log::debug(&format!("taskbar: {e}"));
+            }
+            self.cfg.pinned = Some(entries.clone());
+        }
+        // An empty read may be a failed one; keeping the old list then means
+        // pins taken off the dock can't come back.
+        if !windows.is_empty() && self.cfg.windows_pins.as_ref() != Some(&windows) {
+            if let Err(e) = save_key("taskbar", "windows_pins", &toml_array(&windows)) {
+                log::debug(&format!("taskbar: {e}"));
+            }
+            self.cfg.windows_pins = Some(windows);
+        }
         self.tasks.set_pins(entries.iter().map(|e| pins::keys_for(e)).collect());
     }
 
@@ -886,9 +909,11 @@ impl Host {
         if let Some(old) = self.watching.take() {
             winwatch::stop(HWND(old as *mut _));
             SHELL_MSG.set(0);
+            pins::watch_windows_pins(0);
         }
         if let Some(f) = first {
             SHELL_MSG.set(winwatch::start(HWND(f as *mut _)));
+            pins::watch_windows_pins(f);
             self.watching = first;
         }
         self.watch_numbers();
