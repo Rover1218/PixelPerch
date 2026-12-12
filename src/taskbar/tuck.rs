@@ -14,6 +14,7 @@ use windows::core::BOOL;
 
 use super::hide::{Hiding, Place, Seen, cover_of};
 use super::{Host, winwatch};
+use crate::config::BarWidth;
 use crate::layout::RectI;
 use crate::{log, monitors};
 
@@ -63,6 +64,16 @@ fn in_front_order(wanted: &HashSet<isize>) -> Vec<HWND> {
     walk.1
 }
 
+/// Whether a dock runs along its screen's whole edge (#21): always, never,
+/// or while a window on that screen is maximised.
+pub(super) fn wants_full(width: BarWidth, maximised_here: bool) -> bool {
+    match width {
+        BarWidth::Fit => false,
+        BarWidth::Full => true,
+        BarWidth::Maximized => maximised_here,
+    }
+}
+
 /// A window and the screen it is on.
 fn see(hwnd: HWND) -> Option<(String, Seen)> {
     let mut r = RECT::default();
@@ -95,6 +106,11 @@ impl Host {
             let cover = cover_of(&here, screen.rect, dock, self.cfg.hiding());
             let next = self.bars[i].hiding.set_cover(cover, self.in_use(i));
             self.apply_hiding(i, next);
+            let full = wants_full(self.cfg.width, here.iter().any(|s| s.maximised));
+            if self.bars[i].full != full {
+                self.bars[i].full = full;
+                self.redraw(i);
+            }
         }
     }
 
@@ -186,5 +202,19 @@ impl Host {
     pub(super) fn on_away_timer(&mut self, i: usize) {
         let next = self.bars[i].hiding.look(self.in_use(i));
         self.apply_hiding(i, next);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_dock_goes_full_width_as_its_setting_says() {
+        use crate::config::BarWidth;
+        assert!(!wants_full(BarWidth::Fit, true));
+        assert!(wants_full(BarWidth::Full, false));
+        assert!(wants_full(BarWidth::Maximized, true));
+        assert!(!wants_full(BarWidth::Maximized, false));
     }
 }

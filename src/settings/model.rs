@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use crate::config::{Backdrop, Rgba, BarApps, BatteryOpens, StartLogo, BarEdge, BarHide, BarMonitors, BarShape, BarSpeed, Config, Dodge, FollowMode, Idle, PANELS, Shape, SortBy, with_panel};
+use crate::config::{Backdrop, Rgba, BarApps, BatteryOpens, StartLogo, BarEdge, BarHide, BarMonitors, BarShape, BarSpeed, BarWidth, Config, Dodge, FollowMode, Idle, PANELS, Shape, SortBy, with_panel};
 use crate::i18n::Lang;
 use crate::layout::{OPEN_WIDTH_MIN, SLIM_H_MAX, SLIM_H_MIN};
 use crate::panels::PanelId;
@@ -247,6 +247,20 @@ pub fn pages() -> Vec<Page> {
                         },
                     },
                 ).apart(),
+                row(
+                    k!("Length"),
+                    k!("Fitted to its apps, or along the whole edge like Windows' taskbar"),
+                    Control::Choice {
+                        table: "taskbar",
+                        key: "width",
+                        options: &[("fit", k!("Fit")), ("full", k!("Full width")), ("maximized", k!("Full over maximised windows"))],
+                        get: |c| match c.taskbar.width {
+                            BarWidth::Fit => "fit",
+                            BarWidth::Full => "full",
+                            BarWidth::Maximized => "maximized",
+                        },
+                    },
+                ),
                 row(
                     k!("Side"),
                     k!("The dock sits in the middle of this edge"),
@@ -534,7 +548,7 @@ mod tests {
             .collect();
         assert_eq!(
             keys,
-            ["enabled", "shape", "edge", "autohide", "hide", "under", "monitors", "apps", "badges", "start_logo", "mic", "language", "battery", "clock", "wheel_volume", "desktop", "desktop_line", "zoom", "speed", "height", "icons", "gap"]
+            ["enabled", "shape", "width", "edge", "autohide", "hide", "under", "monitors", "apps", "badges", "start_logo", "mic", "language", "battery", "clock", "wheel_volume", "desktop", "desktop_line", "zoom", "speed", "height", "icons", "gap"]
         );
     }
 

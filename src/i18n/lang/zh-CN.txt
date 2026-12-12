@@ -646,3 +646,8 @@ Keep room for the island	为灵动岛预留空间
 Maximised and snapped windows stop below it	最大化和贴靠的窗口停在它下方
 Volume per app	按应用调节音量
 No app is playing sound	没有应用在播放声音
+Length	长度
+Fitted to its apps, or along the whole edge like Windows' taskbar	适应应用，或像 Windows 任务栏一样占满整条边
+Fit	适应
+Full width	全宽
+Full over maximised windows	有最大化窗口时全宽

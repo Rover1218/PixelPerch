@@ -646,3 +646,8 @@ Keep room for the island	아일랜드 공간 확보
 Maximised and snapped windows stop below it	최대화하거나 스냅한 창은 그 아래에서 멈춥니다
 Volume per app	앱별 볼륨
 No app is playing sound	소리를 내는 앱이 없습니다
+Length	길이
+Fitted to its apps, or along the whole edge like Windows' taskbar	앱에 맞추거나 Windows 작업 표시줄처럼 가장자리 전체로
+Fit	맞춤
+Full width	전체 너비
+Full over maximised windows	최대화된 창 위에서 전체 너비

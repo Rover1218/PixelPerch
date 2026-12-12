@@ -646,3 +646,8 @@ Keep room for the island	आइलैंड के लिए जगह छोड
 Maximised and snapped windows stop below it	बड़ी और स्नैप की गई विंडो उसके नीचे रुकती हैं
 Volume per app	हर ऐप का वॉल्यूम
 No app is playing sound	कोई ऐप आवाज़ नहीं चला रहा
+Length	लंबाई
+Fitted to its apps, or along the whole edge like Windows' taskbar	ऐप्स जितना, या Windows टास्कबार की तरह पूरे किनारे पर
+Fit	फ़िट
+Full width	पूरी चौड़ाई
+Full over maximised windows	बड़ी विंडो पर पूरी चौड़ाई

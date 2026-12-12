@@ -646,3 +646,8 @@ Keep room for the island	アイランド用のスペースを確保
 Maximised and snapped windows stop below it	最大化やスナップしたウィンドウはその下に収まります
 Volume per app	アプリごとの音量
 No app is playing sound	音を再生しているアプリはありません
+Length	長さ
+Fitted to its apps, or along the whole edge like Windows' taskbar	アプリに合わせるか、Windows のタスクバーのように端全体に広げます
+Fit	合わせる
+Full width	全幅
+Full over maximised windows	最大化ウィンドウ上で全幅

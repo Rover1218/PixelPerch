@@ -29,7 +29,7 @@ use windows::core::{BOOL, PCWSTR, Result, w};
 use super::geometry::{self, Side};
 use super::hide::{self, Hiding, Place};
 use super::drop;
-use super::layout::{BUTTON_W, Contents, DockParts, layout_dock};
+use super::layout::{BUTTON_W, Contents, DockParts, layout_dock, stretch};
 use super::lens::{GROWTH, Lens};
 use crate::config::{BarShape, Rgba, StartLogo, TaskbarCfg, Theme};
 use crate::controls::panel::{battery_color, battery_glyph};
@@ -215,6 +215,8 @@ pub struct Bar {
     gap: f32,
     /// The edge a notch dock hangs from; `None` for an island.
     hang: Option<Edge>,
+    /// Along the screen's whole edge rather than fitted to its contents.
+    pub full: bool,
 }
 
 fn register_class() {
@@ -362,6 +364,7 @@ impl Bar {
             icons: icon_scale(cfg.icon_scale(), thick),
             gap,
             hang,
+            full: cfg.width == crate::config::BarWidth::Full,
         };
         bar.place(dev)?;
         drop::accept(hwnd);
@@ -590,6 +593,7 @@ impl Bar {
         };
         let swell = rest_swell() + bump(&self.lens);
         let parts = layout_dock(self.thick + swell, span, vertical, contents, BUTTON_W * self.icons);
+        let parts = if self.full { stretch(&parts, span, vertical) } else { parts };
         let dock = self.dock_for(parts.len, swell);
         let rest = self.dock_for(parts.len, rest_swell());
         self.rest = Some(rest);

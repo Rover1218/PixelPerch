@@ -393,6 +393,19 @@ pub enum BatteryOpens {
     Windows,
 }
 
+/// How long the dock is (#21).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum BarWidth {
+    /// As long as what is on it.
+    #[default]
+    Fit,
+    /// The screen's whole edge, flat, like Windows' taskbar.
+    Full,
+    /// Full while a window on its screen is maximised; fitted otherwise.
+    Maximized,
+}
+
 /// The Start button's colours (#21).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
@@ -487,6 +500,8 @@ pub struct TaskbarCfg {
     pub language: bool,
     /// The Start button's colours.
     pub start_logo: StartLogo,
+    /// Fitted to its contents, or the screen's whole width (#21).
+    pub width: BarWidth,
     /// The time and date on the dock too (the notch shows them when idle).
     pub clock: bool,
     /// The mouse wheel over the dock turns the volume.
@@ -527,6 +542,7 @@ impl Default for TaskbarCfg {
             battery: BatteryOpens::Island,
             language: true,
             start_logo: StartLogo::Accent,
+            width: BarWidth::Fit,
             clock: false,
             wheel_volume: false,
             height: 48.0,
@@ -846,6 +862,14 @@ mod tests {
     fn edge_parses_and_defaults_to_auto() {
         assert_eq!(TaskbarCfg::default().edge, BarEdge::Auto);
         assert_eq!(parse("[taskbar]\nedge = \"left\"\n").unwrap().taskbar.edge, BarEdge::Left);
+    }
+
+    #[test]
+    fn the_dock_fits_its_apps_until_chosen_otherwise() {
+        assert_eq!(TaskbarCfg::default().width, BarWidth::Fit);
+        for (text, w) in [("fit", BarWidth::Fit), ("full", BarWidth::Full), ("maximized", BarWidth::Maximized)] {
+            assert_eq!(parse(&format!("[taskbar]\nwidth = \"{text}\"\n")).unwrap().taskbar.width, w);
+        }
     }
 
     #[test]

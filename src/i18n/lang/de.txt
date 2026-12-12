@@ -646,3 +646,8 @@ Keep room for the island	Platz für die Insel freihalten
 Maximised and snapped windows stop below it	Maximierte und angedockte Fenster enden darunter
 Volume per app	Lautstärke pro App
 No app is playing sound	Keine App gibt Ton aus
+Length	Länge
+Fitted to its apps, or along the whole edge like Windows' taskbar	An die Apps angepasst oder über die ganze Kante wie die Windows-Taskleiste
+Fit	Anpassen
+Full width	Volle Breite
+Full over maximised windows	Voll über maximierten Fenstern

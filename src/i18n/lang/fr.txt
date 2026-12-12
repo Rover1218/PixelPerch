@@ -646,3 +646,8 @@ Keep room for the island	Réserver de la place pour l'îlot
 Maximised and snapped windows stop below it	Les fenêtres agrandies et ancrées s'arrêtent en dessous
 Volume per app	Volume par application
 No app is playing sound	Aucune application ne joue de son
+Length	Longueur
+Fitted to its apps, or along the whole edge like Windows' taskbar	Ajusté à ses applications, ou sur tout le bord comme la barre des tâches de Windows
+Fit	Ajusté
+Full width	Pleine largeur
+Full over maximised windows	Pleine largeur sur les fenêtres agrandies

@@ -646,3 +646,8 @@ Keep room for the island	Оставлять место для острова
 Maximised and snapped windows stop below it	Развёрнутые и прикреплённые окна начинаются под ним
 Volume per app	Громкость приложений
 No app is playing sound	Ни одно приложение не воспроизводит звук
+Length	Длина
+Fitted to its apps, or along the whole edge like Windows' taskbar	По размеру приложений или вдоль всего края, как панель задач Windows
+Fit	По размеру
+Full width	Во всю ширину
+Full over maximised windows	Во всю ширину над развёрнутыми окнами

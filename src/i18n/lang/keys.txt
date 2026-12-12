@@ -133,6 +133,8 @@ Fetched from LRCLIB using only the song title and artist
 File shelf
 Files
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).
+Fit
+Fitted to its apps, or along the whole edge like Windows' taskbar
 Floating
 Floating shape only
 Fog
@@ -148,6 +150,8 @@ Forest
 Found 1 event in {} ✓
 Found {} events in {} ✓
 From the section you switch "Daily" on for in the Wallpapers tab
+Full over maximised windows
+Full width
 GPU
 Game Mode
 Games and videos get the whole screen
@@ -215,6 +219,7 @@ Language and region
 Last: {}
 Last: {} · {}
 Left
+Length
 LibreOffice couldn't convert that file
 LibreOffice isn't there any more
 LibreOffice took too long
