@@ -11,6 +11,7 @@ use windows::Win32::System::Threading::{
     AttachThreadInput, GetCurrentThreadId, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
 };
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
+use windows::Win32::UI::Input::KeyboardAndMouse::{INPUT, INPUT_0, INPUT_MOUSE, MOUSEINPUT, SendInput};
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -174,32 +175,50 @@ pub fn activate(h: isize) {
             return;
         }
         // With Start or Search open Windows refuses to hand the foreground
-        // over, and SwitchToThisWindow then only flashes the button. Sharing
-        // input with the window in front for a moment lets the switch through.
-        let borrowed = with_front_input(|| SetForegroundWindow(hwnd).as_bool());
-        crate::log::debug(&format!("taskbar: activate refused, retry with front input = {borrowed:?}"));
-        if borrowed != Some(true) {
+        // over, and SwitchToThisWindow then only flashes the button.
+        let front = GetForegroundWindow();
+        let kind = if front.is_invalid() { String::from("none") } else { class_of(front) };
+        // A do-nothing mouse input of our own lifts Windows' foreground lock.
+        nudge_input();
+        let nudged = SetForegroundWindow(hwnd).as_bool();
+        let joined = if nudged { Ok(true) } else { with_front_input(|| SetForegroundWindow(hwnd).as_bool()) };
+        crate::log::debug(&format!("taskbar: activate refused; front {kind}; after nudge {nudged}; joined {joined:?}"));
+        if !nudged && joined != Ok(true) {
             SwitchToThisWindow(hwnd, true);
         }
     }
 }
 
+/// Sends a mouse input that neither moves nor clicks.
+fn nudge_input() {
+    let input = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT::default() } };
+    unsafe {
+        SendInput(&[input], size_of::<INPUT>() as i32);
+    }
+}
+
 /// Runs `f` with this thread's input joined to the foreground window's
-/// thread; `None` when there is no other thread to join.
-fn with_front_input(f: impl FnOnce() -> bool) -> Option<bool> {
+/// thread; `Err` says why it could not join.
+fn with_front_input(f: impl FnOnce() -> bool) -> Result<bool, &'static str> {
     unsafe {
         let front = GetForegroundWindow();
         if front.is_invalid() {
-            return None;
+            return Err("no front");
         }
         let theirs = GetWindowThreadProcessId(front, None);
         let mine = GetCurrentThreadId();
-        if theirs == 0 || theirs == mine || !AttachThreadInput(mine, theirs, true).as_bool() {
-            return None;
+        if theirs == 0 {
+            return Err("no thread");
+        }
+        if theirs == mine {
+            return Err("ours");
+        }
+        if !AttachThreadInput(mine, theirs, true).as_bool() {
+            return Err("refused");
         }
         let done = f();
         let _ = AttachThreadInput(mine, theirs, false);
-        Some(done)
+        Ok(done)
     }
 }
 
