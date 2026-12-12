@@ -688,3 +688,4 @@ Pop up when Windows' banners are off	Windows başlıkları kapalıyken de göste
 Turn off an app's banners in Windows to see it only here	Yalnızca burada görmek için bir uygulamanın başlıklarını Windows'ta kapatın
 Search on the dock	Görev çubuğunda arama
 Opens Windows' search	Windows aramasını açar
+Support PixelPerch	PixelPerch'ü destekle

@@ -688,3 +688,4 @@ When several apps have music, the island shows this one	Quando vários apps têm
 Which assistants the AI tab shows	Quais assistentes a guia IA mostra
 Pop up when Windows' banners are off	Mostrar mesmo com as faixas do Windows desativadas
 Turn off an app's banners in Windows to see it only here	Desative as faixas de um app no Windows para vê-lo só aqui
+Support PixelPerch	Apoiar o PixelPerch

@@ -481,6 +481,7 @@ Sticky keys aren't available
 Stopped; the rest wasn't converted
 Storage
 Sunset
+Support PixelPerch
 Synced lyrics
 Tabs
 Task Manager
