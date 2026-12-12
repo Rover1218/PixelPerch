@@ -684,3 +684,5 @@ The one playing	El que suena
 Website	Sitio web
 When several apps have music, the island shows this one	Cuando varias apps tienen música, la isla muestra esta
 Which assistants the AI tab shows	Qué asistentes muestra la pestaña IA
+Pop up when Windows' banners are off	Mostrar aunque los banners de Windows estén desactivados
+Turn off an app's banners in Windows to see it only here	Desactiva los banners de una app en Windows para verla solo aquí

@@ -684,3 +684,5 @@ The one playing	जो चल रहा है
 Website	वेबसाइट
 When several apps have music, the island shows this one	जब कई ऐप में संगीत हो, तो आइलैंड यह दिखाता है
 Which assistants the AI tab shows	AI टैब कौन से असिस्टेंट दिखाता है
+Pop up when Windows' banners are off	Windows के बैनर बंद होने पर भी दिखाएँ
+Turn off an app's banners in Windows to see it only here	किसी ऐप को सिर्फ़ यहाँ देखने के लिए Windows में उसके बैनर बंद करें

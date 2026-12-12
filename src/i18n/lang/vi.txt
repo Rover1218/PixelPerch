@@ -684,3 +684,5 @@ The one playing	Cái đang phát
 Website	Trang web
 When several apps have music, the island shows this one	Khi nhiều ứng dụng có nhạc, đảo sẽ hiện ứng dụng này
 Which assistants the AI tab shows	Thẻ AI hiện những trợ lý nào
+Pop up when Windows' banners are off	Vẫn bật lên khi biểu ngữ của Windows đã tắt
+Turn off an app's banners in Windows to see it only here	Tắt biểu ngữ của một ứng dụng trong Windows để chỉ thấy nó ở đây

@@ -684,3 +684,5 @@ The one playing	Çalan
 Website	Web sitesi
 When several apps have music, the island shows this one	Birden çok uygulamada müzik varken ada bunu gösterir
 Which assistants the AI tab shows	Yapay zekâ sekmesinin gösterdiği asistanlar
+Pop up when Windows' banners are off	Windows başlıkları kapalıyken de göster
+Turn off an app's banners in Windows to see it only here	Yalnızca burada görmek için bir uygulamanın başlıklarını Windows'ta kapatın

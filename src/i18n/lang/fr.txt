@@ -684,3 +684,5 @@ The one playing	Celui qui joue
 Website	Site web
 When several apps have music, the island shows this one	Quand plusieurs apps ont de la musique, l'île montre celle-ci
 Which assistants the AI tab shows	Les assistants que montre l'onglet IA
+Pop up when Windows' banners are off	Afficher même si les bannières de Windows sont désactivées
+Turn off an app's banners in Windows to see it only here	Désactivez les bannières d'une app dans Windows pour la voir seulement ici

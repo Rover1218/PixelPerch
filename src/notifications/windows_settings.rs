@@ -31,6 +31,12 @@ pub fn allowed(all: Option<u32>, app: Option<u32>, banner: Option<u32>) -> Allow
     }
 }
 
+/// Whether it pops up on the island: as Windows would, or also with its
+/// banners off when the person wants it only here (#24).
+pub fn pops(allowed: Allowed, without_banners: bool) -> bool {
+    allowed == Allowed::Banner || (without_banners && allowed == Allowed::ListOnly)
+}
+
 /// Windows' settings for the app with this id, read now. Only read, never
 /// changed; an app id that isn't sound reads as allowed.
 pub fn for_app(aumid: &str) -> Allowed {
@@ -59,6 +65,14 @@ mod tests {
     #[test]
     fn banners_off_keeps_it_in_the_list_only() {
         assert_eq!(allowed(None, None, Some(0)), Allowed::ListOnly);
+    }
+
+    #[test]
+    fn with_banners_off_in_windows_it_pops_up_only_when_asked_to() {
+        assert!(pops(Allowed::Banner, false));
+        assert!(!pops(Allowed::ListOnly, false));
+        assert!(pops(Allowed::ListOnly, true));
+        assert!(!pops(Allowed::Nothing, true), "turned off in Windows stays off");
     }
 
     #[test]

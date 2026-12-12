@@ -391,6 +391,7 @@ PixelPerch needs Windows 11.
 PixelPerch's controls on the island, or Windows' quick settings
 PixelPerch's own dock
 Player to follow
+Pop up when Windows' banners are off
 Popup time
 Popups
 Power and battery
@@ -555,6 +556,7 @@ Try again
 Try another word, or another tab
 Turn auto-hide off
 Turn auto-hide on
+Turn off an app's banners in Windows to see it only here
 Turn on location for desktop apps to see networks
 Turn on the color filter shortcut in Settings once
 Type your town to see it here

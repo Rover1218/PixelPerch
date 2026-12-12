@@ -112,7 +112,8 @@ impl NotifPanel {
         let mut looked: HashMap<String, Allowed> = HashMap::new();
         let mut allowed = |i: &NotifItem| *looked.entry(i.aumid.clone()).or_insert_with(|| windows_settings::for_app(&i.aumid));
         let kept: Vec<NotifItem> = items.iter().filter(|i| allowed(i) != Allowed::Nothing).cloned().collect();
-        let banners: HashSet<u32> = kept.iter().filter(|i| allowed(i) == Allowed::Banner).map(|i| i.id).collect();
+        let without = ctx.cfg.notifications.without_banners;
+        let banners: HashSet<u32> = kept.iter().filter(|i| windows_settings::pops(allowed(i), without)).map(|i| i.id).collect();
         let items = &kept[..];
         let known: HashSet<u32> = self.store.items.iter().map(|i| i.id).collect();
         let fresh = new_popups(&known, items, &ctx.cfg.notifications.muted_apps, self.primed, &|i| banners.contains(&i.id));

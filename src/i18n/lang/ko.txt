@@ -684,3 +684,5 @@ The one playing	재생 중인 것
 Website	웹사이트
 When several apps have music, the island shows this one	여러 앱에 음악이 있을 때 아일랜드가 이것을 표시합니다
 Which assistants the AI tab shows	AI 탭에 표시할 어시스턴트
+Pop up when Windows' banners are off	Windows 배너가 꺼져 있어도 팝업
+Turn off an app's banners in Windows to see it only here	앱의 배너를 Windows에서 끄면 여기에서만 표시됩니다

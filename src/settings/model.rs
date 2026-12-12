@@ -515,6 +515,11 @@ pub fn pages() -> Vec<Page> {
             colour: Rgba(0x2E, 0xAD, 0x5B, 0xFF),
             rows: vec![
                 row(k!("Show notifications"), k!("Mirror Windows notifications in the island"), toggle("notifications", "enabled", |c| c.notifications.enabled)),
+                row(
+                    k!("Pop up when Windows' banners are off"),
+                    k!("Turn off an app's banners in Windows to see it only here"),
+                    toggle("notifications", "without_banners", |c| c.notifications.without_banners),
+                ),
                 row(k!("Muted apps"), k!("These never pop up"), Control::Muted),
             ],
         },

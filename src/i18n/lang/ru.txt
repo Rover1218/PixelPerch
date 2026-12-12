@@ -684,3 +684,5 @@ The one playing	Тот, что играет
 Website	Сайт
 When several apps have music, the island shows this one	Когда музыка есть в нескольких приложениях, остров показывает это
 Which assistants the AI tab shows	Какие ассистенты показывает вкладка ИИ
+Pop up when Windows' banners are off	Показывать, даже если баннеры Windows выключены
+Turn off an app's banners in Windows to see it only here	Выключите баннеры приложения в Windows, чтобы видеть его только здесь

@@ -365,11 +365,14 @@ impl Default for ClipboardCfg {
 pub struct NotificationsCfg {
     pub enabled: bool,
     pub muted_apps: Vec<String>,
+    /// Pops up also for apps whose banners are off in Windows, so they
+    /// show only on the island (#24).
+    pub without_banners: bool,
 }
 
 impl Default for NotificationsCfg {
     fn default() -> Self {
-        Self { enabled: true, muted_apps: Vec::new() }
+        Self { enabled: true, muted_apps: Vec::new(), without_banners: false }
     }
 }
 
