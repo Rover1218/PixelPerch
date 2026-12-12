@@ -341,7 +341,6 @@ Open data folder	Открыть папку данных
 Open height	Высота в открытом виде
 Open width	Ширина в открытом виде
 Open {}	Открыть {}
-Opens Windows' search	Открывает поиск Windows
 Opens the Search tab from any app	Открывает вкладку «Поиск» из любого приложения
 Over maximised windows	Над развернутыми окнами
 PC screen only	Только экран компьютера
@@ -407,7 +406,6 @@ Screenshot key	Клавиши снимка экрана
 Screenshot taken	Снимок экрана сделан
 Search	Поиск
 Search key	Клавиши поиска
-Search on the dock	Поиск в доке
 Search the web for “{}”	Искать «{}» в Интернете
 Second screen only	Только второй экран
 Secured	Защищено

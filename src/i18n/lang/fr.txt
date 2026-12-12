@@ -341,7 +341,6 @@ Open data folder	Ouvrir le dossier de données
 Open height	Hauteur (ouvert)
 Open width	Largeur (ouvert)
 Open {}	Ouvrir {}
-Opens Windows' search	Ouvre la recherche Windows
 Opens the Search tab from any app	Ouvre l'onglet Recherche depuis n'importe quelle application
 Over maximised windows	Sur les fenêtres agrandies
 PC screen only	Écran du PC uniquement
@@ -407,7 +406,6 @@ Screenshot key	Touche de capture
 Screenshot taken	Capture effectuée
 Search	Recherche
 Search key	Touche de recherche
-Search on the dock	Recherche sur le dock
 Search the web for “{}”	Rechercher « {} » sur le web
 Second screen only	Deuxième écran uniquement
 Secured	Sécurisé

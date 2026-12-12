@@ -9,7 +9,7 @@ use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HWND, LPARAM, PROPE
 use windows::Win32::Storage::Packaging::Appx::GetApplicationUserModelId;
 use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
-use windows::Win32::UI::Input::KeyboardAndMouse::{VK_ESCAPE, VK_LWIN};
+use windows::Win32::UI::Input::KeyboardAndMouse::VK_ESCAPE;
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -218,35 +218,6 @@ pub fn shell_panel_in_front() -> Option<ShellPanel> {
     panel_of_exe(&exe_path(pid)?)
 }
 
-/// How the dock's Search button opens Search.
-#[derive(Debug, PartialEq, Eq)]
-pub enum SearchRoute {
-    /// Win+S straight away: switches an open panel, or closes Search.
-    Direct,
-    /// Start, then Win+S. Opened on its own, Search reaches the screen
-    /// bottom and covers the dock; opened from Start it stops above it.
-    StartFirst,
-}
-
-pub fn search_route(front: Option<ShellPanel>) -> SearchRoute {
-    match front {
-        None => SearchRoute::StartFirst,
-        Some(_) => SearchRoute::Direct,
-    }
-}
-
-/// Opens Search the way that keeps it off the dock.
-pub fn open_search() {
-    let win = VK_LWIN.0;
-    if search_route(shell_panel_in_front()) == SearchRoute::StartFirst {
-        crate::controls::system::send_keys(&[win]);
-        if !wait_until(|| shell_panel_in_front() == Some(ShellPanel::Start)) {
-            crate::log::debug("taskbar: Start did not open, opening Search on its own");
-        }
-    }
-    crate::controls::system::send_keys(&[win, u16::from(b'S')]);
-}
-
 /// Polls `done` for a short while; true once it holds.
 fn wait_until(mut done: impl FnMut() -> bool) -> bool {
     const STEP: std::time::Duration = std::time::Duration::from_millis(15);
@@ -380,12 +351,5 @@ mod tests {
         assert_eq!(panel_of_exe(r"C:\Windows\SystemApps\Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy\StartMenuExperienceHost.exe"), Some(ShellPanel::Start));
         assert_eq!(panel_of_exe(r"C:\Windows\SystemApps\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\SearchHost.exe"), Some(ShellPanel::Search));
         assert_eq!(panel_of_exe(r"C:\Windows\explorer.exe"), None);
-    }
-
-    #[test]
-    fn search_goes_through_start_unless_start_or_search_is_open() {
-        assert_eq!(search_route(None), SearchRoute::StartFirst);
-        assert_eq!(search_route(Some(ShellPanel::Start)), SearchRoute::Direct);
-        assert_eq!(search_route(Some(ShellPanel::Search)), SearchRoute::Direct);
     }
 }

@@ -320,7 +320,6 @@ impl Host {
             BarHit::Task(g) => self.task_tip(i, g),
             BarHit::Clock => clock::long_date(),
             BarHit::Start => tr("Start").into(),
-            BarHit::Search => tr("Search").into(),
             BarHit::Chevron => tr("Show hidden icons").into(),
             BarHit::More => tr("More apps").into(),
             BarHit::Mic => match (&self.tray_view.mic_use, self.mic) {

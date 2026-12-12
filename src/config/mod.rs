@@ -471,8 +471,10 @@ pub struct TaskbarCfg {
     pub desktop: bool,
     /// The short line on that strip; it lights up under the pointer either way.
     pub desktop_line: bool,
-    /// The button for Windows' search, after Start.
-    pub search: bool,
+    /// The dock's Search button, taken out in 1.2.8 (the island has
+    /// Search). Still read, and ignored, so older files keep loading.
+    #[serde(rename = "search")]
+    pub retired_search: Option<serde::de::IgnoredAny>,
     /// The microphone's button; a click opens its settings.
     pub mic: bool,
     /// What a click on the battery opens.
@@ -513,7 +515,7 @@ impl Default for TaskbarCfg {
             speed: BarSpeed::Normal,
             desktop: false,
             desktop_line: true,
-            search: true,
+            retired_search: None,
             mic: true,
             battery: BatteryOpens::Island,
             language: true,
@@ -870,6 +872,12 @@ speed = \"quick\"
 ").unwrap().taskbar.speed, BarSpeed::Quick);
         assert!(BarSpeed::Calm.pace() > BarSpeed::Normal.pace() && BarSpeed::Normal.pace() > BarSpeed::Quick.pace());
         assert_eq!(BarSpeed::Normal.pace(), 1.0);
+    }
+
+    #[test]
+    fn a_file_from_before_the_dock_lost_its_search_button_still_loads() {
+        let c = parse("[taskbar]\nsearch = false\nmic = false\n").unwrap();
+        assert!(!c.taskbar.mic, "the rest of the section still counts");
     }
 
     #[test]

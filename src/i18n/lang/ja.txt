@@ -341,7 +341,6 @@ Open data folder	データ フォルダーを開く
 Open height	開いたときの高さ
 Open width	開いたときの幅
 Open {}	{} を開く
-Opens Windows' search	Windows の検索を開きます
 Opens the Search tab from any app	どのアプリからでも検索タブを開きます
 Over maximised windows	ウィンドウ最大化時
 PC screen only	PC 画面のみ
@@ -407,7 +406,6 @@ Screenshot key	スクリーンショットのキー
 Screenshot taken	スクリーンショットを撮りました
 Search	検索
 Search key	検索のキー
-Search on the dock	ドックの検索
 Search the web for “{}”	「{}」を Web で検索
 Second screen only	セカンド スクリーンのみ
 Secured	セキュリティ保護あり

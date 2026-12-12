@@ -341,7 +341,6 @@ Open data folder	데이터 폴더 열기
 Open height	열림 상태 높이
 Open width	열림 상태 너비
 Open {}	{} 열기
-Opens Windows' search	Windows 검색을 엽니다
 Opens the Search tab from any app	어느 앱에서나 검색 탭을 엽니다
 Over maximised windows	최대화된 창 위에서
 PC screen only	PC 화면만
@@ -407,7 +406,6 @@ Screenshot key	스크린샷 키
 Screenshot taken	스크린샷을 찍었습니다
 Search	검색
 Search key	검색 키
-Search on the dock	독에 검색 표시
 Search the web for “{}”	웹에서 “{}” 검색
 Second screen only	두 번째 화면만
 Secured	보안
