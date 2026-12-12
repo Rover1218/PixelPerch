@@ -74,6 +74,12 @@ pub(super) fn wants_full(width: BarWidth, maximised_here: bool) -> bool {
     }
 }
 
+/// Whether Start or Search is open in front on the screen `id`.
+fn panel_here(id: &str) -> bool {
+    winwatch::shell_panel_in_front().is_some()
+        && winwatch::foreground().and_then(|h| see(HWND(h as *mut _))).is_some_and(|(on, _)| on == id)
+}
+
 /// A window and the screen it is on.
 fn see(hwnd: HWND) -> Option<(String, Seen)> {
     let mut r = RECT::default();
@@ -104,7 +110,8 @@ impl Host {
             // The desktop is one window over all screens.
             let here: Vec<Seen> = windows.iter().filter(|(id, s)| *id == screen.id || monitors::is_desktop(&s.class)).map(|(_, s)| s.clone()).collect();
             let cover = cover_of(&here, screen.rect, dock, self.cfg.hiding());
-            let next = self.bars[i].hiding.set_cover(cover, self.in_use(i));
+            let busy = self.in_use(i);
+            let next = self.bars[i].hiding.set_cover(cover, busy).set_panel(panel_here(&screen.id), busy);
             self.apply_hiding(i, next);
             let full = wants_full(self.cfg.width, here.iter().any(|s| s.maximised));
             if self.bars[i].full != full {

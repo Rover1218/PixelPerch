@@ -656,3 +656,4 @@ Wi-Fi or cable; a click shows how fast it is	Wi-Fi 또는 유선, 클릭하면 �
 Quick settings	빠른 설정
 Wired	유선
 Not connected	연결되지 않음
+Mono	모노

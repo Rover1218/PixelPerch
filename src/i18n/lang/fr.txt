@@ -656,3 +656,4 @@ Wi-Fi or cable; a click shows how fast it is	Wi-Fi ou câble ; un clic affiche s
 Quick settings	Paramètres rapides
 Wired	Câble
 Not connected	Non connecté
+Mono	Gris

@@ -251,6 +251,7 @@ Minimal
 Mirror Windows notifications in the island
 Mobile hotspot
 Mobile hotspot isn't available on this connection
+Mono
 Mono audio
 More Bluetooth settings
 More Wi-Fi settings

@@ -656,3 +656,4 @@ Wi-Fi or cable; a click shows how fast it is	WLAN oder Kabel; ein Klick zeigt, w
 Quick settings	Schnelleinstellungen
 Wired	Kabel
 Not connected	Nicht verbunden
+Mono	Grau

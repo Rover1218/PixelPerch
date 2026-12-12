@@ -656,3 +656,4 @@ Wi-Fi or cable; a click shows how fast it is	Wi-Fi या केबल; क्�
 Quick settings	त्वरित सेटिंग्स
 Wired	केबल
 Not connected	कनेक्ट नहीं है
+Mono	मोनो

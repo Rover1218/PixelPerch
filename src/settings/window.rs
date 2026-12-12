@@ -1001,6 +1001,7 @@ fn theme_name(name: &str) -> String {
     let builtin = match name {
         config::WALLPAPER_THEME => k!("Wallpaper"),
         "glass" => k!("Glass"),
+        "mono" => k!("Mono"),
         "black" => k!("Black"),
         "graphite" => k!("Graphite"),
         "light" => k!("Light"),

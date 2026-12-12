@@ -656,3 +656,4 @@ Wi-Fi or cable; a click shows how fast it is	Wi-Fi ou cabo; um clique mostra a v
 Quick settings	Configurações rápidas
 Wired	Cabo
 Not connected	Não conectado
+Mono	Cinza

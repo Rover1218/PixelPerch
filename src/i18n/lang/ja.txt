@@ -656,3 +656,4 @@ Wi-Fi or cable; a click shows how fast it is	Wi-Fi または有線。クリッ�
 Quick settings	クイック設定
 Wired	有線
 Not connected	接続されていません
+Mono	モノクロ
