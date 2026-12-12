@@ -836,8 +836,7 @@ impl Host {
 
     /// Start or Search came to the front: hand the dock what falls on it.
     fn catch_for_panels(&mut self, front: Option<isize>) {
-        let shell = |b: &Bar| [BarHit::Start, BarHit::Search].into_iter().filter_map(|h| b.part_on_screen(h)).collect();
-        let bars: Vec<(HWND, Vec<crate::layout::RectI>)> = self.bars.iter().map(|b| (b.hwnd, shell(b))).collect();
+        let bars: Vec<HWND> = self.bars.iter().map(|b| b.hwnd).collect();
         match (front.is_some_and(catcher::is_shell_panel_window), self.catcher.is_some()) {
             (true, false) => self.catcher = catcher::Catcher::start(&bars).map_err(|e| log::debug(&format!("taskbar: {e}"))).ok(),
             (true, true) => catcher::Catcher::watch(&bars),
