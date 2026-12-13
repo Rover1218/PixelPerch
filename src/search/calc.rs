@@ -3,10 +3,22 @@
 /// The answer to `text` when it is a sum; `None` for words, a bare number
 /// or a sum without an answer (1/0).
 pub fn eval(text: &str) -> Option<f64> {
-    let chars: Vec<char> = text.chars().filter(|c| !c.is_whitespace()).collect();
-    let mut s = Sum { chars, at: 0, worked: false };
+    if is_date(text) {
+        return None;
+    }
+    let mut s = Sum { chars: text.chars().collect(), at: 0, worked: false };
     let v = s.expr()?;
+    s.skip_spaces();
     (s.at == s.chars.len() && s.worked && v.is_finite()).then_some(v)
+}
+
+/// "2024-12-12", "12/12/2024": a file is looked for, not a sum.
+fn is_date(text: &str) -> bool {
+    let text = text.trim();
+    ['-', '/', '.'].iter().any(|sep| {
+        let parts: Vec<&str> = text.split(*sep).collect();
+        parts.len() == 3 && parts.iter().all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()))
+    })
 }
 
 /// The answer as written in the result row: no needless zeros.
@@ -27,12 +39,24 @@ struct Sum {
 }
 
 impl Sum {
+    fn skip_spaces(&mut self) {
+        while self.chars.get(self.at).is_some_and(|c| c.is_whitespace()) {
+            self.at += 1;
+        }
+    }
+
+    /// The next sign, past spaces.
+    fn next(&mut self) -> Option<char> {
+        self.skip_spaces();
+        self.peek()
+    }
+
     fn peek(&self) -> Option<char> {
         self.chars.get(self.at).copied()
     }
 
     fn eat(&mut self, any: &[char]) -> Option<char> {
-        let c = self.peek().filter(|c| any.contains(c))?;
+        let c = self.next().filter(|c| any.contains(c))?;
         self.at += 1;
         Some(c)
     }
@@ -48,29 +72,34 @@ impl Sum {
     }
 
     fn term(&mut self) -> Option<f64> {
-        let mut v = self.power()?;
+        let mut v = self.unary()?;
         while let Some(op) = self.eat(&['*', 'x', 'X', '×', '/', '÷']) {
-            let r = self.power()?;
+            let r = self.unary()?;
             v = if matches!(op, '/' | '÷') { v / r } else { v * r };
             self.worked = true;
         }
         Some(v)
     }
 
-    /// `^` groups to the right: 2^3^2 is 2^9.
-    fn power(&mut self) -> Option<f64> {
-        let base = self.unary()?;
-        if self.eat(&['^']).is_none() {
-            return Some(base);
-        }
-        self.worked = true;
-        Some(base.powf(self.power()?))
-    }
-
+    /// A minus in front is taken after the power, as calculators do: -2^2 is -4.
     fn unary(&mut self) -> Option<f64> {
         if self.eat(&['-']).is_some() {
             return Some(-self.unary()?);
         }
+        self.power()
+    }
+
+    /// `^` groups to the right: 2^3^2 is 2^9, and 2^-1 is a half.
+    fn power(&mut self) -> Option<f64> {
+        let base = self.percent()?;
+        if self.eat(&['^']).is_none() {
+            return Some(base);
+        }
+        self.worked = true;
+        Some(base.powf(self.unary()?))
+    }
+
+    fn percent(&mut self) -> Option<f64> {
         let v = self.atom()?;
         if self.eat(&['%']).is_some() {
             self.worked = true;
@@ -85,6 +114,7 @@ impl Sum {
             self.eat(&[')'])?;
             return Some(v);
         }
+        self.skip_spaces();
         let start = self.at;
         while self.peek().is_some_and(|c| c.is_ascii_digit() || c == '.') {
             self.at += 1;
@@ -121,6 +151,28 @@ mod tests {
         for text in ["42", "-3", "2024 report", "notes", "", "x", "1/0", "(1+2", "1+", "2..5+1", "0^-1"] {
             assert_eq!(eval(text), None, "{text:?}");
         }
+    }
+
+    #[test]
+    fn a_minus_in_front_is_taken_after_the_power() {
+        assert_eq!(eval("-2^2"), Some(-4.0));
+        assert_eq!(eval("2^-1"), Some(0.5));
+        assert_eq!(eval("(-2)^2"), Some(4.0));
+    }
+
+    #[test]
+    fn spaces_inside_a_number_make_it_no_sum() {
+        assert_eq!(eval("1 2+3"), None);
+        assert_eq!(eval(" 12 + 3 "), Some(15.0));
+    }
+
+    #[test]
+    fn dates_are_looked_for_not_worked_out() {
+        for text in ["2024-12-12", "12/12/2024", "2024.12.12", "12-12-24"] {
+            assert_eq!(eval(text), None, "{text:?}");
+        }
+        assert_eq!(eval("10/12"), Some(10.0 / 12.0));
+        assert_eq!(eval("2024-12"), Some(2012.0));
     }
 
     #[test]
