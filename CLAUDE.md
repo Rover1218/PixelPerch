@@ -78,6 +78,7 @@ comments and order stay.
 | `preview/` | Space on a file in Explorer |
 | `taskbar/` | the dock |
 | `settings/` | the Settings window |
+| `experience/` | welcome tour, what's new, release notes before an update, backup export and restore (one window drawn like the setup's, on its own thread; `pixelperch.exe --preview tour|news|update|playlist|export|done` shows one without starting the app) |
 | `setup/`, `update/` | installing, package identity, removing; updates |
 | `kept.rs`, `net.rs`, `log.rs`, `support.rs`, `autostart.rs` | small files in `data\`, web requests, debug output (never to disk), "this PC doesn't have that", starting with Windows |
 

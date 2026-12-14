@@ -84,12 +84,14 @@ altogether, as it does with most small unsigned apps.
 ## The island
 
 Point at the pill to open it. Right-click PixelPerch's icon near the clock for
-Settings. Every tab can be switched on or off there.
+Settings. Every tab can be switched on or off there. The first start shows a
+short tour; **Settings, Data & about** shows it again, and what's new in this
+version.
 
 | | |
 |---|---|
-| **Music**: whatever plays on your PC, with a seek bar, volume and, if you like, synced lyrics.<br>![Music](docs/pictures/music.png) | **Search** (Alt+Space): apps, settings and files. With nothing typed, the last 10 things you opened.<br>![Search](docs/pictures/search.png) |
-| **AI**: ChatGPT, Claude, Gemini and others, one click away in your browser.<br>![AI](docs/pictures/ai.png) | **Calendar**: the month, and reminders. Write "call mum 6pm", and the island tells you then.<br>![Calendar](docs/pictures/calendar.png) |
+| **Music**: whatever plays on your PC, with a seek bar, volume and, if you like, synced lyrics. Spotify opens from here even when it is closed, and **Playlists** keeps the ones you pin.<br>![Music](docs/pictures/music.png) | **Search** (Alt+Space): apps, settings and files. With nothing typed, the last 10 things you opened. Quick actions too: "timer 15 min", "screenshot", "create note", "clipboard", "downloads".<br>![Search](docs/pictures/search.png) |
+| **AI**: ChatGPT, Claude, Gemini and others, one click away in your browser.<br>![AI](docs/pictures/ai.png) | **Calendar**: the month, and reminders. Write "call mum 6pm", and the island tells you then. **Agenda** lists the next seven days; an event opens in full.<br>![Calendar](docs/pictures/calendar.png) |
 | **Notes**: write something down. It is saved by itself.<br>![Notes](docs/pictures/notes.png) | **File shelf**: drop files on the island, go to another folder or app, and drag them out again.<br>![File shelf](docs/pictures/shelf.png) |
 | **Widgets**: weather, your drives and a timer.<br>![Widgets](docs/pictures/widgets.png) | **Wallpapers**: sections such as Calm, Nature and Space, cut to your screen. "Daily" brings a new one every day.<br>![Wallpapers](docs/pictures/wallpapers.png) |
 | **Tools**: screenshots, and files into other formats.<br>![Tools](docs/pictures/tools.png) | **Task Manager**: what your PC is doing, and an ✕ to end an app.<br>![Task Manager](docs/pictures/taskmgr.png) |
@@ -114,6 +116,7 @@ takes its colour from your desktop picture and changes with it.
 | Ctrl+Print Screen | Screenshot: drag over an area or click a window; Enter takes the whole screen, Esc nothing |
 | Space on a file in Explorer | Preview |
 | Win+1 to Win+9 | The dock's apps, while the dock is on |
+| Tab, Shift+Tab in the open island | Goes through what can be clicked, with a ring; Enter or Space clicks it, the arrows move the volume and the song, Esc goes back |
 
 Search and screenshots can have other keys, or none, in Settings. Alt+Space
 normally opens a window's menu; that comes back when you pick another key.
@@ -215,7 +218,8 @@ go on to the next file; Space or Esc closes it.
 
 **With the setup file:** PixelPerch looks for a new version here on GitHub
 every ten minutes. When there is one, an **Update** button shows in the island.
-One click puts it in place, and your settings stay. Nothing is installed without that click, and only
+It shows what the new version brings, and one click puts it in place; your
+settings stay. After an update, the island says so once, with what's new. Nothing is installed without that click, and only
 updates signed with this project's own key are accepted.
 
 To look right now: **Settings, Data & about**. To switch it off: **Settings,
@@ -234,7 +238,7 @@ files is sent.
 
 | Service | When | What it gets |
 |---|---|---|
-| GitHub | only with the setup file's copy: every ten minutes, with "Look for updates" on | a request for the newest version |
+| GitHub | only with the setup file's copy: every ten minutes, with "Look for updates" on; and when you open a new version's notes | a request for the newest version, or its notes |
 | Open-Meteo | in the Widgets tab, once you typed a place | that place |
 | Wallhaven, Picsum, Bing | in the Wallpapers tab, and once a day with "Daily" on | the section you look at |
 | LRCLIB | while music plays, with "Synced lyrics" on (off at first) | the song's title and artist |
@@ -258,6 +262,8 @@ the Store has a folder of its own, which **Settings, Data & about** opens.
 | Wallpapers you picked, and a copy of your own one | `wallpapers\` |
 | The last things opened from Search | `search.json` |
 | Notes | `notes.json` |
+| Pinned Spotify playlists: a name and the playlist's id | `playlists.json` |
+| The version whose tour or news you saw | `seen-version` |
 | Reminders, until a week after their time | `reminders.json` |
 | The links of the calendars you follow, always encrypted (their events are not kept) | `calendars.json` |
 | Where the files on the shelf are, not the files themselves | `shelf.json` |
@@ -267,6 +273,10 @@ Copies from password managers are encrypted, so only your Windows account can
 read them. You can also leave them out, in Settings. The copy from the Store
 leaves them out at first, and encrypts everything in this table except settings
 and pictures.
+
+**Backups**: **Settings, Data & about, Export backup** writes your settings, tabs and pinned playlists to one
+`.pixelperch` file, with your notes, tasks and reminders only if you choose them. **Restore backup** shows what
+it will replace first, then restarts PixelPerch with it.
 
 **Screen time** never leaves your PC. It counts only names of apps and minutes,
 not what you do in them. "Background" is how long an app ran behind another one,
