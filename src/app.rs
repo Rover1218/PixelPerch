@@ -1261,7 +1261,8 @@ impl App {
                 *id == PanelId::Search && self.with_active(|p, ctx| p.on_action(&Action::Search(SearchAction::Focus), ctx))
             }
             Action::Update => {
-                self.install_update();
+                self.release_unread = false;
+                crate::experience::open(news_or_update());
                 false
             }
             #[allow(unreachable_patterns)]

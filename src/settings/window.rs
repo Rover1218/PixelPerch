@@ -586,7 +586,7 @@ impl Win {
             Hit::Project => shell_open(crate::update::PAGE),
             Hit::Support => shell_open(crate::update::SPONSOR),
             Hit::CheckUpdate => crate::update::check_now(),
-            Hit::InstallUpdate => crate::update::ask_install(),
+            Hit::InstallUpdate => crate::experience::open(crate::experience::Window::Available),
             Hit::Slider(i, track) => {
                 unsafe {
                     SetCapture(self.hwnd);
