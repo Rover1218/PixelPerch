@@ -43,6 +43,7 @@ use crate::search::panel::SearchAction;
 use crate::taskbar::{self, clock};
 use crate::tools::{self, News, capture, picker::{self, Picked, Picker}};
 use crate::ui::hit::{Action, HitRegion, drag_action, drag_out, hit_test};
+use crate::ui::hover::Hover;
 use crate::ui::painter::{Painter, TextCache, TextStyle, draw_on};
 use crate::ui::tabs::{TAB_ROW_HEIGHT, TabWheel, draw_tabs, draw_update, step_tab};
 use crate::ui::touch::{self, Lift, TouchDrag};
@@ -85,6 +86,10 @@ const RECHECK_LOOKS: u32 = 6;
 const TIMER_KEYS: usize = 10;
 /// A second look at the work area: Windows can finish moving it a little later.
 const TIMER_AREA: usize = 13;
+/// Redraws while a hover highlight fades.
+const TIMER_HOVER: usize = 14;
+/// About 60 frames a second, only during a fade.
+const HOVER_FRAME_MS: u32 = 16;
 const AREA_AGAIN_MS: u32 = 400;
 /// Room between a bar along the top and the island below it (DIP): more
 /// than a dock grows under the pointer.
@@ -153,6 +158,8 @@ pub struct App {
     panels: Vec<Box<dyn Panel>>,
     active: usize,
     hits: Vec<HitRegion>,
+    /// The highlight under the pointer in the open island.
+    hover: Hover,
     /// The seek bar being dragged (DIP rect), while the button is down.
     /// A slider or seek bar being dragged: its rect and its action.
     dragging: Option<(RectF, Action)>,
@@ -377,6 +384,7 @@ impl App {
             size: SizeClass::Collapsed,
             presence: Presence::Normal,
             dwell: HoverDwell::default(),
+            hover: Hover::default(),
             window_rect: RectI::default(),
             target_rect: RectI::default(),
             area: RectI::default(),
@@ -867,6 +875,8 @@ impl App {
         // Without a picture there is no colour of its own to take.
         self.follow_music_colour(live.as_ref().filter(|l| l.art.is_some()).map(|l| l.color));
         let panels = &mut self.panels;
+        let hover = &mut self.hover;
+        let mut fading = false;
         let mut hits = Vec::new();
         let res = draw_on(self.visual.content_surface(), &self.dev.dwrite, &self.text, &theme, self.monitor.scale, |p| {
             match size {
@@ -876,6 +886,7 @@ impl App {
                         draw_update(p, full, order.len(), &mut hits);
                     }
                     panels[active].draw(p, area, &mut hits);
+                    fading = hover.draw(p, &hits, area, Self::now_ms());
                 }
                 SizeClass::Slim => {
                     // No room for art here: the line may glow in the music's colour.
@@ -920,6 +931,13 @@ impl App {
             log::debug(&format!("redraw failed: {e}"));
         }
         self.hits = hits;
+        unsafe {
+            if fading {
+                SetTimer(Some(self.hwnd()), TIMER_HOVER, HOVER_FRAME_MS, None);
+            } else {
+                let _ = KillTimer(Some(self.hwnd()), TIMER_HOVER);
+            }
+        }
         self.update_tick();
     }
 
@@ -1007,6 +1025,7 @@ impl App {
 
     fn collapse(&mut self) {
         self.collapse_pending = false;
+        self.hover.clear();
         self.held_until = None;
         if self.size != SizeClass::Expanded {
             return;
@@ -1887,10 +1906,21 @@ impl App {
                     let _ = KillTimer(Some(self.hwnd()), TIMER_COLLAPSE);
                 }
                 self.track_leave();
+                if self.size == SizeClass::Expanded {
+                    let at = self.dip_from_lparam(lparam);
+                    self.hover.set_pointer(Some(at));
+                    if self.hover.would_change(&self.hits) {
+                        self.redraw();
+                    }
+                }
                 Some(LRESULT(0))
             }
             WM_MOUSELEAVE => {
                 self.tracking_leave = false;
+                self.hover.set_pointer(None);
+                if self.size == SizeClass::Expanded && self.hover.would_change(&self.hits) {
+                    self.redraw();
+                }
                 self.schedule_collapse();
                 Some(LRESULT(0))
             }
@@ -2001,6 +2031,16 @@ impl App {
                 }
                 let (x, y) = self.island_px(lparam);
                 self.on_click(x, y);
+                Some(LRESULT(0))
+            }
+            WM_TIMER if wparam.0 == TIMER_HOVER => {
+                if self.size == SizeClass::Expanded {
+                    self.redraw();
+                } else {
+                    unsafe {
+                        let _ = KillTimer(Some(self.hwnd()), TIMER_HOVER);
+                    }
+                }
                 Some(LRESULT(0))
             }
             WM_TIMER if wparam.0 == TIMER_TICK => {

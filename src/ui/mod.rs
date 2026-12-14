@@ -2,6 +2,7 @@ pub mod app_icons;
 pub mod edit;
 pub mod field;
 pub mod hit;
+pub mod hover;
 pub mod painter;
 pub mod tabs;
 pub mod textbox;
