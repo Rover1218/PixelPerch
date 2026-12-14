@@ -650,6 +650,30 @@ impl IslandVisual {
         Ok(())
     }
 
+    /// A click changed what the page shows: the new drawing fades in over the
+    /// old one, which then fades out. The old one stays whole until the new
+    /// one is, so what did not change never dims.
+    pub fn dissolve_stage(&mut self) -> Result<()> {
+        let c = &self.dev_compositor;
+        let (old, new) = (&self.layers[self.cur], &self.layers[1 - self.cur]);
+        self.cur = 1 - self.cur;
+        let half = super::motion::ticks(super::motion::BASE_MS, self.pace) / 2;
+        let (offset, opacity) = (HSTRING::from("Offset"), HSTRING::from("Opacity"));
+        let here = Vector3::default();
+        new.StartAnimation(&offset, &at_once3(c, here)?)?;
+        new.SetOffset(here)?;
+        let up = c.CreateScalarKeyFrameAnimation()?;
+        up.InsertKeyFrame(0.0, 0.0)?;
+        up.InsertKeyFrameWithEasingFunction(1.0, 1.0, &c.CreateCubicBezierEasingFunction(Vector2 { x: 0.0, y: 0.0 }, Vector2 { x: 0.0, y: 1.0 })?)?;
+        up.SetDuration(TimeSpan { duration: half })?;
+        new.StartAnimation(&opacity, &up)?;
+        let down = c.CreateScalarKeyFrameAnimation()?;
+        down.InsertKeyFrame(1.0, 0.0)?;
+        down.SetDelayTime(TimeSpan { duration: half })?;
+        down.SetDuration(TimeSpan { duration: half })?;
+        old.StartAnimation(&opacity, &down)
+    }
+
     /// Holds the page `by` px off its place while a swipe goes on (no
     /// animation: the fingers lead).
     pub fn set_stage_offset(&self, by: f32) -> Result<()> {

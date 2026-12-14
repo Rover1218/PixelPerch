@@ -88,6 +88,8 @@ const TIMER_KEYS: usize = 10;
 const TIMER_AREA: usize = 13;
 /// How far a new page starts from its place (DIP).
 const SLIDE_DIP: f32 = 24.0;
+/// The redraw rate while the tab icons change colour (ms).
+const TAB_FRAME_MS: u32 = 16;
 /// How far a swipe pulls the page along at most (DIP), and how much of the
 /// finger's way it follows: less where there is no tab to go to.
 const SWIPE_PULL_DIP: f32 = 36.0;
@@ -143,6 +145,8 @@ struct ChromeKey {
     colours: [u8; 12],
     scale: u32,
     full: [u32; 4],
+    /// Which step of a colour change the icons are at.
+    step: u32,
 }
 
 pub struct App {
@@ -189,6 +193,15 @@ pub struct App {
     slide: Option<f32>,
     /// Where the tab marker is, and in what colour.
     marker_at: Option<(RectF, crate::config::Rgba)>,
+    /// The tab that was open, and when the change began (ms): the icons
+    /// change colour over a moment.
+    tab_from: Option<(PanelId, u64)>,
+    /// The tab row is changing colour now.
+    tab_anim: bool,
+    /// A click changed the page: it dissolves into the new drawing.
+    dissolve: bool,
+    /// A page change runs until then (ms), and a click's dissolve waits for it.
+    stage_busy_until: u64,
     /// A swipe is pulling the page: it has to glide home when it ends.
     pulled: bool,
     /// The swipe already changed tab: the page is moving by itself now.
@@ -425,6 +438,10 @@ impl App {
             slide: None,
             marker_at: None,
             pulled: false,
+            dissolve: false,
+            tab_from: None,
+            tab_anim: false,
+            stage_busy_until: 0,
             swipe_stepped: false,
             window_rect: RectI::default(),
             target_rect: RectI::default(),
@@ -981,6 +998,12 @@ impl App {
         let order: Vec<PanelId> = self.panels.iter().map(|p| p.id()).collect();
         let active = self.active;
         let update_ready = matches!(update::status(), Status::Ready(_));
+        let now = Self::now_ms();
+        let change = self.tab_from.and_then(|(from, t0)| {
+            let t = now.saturating_sub(t0) as f32 / crate::render::motion::SLOW_MS as f32;
+            (t < 1.0 && crate::render::motion::animations()).then_some((from, t))
+        });
+        self.tab_anim = change.is_some();
         let t = theme;
         let key = ChromeKey {
             order: order.clone(),
@@ -989,12 +1012,13 @@ impl App {
             colours: [t.text.0, t.text.1, t.text.2, t.text.3, t.subtext.0, t.subtext.1, t.subtext.2, t.subtext.3, t.accent.0, t.accent.1, t.accent.2, t.accent.3],
             scale: self.monitor.scale.to_bits(),
             full: [full.x.to_bits(), full.y.to_bits(), full.w.to_bits(), full.h.to_bits()],
+            step: change.map_or(0, |(_, t)| 1 + (t * 24.0) as u32),
         };
         if self.chrome_key.as_ref() != Some(&key) {
             let mut hits = Vec::new();
             let mut area = RectF::default();
             let res = draw_on(self.visual.content_surface(), &self.dev.dwrite, &self.text, theme, self.monitor.scale, |p| {
-                area = draw_tabs(p, full, &order, order[active], &mut hits, false);
+                area = draw_tabs(p, full, &order, order[active], &mut hits, false, change);
                 if update_ready {
                     draw_update(p, full, order.len(), &mut hits);
                 }
@@ -1008,8 +1032,15 @@ impl App {
         }
         // A new page comes in on the other layer, the old one leaves.
         if let Some(dir) = self.slide.take() {
+            self.dissolve = false;
+            self.stage_busy_until = now + crate::render::motion::SLOW_MS as u64;
             if let Err(e) = self.visual.swap_stage(dir * SLIDE_DIP * self.monitor.scale) {
                 log::debug(&format!("page change failed: {e}"));
+            }
+        } else if std::mem::take(&mut self.dissolve) && now >= self.stage_busy_until && crate::render::motion::animations() {
+            self.stage_busy_until = now + crate::render::motion::BASE_MS as u64;
+            if let Err(e) = self.visual.dissolve_stage() {
+                log::debug(&format!("dissolve failed: {e}"));
             }
         }
         let mut hits = self.chrome_hits.clone();
@@ -1045,7 +1076,13 @@ impl App {
 
     /// Runs the redraw timer only while the open panel needs it, at its rate.
     fn update_tick(&self) {
-        let want = if self.size == SizeClass::Expanded { self.panels[self.active].tick_ms() } else { None };
+        let page = if self.size == SizeClass::Expanded { self.panels[self.active].tick_ms() } else { None };
+        // The tab icons change colour frame by frame, about 60 a second.
+        let want = match (page, self.tab_anim && self.size == SizeClass::Expanded) {
+            (Some(ms), true) => Some(ms.min(TAB_FRAME_MS)),
+            (None, true) => Some(TAB_FRAME_MS),
+            (page, false) => page,
+        };
         unsafe {
             if let Some(ms) = want {
                 SetTimer(Some(self.hwnd()), TIMER_TICK, ms, None);
@@ -1242,6 +1279,7 @@ impl App {
         self.with_active(|p, ctx| p.on_close(ctx));
         // The new page comes from the side it is on in the row.
         self.slide = Some(if idx > self.active { 1.0 } else { -1.0 });
+        self.tab_from = Some((self.panels[self.active].id(), Self::now_ms()));
         self.active = idx;
         self.with_active(|p, ctx| p.on_open(ctx));
         self.redraw();
@@ -1335,6 +1373,8 @@ impl App {
             a => self.with_active(|p, ctx| p.on_action(a, ctx)),
         };
         if redraw {
+            // What a click changed fades in; a tab change slides instead.
+            self.dissolve = !matches!(hit.action, Action::SelectTab(_));
             self.redraw();
         }
     }
