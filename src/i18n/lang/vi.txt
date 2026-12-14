@@ -705,3 +705,10 @@ Start on the dock	Start trên dock
 Off: the Windows key still opens Start	Tắt: phím Windows vẫn mở Start
 Todo	Việc cần làm
 {} done	Đã xong {}
+Pin	Ghim
+Unpin	Bỏ ghim
+Delete	Xóa
+Mark as done	Đánh dấu đã xong
+Mark as not done	Đánh dấu chưa xong
+Show in folder	Hiện trong thư mục
+Remove from shelf	Gỡ khỏi kệ

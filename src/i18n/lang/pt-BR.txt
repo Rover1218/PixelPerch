@@ -705,3 +705,10 @@ Start on the dock	Iniciar no dock
 Off: the Windows key still opens Start	Desligado: a tecla Windows continua abrindo o Iniciar
 Todo	Tarefas
 {} done	{} concluídas
+Pin	Fixar
+Unpin	Desafixar
+Delete	Excluir
+Mark as done	Marcar como concluída
+Mark as not done	Marcar como não concluída
+Show in folder	Mostrar na pasta
+Remove from shelf	Remover da prateleira

@@ -705,3 +705,10 @@ Start on the dock	Dock'ta Başlat
 Off: the Windows key still opens Start	Kapalı: Windows tuşu Başlat'ı yine açar
 Todo	Yapılacaklar
 {} done	{} tamamlandı
+Pin	Sabitle
+Unpin	Sabitlemeyi kaldır
+Delete	Sil
+Mark as done	Tamamlandı olarak işaretle
+Mark as not done	Tamamlanmadı olarak işaretle
+Show in folder	Klasörde göster
+Remove from shelf	Raftan kaldır

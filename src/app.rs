@@ -100,6 +100,11 @@ const SWIPE_IDLE_MS: u32 = 110;
 const TIMER_SWIPE: usize = 14;
 /// Smooth scrolling and the like: a frame every this long (ms).
 const TIMER_SCROLL: usize = 15;
+const TIMER_TIP: usize = 16;
+/// How long the pointer rests on a tab before its name shows, and the shorter
+/// wait when it moves on to the next one while a name is showing (ms).
+const TIP_DWELL_MS: u32 = 500;
+const TIP_HOP_MS: u32 = 100;
 const SCROLL_FRAME_MS: u32 = 16;
 /// The pointer moving over a scrolling tab wakes its bar this often at most (ms).
 const BAR_WAKE_MS: u64 = 500;
@@ -211,6 +216,13 @@ pub struct App {
     dissolve: bool,
     /// A page change runs until then (ms), and a click's dissolve waits for it.
     stage_busy_until: u64,
+    /// The tab whose name is due to show (or showing), and whether one shows.
+    tip_for: Option<(PanelId, RectF)>,
+    /// When a name last went away (ms): another soon after shows at once.
+    tip_gone_at: u64,
+    tip_shown: bool,
+    /// A right-click menu is up: the island stays open.
+    menu_open: bool,
     /// Wheel turns not yet given to the tab, and what was left of the last
     /// whole step: a turn is spread over some frames.
     wheel_pending: f32,
@@ -458,6 +470,10 @@ impl App {
             slide: None,
             marker_at: None,
             pulled: false,
+            menu_open: false,
+            tip_for: None,
+            tip_gone_at: 0,
+            tip_shown: false,
             wheel_pending: 0.0,
             wheel_carry: 0.0,
             scroll: None,
@@ -952,8 +968,6 @@ impl App {
         let sh = crate::layout::shoulder_dip(&self.cfg.current.island, self.size);
         let full = RectF { x: sh, y: 0.0, w: cw - 2.0 * sh, h: ch };
         let size = self.size;
-        let active = self.active;
-        let order: Vec<PanelId> = self.panels.iter().map(|p| p.id()).collect();
         let popup_kind = self.popups.current(Self::now_ms()).cloned();
         let live = self.panels.iter().find_map(|p| p.live());
         let glow = slim_glow(live.as_ref().map(|l| l.color), self.cfg.current.music.tint);
@@ -967,8 +981,9 @@ impl App {
         // The tab row's surface is drawn over by the other sizes.
         self.chrome_key = None;
         self.show_marker(None);
+        self.sync_scrollbar(None, false);
         let panels = &mut self.panels;
-        let mut hits = Vec::new();
+        let hits = Vec::new();
         let res = draw_on(self.visual.content_surface(), &self.dev.dwrite, &self.text, &theme, self.monitor.scale, |p| {
             match size {
                 // Drawn by `redraw_expanded`.
@@ -1241,6 +1256,9 @@ impl App {
         self.collapse_pending = false;
         self.hover.clear();
         self.apply_hover();
+        self.hide_tip();
+        self.tip_for = None;
+        self.tip_gone_at = 0;
         self.held_until = None;
         if self.size != SizeClass::Expanded {
             return;
@@ -1298,6 +1316,34 @@ impl App {
     }
 
     /// Wheel steps towards the next tab (`delta` > 0) or the one before.
+    /// A right click on something that has a menu of its own: shows it and
+    /// does what is chosen. False when there is none (the island's menu shows).
+    fn item_menu(&mut self, lparam: LPARAM) -> bool {
+        let (x, y) = self.dip_from_lparam(lparam);
+        let Some(under) = hit_test(&self.hits, x, y).map(|h| h.action.clone()) else { return false };
+        let items = self.panels[self.active].menu(&under);
+        if items.is_empty() {
+            return false;
+        }
+        let labels: Vec<String> = items.iter().map(|(l, _)| l.clone()).collect();
+        let dark = crate::window::tray::wants_dark_menu(&self.cfg.current.active_theme().clone());
+        // The island stays open while the menu, which is not part of it, is up.
+        self.menu_open = true;
+        let chosen = crate::ui::menu::pick(self.hwnd(), dark, &labels);
+        self.menu_open = false;
+        if let Some(i) = chosen {
+            let action = items[i].1.clone();
+            if self.with_active(|p, ctx| p.on_action(&action, ctx)) {
+                self.dissolve = true;
+                self.redraw();
+            }
+        }
+        if !self.cursor_inside() {
+            self.schedule_collapse();
+        }
+        true
+    }
+
     /// A press on the scrollbar's thumb starts dragging it.
     fn grab_bar(&mut self, lparam: LPARAM) -> bool {
         let (x, y) = self.dip_from_lparam(lparam);
@@ -1924,7 +1970,76 @@ impl App {
     fn sync_hover(&mut self) {
         if self.hover.sync(&self.hits) {
             self.apply_hover();
+            self.follow_tip();
         }
+    }
+
+    /// A tab under the pointer gets its name shown after a moment.
+    fn follow_tip(&mut self) {
+        let lit = self.hover.rect();
+        let tab = lit.and_then(|r| self.hits.iter().find_map(|h| matches!(h.action, Action::SelectTab(_)).then_some(h).filter(|h| h.rect.inset(1.0) == r)));
+        let tab = tab.and_then(|h| if let Action::SelectTab(id) = h.action { Some((id, h.rect)) } else { None });
+        if tab.map(|t| t.0) == self.tip_for.map(|t| t.0) && tab.is_some() {
+            return;
+        }
+        unsafe {
+            let _ = KillTimer(Some(self.hwnd()), TIMER_TIP);
+        }
+        self.hide_tip();
+        self.tip_for = tab;
+        if tab.is_some() && self.size == SizeClass::Expanded {
+            let wait = if Self::now_ms().saturating_sub(self.tip_gone_at) < 400 { TIP_HOP_MS } else { TIP_DWELL_MS };
+            unsafe {
+                SetTimer(Some(self.hwnd()), TIMER_TIP, wait, None);
+            }
+        }
+    }
+
+    fn hide_tip(&mut self) {
+        if std::mem::take(&mut self.tip_shown) {
+            let _ = self.visual.set_tip(None);
+            self.tip_gone_at = Self::now_ms();
+        }
+    }
+
+    /// Draws the name of the tab the pointer rests on and shows it under it.
+    fn show_tip(&mut self) {
+        let Some((id, cell)) = self.tip_for else { return };
+        if self.size != SizeClass::Expanded {
+            return;
+        }
+        let theme = crate::render::motion::for_contrast(self.cfg.current.active_theme().clone());
+        let dark = crate::window::tray::wants_dark_menu(&theme);
+        let (bg, edge) = if dark { (crate::config::Rgba(0x2C, 0x2C, 0x2E, 0xF4), crate::config::Rgba(0xFF, 0xFF, 0xFF, 0x26)) } else { (crate::config::Rgba(0xF9, 0xF9, 0xF9, 0xF4), crate::config::Rgba(0, 0, 0, 0x26)) };
+        let st = TextStyle { size: 12.0, color: theme.text, align: crate::ui::painter::Align::Center, ..TextStyle::default() };
+        let text = tr(id.title());
+        let s = self.monitor.scale;
+        let mut width = 0.0;
+        let Ok(probe) = self.dev.create_surface(1.0, 1.0) else { return };
+        let _ = draw_on(&probe, &self.dev.dwrite, &self.text, &theme, s, |p| width = p.text_width(text, &st).ceil());
+        let (w, h) = (width + 20.0, 26.0);
+        let Ok(surface) = self.dev.create_surface((w * s).ceil(), (h * s).ceil()) else { return };
+        let all = RectF { x: 0.0, y: 0.0, w, h };
+        let res = draw_on(&surface, &self.dev.dwrite, &self.text, &theme, s, |p| {
+            p.round_rect(all, 6.0, bg);
+            p.round_rect_stroke(all, 6.0, 1.0, edge);
+            p.text(text, all, &st);
+        });
+        if res.is_err() {
+            return;
+        }
+        // Centred under the icon, kept inside the island.
+        let (x0, x1) = (self.hover_area().x + 4.0, self.hover_area().x + self.hover_area().w - w - 4.0);
+        let x = (cell.x + cell.w / 2.0 - w / 2.0).clamp(x0, x1.max(x0));
+        let y = cell.y + cell.h + 2.0;
+        let at = RectF { x: x * s, y: y * s, w: (w * s).ceil(), h: (h * s).ceil() };
+        if self.visual.set_tip(Some((surface, at))).is_ok() {
+            self.tip_shown = true;
+        }
+    }
+
+    fn hover_area(&self) -> RectF {
+        self.content_area
     }
 
     /// Puts the compositor's highlight where `hover` says.
@@ -1944,6 +2059,7 @@ impl App {
         // The highlight brightens while the button is down.
         match msg {
             WM_LBUTTONDOWN if self.size == SizeClass::Expanded => {
+                self.hide_tip();
                 if self.hover.set_pressed(true) {
                     self.apply_hover();
                 }
@@ -2167,6 +2283,13 @@ impl App {
                 self.swipe_tabs(((wparam.0 >> 16) & 0xFFFF) as i16 as i32);
                 Some(LRESULT(0))
             }
+            WM_TIMER if wparam.0 == TIMER_TIP => {
+                unsafe {
+                    let _ = KillTimer(Some(self.hwnd()), TIMER_TIP);
+                }
+                self.show_tip();
+                Some(LRESULT(0))
+            }
             WM_TIMER if wparam.0 == TIMER_SCROLL => {
                 self.scroll_step();
                 Some(LRESULT(0))
@@ -2293,7 +2416,7 @@ impl App {
                     let _ = KillTimer(Some(self.hwnd()), TIMER_COLLAPSE);
                 }
                 self.collapse_pending = false;
-                if self.tab_drag.is_none() && !self.cursor_inside() && !self.panels[self.active].holds_open() {
+                if self.tab_drag.is_none() && !self.menu_open && !self.cursor_inside() && !self.panels[self.active].holds_open() {
                     self.collapse();
                 }
                 Some(LRESULT(0))
@@ -2410,7 +2533,9 @@ impl App {
             }
             // The tray icon's menu, also when that icon is hidden (#22).
             WM_RBUTTONUP => {
-                self.show_app_menu();
+                if !(self.size == SizeClass::Expanded && self.item_menu(lparam)) {
+                    self.show_app_menu();
+                }
                 Some(LRESULT(0))
             }
             WM_APP_TRAY => {

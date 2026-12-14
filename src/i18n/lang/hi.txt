@@ -705,3 +705,10 @@ Start on the dock	डॉक पर Start
 Off: the Windows key still opens Start	बंद: Windows कुंजी से Start अब भी खुलता है
 Todo	कार्य सूची
 {} done	{} पूरे
+Pin	पिन करें
+Unpin	अनपिन करें
+Delete	हटाएँ
+Mark as done	पूर्ण के रूप में चिह्नित करें
+Mark as not done	अपूर्ण के रूप में चिह्नित करें
+Show in folder	फ़ोल्डर में दिखाएँ
+Remove from shelf	शेल्फ़ से हटाएँ

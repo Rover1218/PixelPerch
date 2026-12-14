@@ -705,3 +705,10 @@ Start on the dock	Start auf dem Dock
 Off: the Windows key still opens Start	Aus: Die Windows-Taste öffnet Start weiterhin
 Todo	Aufgaben
 {} done	{} erledigt
+Pin	Anheften
+Unpin	Loslösen
+Delete	Löschen
+Mark as done	Als erledigt markieren
+Mark as not done	Als nicht erledigt markieren
+Show in folder	Im Ordner anzeigen
+Remove from shelf	Aus der Ablage entfernen

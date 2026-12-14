@@ -266,6 +266,13 @@ impl Panel for TodoPanel {
         self.field.has_keyboard()
     }
 
+    fn menu(&self, under: &Action) -> Vec<(String, Action)> {
+        let Action::Todo(TodoAction::Toggle(i)) = under else { return Vec::new() };
+        let Some(item) = self.items.get(*i) else { return Vec::new() };
+        let first = if item.done { tr("Mark as not done") } else { tr("Mark as done") };
+        vec![(first.to_string(), under.clone()), (tr("Delete").to_string(), Action::Todo(TodoAction::Remove(*i)))]
+    }
+
     fn smooth_wheel(&self) -> bool {
         true
     }

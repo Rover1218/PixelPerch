@@ -705,3 +705,10 @@ Start on the dock	Démarrer sur le dock
 Off: the Windows key still opens Start	Désactivé : la touche Windows ouvre toujours Démarrer
 Todo	Tâches
 {} done	{} terminées
+Pin	Épingler
+Unpin	Désépingler
+Delete	Supprimer
+Mark as done	Marquer comme terminée
+Mark as not done	Marquer comme non terminée
+Show in folder	Afficher dans le dossier
+Remove from shelf	Retirer de l'étagère

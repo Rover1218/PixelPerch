@@ -705,3 +705,10 @@ Start on the dock	在程序坞上显示“开始”
 Off: the Windows key still opens Start	关闭：仍可用 Windows 键打开“开始”
 Todo	待办
 {} done	已完成 {} 项
+Pin	固定
+Unpin	取消固定
+Delete	删除
+Mark as done	标记为已完成
+Mark as not done	标记为未完成
+Show in folder	在文件夹中显示
+Remove from shelf	从搁板中移除

@@ -705,3 +705,10 @@ Start on the dock	ドックにスタート
 Off: the Windows key still opens Start	オフ: Windows キーでスタートは引き続き開きます
 Todo	ToDo
 {} done	完了 {} 件
+Pin	ピン留め
+Unpin	ピン留めを外す
+Delete	削除
+Mark as done	完了にする
+Mark as not done	未完了に戻す
+Show in folder	フォルダーで表示
+Remove from shelf	シェルフから削除

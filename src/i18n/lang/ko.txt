@@ -705,3 +705,10 @@ Start on the dock	독에 시작 단추
 Off: the Windows key still opens Start	끄기: Windows 키로 계속 시작을 열 수 있습니다
 Todo	할 일
 {} done	완료 {}개
+Pin	고정
+Unpin	고정 해제
+Delete	삭제
+Mark as done	완료로 표시
+Mark as not done	완료 해제
+Show in folder	폴더에서 보기
+Remove from shelf	선반에서 제거

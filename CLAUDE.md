@@ -83,6 +83,42 @@ comments and order stay.
 
 Every file starts with a `//!` comment saying what it is for. Read that first.
 
+## Motion
+
+Everything that moves a lot is a compositor layer, so the app does no work per
+frame and idle stays at nothing. `IslandVisual` (`render/island.rs`) holds, from
+bottom to top: `content` (the tab row, drawn only when `ChromeKey` changes),
+`stage` (two layers, one page each), and `over` (hover highlight, tab marker,
+scrollbar, tooltip).
+
+- **Tokens and system switches** (`render/motion.rs`): 83/167/250 ms and
+  Windows' easing curves. "Animation effects" off makes every duration about
+  1 ms (`ticks`, `factor`); High Contrast swaps the theme for system colours
+  (`for_contrast`). Both are re-read on `WM_SETTINGCHANGE`. New animations must
+  take their time from `motion::ticks`, never a plain number.
+- **Page changes**: `select_tab` sets `slide`; `redraw_expanded` then calls
+  `swap_stage` (new page in, old one out, both on keyframes that carry on from
+  where an earlier change had got to). A click that changes the page sets
+  `dissolve` (`dissolve_stage`): the new drawing fades in over the old, which
+  stays whole until it is covered, so what did not change never dims. Ticks and
+  typing never dissolve.
+- **Hover** (`ui/hover.rs`): picks the topmost hit region that may light up
+  (no seek bars or sliders, nothing huge) and the compositor glides a
+  highlight there. No redraw when the pointer moves.
+- **Swipes**: a sideways wheel or touchpad (`swipe_tabs`) and a finger
+  (`pull_page`) pull the page a little and let it glide home; far enough, the
+  next tab comes in.
+- **Scrolling**: a panel that returns true from `smooth_wheel` is given the
+  wheel in small steps (`scroll_step`), easing out. Such a panel calls
+  `ui::scroll::report` while drawing and implements `set_scroll`; the island
+  moves a thin bar to match, which can be dragged.
+- **Right-click menus**: a panel answers `Panel::menu(&Action)`; the island
+  shows Windows' own menu (`ui/menu.rs`) and stays open meanwhile (`menu_open`).
+  With no answer the island's own menu shows.
+- **Tooltips**: the name of a tab under the pointer, after 500 ms (100 ms when
+  another was just showing).
+- The default accent follows Windows' (`config::system_accent`).
+
 ## The dock
 
 `src/taskbar/`. A thread-local `Host` on the UI thread owns a `Bar` per screen.

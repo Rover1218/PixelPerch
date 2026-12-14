@@ -56,6 +56,9 @@ pub struct IslandVisual {
     ind: SpriteVisual,
     ind_geo: CompositionRoundedRectangleGeometry,
     ind_on: bool,
+    /// A tooltip under a tab icon.
+    tip: SpriteVisual,
+    tip_surface: Option<CompositionDrawingSurface>,
     /// The thin scrollbar over a scrolling tab.
     bar: SpriteVisual,
     bar_geo: CompositionRoundedRectangleGeometry,
@@ -281,6 +284,9 @@ impl IslandVisual {
         follow_bar.SetReferenceParameter(&HSTRING::from("bar"), &bar)?;
         bar_geo.StartAnimation(&HSTRING::from("Size"), &follow_bar)?;
         over.Children()?.InsertAtBottom(&bar)?;
+        let tip = c.CreateSpriteVisual()?;
+        tip.SetOpacity(0.0)?;
+        over.Children()?.InsertAtTop(&tip)?;
         // The pages of the tabs, between the tab row and the highlight.
         let stage = c.CreateContainerVisual()?;
         let layers = [c.CreateSpriteVisual()?, c.CreateSpriteVisual()?];
@@ -343,6 +349,8 @@ impl IslandVisual {
             ind,
             ind_geo,
             ind_on: false,
+            tip,
+            tip_surface: None,
             bar,
             bar_geo,
             stage,
@@ -699,6 +707,34 @@ impl IslandVisual {
     /// The swipe let go without changing tabs: the page glides home.
     pub fn settle_stage(&self) -> Result<()> {
         self.layers[self.cur].StartAnimation(&HSTRING::from("Offset"), &glide3(&self.dev_compositor, self.pace, Vector3::default())?)
+    }
+
+    /// Shows a tooltip: `surface` drawn at `r` (physical px, from the content's
+    /// corner). It comes in from a little below and fades up. `None` fades it out.
+    pub fn set_tip(&mut self, tip: Option<(CompositionDrawingSurface, crate::layout::RectF)>) -> Result<()> {
+        let c = &self.dev_compositor;
+        let opacity = HSTRING::from("Opacity");
+        let Some((surface, r)) = tip else {
+            return self.tip.StartAnimation(&opacity, &fade(c, self.pace, 0.0, super::motion::FAST_MS)?);
+        };
+        let brush = c.CreateSurfaceBrushWithSurface(&surface)?;
+        brush.SetStretch(CompositionStretch::None)?;
+        self.tip.SetBrush(&brush)?;
+        self.tip_surface = Some(surface);
+        self.tip.SetSize(Vector2 { x: r.w, y: r.h })?;
+        let there = Vector3 { x: r.x, y: r.y, z: 0.0 };
+        let ease = c.CreateCubicBezierEasingFunction(Vector2 { x: 0.0, y: 0.0 }, Vector2 { x: 0.0, y: 1.0 })?;
+        let slide = c.CreateVector3KeyFrameAnimation()?;
+        slide.InsertKeyFrame(0.0, Vector3 { y: r.y + 4.0, ..there })?;
+        slide.InsertKeyFrameWithEasingFunction(1.0, there, &ease)?;
+        slide.SetDuration(TimeSpan { duration: super::motion::ticks(super::motion::BASE_MS, self.pace) })?;
+        self.tip.SetOffset(there)?;
+        self.tip.StartAnimation(&HSTRING::from("Offset"), &slide)?;
+        let up = c.CreateScalarKeyFrameAnimation()?;
+        up.InsertKeyFrame(0.0, 0.0)?;
+        up.InsertKeyFrame(1.0, 1.0)?;
+        up.SetDuration(TimeSpan { duration: super::motion::ticks(super::motion::FAST_MS, self.pace) })?;
+        self.tip.StartAnimation(&opacity, &up)
     }
 
     /// Puts the scrollbar's thumb at `r` (physical px, from the content's
