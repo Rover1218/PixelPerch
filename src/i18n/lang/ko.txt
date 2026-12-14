@@ -705,3 +705,5 @@ Start on the dock	독에 시작 단추
 Off: the Windows key still opens Start	끄기: Windows 키로 계속 시작을 열 수 있습니다
 Todo	할 일
 {} done	완료 {}개
+theHUB on the dock	독에 theHUB 표시
+While theHUB runs in its mini layout, its bar sits at the dock's end	theHUB가 미니 레이아웃일 때 막대가 독 끝에 놓입니다

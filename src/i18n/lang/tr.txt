@@ -705,3 +705,5 @@ Start on the dock	Dock'ta Başlat
 Off: the Windows key still opens Start	Kapalı: Windows tuşu Başlat'ı yine açar
 Todo	Yapılacaklar
 {} done	{} tamamlandı
+theHUB on the dock	Dock'ta theHUB
+While theHUB runs in its mini layout, its bar sits at the dock's end	theHUB mini düzende çalışırken çubuğu dock'un ucunda durur

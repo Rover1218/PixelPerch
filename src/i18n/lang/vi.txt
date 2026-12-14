@@ -705,3 +705,5 @@ Start on the dock	Start trên dock
 Off: the Windows key still opens Start	Tắt: phím Windows vẫn mở Start
 Todo	Việc cần làm
 {} done	Đã xong {}
+theHUB on the dock	theHUB trên dock
+While theHUB runs in its mini layout, its bar sits at the dock's end	Khi theHUB chạy ở bố cục mini, thanh của nó nằm ở cuối dock

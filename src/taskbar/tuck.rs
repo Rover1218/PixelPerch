@@ -233,6 +233,8 @@ impl Host {
         if let Err(e) = done {
             log::debug(&format!("taskbar hide failed: {e}"));
         }
+        // theHUB's bar comes and goes with the dock.
+        self.publish_hub();
     }
 
     /// The pointer touched the window of a tucked dock. The time runs from

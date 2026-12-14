@@ -705,3 +705,5 @@ Start on the dock	Start auf dem Dock
 Off: the Windows key still opens Start	Aus: Die Windows-Taste öffnet Start weiterhin
 Todo	Aufgaben
 {} done	{} erledigt
+theHUB on the dock	theHUB im Dock
+While theHUB runs in its mini layout, its bar sits at the dock's end	Während theHUB im Mini-Layout läuft, sitzt seine Leiste am Ende des Docks

@@ -705,3 +705,5 @@ Start on the dock	«Пуск» на доке
 Off: the Windows key still opens Start	Выкл.: клавиша Windows по-прежнему открывает «Пуск»
 Todo	Задачи
 {} done	Выполнено: {}
+theHUB on the dock	theHUB в доке
+While theHUB runs in its mini layout, its bar sits at the dock's end	Когда theHUB в мини-режиме, его панель стоит в конце дока

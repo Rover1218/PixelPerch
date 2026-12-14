@@ -705,3 +705,5 @@ Start on the dock	Démarrer sur le dock
 Off: the Windows key still opens Start	Désactivé : la touche Windows ouvre toujours Démarrer
 Todo	Tâches
 {} done	{} terminées
+theHUB on the dock	theHUB dans le dock
+While theHUB runs in its mini layout, its bar sits at the dock's end	Quand theHUB est en mode mini, sa barre se place au bout du dock

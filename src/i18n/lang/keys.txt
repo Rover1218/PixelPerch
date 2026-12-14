@@ -617,6 +617,7 @@ Which assistants the AI tab shows
 Which monitor shows the island
 Which tabs the open island has, and their keys
 While something plays
+While theHUB runs in its mini layout, its bar sits at the dock's end
 Wi-Fi
 Wi-Fi is off
 Wi-Fi or cable; a click shows how fast it is
@@ -668,6 +669,7 @@ min
 not on this PC yet
 now
 permission wasn't given
+theHUB on the dock
 there is no app to update
 under 1 min
 {} PDFs

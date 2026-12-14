@@ -23,6 +23,7 @@ pub mod explorer;
 pub mod flyout;
 pub mod geometry;
 pub mod hide;
+pub mod hub;
 pub mod icons;
 pub mod layout;
 pub mod lang;
@@ -182,6 +183,8 @@ enum Deferred {
     Tray,
     /// Explorer made a taskbar (it restarted), or changed the work area.
     Explorer,
+    /// theHUB changed the room it wants on the dock.
+    Hub,
     /// Every notification Windows holds.
     Notifications(Vec<NotifItem>),
     /// Win and a digit (the app, and whether for a new window).
@@ -204,6 +207,8 @@ thread_local! {
     static NOTES: RefCell<Vec<NotifItem>> = const { RefCell::new(Vec::new()) };
     /// What Explorer broadcasts when it has made its taskbar.
     static CREATED_MSG: u32 = unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) };
+    /// What theHUB posts when it wants other room on the dock (`hub`).
+    static HUB_MSG: u32 = unsafe { RegisterWindowMessageW(hub::MESSAGE) };
 }
 
 /// Win+X: Windows' quick link menu, what its own Start gives on a right-click.
@@ -320,6 +325,8 @@ struct Host {
     over: drop::DragOver,
     /// Win+1 to 9, while ours replaces Windows' taskbar.
     number_keys: Option<numkeys::NumberKeys>,
+    /// theHUB's mini bar at the dock's end, when that is on.
+    hub: hub::Link,
 }
 
 /// Runs `f` on the host unless it is already running; `None` when busy.
@@ -361,6 +368,7 @@ fn run(job: Deferred) {
         Deferred::Number(n, new) => slot.iter_mut().for_each(|h| h.on_number(n, new)),
         Deferred::Pins => slot.iter_mut().for_each(Host::on_windows_pins),
         Deferred::Net => slot.iter_mut().for_each(Host::on_net_changed),
+        Deferred::Hub => slot.iter_mut().for_each(Host::refresh_hub),
     });
 }
 
@@ -387,6 +395,7 @@ fn sync_slot(slot: &mut Option<Host>, cfg: &Config, dev: &RenderDevice, tx: &Eve
         h.refresh_tray();
         h.arm_live_speed();
         h.redraw_all();
+        h.refresh_hub();
         h.keep_space();
         h.refresh_hiding();
         return;
@@ -474,6 +483,10 @@ pub fn route(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
             QUEUE.with_borrow_mut(|q| q.push_back(Deferred::Net));
             return Some(LRESULT(0));
         }
+        if msg != 0 && msg == HUB_MSG.with(|m| *m) {
+            QUEUE.with_borrow_mut(|q| q.push_back(Deferred::Hub));
+            return Some(LRESULT(0));
+        }
         if msg == WM_APP_PINS {
             QUEUE.with_borrow_mut(|q| q.push_back(Deferred::Pins));
             return Some(LRESULT(0));
@@ -553,6 +566,7 @@ impl Host {
             flyout_press: None,
             over: drop::DragOver::default(),
             number_keys: None,
+            hub: hub::Link::default(),
         };
         if mode == Mode::Real {
             // The watchdog first: from the moment Windows' bar is hidden,
@@ -580,6 +594,7 @@ impl Host {
         // Windows' own bar.
         h.start_tray();
         NOTES.with_borrow(|n| h.badges.update(n));
+        h.hub.width = h.hub_wanted();
         h.redraw_all();
         h.refresh_hiding();
         h.arm_clock();
@@ -773,6 +788,7 @@ impl Host {
             chevron,
             desktop: self.cfg.desktop,
             desktop_line: self.cfg.desktop_line,
+            hub: self.hub.width,
         }
     }
 
@@ -786,6 +802,32 @@ impl Host {
         if self.tray_bar() == Some(i) {
             self.publish_tray_rects();
         }
+        self.publish_hub();
+    }
+
+    /// The room theHUB wants on the dock now (DIP), when that is on.
+    fn hub_wanted(&self) -> f32 {
+        if self.cfg.thehub { hub::wanted() } else { 0.0 }
+    }
+
+    /// theHUB said something, the setting changed, or a minute passed:
+    /// the docks make or give back its room.
+    fn refresh_hub(&mut self) {
+        let wanted = self.hub_wanted();
+        if wanted != self.hub.width {
+            self.hub.width = wanted;
+            self.redraw_all();
+        }
+        self.publish_hub();
+    }
+
+    /// Tells theHUB where its bar goes now (only what changed is written).
+    fn publish_hub(&mut self) {
+        if self.hub.width <= 0.0 {
+            return self.hub.clear();
+        }
+        let rooms: Vec<_> = self.bars.iter().filter_map(Bar::hub_on_screen).collect();
+        self.hub.publish(&rooms);
     }
 
     fn redraw_all(&mut self) {
@@ -877,6 +919,8 @@ impl Host {
         // Signal bars change without a word from Windows.
         self.net = net::link();
         self.redraw_all();
+        // A theHUB that crashed said nothing: its room goes now.
+        self.refresh_hub();
         self.arm_clock();
     }
 
@@ -1186,6 +1230,10 @@ impl Host {
             return self.on_peek(msg, lp);
         }
         let i = self.bar_index(hwnd)?;
+        if msg != 0 && msg == HUB_MSG.with(|m| *m) {
+            self.refresh_hub();
+            return Some(LRESULT(0));
+        }
         if msg != 0 && msg == SHELL_MSG.get() {
             if wp.0 as u32 == HSHELL_GETMINRECT {
                 return Some(self.min_rect(lp.0));

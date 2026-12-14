@@ -204,6 +204,12 @@ is on; with the dock off the icon stays, since it is then the way to Settings
 and Quit. If PixelPerch
 ever stops unexpectedly, Windows' taskbar comes back by itself.
 
+With **theHUB on the dock** switched on, the mini layout of
+[theHUB](https://github.com/isoplease/theHUB) sits at the dock's right end, after
+the clock, while theHUB runs: its arrow opens the whole bar there. The two apps
+tell each other where that is through two small files in
+`%LOCALAPPDATA%\PixelPerch-theHUB`.
+
 ## File preview
 
 Select a file in Explorer or on the desktop and press **Space**. The arrow keys
