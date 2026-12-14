@@ -78,6 +78,11 @@ impl TouchDrag {
         TouchDrag { start: (x, y), on_tabs, way: Way::Undecided, unsent: 0.0, last_y: y }
     }
 
+    /// How far the finger has gone sideways (DIP) while it swipes between tabs.
+    pub fn sideways(&self, x: f32) -> Option<f32> {
+        (self.way == Way::Sideways).then(|| x - self.start.0)
+    }
+
     /// Whether it has become a drag: the click and press under it are off.
     pub fn moved(&self) -> bool {
         self.way != Way::Undecided

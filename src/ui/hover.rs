@@ -56,6 +56,11 @@ impl Hover {
         self.pointer = p;
     }
 
+    /// Where the pointer is on the island, if it is there.
+    pub fn pointer(&self) -> Option<(f32, f32)> {
+        self.pointer
+    }
+
     pub fn set_area(&mut self, area: RectF) {
         self.area = area;
     }

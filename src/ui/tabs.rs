@@ -52,19 +52,47 @@ pub fn draw_update(p: &mut Painter, full: RectF, tabs: usize, hits: &mut Vec<Hit
     hits.push(HitRegion { rect: r, action: Action::Update, drag: false });
 }
 
+/// A colour `t` of the way from `a` to `b`.
+pub fn mix(a: Rgba, b: Rgba, t: f32) -> Rgba {
+    let m = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t.clamp(0.0, 1.0)).round() as u8;
+    Rgba(m(a.0, b.0), m(a.1, b.1), m(a.2, b.2), m(a.3, b.3))
+}
+
+/// How lit tab `id` is, 0 to 1. `change` is the tab that was open before and
+/// how far (0 to 1) the change has got: the new one brightens as the old dims.
+fn lit(id: PanelId, active: PanelId, change: Option<(PanelId, f32)>) -> f32 {
+    match change {
+        Some((from, t)) if id == active => ease(t) * if from == active { 0.0 } else { 1.0 } + if from == active { 1.0 } else { 0.0 },
+        Some((from, t)) if id == from => 1.0 - ease(t),
+        _ => (id == active) as u8 as f32,
+    }
+}
+
+fn ease(t: f32) -> f32 {
+    let t = t.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// The marker under the open tab at cell `r`: a short pill, as in Windows 11's
+/// own tab bars. The app shows it as a compositor layer that glides from tab
+/// to tab (`IslandVisual::set_indicator`); pictures draw it in place.
+pub fn marker(r: RectF) -> RectF {
+    RectF { x: r.x + r.w / 2.0 - 6.0, y: r.y + TAB_SIZE - 5.0, w: 12.0, h: 3.0 }
+}
+
 /// Draws tab icons centred in the top row (the active one bright with a dot
 /// under it) and returns the remaining area.
-pub fn draw_tabs(p: &mut Painter, full: RectF, order: &[PanelId], active: PanelId, hits: &mut Vec<HitRegion>) -> RectF {
+pub fn draw_tabs(p: &mut Painter, full: RectF, order: &[PanelId], active: PanelId, hits: &mut Vec<HitRegion>, dot: bool, change: Option<(PanelId, f32)>) -> RectF {
     let (mut x, step) = row(full, order.len());
     let y = full.y + (TAB_ROW_HEIGHT - TAB_SIZE) / 2.0 + 4.0;
     let theme = p.theme.clone();
     for &id in order {
         let r = RectF { x, y, w: step, h: TAB_SIZE };
         let selected = id == active;
-        let color = if selected { theme.text } else { theme.subtext };
+        let color = mix(theme.subtext, theme.text, lit(id, active, change));
         p.icon(id.glyph(), RectF { h: TAB_SIZE - 6.0, ..r }, 15.0, color);
-        if selected {
-            p.round_rect(RectF { x: r.x + step / 2.0 - 2.0, y: r.y + TAB_SIZE - 6.0, w: 4.0, h: 4.0 }, 1.0, theme.text);
+        if selected && dot {
+            p.round_rect(marker(r), 1.5, theme.text);
         }
         hits.push(HitRegion { rect: r, action: Action::SelectTab(id), drag: false });
         x += step;
@@ -86,6 +114,17 @@ pub struct TabWheel {
 impl TabWheel {
     /// Adds `delta` (positive: towards the next tab); returns how many tabs
     /// to move.
+    /// How far into the next tab (positive) or the last one (negative) the
+    /// fingers are, -1 to 1: what is left over after whole tabs.
+    pub fn progress(&self) -> f32 {
+        self.acc as f32 / NOTCH as f32
+    }
+
+    /// The swipe is over: what was left over is dropped.
+    pub fn reset(&mut self) {
+        self.acc = 0;
+    }
+
     pub fn turn(&mut self, delta: i32) -> i32 {
         // Turning back drops what was left of the other way.
         if delta.signum() == -self.acc.signum() {
@@ -106,6 +145,19 @@ pub fn step_tab(active: usize, count: usize, step: i32) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tab_change_brightens_the_new_tab_as_the_old_one_dims() {
+        use PanelId::{Music, Notes};
+        assert_eq!(lit(Notes, Notes, None), 1.0);
+        assert_eq!(lit(Music, Notes, None), 0.0);
+        assert_eq!(lit(Notes, Notes, Some((Music, 0.0))), 0.0);
+        assert_eq!(lit(Music, Notes, Some((Music, 0.0))), 1.0);
+        assert_eq!(lit(Notes, Notes, Some((Music, 1.0))), 1.0);
+        assert_eq!(lit(Music, Notes, Some((Music, 1.0))), 0.0);
+        assert_eq!(lit(PanelId::Todo, Notes, Some((Music, 0.5))), 0.0);
+        assert_eq!(mix(Rgba(0, 0, 0, 0), Rgba(100, 200, 50, 255), 0.5), Rgba(50, 100, 25, 128));
+    }
 
     #[test]
     fn the_update_button_stays_clear_of_the_tabs() {
