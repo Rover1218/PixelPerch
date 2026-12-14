@@ -4,6 +4,8 @@
 use crate::i18n::{tr, trf};
 use windows::Foundation::Numerics::Vector2;
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
+use windows::Win32::UI::Shell::{ASSOCF_IS_PROTOCOL, ASSOCSTR_EXECUTABLE, AssocQueryStringW};
+use windows::core::{PWSTR, w};
 
 use crate::config::Rgba;
 use crate::layout::RectF;
@@ -35,12 +37,14 @@ const ICON_PX: i32 = 32;
 const GLYPH_APP: char = '\u{E8D6}';
 
 /// Music apps, by the names Windows gives them.
-const APPS: [(&str, &str); 4] = [
+const APPS: [(&str, &str); 5] = [
     ("Spotify", r"shell:AppsFolder\SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify"),
     ("Spotify", r"shell:AppsFolder\Spotify"),
+    ("Spotify", SPOTIFY_URI),
     ("Apple Music", r"shell:AppsFolder\AppleInc.AppleMusicWin_nzyj5cx40ttqa!App"),
     ("Media Player", r"shell:AppsFolder\Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic"),
 ];
+pub(super) const SPOTIFY_URI: &str = "spotify:";
 const YOUTUBE_MUSIC: &str = "https://music.youtube.com/";
 const YOUTUBE: &str = "https://www.youtube.com/";
 const SITES: [(&str, &str); 2] = [("YouTube Music", YOUTUBE_MUSIC), ("YouTube", YOUTUBE)];
@@ -89,13 +93,28 @@ fn choose(there: impl Fn(&str) -> bool, player: &str, pinned: &[String]) -> Vec<
     app.into_iter().chain(SITES.iter().map(|(n, t)| (n.to_string(), t.to_string()))).take(PILLS).collect()
 }
 
+/// Desktop Spotify may register its protocol without a known AppsFolder ID.
+fn spotify_handler() -> Option<String> {
+    let query = |out, len: &mut u32| unsafe {
+        AssocQueryStringW(ASSOCF_IS_PROTOCOL, ASSOCSTR_EXECUTABLE, w!("spotify"), w!("open"), out, len).ok()
+    };
+    let mut len = 0;
+    query(None, &mut len).ok()?;
+    let mut path = vec![0u16; len as usize];
+    query(Some(PWSTR(path.as_mut_ptr())), &mut len).ok()?;
+    let path = String::from_utf16(path.get(..len.checked_sub(1)? as usize)?).ok()?;
+    std::path::Path::new(&path).is_file().then_some(path)
+}
+
 pub fn places(dev: &RenderDevice, player: &str, pinned: &[String], icons_only: bool) -> Vec<Place> {
-    choose(opens, player, pinned)
+    let spotify = std::cell::LazyCell::new(spotify_handler);
+    let available = |target: &str| if target == SPOTIFY_URI { spotify.is_some() } else { opens(target) };
+    choose(available, player, pinned)
         .into_iter()
-        .map(|(name, target)| Place {
-            icon: if logo(&target).is_some() { None } else { shell_icon(dev, &target, ICON_PX).ok() },
-            name: (!icons_only).then_some(name),
-            target,
+        .map(|(name, target)| {
+            let source = if target == SPOTIFY_URI { spotify.as_deref() } else { Some(target.as_str()) };
+            let icon = source.filter(|s| logo(s).is_none()).and_then(|s| shell_icon(dev, s, ICON_PX).ok());
+            Place { name: (!icons_only).then_some(name), target, icon }
         })
         .collect()
 }
@@ -221,6 +240,12 @@ mod tests {
         assert_eq!(names(|_| true, ""), ["Spotify", "YouTube Music", "YouTube"]);
         assert_eq!(names(|t| t.contains("Zune"), ""), ["Media Player", "YouTube Music", "YouTube"]);
         assert_eq!(names(|_| false, ""), ["YouTube Music", "YouTube"]);
+    }
+
+    #[test]
+    fn desktop_spotify_can_open_from_its_protocol() {
+        let places = choose(|t| t == SPOTIFY_URI || t.contains("Zune"), "", &[]);
+        assert_eq!(places[0], ("Spotify".into(), SPOTIFY_URI.into()));
     }
 
     #[test]
