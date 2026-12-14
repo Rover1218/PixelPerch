@@ -705,3 +705,76 @@ Start on the dock	Dock'ta Başlat
 Off: the Windows key still opens Start	Kapalı: Windows tuşu Başlat'ı yine açar
 Todo	Yapılacaklar
 {} done	{} tamamlandı
++ Add	+ Ekle
+A seven-day agenda	Yedi günlük ajanda
+Add your first Spotify playlist.	İlk Spotify çalma listeni ekle.
+All by keyboard	Her şey klavyeyle
+Alt + Space: “timer 15 min”, “screenshot”, “create note”, “downloads”…	Alt + Boşluk: “timer 15 min”, “screenshot”, “create note”, “downloads”…
+Ask for what you need	Ne gerekiyorsa iste
+Back	Geri
+Backup	Yedek
+Backup saved	Yedek kaydedildi
+Backups	Yedekler
+Capture a region	Bir bölgeyi yakala
+Choose the tabs you want in Settings → Tabs, and drag them in the island into the order you like.	Ayarlar → Sekmeler’den istediğin sekmeleri seç, sonra adada sürükleyerek sırala.
+Choose where to save	Kaydedilecek yeri seç
+Create note	Not oluştur
+Done	Tamam
+Drag to reorder	Sıralamak için sürükle
+Enable this tab in Settings.	Bu sekmeyi Ayarlar’dan aç.
+Enter a name and a valid Spotify playlist link.	Bir ad ve geçerli bir Spotify çalma listesi bağlantısı gir.
+Export and restore your settings in Settings → Data & about	Ayarlarını Ayarlar → Veri ve hakkında bölümünden dışa aktar ve geri yükle
+Export backup	Yedeği dışa aktar
+For example: Focus	Örneğin: Odak
+In Calendar, tap Agenda; every event opens in full	Takvim’de Agenda’ya dokun; her etkinlik tam olarak açılır
+In Spotify: ··· → Share → Copy link to playlist. Then paste it here.	Spotify’da: ··· → Paylaş → Çalma listesi bağlantısını kopyala. Sonra buraya yapıştır.
+Keep your PixelPerch in a file	PixelPerch’ünü bir dosyada sakla
+Keep your Spotify playlists and open them with one click	Spotify çalma listelerini sakla, tek tıkla aç
+Later	Sonra
+Make it yours	Kendine göre ayarla
+Month	Ay
+Name	Ad
+Next	İleri
+Next seven days	Önümüzdeki yedi gün
+No events	Etkinlik yok
+Open Downloads	İndirilenler’i aç
+Open it even when it's closed; the album shows under the artist	Kapalıyken bile aç; albüm sanatçının altında görünür
+Open the island for what's new	Yenilikler için adayı aç
+Pin a playlist	Çalma listesi sabitle
+Pinned playlists	Sabitlenmiş çalma listeleri
+PixelPerch settings	PixelPerch ayarları
+Playlist link	Çalma listesi bağlantısı
+Press Alt + Space in any app and type “timer 15 min”, “screenshot” or “create note”. Enter does it. Tab moves through the island and Esc goes back.	Herhangi bir uygulamada Alt + Boşluk’a bas ve “timer 15 min”, “screenshot” ya da “create note” yaz. Enter yapar. Tab adada gezinir, Esc geri döner.
+Quick actions	Hızlı eylemler
+Ready to install: PixelPerch	Kurulmaya hazır: PixelPerch
+Release notes are unavailable for this version.	Bu sürümün notlarına ulaşılamıyor.
+Reminders	Hatırlatıcılar
+Rest the pointer on the island at the top of the screen and it opens: your music, your agenda and your tools. Move away and it tucks itself in.	İşaretçiyi ekranın üstündeki adada beklet, açılır: müziğin, ajandan ve araçların. Uzaklaşınca kendini toplar.
+Restore and restart	Geri yükle ve yeniden başlat
+Restore backup	Yedeği geri yükle
+Restore this backup?	Bu yedek geri yüklensin mi?
+Save	Kaydet
+Search clipboard	Panoda ara
+Settings and tabs	Ayarlar ve sekmeler
+Skip	Atla
+Spotify in one click	Tek tıkla Spotify
+Start timer	Zamanlayıcıyı başlat
+Start timer · 15 min	Zamanlayıcıyı başlat · 15 dk
+Tab moves through the island with visible focus; Enter acts, Esc goes back	Tab adada görünür odakla gezinir; Enter çalıştırır, Esc geri döner
+That backup can't be read	Bu yedek okunamıyor
+The ones you made in Calendar	Takvim’de oluşturdukların
+This is what it brings. It installs only when you press the button.	Getirdikleri bunlar. Yalnızca düğmeye bastığında kurulur.
+This replaces what you have now in those parts. PixelPerch restarts to use it.	Bu, o bölümlerde şu an olanların yerini alır. PixelPerch bunu kullanmak için yeniden başlar.
+Try Agenda	Agenda’yı dene
+Try it now	Şimdi dene
+Up to 32 playlists.	En fazla 32 çalma listesi.
+Welcome	Hoş geldin
+Welcome tour	Tanıtım turu
+What you wrote in the Notes tab	Notlar sekmesinde yazdıkların
+What's new	Yenilikler
+What's new in version	Bu sürümdeki yenilikler:
+Your island, always at hand	Adan her zaman elinin altında
+Your settings, tabs, shortcuts and playlists always go. Choose whether to add what's personal too:	Ayarların, sekmelerin, kısayolların ve çalma listelerin her zaman dahil. Kişisel olanları da eklemek ister misin:
+Your to-do list	Yapılacaklar listen
+timer 15 min	timer 15 min
+The backup couldn't be restored: {}	Yedek geri yüklenemedi: {}

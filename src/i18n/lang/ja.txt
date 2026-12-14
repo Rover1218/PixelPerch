@@ -705,3 +705,76 @@ Start on the dock	ドックにスタート
 Off: the Windows key still opens Start	オフ: Windows キーでスタートは引き続き開きます
 Todo	ToDo
 {} done	完了 {} 件
++ Add	+ 追加
+A seven-day agenda	7日間のアジェンダ
+Add your first Spotify playlist.	最初の Spotify プレイリストを追加しましょう。
+All by keyboard	すべてキーボードで
+Alt + Space: “timer 15 min”, “screenshot”, “create note”, “downloads”…	Alt + Space:「timer 15 min」「screenshot」「create note」「downloads」…
+Ask for what you need	必要なことを頼む
+Back	戻る
+Backup	バックアップ
+Backup saved	バックアップを保存しました
+Backups	バックアップ
+Capture a region	範囲をキャプチャ
+Choose the tabs you want in Settings → Tabs, and drag them in the island into the order you like.	設定 → タブで使うタブを選び、アイランドの中でドラッグして好きな順に並べます。
+Choose where to save	保存先を選ぶ
+Create note	メモを作成
+Done	完了
+Drag to reorder	ドラッグで並べ替え
+Enable this tab in Settings.	このタブを設定でオンにしてください。
+Enter a name and a valid Spotify playlist link.	名前と有効な Spotify プレイリストのリンクを入力してください。
+Export and restore your settings in Settings → Data & about	設定 → データと情報 で設定の書き出しと復元ができます
+Export backup	バックアップを書き出す
+For example: Focus	例:集中
+In Calendar, tap Agenda; every event opens in full	カレンダーで Agenda をタップ。予定は全文で開きます
+In Spotify: ··· → Share → Copy link to playlist. Then paste it here.	Spotify で ··· → 共有 → プレイリストへのリンクをコピー。ここに貼り付けます。
+Keep your PixelPerch in a file	PixelPerch をファイルに保存
+Keep your Spotify playlists and open them with one click	Spotify のプレイリストを保存し、ワンクリックで開けます
+Later	後で
+Make it yours	自分好みに
+Month	月
+Name	名前
+Next	次へ
+Next seven days	これからの7日間
+No events	予定なし
+Open Downloads	ダウンロードを開く
+Open it even when it's closed; the album shows under the artist	閉じていても開けます。アルバムはアーティスト名の下に表示
+Open the island for what's new	アイランドを開いて新機能を確認
+Pin a playlist	プレイリストを固定
+Pinned playlists	固定したプレイリスト
+PixelPerch settings	PixelPerch の設定
+Playlist link	プレイリストのリンク
+Press Alt + Space in any app and type “timer 15 min”, “screenshot” or “create note”. Enter does it. Tab moves through the island and Esc goes back.	どのアプリでも Alt + Space を押して「timer 15 min」「screenshot」「create note」と入力。Enter で実行。Tab でアイランド内を移動し、Esc で戻ります。
+Quick actions	クイックアクション
+Ready to install: PixelPerch	インストール準備完了: PixelPerch
+Release notes are unavailable for this version.	このバージョンのリリースノートはありません。
+Reminders	リマインダー
+Rest the pointer on the island at the top of the screen and it opens: your music, your agenda and your tools. Move away and it tucks itself in.	画面上部のアイランドにポインターを置くと開きます。音楽、予定、ツールがそこに。離れると閉じます。
+Restore and restart	復元して再起動
+Restore backup	バックアップを復元
+Restore this backup?	このバックアップを復元しますか?
+Save	保存
+Search clipboard	クリップボードを検索
+Settings and tabs	設定とタブ
+Skip	スキップ
+Spotify in one click	ワンクリックで Spotify
+Start timer	タイマーを開始
+Start timer · 15 min	タイマーを開始 · 15 分
+Tab moves through the island with visible focus; Enter acts, Esc goes back	Tab でフォーカスを見ながらアイランド内を移動。Enter で実行、Esc で戻る
+That backup can't be read	このバックアップは読み込めません
+The ones you made in Calendar	カレンダーで作成したもの
+This is what it brings. It installs only when you press the button.	内容は以下のとおりです。ボタンを押したときだけインストールされます。
+This replaces what you have now in those parts. PixelPerch restarts to use it.	これらの項目の今の内容が置き換わります。PixelPerch は再起動して反映します。
+Try Agenda	Agenda を試す
+Try it now	今すぐ試す
+Up to 32 playlists.	プレイリストは32個までです。
+Welcome	ようこそ
+Welcome tour	はじめてのガイド
+What you wrote in the Notes tab	メモタブに書いた内容
+What's new	新機能
+What's new in version	バージョンの新機能
+Your island, always at hand	アイランドはいつも手元に
+Your settings, tabs, shortcuts and playlists always go. Choose whether to add what's personal too:	設定、タブ、ショートカット、プレイリストは常に含まれます。個人的な内容も含めるか選んでください:
+Your to-do list	やることリスト
+timer 15 min	timer 15 min
+The backup couldn't be restored: {}	バックアップを復元できませんでした: {}

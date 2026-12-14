@@ -705,3 +705,76 @@ Start on the dock	독에 시작 단추
 Off: the Windows key still opens Start	끄기: Windows 키로 계속 시작을 열 수 있습니다
 Todo	할 일
 {} done	완료 {}개
++ Add	+ 추가
+A seven-day agenda	7일 일정
+Add your first Spotify playlist.	첫 Spotify 플레이리스트를 추가하세요.
+All by keyboard	키보드로 모두
+Alt + Space: “timer 15 min”, “screenshot”, “create note”, “downloads”…	Alt + Space: “timer 15 min”, “screenshot”, “create note”, “downloads”…
+Ask for what you need	필요한 것을 요청하세요
+Back	뒤로
+Backup	백업
+Backup saved	백업을 저장했습니다
+Backups	백업
+Capture a region	영역 캡처
+Choose the tabs you want in Settings → Tabs, and drag them in the island into the order you like.	설정 → 탭에서 원하는 탭을 고르고, 아일랜드에서 끌어 원하는 순서로 놓으세요.
+Choose where to save	저장 위치 선택
+Create note	메모 만들기
+Done	완료
+Drag to reorder	끌어서 순서 변경
+Enable this tab in Settings.	설정에서 이 탭을 켜세요.
+Enter a name and a valid Spotify playlist link.	이름과 올바른 Spotify 플레이리스트 링크를 입력하세요.
+Export and restore your settings in Settings → Data & about	설정 → 데이터 및 정보에서 설정을 내보내고 복원하세요
+Export backup	백업 내보내기
+For example: Focus	예: 집중
+In Calendar, tap Agenda; every event opens in full	캘린더에서 Agenda를 누르면 일정이 전체로 열립니다
+In Spotify: ··· → Share → Copy link to playlist. Then paste it here.	Spotify에서 ··· → 공유 → 플레이리스트 링크 복사. 그런 다음 여기에 붙여 넣으세요.
+Keep your PixelPerch in a file	PixelPerch를 파일로 보관하세요
+Keep your Spotify playlists and open them with one click	Spotify 플레이리스트를 보관하고 한 번에 여세요
+Later	나중에
+Make it yours	나만의 아일랜드로
+Month	월
+Name	이름
+Next	다음
+Next seven days	앞으로 7일
+No events	일정 없음
+Open Downloads	다운로드 열기
+Open it even when it's closed; the album shows under the artist	닫혀 있어도 열 수 있고, 앨범은 아티스트 아래에 표시됩니다
+Open the island for what's new	아일랜드를 열어 새로운 기능을 확인하세요
+Pin a playlist	플레이리스트 고정
+Pinned playlists	고정된 플레이리스트
+PixelPerch settings	PixelPerch 설정
+Playlist link	플레이리스트 링크
+Press Alt + Space in any app and type “timer 15 min”, “screenshot” or “create note”. Enter does it. Tab moves through the island and Esc goes back.	어느 앱에서든 Alt + Space를 누르고 “timer 15 min”, “screenshot”, “create note”를 입력하세요. Enter로 실행합니다. Tab으로 아일랜드를 이동하고 Esc로 돌아갑니다.
+Quick actions	빠른 작업
+Ready to install: PixelPerch	설치 준비 완료: PixelPerch
+Release notes are unavailable for this version.	이 버전의 릴리스 노트를 볼 수 없습니다.
+Reminders	미리 알림
+Rest the pointer on the island at the top of the screen and it opens: your music, your agenda and your tools. Move away and it tucks itself in.	화면 위쪽 아일랜드에 포인터를 올리면 열립니다. 음악, 일정, 도구가 있어요. 벗어나면 다시 접힙니다.
+Restore and restart	복원 후 다시 시작
+Restore backup	백업 복원
+Restore this backup?	이 백업을 복원할까요?
+Save	저장
+Search clipboard	클립보드 검색
+Settings and tabs	설정과 탭
+Skip	건너뛰기
+Spotify in one click	클릭 한 번으로 Spotify
+Start timer	타이머 시작
+Start timer · 15 min	타이머 시작 · 15분
+Tab moves through the island with visible focus; Enter acts, Esc goes back	Tab으로 포커스를 보며 아일랜드를 이동하고, Enter로 실행, Esc로 돌아갑니다
+That backup can't be read	이 백업을 읽을 수 없습니다
+The ones you made in Calendar	캘린더에서 만든 것
+This is what it brings. It installs only when you press the button.	이번 버전의 내용입니다. 버튼을 눌러야만 설치됩니다.
+This replaces what you have now in those parts. PixelPerch restarts to use it.	해당 항목의 현재 내용이 바뀝니다. PixelPerch가 다시 시작해 적용합니다.
+Try Agenda	Agenda 사용해 보기
+Try it now	지금 해 보기
+Up to 32 playlists.	플레이리스트는 최대 32개입니다.
+Welcome	환영합니다
+Welcome tour	시작 안내
+What you wrote in the Notes tab	메모 탭에 쓴 내용
+What's new	새로운 기능
+What's new in version	새 기능, 버전
+Your island, always at hand	언제나 가까이 있는 아일랜드
+Your settings, tabs, shortcuts and playlists always go. Choose whether to add what's personal too:	설정, 탭, 바로 가기, 플레이리스트는 항상 포함됩니다. 개인 항목도 넣을지 고르세요:
+Your to-do list	할 일 목록
+timer 15 min	timer 15 min
+The backup couldn't be restored: {}	백업을 복원하지 못했습니다: {}

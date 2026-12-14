@@ -705,3 +705,76 @@ Start on the dock	Démarrer sur le dock
 Off: the Windows key still opens Start	Désactivé : la touche Windows ouvre toujours Démarrer
 Todo	Tâches
 {} done	{} terminées
++ Add	+ Ajouter
+A seven-day agenda	Agenda sur sept jours
+Add your first Spotify playlist.	Ajoutez votre première playlist Spotify.
+All by keyboard	Tout au clavier
+Alt + Space: “timer 15 min”, “screenshot”, “create note”, “downloads”…	Alt + Espace : « timer 15 min », « screenshot », « create note », « downloads »…
+Ask for what you need	Demandez ce qu’il vous faut
+Back	Retour
+Backup	Sauvegarde
+Backup saved	Sauvegarde enregistrée
+Backups	Sauvegardes
+Capture a region	Capturer une zone
+Choose the tabs you want in Settings → Tabs, and drag them in the island into the order you like.	Choisissez vos onglets dans Paramètres → Onglets, puis faites-les glisser dans l’île dans l’ordre voulu.
+Choose where to save	Choisir où enregistrer
+Create note	Créer une note
+Done	Terminé
+Drag to reorder	Glissez pour réordonner
+Enable this tab in Settings.	Activez cet onglet dans les Paramètres.
+Enter a name and a valid Spotify playlist link.	Saisissez un nom et un lien de playlist Spotify valide.
+Export and restore your settings in Settings → Data & about	Exportez et restaurez vos réglages dans Paramètres → Données et infos
+Export backup	Exporter une sauvegarde
+For example: Focus	Par exemple : Concentration
+In Calendar, tap Agenda; every event opens in full	Dans Calendrier, touchez Agenda ; chaque évènement s’ouvre en entier
+In Spotify: ··· → Share → Copy link to playlist. Then paste it here.	Dans Spotify : ··· → Partager → Copier le lien de la playlist. Puis collez-le ici.
+Keep your PixelPerch in a file	Gardez votre PixelPerch dans un fichier
+Keep your Spotify playlists and open them with one click	Gardez vos playlists Spotify et ouvrez-les en un clic
+Later	Plus tard
+Make it yours	Personnalisez-la
+Month	Mois
+Name	Nom
+Next	Suivant
+Next seven days	Les sept prochains jours
+No events	Aucun évènement
+Open Downloads	Ouvrir Téléchargements
+Open it even when it's closed; the album shows under the artist	Ouvrez-le même fermé ; l’album s’affiche sous l’artiste
+Open the island for what's new	Ouvrez l’île pour voir les nouveautés
+Pin a playlist	Épingler une playlist
+Pinned playlists	Playlists épinglées
+PixelPerch settings	Paramètres de PixelPerch
+Playlist link	Lien de la playlist
+Press Alt + Space in any app and type “timer 15 min”, “screenshot” or “create note”. Enter does it. Tab moves through the island and Esc goes back.	Appuyez sur Alt + Espace dans n’importe quelle app et tapez « timer 15 min », « screenshot » ou « create note ». Entrée l’exécute. Tab parcourt l’île et Échap revient.
+Quick actions	Actions rapides
+Ready to install: PixelPerch	Prête à installer : PixelPerch
+Release notes are unavailable for this version.	Les notes de cette version ne sont pas disponibles.
+Reminders	Rappels
+Rest the pointer on the island at the top of the screen and it opens: your music, your agenda and your tools. Move away and it tucks itself in.	Posez le pointeur sur l’île en haut de l’écran et elle s’ouvre : votre musique, votre agenda et vos outils. Éloignez-vous et elle se replie.
+Restore and restart	Restaurer et redémarrer
+Restore backup	Restaurer une sauvegarde
+Restore this backup?	Restaurer cette sauvegarde ?
+Save	Enregistrer
+Search clipboard	Rechercher dans le presse-papiers
+Settings and tabs	Réglages et onglets
+Skip	Passer
+Spotify in one click	Spotify en un clic
+Start timer	Lancer le minuteur
+Start timer · 15 min	Lancer le minuteur · 15 min
+Tab moves through the island with visible focus; Enter acts, Esc goes back	Tab parcourt l’île avec un focus visible ; Entrée agit, Échap revient
+That backup can't be read	Cette sauvegarde est illisible
+The ones you made in Calendar	Ceux créés dans Calendrier
+This is what it brings. It installs only when you press the button.	Voici ce qu’elle apporte. Elle ne s’installe que si vous appuyez sur le bouton.
+This replaces what you have now in those parts. PixelPerch restarts to use it.	Cela remplace ce que vous avez maintenant dans ces parties. PixelPerch redémarre pour l’utiliser.
+Try Agenda	Essayer l’agenda
+Try it now	Essayer maintenant
+Up to 32 playlists.	32 playlists au maximum.
+Welcome	Bienvenue
+Welcome tour	Visite guidée
+What you wrote in the Notes tab	Ce que vous avez écrit dans l’onglet Notes
+What's new	Nouveautés
+What's new in version	Nouveautés de la version
+Your island, always at hand	Votre île, toujours à portée
+Your settings, tabs, shortcuts and playlists always go. Choose whether to add what's personal too:	Réglages, onglets, raccourcis et playlists sont toujours inclus. Choisissez d’ajouter aussi le personnel :
+Your to-do list	Votre liste de tâches
+timer 15 min	timer 15 min
+The backup couldn't be restored: {}	La sauvegarde n’a pas pu être restaurée : {}

@@ -705,3 +705,76 @@ Start on the dock	«Пуск» на доке
 Off: the Windows key still opens Start	Выкл.: клавиша Windows по-прежнему открывает «Пуск»
 Todo	Задачи
 {} done	Выполнено: {}
++ Add	+ Добавить
+A seven-day agenda	Повестка на семь дней
+Add your first Spotify playlist.	Добавьте свой первый плейлист Spotify.
+All by keyboard	Всё с клавиатуры
+Alt + Space: “timer 15 min”, “screenshot”, “create note”, “downloads”…	Alt + Пробел: «timer 15 min», «screenshot», «create note», «downloads»…
+Ask for what you need	Просите, что нужно
+Back	Назад
+Backup	Резервная копия
+Backup saved	Копия сохранена
+Backups	Резервные копии
+Capture a region	Снимок области
+Choose the tabs you want in Settings → Tabs, and drag them in the island into the order you like.	Выберите вкладки в «Настройки → Вкладки» и перетащите их на острове в нужном порядке.
+Choose where to save	Выбрать, куда сохранить
+Create note	Создать заметку
+Done	Готово
+Drag to reorder	Перетащите, чтобы упорядочить
+Enable this tab in Settings.	Включите эту вкладку в настройках.
+Enter a name and a valid Spotify playlist link.	Введите название и правильную ссылку на плейлист Spotify.
+Export and restore your settings in Settings → Data & about	Экспорт и восстановление настроек в «Настройки → Данные и сведения»
+Export backup	Экспорт копии
+For example: Focus	Например: Работа
+In Calendar, tap Agenda; every event opens in full	В «Календаре» нажмите «Agenda» — каждое событие откроется целиком
+In Spotify: ··· → Share → Copy link to playlist. Then paste it here.	В Spotify: ··· → Поделиться → Скопировать ссылку на плейлист. Затем вставьте её сюда.
+Keep your PixelPerch in a file	Сохраните свой PixelPerch в файл
+Keep your Spotify playlists and open them with one click	Храните плейлисты Spotify и открывайте их одним щелчком
+Later	Позже
+Make it yours	Настройте под себя
+Month	Месяц
+Name	Название
+Next	Далее
+Next seven days	Ближайшие семь дней
+No events	Нет событий
+Open Downloads	Открыть «Загрузки»
+Open it even when it's closed; the album shows under the artist	Открывайте, даже когда он закрыт; альбом показан под исполнителем
+Open the island for what's new	Откройте остров, чтобы увидеть новое
+Pin a playlist	Закрепить плейлист
+Pinned playlists	Закреплённые плейлисты
+PixelPerch settings	Настройки PixelPerch
+Playlist link	Ссылка на плейлист
+Press Alt + Space in any app and type “timer 15 min”, “screenshot” or “create note”. Enter does it. Tab moves through the island and Esc goes back.	Нажмите Alt + Пробел в любом приложении и введите «timer 15 min», «screenshot» или «create note». Enter выполнит. Tab перемещает по острову, Esc — назад.
+Quick actions	Быстрые действия
+Ready to install: PixelPerch	Готово к установке: PixelPerch
+Release notes are unavailable for this version.	Заметки к этой версии недоступны.
+Reminders	Напоминания
+Rest the pointer on the island at the top of the screen and it opens: your music, your agenda and your tools. Move away and it tucks itself in.	Задержите указатель на острове вверху экрана — он откроется: музыка, планы и инструменты. Уведите указатель — и он свернётся.
+Restore and restart	Восстановить и перезапустить
+Restore backup	Восстановить копию
+Restore this backup?	Восстановить эту копию?
+Save	Сохранить
+Search clipboard	Поиск в буфере обмена
+Settings and tabs	Настройки и вкладки
+Skip	Пропустить
+Spotify in one click	Spotify в один щелчок
+Start timer	Запустить таймер
+Start timer · 15 min	Запустить таймер · 15 мин
+Tab moves through the island with visible focus; Enter acts, Esc goes back	Tab перемещает по острову с видимым фокусом; Enter — действие, Esc — назад
+That backup can't be read	Эту копию не удаётся прочитать
+The ones you made in Calendar	Созданные в «Календаре»
+This is what it brings. It installs only when you press the button.	Вот что в ней нового. Установка — только по нажатию кнопки.
+This replaces what you have now in those parts. PixelPerch restarts to use it.	Это заменит то, что у вас сейчас в этих разделах. PixelPerch перезапустится.
+Try Agenda	Открыть Agenda
+Try it now	Попробовать
+Up to 32 playlists.	Не более 32 плейлистов.
+Welcome	Добро пожаловать
+Welcome tour	Знакомство
+What you wrote in the Notes tab	То, что вы написали во вкладке «Заметки»
+What's new	Что нового
+What's new in version	Что нового в версии
+Your island, always at hand	Ваш остров всегда под рукой
+Your settings, tabs, shortcuts and playlists always go. Choose whether to add what's personal too:	Настройки, вкладки, сочетания клавиш и плейлисты сохраняются всегда. Выберите, добавить ли личное:
+Your to-do list	Ваш список дел
+timer 15 min	timer 15 min
+The backup couldn't be restored: {}	Не удалось восстановить копию: {}

@@ -705,3 +705,76 @@ Start on the dock	डॉक पर Start
 Off: the Windows key still opens Start	बंद: Windows कुंजी से Start अब भी खुलता है
 Todo	कार्य सूची
 {} done	{} पूरे
++ Add	+ जोड़ें
+A seven-day agenda	सात दिन का एजेंडा
+Add your first Spotify playlist.	अपनी पहली Spotify प्लेलिस्ट जोड़ें।
+All by keyboard	सब कुछ कीबोर्ड से
+Alt + Space: “timer 15 min”, “screenshot”, “create note”, “downloads”…	Alt + Space: “timer 15 min”, “screenshot”, “create note”, “downloads”…
+Ask for what you need	जो चाहिए, माँगें
+Back	वापस
+Backup	बैकअप
+Backup saved	बैकअप सहेजा गया
+Backups	बैकअप
+Capture a region	एक हिस्सा कैप्चर करें
+Choose the tabs you want in Settings → Tabs, and drag them in the island into the order you like.	सेटिंग्स → टैब में अपने टैब चुनें, और आइलैंड में खींचकर मनचाहे क्रम में लगाएँ।
+Choose where to save	सहेजने की जगह चुनें
+Create note	नोट बनाएँ
+Done	हो गया
+Drag to reorder	क्रम बदलने के लिए खींचें
+Enable this tab in Settings.	इस टैब को सेटिंग्स में चालू करें।
+Enter a name and a valid Spotify playlist link.	एक नाम और मान्य Spotify प्लेलिस्ट लिंक डालें।
+Export and restore your settings in Settings → Data & about	सेटिंग्स → डेटा और जानकारी में अपनी सेटिंग्स निर्यात और बहाल करें
+Export backup	बैकअप निर्यात करें
+For example: Focus	उदाहरण: फ़ोकस
+In Calendar, tap Agenda; every event opens in full	कैलेंडर में Agenda दबाएँ; हर इवेंट पूरा खुलता है
+In Spotify: ··· → Share → Copy link to playlist. Then paste it here.	Spotify में: ··· → शेयर → प्लेलिस्ट का लिंक कॉपी करें। फिर यहाँ पेस्ट करें।
+Keep your PixelPerch in a file	अपना PixelPerch एक फ़ाइल में रखें
+Keep your Spotify playlists and open them with one click	अपनी Spotify प्लेलिस्ट रखें और एक क्लिक में खोलें
+Later	बाद में
+Make it yours	इसे अपना बनाएँ
+Month	महीना
+Name	नाम
+Next	आगे
+Next seven days	अगले सात दिन
+No events	कोई इवेंट नहीं
+Open Downloads	डाउनलोड खोलें
+Open it even when it's closed; the album shows under the artist	बंद होने पर भी खोलें; एल्बम कलाकार के नीचे दिखता है
+Open the island for what's new	नया क्या है, देखने के लिए आइलैंड खोलें
+Pin a playlist	एक प्लेलिस्ट पिन करें
+Pinned playlists	पिन की गई प्लेलिस्ट
+PixelPerch settings	PixelPerch सेटिंग्स
+Playlist link	प्लेलिस्ट लिंक
+Press Alt + Space in any app and type “timer 15 min”, “screenshot” or “create note”. Enter does it. Tab moves through the island and Esc goes back.	किसी भी ऐप में Alt + Space दबाएँ और “timer 15 min”, “screenshot” या “create note” लिखें। Enter से हो जाता है। Tab से आइलैंड में आगे बढ़ें, Esc से वापस।
+Quick actions	त्वरित कार्य
+Ready to install: PixelPerch	इंस्टॉल के लिए तैयार: PixelPerch
+Release notes are unavailable for this version.	इस संस्करण के नोट्स उपलब्ध नहीं हैं।
+Reminders	रिमाइंडर
+Rest the pointer on the island at the top of the screen and it opens: your music, your agenda and your tools. Move away and it tucks itself in.	स्क्रीन के ऊपर आइलैंड पर पॉइंटर रखें और यह खुल जाता है: आपका संगीत, एजेंडा और टूल। हटाएँ तो यह सिमट जाता है।
+Restore and restart	बहाल करें और फिर से शुरू करें
+Restore backup	बैकअप बहाल करें
+Restore this backup?	यह बैकअप बहाल करें?
+Save	सहेजें
+Search clipboard	क्लिपबोर्ड में खोजें
+Settings and tabs	सेटिंग्स और टैब
+Skip	छोड़ें
+Spotify in one click	एक क्लिक में Spotify
+Start timer	टाइमर शुरू करें
+Start timer · 15 min	टाइमर शुरू करें · 15 मिनट
+Tab moves through the island with visible focus; Enter acts, Esc goes back	Tab दिखते फ़ोकस के साथ आइलैंड में चलता है; Enter चलाता है, Esc वापस
+That backup can't be read	यह बैकअप पढ़ा नहीं जा सकता
+The ones you made in Calendar	जो आपने कैलेंडर में बनाए
+This is what it brings. It installs only when you press the button.	इसमें यह नया है। बटन दबाने पर ही इंस्टॉल होता है।
+This replaces what you have now in those parts. PixelPerch restarts to use it.	यह उन हिस्सों में अभी जो है उसे बदल देता है। PixelPerch इसे इस्तेमाल करने के लिए फिर से शुरू होता है।
+Try Agenda	Agenda आज़माएँ
+Try it now	अभी आज़माएँ
+Up to 32 playlists.	अधिकतम 32 प्लेलिस्ट।
+Welcome	स्वागत है
+Welcome tour	परिचय टूर
+What you wrote in the Notes tab	नोट्स टैब में जो आपने लिखा
+What's new	नया क्या है
+What's new in version	संस्करण में नया
+Your island, always at hand	आपका आइलैंड, हमेशा पास
+Your settings, tabs, shortcuts and playlists always go. Choose whether to add what's personal too:	आपकी सेटिंग्स, टैब, शॉर्टकट और प्लेलिस्ट हमेशा जाती हैं। चुनें कि निजी चीज़ें भी जोड़ें या नहीं:
+Your to-do list	आपकी काम की सूची
+timer 15 min	timer 15 min
+The backup couldn't be restored: {}	बैकअप बहाल नहीं हो सका: {}

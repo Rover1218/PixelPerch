@@ -705,3 +705,76 @@ Start on the dock	Iniciar no dock
 Off: the Windows key still opens Start	Desligado: a tecla Windows continua abrindo o Iniciar
 Todo	Tarefas
 {} done	{} concluídas
++ Add	+ Adicionar
+A seven-day agenda	Agenda de sete dias
+Add your first Spotify playlist.	Adicione sua primeira playlist do Spotify.
+All by keyboard	Tudo pelo teclado
+Alt + Space: “timer 15 min”, “screenshot”, “create note”, “downloads”…	Alt + Espaço: “timer 15 min”, “screenshot”, “create note”, “downloads”…
+Ask for what you need	Peça o que precisar
+Back	Voltar
+Backup	Backup
+Backup saved	Backup salvo
+Backups	Backups
+Capture a region	Capturar uma região
+Choose the tabs you want in Settings → Tabs, and drag them in the island into the order you like.	Escolha as abas em Configurações → Abas e arraste-as na ilha para a ordem que preferir.
+Choose where to save	Escolher onde salvar
+Create note	Criar nota
+Done	Pronto
+Drag to reorder	Arraste para reordenar
+Enable this tab in Settings.	Ative esta aba nas Configurações.
+Enter a name and a valid Spotify playlist link.	Digite um nome e um link válido de playlist do Spotify.
+Export and restore your settings in Settings → Data & about	Exporte e restaure suas configurações em Configurações → Dados e sobre
+Export backup	Exportar backup
+For example: Focus	Por exemplo: Foco
+In Calendar, tap Agenda; every event opens in full	No Calendário, toque em Agenda; cada evento abre por completo
+In Spotify: ··· → Share → Copy link to playlist. Then paste it here.	No Spotify: ··· → Compartilhar → Copiar link da playlist. Depois cole aqui.
+Keep your PixelPerch in a file	Guarde seu PixelPerch em um arquivo
+Keep your Spotify playlists and open them with one click	Guarde suas playlists do Spotify e abra-as com um clique
+Later	Mais tarde
+Make it yours	Deixe do seu jeito
+Month	Mês
+Name	Nome
+Next	Próximo
+Next seven days	Próximos sete dias
+No events	Sem eventos
+Open Downloads	Abrir Downloads
+Open it even when it's closed; the album shows under the artist	Abra mesmo fechado; o álbum aparece abaixo do artista
+Open the island for what's new	Abra a ilha para ver as novidades
+Pin a playlist	Fixar uma playlist
+Pinned playlists	Playlists fixadas
+PixelPerch settings	Configurações do PixelPerch
+Playlist link	Link da playlist
+Press Alt + Space in any app and type “timer 15 min”, “screenshot” or “create note”. Enter does it. Tab moves through the island and Esc goes back.	Pressione Alt + Espaço em qualquer app e digite “timer 15 min”, “screenshot” ou “create note”. Enter executa. Tab percorre a ilha e Esc volta.
+Quick actions	Ações rápidas
+Ready to install: PixelPerch	Pronta para instalar: PixelPerch
+Release notes are unavailable for this version.	As notas desta versão não estão disponíveis.
+Reminders	Lembretes
+Rest the pointer on the island at the top of the screen and it opens: your music, your agenda and your tools. Move away and it tucks itself in.	Pare o ponteiro na ilha no topo da tela e ela se abre: sua música, sua agenda e suas ferramentas. Afaste-se e ela se recolhe.
+Restore and restart	Restaurar e reiniciar
+Restore backup	Restaurar backup
+Restore this backup?	Restaurar este backup?
+Save	Salvar
+Search clipboard	Pesquisar na área de transferência
+Settings and tabs	Configurações e abas
+Skip	Pular
+Spotify in one click	Spotify com um clique
+Start timer	Iniciar timer
+Start timer · 15 min	Iniciar timer · 15 min
+Tab moves through the island with visible focus; Enter acts, Esc goes back	Tab percorre a ilha com foco visível; Enter ativa e Esc volta
+That backup can't be read	Esse backup não pode ser lido
+The ones you made in Calendar	Os que você criou no Calendário
+This is what it brings. It installs only when you press the button.	Isto é o que ela traz. Só é instalada quando você pressiona o botão.
+This replaces what you have now in those parts. PixelPerch restarts to use it.	Isso substitui o que você tem agora nessas partes. O PixelPerch reinicia para usar.
+Try Agenda	Experimentar a Agenda
+Try it now	Experimentar agora
+Up to 32 playlists.	No máximo 32 playlists.
+Welcome	Boas-vindas
+Welcome tour	Tour de boas-vindas
+What you wrote in the Notes tab	O que você escreveu na aba Notas
+What's new	Novidades
+What's new in version	Novidades da versão
+Your island, always at hand	Sua ilha, sempre à mão
+Your settings, tabs, shortcuts and playlists always go. Choose whether to add what's personal too:	Configurações, abas, atalhos e playlists sempre vão. Escolha se inclui também o que é pessoal:
+Your to-do list	Sua lista de tarefas
+timer 15 min	timer 15 min
+The backup couldn't be restored: {}	Não foi possível restaurar o backup: {}

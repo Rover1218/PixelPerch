@@ -705,3 +705,76 @@ Start on the dock	Start trên dock
 Off: the Windows key still opens Start	Tắt: phím Windows vẫn mở Start
 Todo	Việc cần làm
 {} done	Đã xong {}
++ Add	+ Thêm
+A seven-day agenda	Lịch trình bảy ngày
+Add your first Spotify playlist.	Thêm danh sách phát Spotify đầu tiên của bạn.
+All by keyboard	Mọi thứ bằng bàn phím
+Alt + Space: “timer 15 min”, “screenshot”, “create note”, “downloads”…	Alt + Space: “timer 15 min”, “screenshot”, “create note”, “downloads”…
+Ask for what you need	Yêu cầu điều bạn cần
+Back	Quay lại
+Backup	Bản sao lưu
+Backup saved	Đã lưu bản sao lưu
+Backups	Sao lưu
+Capture a region	Chụp một vùng
+Choose the tabs you want in Settings → Tabs, and drag them in the island into the order you like.	Chọn các thẻ trong Cài đặt → Thẻ, rồi kéo chúng trên đảo theo thứ tự bạn thích.
+Choose where to save	Chọn nơi lưu
+Create note	Tạo ghi chú
+Done	Xong
+Drag to reorder	Kéo để sắp xếp
+Enable this tab in Settings.	Hãy bật thẻ này trong Cài đặt.
+Enter a name and a valid Spotify playlist link.	Nhập tên và liên kết danh sách phát Spotify hợp lệ.
+Export and restore your settings in Settings → Data & about	Xuất và khôi phục cài đặt trong Cài đặt → Dữ liệu và giới thiệu
+Export backup	Xuất bản sao lưu
+For example: Focus	Ví dụ: Tập trung
+In Calendar, tap Agenda; every event opens in full	Trong Lịch, chạm Agenda; mỗi sự kiện mở đầy đủ
+In Spotify: ··· → Share → Copy link to playlist. Then paste it here.	Trong Spotify: ··· → Chia sẻ → Sao chép liên kết danh sách phát. Rồi dán vào đây.
+Keep your PixelPerch in a file	Lưu PixelPerch của bạn vào một tệp
+Keep your Spotify playlists and open them with one click	Lưu danh sách phát Spotify và mở bằng một cú nhấp
+Later	Để sau
+Make it yours	Tùy biến theo ý bạn
+Month	Tháng
+Name	Tên
+Next	Tiếp
+Next seven days	Bảy ngày tới
+No events	Không có sự kiện
+Open Downloads	Mở Tải xuống
+Open it even when it's closed; the album shows under the artist	Mở ngay cả khi đang đóng; album hiện dưới nghệ sĩ
+Open the island for what's new	Mở đảo để xem điểm mới
+Pin a playlist	Ghim một danh sách phát
+Pinned playlists	Danh sách phát đã ghim
+PixelPerch settings	Cài đặt PixelPerch
+Playlist link	Liên kết danh sách phát
+Press Alt + Space in any app and type “timer 15 min”, “screenshot” or “create note”. Enter does it. Tab moves through the island and Esc goes back.	Nhấn Alt + Space trong bất kỳ ứng dụng nào và gõ “timer 15 min”, “screenshot” hoặc “create note”. Enter để thực hiện. Tab di chuyển trong đảo, Esc để quay lại.
+Quick actions	Thao tác nhanh
+Ready to install: PixelPerch	Sẵn sàng cài đặt: PixelPerch
+Release notes are unavailable for this version.	Không có ghi chú cho phiên bản này.
+Reminders	Lời nhắc
+Rest the pointer on the island at the top of the screen and it opens: your music, your agenda and your tools. Move away and it tucks itself in.	Đặt con trỏ lên đảo ở đầu màn hình và nó sẽ mở: nhạc, lịch trình và công cụ của bạn. Di chuột đi chỗ khác, nó tự thu lại.
+Restore and restart	Khôi phục và khởi động lại
+Restore backup	Khôi phục bản sao lưu
+Restore this backup?	Khôi phục bản sao lưu này?
+Save	Lưu
+Search clipboard	Tìm trong bảng nhớ tạm
+Settings and tabs	Cài đặt và thẻ
+Skip	Bỏ qua
+Spotify in one click	Spotify chỉ một cú nhấp
+Start timer	Bắt đầu hẹn giờ
+Start timer · 15 min	Bắt đầu hẹn giờ · 15 phút
+Tab moves through the island with visible focus; Enter acts, Esc goes back	Tab di chuyển trong đảo với tiêu điểm rõ ràng; Enter để chọn, Esc để quay lại
+That backup can't be read	Không đọc được bản sao lưu này
+The ones you made in Calendar	Những lời nhắc bạn tạo trong Lịch
+This is what it brings. It installs only when you press the button.	Đây là nội dung mới. Chỉ cài đặt khi bạn nhấn nút.
+This replaces what you have now in those parts. PixelPerch restarts to use it.	Thao tác này thay thế dữ liệu hiện có ở các phần đó. PixelPerch sẽ khởi động lại để dùng nó.
+Try Agenda	Thử Agenda
+Try it now	Thử ngay
+Up to 32 playlists.	Tối đa 32 danh sách phát.
+Welcome	Chào mừng
+Welcome tour	Hướng dẫn nhanh
+What you wrote in the Notes tab	Những gì bạn viết trong thẻ Ghi chú
+What's new	Có gì mới
+What's new in version	Có gì mới trong phiên bản
+Your island, always at hand	Hòn đảo luôn trong tầm tay
+Your settings, tabs, shortcuts and playlists always go. Choose whether to add what's personal too:	Cài đặt, thẻ, phím tắt và danh sách phát luôn được lưu. Chọn có thêm dữ liệu cá nhân không:
+Your to-do list	Danh sách việc cần làm
+timer 15 min	timer 15 min
+The backup couldn't be restored: {}	Không thể khôi phục bản sao lưu: {}

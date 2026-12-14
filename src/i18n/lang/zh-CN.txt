@@ -705,3 +705,76 @@ Start on the dock	在程序坞上显示“开始”
 Off: the Windows key still opens Start	关闭：仍可用 Windows 键打开“开始”
 Todo	待办
 {} done	已完成 {} 项
++ Add	+ 添加
+A seven-day agenda	七天日程
+Add your first Spotify playlist.	添加你的第一个 Spotify 播放列表。
+All by keyboard	全部用键盘
+Alt + Space: “timer 15 min”, “screenshot”, “create note”, “downloads”…	Alt + 空格:“timer 15 min”“screenshot”“create note”“downloads”…
+Ask for what you need	说出你的需要
+Back	返回
+Backup	备份
+Backup saved	备份已保存
+Backups	备份
+Capture a region	截取区域
+Choose the tabs you want in Settings → Tabs, and drag them in the island into the order you like.	在“设置 → 标签页”中选择要显示的标签页,并在岛中拖动排成你喜欢的顺序。
+Choose where to save	选择保存位置
+Create note	新建便笺
+Done	完成
+Drag to reorder	拖动以排序
+Enable this tab in Settings.	请在设置中启用此标签页。
+Enter a name and a valid Spotify playlist link.	请输入名称和有效的 Spotify 播放列表链接。
+Export and restore your settings in Settings → Data & about	在“设置 → 数据与关于”中导出和恢复设置
+Export backup	导出备份
+For example: Focus	例如:专注
+In Calendar, tap Agenda; every event opens in full	在日历中点 Agenda;每个事件都能完整打开
+In Spotify: ··· → Share → Copy link to playlist. Then paste it here.	在 Spotify 中:··· → 分享 → 复制播放列表链接,然后粘贴到这里。
+Keep your PixelPerch in a file	把你的 PixelPerch 保存到文件
+Keep your Spotify playlists and open them with one click	保存 Spotify 播放列表,一键打开
+Later	稍后
+Make it yours	按你的喜好来
+Month	月
+Name	名称
+Next	下一步
+Next seven days	未来七天
+No events	无事件
+Open Downloads	打开下载
+Open it even when it's closed; the album shows under the artist	即使未运行也能打开;专辑显示在艺人下方
+Open the island for what's new	打开岛查看新功能
+Pin a playlist	固定播放列表
+Pinned playlists	已固定的播放列表
+PixelPerch settings	PixelPerch 设置
+Playlist link	播放列表链接
+Press Alt + Space in any app and type “timer 15 min”, “screenshot” or “create note”. Enter does it. Tab moves through the island and Esc goes back.	在任意应用中按 Alt + 空格,输入“timer 15 min”“screenshot”或“create note”,按 Enter 执行。Tab 在岛中移动,Esc 返回。
+Quick actions	快捷操作
+Ready to install: PixelPerch	可以安装:PixelPerch
+Release notes are unavailable for this version.	此版本的发布说明不可用。
+Reminders	提醒
+Rest the pointer on the island at the top of the screen and it opens: your music, your agenda and your tools. Move away and it tucks itself in.	把指针停在屏幕顶部的岛上,它就会展开:音乐、日程和工具都在这里。移开后它会自动收起。
+Restore and restart	恢复并重启
+Restore backup	恢复备份
+Restore this backup?	要恢复此备份吗?
+Save	保存
+Search clipboard	搜索剪贴板
+Settings and tabs	设置和标签页
+Skip	跳过
+Spotify in one click	一键打开 Spotify
+Start timer	开始计时
+Start timer · 15 min	开始计时 · 15 分钟
+Tab moves through the island with visible focus; Enter acts, Esc goes back	Tab 带可见焦点在岛中移动;Enter 执行,Esc 返回
+That backup can't be read	无法读取此备份
+The ones you made in Calendar	你在日历中创建的提醒
+This is what it brings. It installs only when you press the button.	以下是新内容。只有按下按钮才会安装。
+This replaces what you have now in those parts. PixelPerch restarts to use it.	这会替换这些部分的现有内容。PixelPerch 会重启以使用它。
+Try Agenda	试试 Agenda
+Try it now	立即试试
+Up to 32 playlists.	最多 32 个播放列表。
+Welcome	欢迎
+Welcome tour	入门导览
+What you wrote in the Notes tab	你在便笺标签页中写的内容
+What's new	新功能
+What's new in version	新功能,版本
+Your island, always at hand	你的岛,随手可用
+Your settings, tabs, shortcuts and playlists always go. Choose whether to add what's personal too:	设置、标签页、快捷键和播放列表总会包含。选择是否也加入个人内容:
+Your to-do list	你的待办清单
+timer 15 min	timer 15 min
+The backup couldn't be restored: {}	无法恢复备份:{}
