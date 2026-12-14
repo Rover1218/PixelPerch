@@ -42,6 +42,8 @@ pub const WM_APP_NET: u32 = WM_APP + 14;
 
 #[derive(Debug)]
 pub enum AppEvent {
+    /// A playlist was pinned in the welcome window.
+    PlaylistsChanged,
     ConfigChanged,
     /// A bar along a screen edge took, moved or gave back its space.
     WorkArea,

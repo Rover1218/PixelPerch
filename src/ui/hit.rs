@@ -31,6 +31,13 @@ pub enum Action {
     Listen(usize),
     /// The "Spotify" label under a song: opens the app.
     OpenSpotify,
+    /// The pinned playlists, shown or hidden.
+    Playlists,
+    AddPlaylist,
+    /// Opens a pinned playlist, by its Spotify id.
+    Playlist(String),
+    RemovePlaylist(String),
+    PlaylistPage(i32),
     /// The music panel's volume bar (a drag region).
     VolumeBar,
     /// Set the speaker volume (0..=1), from the volume bar.

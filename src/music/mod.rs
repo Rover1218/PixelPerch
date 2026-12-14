@@ -4,6 +4,7 @@
 pub mod empty;
 pub mod lyrics;
 pub mod panel;
+pub mod playlists;
 pub mod session;
 pub mod timeline;
 

@@ -345,6 +345,7 @@ fn now_ms() -> u64 {
 }
 
 pub struct MusicPanel {
+    lists: super::playlists::Panel,
     svc: MusicService,
     snap: Option<MediaSnapshot>,
     art_src: Option<Arc<Vec<u8>>>,
@@ -375,6 +376,7 @@ pub struct MusicPanel {
 impl MusicPanel {
     pub fn new(tx: EventSender) -> Self {
         MusicPanel {
+            lists: Default::default(),
             svc: MusicService::start(tx),
             snap: None,
             art_src: None,
@@ -549,6 +551,10 @@ impl Panel for MusicPanel {
 
     fn draw(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
+        if self.lists.open { return self.lists.draw(p, area, hits); }
+        let b = RectF { x: area.x + area.w - 74.0, y: area.y, w: 74.0, h: 20.0 };
+        crate::experience::button(p, b, "Playlists", Action::Playlists, hits);
+        let area = RectF { y: area.y + 21.0, h: area.h - 21.0, ..area };
         let Some(s) = self.snap.clone() else { return empty::draw(p, area, self.last.as_ref(), &self.places, &mut self.brands, hits) };
         let accent = self.accent(theme.accent);
         let now = now_ms();
@@ -604,6 +610,7 @@ impl Panel for MusicPanel {
 
     fn on_action(&mut self, a: &Action, ctx: &mut Ctx) -> bool {
         match a {
+            Action::Playlists | Action::AddPlaylist | Action::Playlist(_) | Action::RemovePlaylist(_) | Action::PlaylistPage(_) => self.lists.act(a, ctx),
             Action::OpenSpotify => {
                 crate::controls::system::open(empty::SPOTIFY_URI);
                 ctx.tx.send(AppEvent::CloseIsland);
@@ -665,6 +672,7 @@ impl Panel for MusicPanel {
 
     fn on_event(&mut self, e: &AppEvent, ctx: &mut Ctx) -> bool {
         match e {
+            AppEvent::PlaylistsChanged => { self.lists.reload(); true }
             AppEvent::Media(snap) => {
                 let before = std::mem::replace(&mut self.snap, snap.clone());
                 if let (Some(s), None) = (before, snap) {

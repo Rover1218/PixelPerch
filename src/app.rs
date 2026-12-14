@@ -1199,6 +1199,7 @@ impl App {
             self.route_to_panels(&e);
         }
         match e {
+            AppEvent::PlaylistsChanged => self.route_to_panels(&e),
             AppEvent::ConfigChanged => self.reload_config(),
             AppEvent::WorkArea => {
                 self.follow_work_area();
