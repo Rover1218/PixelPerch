@@ -27,6 +27,19 @@ use windows::{
     core::{HSTRING, w},
 };
 
+/// Tab's next place among `count`, or Shift+Tab's.
+pub fn next_focus(current: Option<usize>, count: usize, back: bool) -> usize {
+    if count == 0 {
+        return 0;
+    }
+    match current.filter(|i| *i < count) {
+        Some(i) if back => (i + count - 1) % count,
+        Some(i) => (i + 1) % count,
+        None if back => count - 1,
+        None => 0,
+    }
+}
+
 /// A small rounded button inside a tab.
 pub fn button(p: &mut Painter, r: RectF, label: &str, action: Action, hits: &mut Vec<HitRegion>) {
     let c = p.theme.text;

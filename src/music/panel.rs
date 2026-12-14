@@ -545,6 +545,27 @@ impl Panel for MusicPanel {
         }
     }
 
+    fn back(&mut self) -> bool {
+        std::mem::take(&mut self.lists.open)
+    }
+
+    /// The arrow keys on the volume or the song's bar move it a little.
+    fn adjust(&mut self, action: &Action, by: f32, ctx: &mut Ctx) -> bool {
+        let action = match action {
+            Action::VolumeBar => Action::SetVolume((self.volume.map_or(0.0, |v| v.0) + by).clamp(0.0, 1.0)),
+            Action::Music(MusicAction::Seek(_)) => {
+                let Some(s) = &self.snap else { return false };
+                if s.duration_ms == 0 {
+                    return false;
+                }
+                let pos = estimate_position(s, now_ms()) as f32 / s.duration_ms as f32;
+                Action::Music(MusicAction::Seek((pos + by).clamp(0.0, 1.0)))
+            }
+            _ => return false,
+        };
+        self.on_action(&action, ctx)
+    }
+
     fn on_close(&mut self, _ctx: &mut Ctx) {
         self.drag = None;
     }

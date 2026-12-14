@@ -171,6 +171,15 @@ pub trait Panel {
     fn tick_ms(&self) -> Option<u32> {
         None
     }
+    /// Esc: back from a view inside the tab (an event's details, the
+    /// agenda, the playlists); false when there is none and the island closes.
+    fn back(&mut self) -> bool {
+        false
+    }
+    /// The arrow keys on a slider: move it by `by` (of its whole length).
+    fn adjust(&mut self, _action: &Action, _by: f32, _ctx: &mut Ctx) -> bool {
+        false
+    }
     /// A typed character while the panel has keyboard focus.
     fn on_char(&mut self, _c: char, _ctx: &mut Ctx) -> bool {
         false

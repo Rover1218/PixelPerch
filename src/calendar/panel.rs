@@ -477,6 +477,10 @@ impl Panel for CalendarPanel {
         self.reminders.see();
     }
 
+    fn back(&mut self) -> bool {
+        self.detail.take().is_some() || std::mem::take(&mut self.agenda)
+    }
+
     fn on_close(&mut self, _ctx: &mut Ctx) {
         self.detail = None;
         self.field.release();

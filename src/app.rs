@@ -124,6 +124,8 @@ const FADE_IN_DELAY_MS: i64 = 90;
 pub struct App {
     pub cfg: ConfigHolder,
     config_text: String,
+    key_focus: Option<usize>,
+    swallow_char: bool,
     tx: EventSender,
     rx: Receiver<AppEvent>,
     dev: RenderDevice,
@@ -389,6 +391,8 @@ impl App {
             panels,
             active: 0,
             hits: Vec::new(),
+            key_focus: None,
+            swallow_char: false,
             dragging: None,
             recheck_looks: 0,
             tab_drag: None,
@@ -882,6 +886,9 @@ impl App {
                         draw_update(p, full, order.len(), &mut hits);
                     }
                     panels[active].draw(p, area, &mut hits);
+                    if let Some(hit) = self.key_focus.and_then(|i| hits.get(i)) {
+                        p.round_rect_stroke(hit.rect.inset(1.0), 5.0, 2.0, theme.accent);
+                    }
                 }
                 SizeClass::Slim => {
                     // No room for art here: the line may glow in the music's colour.
@@ -1018,6 +1025,7 @@ impl App {
     }
 
     fn collapse(&mut self) {
+        self.key_focus = None;
         self.collapse_pending = false;
         self.held_until = None;
         if self.size != SizeClass::Expanded {
@@ -1165,6 +1173,61 @@ impl App {
         self.panel_action(&a);
     }
 
+    /// The island by keyboard: Tab and Shift+Tab go through what can be
+    /// clicked, with a ring around it; the arrows too, or move a slider;
+    /// Enter or Space click it; Esc goes back, then closes.
+    fn keyboard(&mut self, key: VIRTUAL_KEY) -> bool {
+        use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_DOWN, VK_ESCAPE, VK_LEFT, VK_NEXT, VK_PRIOR, VK_RETURN, VK_RIGHT, VK_SHIFT, VK_SPACE, VK_TAB, VK_UP};
+        self.swallow_char = false;
+        let n = self.hits.len();
+        let focus = self.key_focus.filter(|i| *i < n);
+        if key == VK_ESCAPE {
+            self.swallow_char = true;
+            self.key_focus = None;
+            if self.panels[self.active].back() {
+                self.redraw();
+            } else {
+                self.collapse();
+            }
+            return true;
+        }
+        if key == VK_TAB && n > 0 {
+            let back = unsafe { GetKeyState(VK_SHIFT.0 as i32) } < 0;
+            self.key_focus = Some(crate::experience::next_focus(focus, n, back));
+            self.swallow_char = true;
+            self.redraw();
+            return true;
+        }
+        let Some(i) = focus else { return false };
+        let a = self.hits[i].action.clone();
+        let step = if key == VK_LEFT { -0.05 } else { 0.05 };
+        match key {
+            VK_LEFT | VK_RIGHT if self.with_active(|p, c| p.adjust(&a, step, c)) => {}
+            VK_LEFT | VK_UP | VK_RIGHT | VK_DOWN => {
+                self.key_focus = Some(crate::experience::next_focus(Some(i), n, matches!(key, VK_LEFT | VK_UP)));
+            }
+            VK_PRIOR | VK_NEXT => {
+                // As the wheel would, over what has the ring.
+                let r = self.hits[i].rect;
+                let panel = &mut self.panels[self.active];
+                panel.on_hover(r.x + r.w / 2.0, r.y + r.h / 2.0);
+                panel.on_wheel(if key == VK_PRIOR { 120 } else { -120 });
+            }
+            VK_RETURN | VK_SPACE => {
+                self.swallow_char = true;
+                self.key_focus = None;
+                self.activate(&a);
+                // Still open: the ring stays about where it was.
+                if !self.panels[self.active].holds_open() && self.size == SizeClass::Expanded {
+                    self.key_focus = Some(i.min(self.hits.len().saturating_sub(1)));
+                }
+            }
+            _ => return false,
+        }
+        self.redraw();
+        true
+    }
+
     fn panel_action(&mut self, a: &Action) {
         if self.with_active(|p, ctx| p.on_action(a, ctx)) {
             self.redraw();
@@ -1174,7 +1237,11 @@ impl App {
     fn on_click(&mut self, x_px: i32, y_px: i32) {
         let s = self.monitor.scale;
         let Some(hit) = hit_test(&self.hits, x_px as f32 / s, y_px as f32 / s).cloned() else { return };
-        let redraw = match &hit.action {
+        self.activate(&hit.action);
+    }
+
+    fn activate(&mut self, action: &Action) {
+        let redraw = match action {
             Action::SelectTab(id) => {
                 self.select_tab(*id);
                 // Clicked to search: type at once.
@@ -1499,7 +1566,7 @@ impl App {
             if inside {
                 self.held_until = None;
             }
-            if !inside && !self.collapse_pending && !held_open(self.held_until, now) && !self.panels[self.active].holds_open() {
+            if !inside && !self.collapse_pending && !held_open(self.held_until, now) && !self.panels[self.active].holds_open() && self.key_focus.is_none() {
                 self.schedule_collapse();
             }
             return;
@@ -1711,6 +1778,7 @@ impl App {
                 Some(LRESULT(0))
             }
             WM_LBUTTONDOWN => {
+                self.key_focus = None;
                 let (x, y) = self.dip_from_lparam(lparam);
                 // A mouse may drag a tab; a finger swipes between them.
                 if self.size == SizeClass::Expanded && y < TAB_ROW_HEIGHT && !touch::from_finger() {
@@ -1798,6 +1866,13 @@ impl App {
                 Some(LRESULT(0))
             }
             WM_CHAR if self.size == SizeClass::Expanded => {
+                // The key the keyboard ring used: not typed into the tab too.
+                if std::mem::take(&mut self.swallow_char) && matches!(wparam.0, 9 | 13 | 27 | 32) {
+                    return Some(LRESULT(0));
+                }
+                if self.key_focus.is_some() {
+                    return Some(LRESULT(0));
+                }
                 let c = joined(&mut self.half_char, wparam.0 as u16);
                 if c.is_some_and(|c| self.with_active(|p, ctx| p.on_char(c, ctx))) {
                     self.redraw();
@@ -1848,6 +1923,9 @@ impl App {
             }
             WM_KEYDOWN if self.size == SizeClass::Expanded => {
                 let key = VIRTUAL_KEY(wparam.0 as u16);
+                if self.keyboard(key) {
+                    return Some(LRESULT(0));
+                }
                 if self.with_active(|p, ctx| p.on_key(key, ctx)) {
                     self.redraw();
                 }
