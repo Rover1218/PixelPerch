@@ -534,6 +534,9 @@ pub struct TaskbarCfg {
     pub under: bool,
     /// When it hides, with `autohide` on.
     pub hide: BarHide,
+    /// A small tab above the dock's end whose click hides the dock or
+    /// brings it back (see `taskbar/handle.rs`).
+    pub handle: bool,
     pub apps: BarApps,
     /// Unread notifications counted on the app icons.
     pub badges: bool,
@@ -604,6 +607,7 @@ impl Default for TaskbarCfg {
             autohide: true,
             under: false,
             hide: BarHide::Maximized,
+            handle: true,
             apps: BarApps::All,
             badges: true,
             zoom: true,

@@ -707,3 +707,5 @@ Todo	कार्य सूची
 {} done	{} पूरे
 theHUB on the dock	डॉक पर theHUB
 While theHUB runs in its mini layout, its bar sits at the dock's end	जब theHUB मिनी लेआउट में चलता है, उसकी पट्टी डॉक के सिरे पर रहती है
+Hide button	छिपाने का बटन
+A small tab above the dock's end: one click hides the dock or brings it back	डॉक के सिरे के ऊपर एक छोटा टैब: एक क्लिक से डॉक छिपता है या वापस आता है

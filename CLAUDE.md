@@ -137,6 +137,10 @@ Every file starts with a `//!` comment saying what it is for. Read that first.
   never move them. Each side writes its pid, so a crashed side is ignored (the
   minute tick notices a crashed theHUB). The Store's copy has its AppData
   written to a private place, so there theHUB can't see `slot.json`.
+- **The hide tab** (`handle.rs`, `[taskbar] handle`): a small window of its
+  own above the dock's end, over theHUB's room. A click only writes
+  `autohide` and `hide`, as Settings does. While the dock is tucked it lies
+  on the screen's edge above the strip, so it can still be clicked.
 - `[taskbar] preview = true` draws the dock over Windows' taskbar without
   hiding it. Use that to look at changes.
 
