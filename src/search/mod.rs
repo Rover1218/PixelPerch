@@ -3,6 +3,7 @@
 //! out, and only when it is picked.
 
 pub mod calc;
+pub mod commands;
 pub mod index;
 pub mod pages;
 pub mod panel;
@@ -24,6 +25,7 @@ pub struct AppItem {
 /// What a result opens.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Target {
+    Command(commands::Command),
     App(String),
     /// A settings page's address.
     Page(&'static str),
@@ -275,7 +277,7 @@ fn rank_in(apps: &[AppItem], files: &[String], query: &str, lang: Lang) -> Vec<F
     all.sort_by_key(|(s, _)| *s);
     let web = Found { name: trf("Search the web for “{}”", &[&query]), detail: String::new(), target: Target::Web(query.into()) };
     let answer = calc::eval(query).map(|v| Found { name: format!("= {}", calc::shown(v)), detail: k!("Copy").into(), target: Target::Answer(calc::shown(v)) });
-    answer.into_iter().chain(all.into_iter().map(|(_, f)| f).take(MOST)).chain([web]).collect()
+    answer.into_iter().chain(commands::matches(query)).chain(all.into_iter().map(|(_, f)| f).take(MOST)).chain([web]).collect()
 }
 
 #[cfg(test)]

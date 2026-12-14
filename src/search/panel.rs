@@ -133,14 +133,14 @@ fn icon_of(t: &Target) -> Option<String> {
     match t {
         Target::App(id) => Some(format!("shell:AppsFolder\\{id}")),
         Target::File(path) => Some(path.clone()),
-        Target::Page(_) | Target::Web(_) | Target::Answer(_) => None,
+        Target::Page(_) | Target::Web(_) | Target::Answer(_) | Target::Command(_) => None,
     }
 }
 
 fn glyph_of(t: &Target) -> char {
     match t {
         Target::App(_) => GLYPH_APP,
-        Target::Page(_) => GLYPH_SETTINGS,
+        Target::Command(_) | Target::Page(_) => GLYPH_SETTINGS,
         Target::File(_) => GLYPH_FILE,
         Target::Web(_) => GLYPH_WEB,
         Target::Answer(_) => GLYPH_SUM,
@@ -159,7 +159,7 @@ fn open(t: &Target) -> bool {
         Target::Page(address) => system::open(address),
         Target::Web(words) => system::open(&format!("{WEB}{}", url_encode(words))),
         // Copied by `run`, which has the window the clipboard needs.
-        Target::Answer(_) => return false,
+        Target::Answer(_) | Target::Command(_) => return false,
     }
     true
 }
@@ -223,6 +223,12 @@ impl SearchPanel {
 
     fn run(&mut self, i: usize, show: bool, ctx: &Ctx) {
         let Some(f) = self.found.get(i).cloned() else { return };
+        if let Target::Command(command) = &f.target {
+            self.recent.add(&f);
+            self.field.release();
+            ctx.tx.send(AppEvent::Command(*command));
+            return;
+        }
         let opened = match &f.target {
             Target::File(path) if show => {
                 show_in_folder(path);
@@ -583,6 +589,22 @@ mod tests {
         s.look();
         assert_eq!(s.files, ["D:\\notes.txt"]);
         assert_eq!(s.asked, 2);
+    }
+
+    /// Run alone with NP_SHOTS set: it switches the language while it draws.
+    #[test]
+    #[ignore = "a picture to look at"]
+    fn picture_new_commands() {
+        use crate::i18n::{Lang, set};
+        set(Lang::Es);
+        let mut s = opened(&[]);
+        s.field.text = "temporizador 15".into();
+        s.look();
+        crate::ui::painter::shot::tab_as("tab-search-timer-es", PanelId::Search, |p, area, hits| s.draw(p, area, hits));
+        s.field.text = "captura".into();
+        s.look();
+        crate::ui::painter::shot::tab_as("tab-search-capture-es", PanelId::Search, |p, area, hits| s.draw(p, area, hits));
+        set(Lang::En);
     }
 
     #[test]

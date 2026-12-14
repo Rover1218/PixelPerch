@@ -1200,6 +1200,7 @@ impl App {
         }
         match e {
             AppEvent::PlaylistsChanged => self.route_to_panels(&e),
+            AppEvent::Command(command) => self.run_command(command),
             AppEvent::ConfigChanged => self.reload_config(),
             AppEvent::WorkArea => {
                 self.follow_work_area();
@@ -1569,6 +1570,36 @@ impl App {
         match update::install() {
             Ok(()) => self.quit(),
             Err(e) => self.push_popup(PopupKind::Error(e)),
+        }
+    }
+
+    /// A quick action picked in Search: done here, or by the tab it belongs to.
+    fn run_command(&mut self, cmd: crate::search::commands::Command) {
+        use crate::search::commands::Command::*;
+        let (tab, action) = match cmd {
+            Capture => {
+                self.on_event(AppEvent::Screenshot { whole: false });
+                return;
+            }
+            Downloads => {
+                self.collapse();
+                crate::controls::system::open("shell:Downloads");
+                return;
+            }
+            Settings => {
+                self.collapse();
+                self.open_settings();
+                return;
+            }
+            Timer(n) if cmd.valid() => (PanelId::Widgets, Action::Widget(crate::widgets::panel::WidgetAction::Start(n))),
+            Timer(_) => return,
+            Note => (PanelId::Notes, Action::Note(crate::notes::panel::NoteAction::New)),
+            Clipboard => (PanelId::Clipboard, Action::Clip(crate::clipboard::panel::ClipAction::FocusSearch)),
+        };
+        if self.show_tab(tab) {
+            self.panel_action(&action);
+        } else {
+            self.push_popup(PopupKind::Error(tr("Enable this tab in Settings.").into()));
         }
     }
 

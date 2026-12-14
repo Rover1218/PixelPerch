@@ -24,6 +24,7 @@ struct Entry {
 
 #[derive(Serialize, Deserialize)]
 enum Kind {
+    Command,
     App,
     Page,
     File,
@@ -38,6 +39,7 @@ impl Entry {
             Target::Page(address) => (Kind::Page, *address),
             Target::File(path) => (Kind::File, path.as_str()),
             Target::Web(words) => (Kind::Web, words.as_str()),
+            Target::Command(c) => return Some(Entry { kind: Kind::Command, name: f.name.clone(), detail: f.detail.clone(), what: serde_json::to_string(c).ok()? }),
             Target::Answer(_) => return None,
         };
         Some(Entry { kind, name: f.name.clone(), detail: f.detail.clone(), what: what.into() })
@@ -46,6 +48,10 @@ impl Entry {
     /// None: a settings page this version doesn't have.
     fn found(self) -> Option<Found> {
         let target = match self.kind {
+            Kind::Command => {
+                let c: super::commands::Command = serde_json::from_str(&self.what).ok()?;
+                return c.valid().then(|| c.result());
+            }
             Kind::App => Target::App(self.what),
             Kind::Page => Target::Page(PAGES.iter().find(|p| p.address == self.what)?.address),
             Kind::File => Target::File(self.what),

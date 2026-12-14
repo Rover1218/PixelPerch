@@ -42,6 +42,8 @@ pub const WM_APP_NET: u32 = WM_APP + 14;
 
 #[derive(Debug)]
 pub enum AppEvent {
+    /// A quick action picked in Search.
+    Command(crate::search::commands::Command),
     /// A playlist was pinned in the welcome window.
     PlaylistsChanged,
     ConfigChanged,
