@@ -56,6 +56,9 @@ pub struct IslandVisual {
     ind: SpriteVisual,
     ind_geo: CompositionRoundedRectangleGeometry,
     ind_on: bool,
+    /// The thin scrollbar over a scrolling tab.
+    bar: SpriteVisual,
+    bar_geo: CompositionRoundedRectangleGeometry,
     /// The open tab's page. Two layers: a page comes in on one while the
     /// last one leaves on the other (`swap_stage`). The tab row is drawn on
     /// `content` and stays still.
@@ -270,6 +273,14 @@ impl IslandVisual {
         follow_ind.SetReferenceParameter(&HSTRING::from("ind"), &ind)?;
         ind_geo.StartAnimation(&HSTRING::from("Size"), &follow_ind)?;
         over.Children()?.InsertAtBottom(&ind)?;
+        let bar = c.CreateSpriteVisual()?;
+        bar.SetOpacity(0.0)?;
+        let bar_geo = c.CreateRoundedRectangleGeometry()?;
+        bar.SetClip(&c.CreateGeometricClipWithGeometry(&bar_geo)?)?;
+        let follow_bar = c.CreateExpressionAnimationWithExpression(&HSTRING::from("bar.Size"))?;
+        follow_bar.SetReferenceParameter(&HSTRING::from("bar"), &bar)?;
+        bar_geo.StartAnimation(&HSTRING::from("Size"), &follow_bar)?;
+        over.Children()?.InsertAtBottom(&bar)?;
         // The pages of the tabs, between the tab row and the highlight.
         let stage = c.CreateContainerVisual()?;
         let layers = [c.CreateSpriteVisual()?, c.CreateSpriteVisual()?];
@@ -332,6 +343,8 @@ impl IslandVisual {
             ind,
             ind_geo,
             ind_on: false,
+            bar,
+            bar_geo,
             stage,
             layers,
             stage_surfaces,
@@ -686,6 +699,36 @@ impl IslandVisual {
     /// The swipe let go without changing tabs: the page glides home.
     pub fn settle_stage(&self) -> Result<()> {
         self.layers[self.cur].StartAnimation(&HSTRING::from("Offset"), &glide3(&self.dev_compositor, self.pace, Vector3::default())?)
+    }
+
+    /// Puts the scrollbar's thumb at `r` (physical px, from the content's
+    /// corner), or hides it. With `wake` it shows at once and fades out again
+    /// a moment later; without, it keeps what it is doing.
+    pub fn set_scrollbar(&self, r: Option<crate::layout::RectF>, radius: f32, col: Rgba, wake: bool) -> Result<()> {
+        let c = &self.dev_compositor;
+        let opacity = HSTRING::from("Opacity");
+        let Some(r) = r else {
+            return self.bar.StartAnimation(&opacity, &fade(c, self.pace, 0.0, super::motion::FAST_MS)?);
+        };
+        let off = Vector3 { x: r.x, y: r.y, z: 0.0 };
+        let size = Vector2 { x: r.w, y: r.h };
+        self.bar.SetBrush(&c.CreateColorBrushWithColor(color(col))?)?;
+        self.bar_geo.SetCornerRadius(Vector2 { x: radius, y: radius })?;
+        self.bar.SetOffset(off)?;
+        self.bar.SetSize(size)?;
+        self.bar.StartAnimation(&HSTRING::from("Offset"), &at_once3(c, off)?)?;
+        self.bar.StartAnimation(&HSTRING::from("Size"), &at_once2(c, size)?)?;
+        if wake {
+            // Fully there for a while, then gone.
+            let total = 1300 * 10_000;
+            let a = c.CreateScalarKeyFrameAnimation()?;
+            a.InsertKeyFrame(0.0, 1.0)?;
+            a.InsertKeyFrame(0.7, 1.0)?;
+            a.InsertKeyFrame(1.0, 0.0)?;
+            a.SetDuration(TimeSpan { duration: if super::motion::animations() { total } else { 10_000 * 600 } })?;
+            self.bar.StartAnimation(&opacity, &a)?;
+        }
+        Ok(())
     }
 
     /// Puts the marker under the open tab (physical px, from the content's

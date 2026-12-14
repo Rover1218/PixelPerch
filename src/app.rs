@@ -98,6 +98,15 @@ const SWIPE_FOLLOW_END: f32 = 0.2;
 /// A touchpad swipe has ended when nothing came for this long (ms).
 const SWIPE_IDLE_MS: u32 = 110;
 const TIMER_SWIPE: usize = 14;
+/// Smooth scrolling and the like: a frame every this long (ms).
+const TIMER_SCROLL: usize = 15;
+const SCROLL_FRAME_MS: u32 = 16;
+/// The pointer moving over a scrolling tab wakes its bar this often at most (ms).
+const BAR_WAKE_MS: u64 = 500;
+/// How much of what is left of a wheel turn each frame takes.
+const SCROLL_EASE: f32 = 0.3;
+/// Below this much of a notch (of 120) left, the rest goes at once.
+const SCROLL_REST: f32 = 6.0;
 /// The highlight's colour at full strength (of 255): the text colour, faint.
 const HOVER_ALPHA: u8 = 0x2A;
 const AREA_AGAIN_MS: u32 = 400;
@@ -202,6 +211,17 @@ pub struct App {
     dissolve: bool,
     /// A page change runs until then (ms), and a click's dissolve waits for it.
     stage_busy_until: u64,
+    /// Wheel turns not yet given to the tab, and what was left of the last
+    /// whole step: a turn is spread over some frames.
+    wheel_pending: f32,
+    wheel_carry: f32,
+    /// How the open tab scrolls, from its last drawing, and where its bar is.
+    scroll: Option<crate::ui::scroll::ScrollInfo>,
+    /// The bar being dragged: how far into the thumb it was taken.
+    bar_drag: Option<f32>,
+    bar_shown: Option<RectF>,
+    /// When the bar last woke (ms): moving over the tab wakes it at most this often.
+    bar_woke: u64,
     /// A swipe is pulling the page: it has to glide home when it ends.
     pulled: bool,
     /// The swipe already changed tab: the page is moving by itself now.
@@ -438,6 +458,12 @@ impl App {
             slide: None,
             marker_at: None,
             pulled: false,
+            wheel_pending: 0.0,
+            wheel_carry: 0.0,
+            scroll: None,
+            bar_drag: None,
+            bar_shown: None,
+            bar_woke: 0,
             dissolve: false,
             tab_from: None,
             tab_anim: false,
@@ -1052,12 +1078,61 @@ impl App {
         if let Err(e) = res {
             log::debug(&format!("redraw failed: {e}"));
         }
+        let seen = crate::ui::scroll::take();
         let cell = hits.iter().find_map(|h| matches!(h.action, Action::SelectTab(id) if id == order[active]).then_some(h.rect));
         self.hits = hits;
         self.show_marker(cell.map(marker).map(|r| (r, theme.text)));
         self.hover.set_area(area);
         self.sync_hover();
+        self.sync_scrollbar(seen, false);
         self.update_tick();
+    }
+
+    /// Moves the scrollbar to the tab's thumb. It shows when the tab has been
+    /// scrolled (by anything), or the pointer is over the part that scrolls.
+    fn sync_scrollbar(&mut self, now: Option<crate::ui::scroll::ScrollInfo>, hovered: bool) {
+        let before = self.scroll;
+        self.scroll = now;
+        let thumb = now.and_then(|i| i.thumb());
+        let moved = before.zip(now).is_some_and(|(a, b)| a.offset != b.offset || a.view != b.view);
+        let near = now.zip(self.hover_pointer()).is_some_and(|(i, (x, y))| i.over(x, y));
+        let wake = thumb.is_some() && (moved || hovered || near || self.bar_drag.is_some());
+        if thumb == self.bar_shown && !wake {
+            return;
+        }
+        if wake {
+            self.bar_woke = Self::now_ms();
+        }
+        self.bar_shown = thumb;
+        let s = self.monitor.scale;
+        let px = thumb.map(|t| RectF { x: t.x * s, y: t.y * s, w: t.w * s, h: t.h * s });
+        let t = crate::render::motion::for_contrast(self.cfg.current.active_theme().clone());
+        let col = crate::config::Rgba(t.text.0, t.text.1, t.text.2, 0x8C);
+        if let Err(e) = self.visual.set_scrollbar(px, crate::ui::scroll::THICK / 2.0 * s, col, wake) {
+            log::debug(&format!("scrollbar failed: {e}"));
+        }
+    }
+
+    fn hover_pointer(&self) -> Option<(f32, f32)> {
+        self.hover.pointer()
+    }
+
+    /// Gives the tab a turn of the wheel a bit at a time, easing out.
+    fn scroll_step(&mut self) {
+        let part = if self.wheel_pending.abs() < SCROLL_REST { self.wheel_pending } else { self.wheel_pending * SCROLL_EASE };
+        self.wheel_pending -= part;
+        let total = part + self.wheel_carry;
+        let n = total.trunc();
+        self.wheel_carry = total - n;
+        if self.wheel_pending == 0.0 {
+            self.wheel_carry = 0.0;
+            unsafe {
+                let _ = KillTimer(Some(self.hwnd()), TIMER_SCROLL);
+            }
+        }
+        if n != 0.0 && self.size == SizeClass::Expanded && self.panels[self.active].on_wheel(n as i32) {
+            self.redraw();
+        }
     }
 
     /// Puts the tab marker where `at` says (DIPs), or takes it away.
@@ -1223,6 +1298,27 @@ impl App {
     }
 
     /// Wheel steps towards the next tab (`delta` > 0) or the one before.
+    /// A press on the scrollbar's thumb starts dragging it.
+    fn grab_bar(&mut self, lparam: LPARAM) -> bool {
+        let (x, y) = self.dip_from_lparam(lparam);
+        let Some(info) = self.scroll.filter(|i| i.grabs(x, y)) else { return false };
+        let into = info.along(x, y) - info.thumb_start();
+        self.bar_drag = Some(into);
+        self.press = None;
+        self.touch = None;
+        unsafe {
+            SetCapture(self.hwnd());
+        }
+        true
+    }
+
+    /// The thumb follows the pointer, and so does the tab.
+    fn drag_bar(&mut self, x: f32, y: f32) {
+        let (Some(info), Some(into)) = (self.scroll, self.bar_drag) else { return };
+        self.panels[self.active].set_scroll(info.offset_for(info.along(x, y) - into));
+        self.redraw();
+    }
+
     /// The page follows the fingers (`dip`, positive: to the right) a little,
     /// as far as there is a tab to go to.
     fn pull_page(&mut self, dip: f32) {
@@ -1278,6 +1374,8 @@ impl App {
         }
         self.with_active(|p, ctx| p.on_close(ctx));
         // The new page comes from the side it is on in the row.
+        self.wheel_pending = 0.0;
+        self.wheel_carry = 0.0;
         self.slide = Some(if idx > self.active { 1.0 } else { -1.0 });
         self.tab_from = Some((self.panels[self.active].id(), Self::now_ms()));
         self.active = idx;
@@ -1902,6 +2000,22 @@ impl App {
                 taskbar::on_foreground();
                 Some(LRESULT(0))
             }
+            WM_LBUTTONDOWN if self.size == SizeClass::Expanded && self.grab_bar(lparam) => Some(LRESULT(0)),
+            WM_MOUSEMOVE if self.bar_drag.is_some() => {
+                let (x, y) = self.dip_from_lparam(lparam);
+                self.drag_bar(x, y);
+                Some(LRESULT(0))
+            }
+            WM_LBUTTONUP if self.bar_drag.is_some() => {
+                self.bar_drag = None;
+                unsafe {
+                    let _ = ReleaseCapture();
+                }
+                if !self.cursor_inside() {
+                    self.schedule_collapse();
+                }
+                Some(LRESULT(0))
+            }
             WM_LBUTTONDOWN => {
                 let (x, y) = self.dip_from_lparam(lparam);
                 // A mouse may drag a tab; a finger swipes between them.
@@ -2053,6 +2167,10 @@ impl App {
                 self.swipe_tabs(((wparam.0 >> 16) & 0xFFFF) as i16 as i32);
                 Some(LRESULT(0))
             }
+            WM_TIMER if wparam.0 == TIMER_SCROLL => {
+                self.scroll_step();
+                Some(LRESULT(0))
+            }
             WM_TIMER if wparam.0 == TIMER_SWIPE => {
                 unsafe {
                     let _ = KillTimer(Some(self.hwnd()), TIMER_SWIPE);
@@ -2074,6 +2192,18 @@ impl App {
                     return Some(LRESULT(0));
                 }
                 self.panels[self.active].on_hover(x, y);
+                if self.panels[self.active].smooth_wheel() && crate::render::motion::animations() {
+                    // Turning back drops what was left of the other way.
+                    if (delta as f32).signum() != self.wheel_pending.signum() {
+                        self.wheel_pending = 0.0;
+                        self.wheel_carry = 0.0;
+                    }
+                    self.wheel_pending += delta as f32;
+                    unsafe {
+                        SetTimer(Some(self.hwnd()), TIMER_SCROLL, SCROLL_FRAME_MS, None);
+                    }
+                    return Some(LRESULT(0));
+                }
                 if self.panels[self.active].on_wheel(delta) {
                     self.redraw();
                 }
@@ -2144,6 +2274,10 @@ impl App {
                     let at = self.dip_from_lparam(lparam);
                     self.hover.set_pointer(Some(at));
                     self.sync_hover();
+                    // The pointer over a scrolling tab shows its bar.
+                    if self.scroll.is_some_and(|i| i.over(at.0, at.1)) && Self::now_ms().saturating_sub(self.bar_woke) > BAR_WAKE_MS {
+                        self.sync_scrollbar(self.scroll, true);
+                    }
                 }
                 Some(LRESULT(0))
             }

@@ -239,6 +239,7 @@ impl Panel for NotifPanel {
             return self.draw_message(p, list, tr("You're all caught up"), tr("New notifications from your apps show up here"));
         }
         self.scroll = self.scroll.clamp(0.0, (list_height(&groups) - list.h).max(0.0));
+        crate::ui::scroll::report(list, self.scroll, list_height(&groups), false);
         let now = now_unix_ms();
         let theme = p.theme.clone();
         p.push_clip(list);
@@ -327,6 +328,14 @@ impl Panel for NotifPanel {
             }
             _ => false,
         }
+    }
+
+    fn smooth_wheel(&self) -> bool {
+        true
+    }
+
+    fn set_scroll(&mut self, v: f32) {
+        self.scroll = v;
     }
 
     fn on_wheel(&mut self, delta: i32) -> bool {
