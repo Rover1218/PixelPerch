@@ -68,6 +68,101 @@ pub struct DockParts {
     pub desktop: Option<RectF>,
 }
 
+/// A system button after the tray icons; their order can be dragged.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SysItem {
+    Mic,
+    Lang,
+    Net,
+    Sound,
+    Quick,
+    Battery,
+    Clock,
+}
+
+impl SysItem {
+    /// As Windows' taskbar has them; a dragged order starts from this.
+    pub const ALL: [SysItem; 7] = [SysItem::Mic, SysItem::Lang, SysItem::Net, SysItem::Sound, SysItem::Quick, SysItem::Battery, SysItem::Clock];
+
+    /// Its name in `[taskbar] system_order`, the same as its switch's key.
+    pub fn name(self) -> &'static str {
+        match self {
+            SysItem::Mic => "mic",
+            SysItem::Lang => "language",
+            SysItem::Net => "network",
+            SysItem::Sound => "sound",
+            SysItem::Quick => "quick",
+            SysItem::Battery => "battery",
+            SysItem::Clock => "clock",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<SysItem> {
+        SysItem::ALL.into_iter().find(|s| s.name() == name)
+    }
+}
+
+/// The system buttons in the order they go along the dock.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SysOrder(pub [SysItem; 7]);
+
+impl Default for SysOrder {
+    fn default() -> Self {
+        SysOrder(SysItem::ALL)
+    }
+}
+
+impl SysOrder {
+    /// The order the config names; unknown names and repeats are skipped,
+    /// and buttons it leaves out follow in their usual order.
+    pub fn from_names(names: &[String]) -> SysOrder {
+        let mut v: Vec<SysItem> = Vec::with_capacity(7);
+        for s in names.iter().filter_map(|n| SysItem::from_name(n)).chain(SysItem::ALL) {
+            if !v.contains(&s) {
+                v.push(s);
+            }
+        }
+        let mut out = SysItem::ALL;
+        out.copy_from_slice(&v);
+        SysOrder(out)
+    }
+
+    pub fn names(&self) -> Vec<String> {
+        self.0.iter().map(|s| s.name().to_string()).collect()
+    }
+
+    /// The order after `from` was dragged onto `to`: it takes `to`'s place
+    /// and the others make way, hidden ones keeping theirs among them.
+    pub fn moved(&self, from: SysItem, to: SysItem) -> SysOrder {
+        let at = |x: SysItem| self.0.iter().position(|s| *s == x).unwrap_or(0);
+        let mut v = self.0.to_vec();
+        let item = v.remove(at(from));
+        v.insert(at(to), item);
+        let mut out = self.0;
+        out.copy_from_slice(&v);
+        SysOrder(out)
+    }
+}
+
+impl DockParts {
+    /// The system buttons on the dock, in their order along it.
+    pub fn sys_cells(&self, order: SysOrder) -> Vec<(SysItem, RectF)> {
+        order.0.iter().filter_map(|s| self.sys_cell(*s).map(|r| (*s, r))).collect()
+    }
+
+    fn sys_cell(&self, s: SysItem) -> Option<RectF> {
+        match s {
+            SysItem::Mic => self.mic,
+            SysItem::Lang => self.lang,
+            SysItem::Net => self.net,
+            SysItem::Sound => self.sound,
+            SysItem::Quick => self.quick,
+            SysItem::Battery => self.battery,
+            SysItem::Clock => self.clock,
+        }
+    }
+}
+
 /// What a dock holds besides Start.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Contents {
@@ -90,12 +185,14 @@ pub struct Contents {
     /// Room for theHUB's mini bar (DIP along the dock); 0 for none.
     pub hub: f32,
     pub desktop: bool,
+    /// The order of mic, language, network, sound, quick, battery and clock.
+    pub order: SysOrder,
 }
 
 /// Lays out a dock `thick` DIPs thick that may be at most `max_len` long,
 /// with Start's and the apps' buttons `button` long.
 pub fn layout_dock(thick: f32, max_len: f32, vertical: bool, contents: Contents, button: f32) -> DockParts {
-    let Contents { no_start, search, tasks, tray, chevron, mic, lang, net, net_speed, sound, quick, battery, clock, hub, desktop } = contents;
+    let Contents { no_start, search, tasks, tray, chevron, mic, lang, net, net_speed, sound, quick, battery, clock, hub, desktop, order } = contents;
     let cell = |at: f32, size: f32| {
         if vertical { RectF { x: 0.0, y: at, w: thick, h: size } } else { RectF { x: at, y: 0.0, w: size, h: thick } }
     };
@@ -146,13 +243,19 @@ pub fn layout_dock(thick: f32, max_len: f32, vertical: bool, contents: Contents,
     let divider = take(divider_len);
     let chevron = chevron.then(|| take(CHEVRON_W));
     let tray_cells = (0..tray).map(|_| take(TRAY_W)).collect();
-    let mic = mic.then(|| take(mic_len));
-    let lang = lang.then(|| take(lang_len));
-    let net = net.then(|| take(net_len));
-    let sound = sound.then(|| take(TRAY_W));
-    let quick = quick.then(|| take(TRAY_W));
-    let battery = battery.then(|| take(battery_len));
-    let clock = clock.then(|| take(clock_len));
+    let (mut mic_r, mut lang_r, mut net_r, mut sound_r, mut quick_r, mut battery_r, mut clock_r) = (None, None, None, None, None, None, None);
+    for s in order.0 {
+        match s {
+            SysItem::Mic => mic_r = mic.then(|| take(mic_len)),
+            SysItem::Lang => lang_r = lang.then(|| take(lang_len)),
+            SysItem::Net => net_r = net.then(|| take(net_len)),
+            SysItem::Sound => sound_r = sound.then(|| take(TRAY_W)),
+            SysItem::Quick => quick_r = quick.then(|| take(TRAY_W)),
+            SysItem::Battery => battery_r = battery.then(|| take(battery_len)),
+            SysItem::Clock => clock_r = clock.then(|| take(clock_len)),
+        }
+    }
+    let (mic, lang, net, sound, quick, battery, clock) = (mic_r, lang_r, net_r, sound_r, quick_r, battery_r, clock_r);
     let hub = (hub_len > 0.0).then(|| take(hub_len));
     let desktop = desktop.then(|| take(desktop_len));
     DockParts { len: at + DOCK_PAD, start, search, tasks: task_cells, more, divider, chevron, tray: tray_cells, mic, lang, net, sound, quick, battery, clock, hub, desktop }
@@ -226,11 +329,11 @@ mod tests {
     use super::*;
 
     /// Just the battery and the clock.
-    const ENDS: Contents = Contents { no_start: false, search: false, tasks: 0, tray: 0, chevron: false, mic: false, lang: false, net: false, sound: false, net_speed: false, quick: false, battery: true, clock: true, hub: 0.0, desktop: false };
+    const ENDS: Contents = Contents { no_start: false, search: false, tasks: 0, tray: 0, chevron: false, mic: false, lang: false, net: false, sound: false, net_speed: false, quick: false, battery: true, clock: true, hub: 0.0, desktop: false, order: SysOrder(SysItem::ALL) };
 
     #[test]
     fn the_show_desktop_strip_ends_the_dock() {
-        let all = Contents { no_start: false, search: false, tasks: 3, tray: 1, chevron: true, mic: true, lang: false, net: false, sound: false, net_speed: false, quick: false, battery: true, clock: true, hub: 0.0, desktop: false };
+        let all = Contents { no_start: false, search: false, tasks: 3, tray: 1, chevron: true, mic: true, lang: false, net: false, sound: false, net_speed: false, quick: false, battery: true, clock: true, hub: 0.0, desktop: false, order: SysOrder(SysItem::ALL) };
         let without = layout_dock(48.0, 1536.0, false, all, BUTTON_W);
         let with = layout_dock(48.0, 1536.0, false, Contents { desktop: true, ..all }, BUTTON_W);
         let d = with.desktop.expect("the strip");
@@ -266,7 +369,7 @@ mod tests {
 
     #[test]
     fn the_keyboard_language_sits_between_the_microphone_and_the_battery() {
-        let all = Contents { no_start: false, search: false, tasks: 3, tray: 1, chevron: true, mic: true, lang: false, net: false, sound: false, net_speed: false, quick: false, battery: true, clock: true, hub: 0.0, desktop: false };
+        let all = Contents { no_start: false, search: false, tasks: 3, tray: 1, chevron: true, mic: true, lang: false, net: false, sound: false, net_speed: false, quick: false, battery: true, clock: true, hub: 0.0, desktop: false, order: SysOrder(SysItem::ALL) };
         let without = layout_dock(48.0, 1536.0, false, all, BUTTON_W);
         let with = layout_dock(48.0, 1536.0, false, Contents { lang: true, ..all }, BUTTON_W);
         let l = with.lang.expect("the language");
@@ -281,7 +384,7 @@ mod tests {
 
     #[test]
     fn a_full_width_dock_keeps_its_apps_centred_and_the_rest_at_the_end() {
-        let all = Contents { no_start: false, search: false, tasks: 3, tray: 1, chevron: true, mic: true, lang: true, net: false, sound: false, net_speed: false, quick: false, battery: true, clock: true, hub: 0.0, desktop: true };
+        let all = Contents { no_start: false, search: false, tasks: 3, tray: 1, chevron: true, mic: true, lang: true, net: false, sound: false, net_speed: false, quick: false, battery: true, clock: true, hub: 0.0, desktop: true, order: SysOrder(SysItem::ALL) };
         let fit = layout_dock(48.0, 1536.0, false, all, BUTTON_W);
         let full = stretch(&fit, 1536.0, false);
         assert_eq!(full.len, 1536.0);
@@ -356,7 +459,7 @@ mod tests {
 
     #[test]
     fn dock_is_as_long_as_its_contents() {
-        let all = Contents { no_start: false, search: false, tasks: 3, tray: 1, chevron: true, mic: true, lang: false, net: false, sound: false, net_speed: false, quick: false, battery: true, clock: true, hub: 0.0, desktop: false };
+        let all = Contents { no_start: false, search: false, tasks: 3, tray: 1, chevron: true, mic: true, lang: false, net: false, sound: false, net_speed: false, quick: false, battery: true, clock: true, hub: 0.0, desktop: false, order: SysOrder(SysItem::ALL) };
         let p = layout_dock(48.0, 1536.0, false, all, BUTTON_W);
         assert_eq!(p.len, 391.0);
         assert_eq!((p.start.x, p.tasks[2].x, p.divider.x, p.clock.map(|c| c.x)), (6.0, 114.0, 150.0, Some(311.0)));
@@ -425,5 +528,42 @@ mod tests {
     #[test]
     fn zero_tasks_still_place_the_start_button() {
         assert_eq!(layout_dock(48.0, 1536.0, false, ENDS, BUTTON_W).start.w, 36.0);
+    }
+
+    #[test]
+    fn the_system_buttons_follow_the_dragged_order() {
+        let all = Contents { net: true, sound: true, ..ENDS };
+        let usual = layout_dock(48.0, 1536.0, false, all, BUTTON_W);
+        let order = SysOrder::from_names(&["clock".into(), "battery".into()]);
+        let mine = layout_dock(48.0, 1536.0, false, Contents { order, ..all }, BUTTON_W);
+        assert_eq!(mine.len, usual.len);
+        let along = |p: &DockParts| p.sys_cells(order).iter().map(|(s, _)| *s).collect::<Vec<_>>();
+        assert_eq!(along(&mine), [SysItem::Clock, SysItem::Battery, SysItem::Net, SysItem::Sound]);
+        let (clock, battery, net) = (mine.clock.unwrap(), mine.battery.unwrap(), mine.net.unwrap());
+        assert_eq!(clock.x, usual.net.unwrap().x);
+        assert_eq!(battery.x, clock.x + clock.w);
+        assert_eq!(net.x, battery.x + battery.w);
+        // theHUB's room still comes after all of them.
+        let hub = layout_dock(48.0, 1536.0, false, Contents { order, hub: 48.0, ..all }, BUTTON_W).hub.unwrap();
+        assert_eq!(hub.x, mine.sound.unwrap().x + TRAY_W);
+    }
+
+    #[test]
+    fn a_system_order_skips_unknown_names_and_keeps_every_button() {
+        let names = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let o = SysOrder::from_names(&names(&["clock", "wifi", "clock", "mic"]));
+        assert_eq!(o.names(), names(&["clock", "mic", "language", "network", "sound", "quick", "battery"]));
+        assert_eq!(SysOrder::from_names(&[]), SysOrder::default());
+    }
+
+    #[test]
+    fn a_dragged_system_button_takes_the_place_of_the_one_it_is_dropped_on() {
+        let o = SysOrder::default();
+        // To the right: after the clock, past the hidden ones between.
+        assert_eq!(o.moved(SysItem::Net, SysItem::Clock).0[6], SysItem::Net);
+        // To the left: before the network.
+        let back = o.moved(SysItem::Clock, SysItem::Net);
+        assert_eq!(&back.0[..4], [SysItem::Mic, SysItem::Lang, SysItem::Clock, SysItem::Net]);
+        assert_eq!(o.moved(SysItem::Sound, SysItem::Sound), o);
     }
 }

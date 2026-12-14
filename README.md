@@ -196,7 +196,8 @@ Windows' taskbar:
 - hanging from the edge like the island, or floating
 - hidden while a window is maximised, always, or never
 
-Drag apps to reorder them. Drop a file on an app to open it there. To get
+Drag apps, tray icons, and the network, sound, battery or clock buttons to
+reorder them; the new order is kept. Drop a file on an app to open it there. To get
 Windows' own taskbar back, right-click the dock or PixelPerch's tray icon.
 Right-clicking the dock also gives Settings, Pause notch, Restart and Quit,
 so the tray icon can be switched off in **Settings, General** while the dock

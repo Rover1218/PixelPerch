@@ -1,6 +1,7 @@
-//! Dragging app buttons, and tray icons, along the dock to put them in
-//! another order. The others make way as the pointer passes them. Pinned
-//! apps and tray icons keep their new order for good; the rest, until they
+//! Dragging app buttons, tray icons and the system buttons (network, sound,
+//! battery, clock and so on) along the dock to put them in another order.
+//! The others make way as the pointer passes them. Pinned apps, tray icons
+//! and system buttons keep their new order for good; the rest, until they
 //! close.
 
 use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture};
@@ -8,6 +9,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXDRAG};
 
 use super::Host;
 use super::bar::BarHit;
+use super::layout::{SysItem, SysOrder};
 use super::tray::order_key;
 use crate::layout::RectF;
 
@@ -20,6 +22,8 @@ pub(super) struct Press {
     dragging: bool,
     /// A tray icon, `key` its order key.
     tray: bool,
+    /// A system button.
+    sys: Option<SysItem>,
 }
 
 /// The button a pointer at `pos` (along the dock) is on, the ends reaching
@@ -106,9 +110,10 @@ impl Host {
 
     pub(super) fn on_press(&mut self, i: usize, x: i32, y: i32) {
         self.press = match self.bars[i].hit(x, y) {
-            Some(BarHit::Task(g)) => self.bar_groups(i).get(g).map(|g| Press { bar: i, key: g.key.clone(), at: (x, y), dragging: false, tray: false }),
-            Some(BarHit::Tray(k)) => self.tray_view.shown.get(k).map(|ic| Press { bar: i, key: order_key(ic), at: (x, y), dragging: false, tray: true }),
-            _ => None,
+            Some(BarHit::Task(g)) => self.bar_groups(i).get(g).map(|g| Press { bar: i, key: g.key.clone(), at: (x, y), dragging: false, tray: false, sys: None }),
+            Some(BarHit::Tray(k)) => self.tray_view.shown.get(k).map(|ic| Press { bar: i, key: order_key(ic), at: (x, y), dragging: false, tray: true, sys: None }),
+            Some(h) => sys_item(h).map(|s| Press { bar: i, key: String::new(), at: (x, y), dragging: false, tray: false, sys: Some(s) }),
+            None => None,
         };
     }
 
@@ -133,9 +138,12 @@ impl Host {
     }
 
     fn drag_to(&mut self, i: usize, x: i32, y: i32) {
-        let Some((key, tray)) = self.press.as_ref().map(|p| (p.key.clone(), p.tray)) else { return };
+        let Some((key, tray, sys)) = self.press.as_ref().map(|p| (p.key.clone(), p.tray, p.sys)) else { return };
         let vertical = self.side.is_vertical();
         let pos = if vertical { y } else { x } as f32 / self.bars[i].monitor.scale;
+        if let Some(s) = sys {
+            return self.drag_sys_to(i, s, pos, vertical);
+        }
         if tray {
             return self.drag_tray_to(i, &key, pos, vertical);
         }
@@ -172,6 +180,20 @@ impl Host {
         self.set_hover(i, Some(BarHit::Tray(to)));
     }
 
+    fn drag_sys_to(&mut self, i: usize, item: SysItem, pos: f32, vertical: bool) {
+        let order = SysOrder::from_names(&self.cfg.system_order);
+        let cells = self.bars[i].parts.sys_cells(order);
+        let rects: Vec<RectF> = cells.iter().map(|(_, r)| *r).collect();
+        let Some(to) = slot_at(&rects, pos, vertical) else { return };
+        let target = cells[to].0;
+        if target == item {
+            return;
+        }
+        self.cfg.system_order = order.moved(item, target).names();
+        self.redraw_all();
+        self.set_hover(i, Some(sys_hit(target)));
+    }
+
     /// The button came up, or the drag was broken off. Whether it ends a
     /// drag (and so isn't a click).
     pub(super) fn end_press(&mut self) -> bool {
@@ -183,12 +205,42 @@ impl Host {
             self.save_tray_order();
             return true;
         }
+        if p.sys.is_some() {
+            self.save("system_order", &crate::settings::edit::toml_array(&self.cfg.system_order));
+            return true;
+        }
         if self.tasks.groups().iter().any(|g| g.key == p.key && g.pin.is_some())
             && let Some(list) = self.cfg.pinned.clone()
         {
             self.save("pinned", &crate::settings::edit::toml_array(&list));
         }
         true
+    }
+}
+
+/// The system button a part of the dock is, if it is one.
+fn sys_item(h: BarHit) -> Option<SysItem> {
+    Some(match h {
+        BarHit::Mic => SysItem::Mic,
+        BarHit::Lang => SysItem::Lang,
+        BarHit::Net => SysItem::Net,
+        BarHit::Sound => SysItem::Sound,
+        BarHit::Quick => SysItem::Quick,
+        BarHit::Battery => SysItem::Battery,
+        BarHit::Clock => SysItem::Clock,
+        _ => return None,
+    })
+}
+
+fn sys_hit(s: SysItem) -> BarHit {
+    match s {
+        SysItem::Mic => BarHit::Mic,
+        SysItem::Lang => BarHit::Lang,
+        SysItem::Net => BarHit::Net,
+        SysItem::Sound => BarHit::Sound,
+        SysItem::Quick => BarHit::Quick,
+        SysItem::Battery => BarHit::Battery,
+        SysItem::Clock => BarHit::Clock,
     }
 }
 

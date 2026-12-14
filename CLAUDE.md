@@ -125,6 +125,10 @@ Every file starts with a `//!` comment saying what it is for. Read that first.
   Messages that come then are queued (`Deferred`). Keep to that pattern, or it
   panics, and a panic ends the app (`panic = "abort"`).
 - **Pins** are imported from Windows once, then kept in the config.
+- **Order** (`drag.rs`): pinned apps, tray icons (`tray_order`) and the system
+  buttons (`system_order`, mic to clock, `layout::SysOrder`) are dragged into
+  place and saved when the button comes up. theHUB's room and Show desktop stay
+  at the end.
 - **theHUB at the dock's end** (`hub.rs`, `[taskbar] thehub`): theHUB, the
   owner's own Tauri app, writes the room its mini bar wants to `hub.json` and
   posts `PixelPerch.theHUB` to our bars; the dock keeps that room after the
