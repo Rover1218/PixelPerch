@@ -18,6 +18,7 @@ pub mod bar;
 mod buttons;
 pub mod clock;
 mod drag;
+mod handle;
 pub mod drop;
 pub mod explorer;
 pub mod flyout;
@@ -757,10 +758,15 @@ impl Host {
     }
 
     fn set_theme(&mut self, t: &Theme) {
+        let changed = self.theme != *t;
         self.theme = t.clone();
         for b in &mut self.bars {
             if let Err(e) = b.visual.set_theme(t) {
                 log::debug(&format!("taskbar theme failed: {e}"));
+            }
+            // Made again in the new colours with the next placing.
+            if changed {
+                b.handle = None;
             }
         }
     }
@@ -822,8 +828,10 @@ impl Host {
         self.publish_hub();
     }
 
-    /// Tells theHUB where its bar goes now (only what changed is written).
+    /// Tells theHUB where its bar goes now (only what changed is written),
+    /// and moves the hide tabs with the docks.
     fn publish_hub(&mut self) {
+        self.place_handles();
         if self.hub.width <= 0.0 {
             return self.hub.clear();
         }
@@ -1229,6 +1237,9 @@ impl Host {
         }
         if self.peek.as_ref().is_some_and(|p| p.hwnd == hwnd) {
             return self.on_peek(msg, lp);
+        }
+        if let Some(i) = self.handle_index(hwnd) {
+            return self.on_handle(i, msg);
         }
         let i = self.bar_index(hwnd)?;
         if msg != 0 && msg == HUB_MSG.with(|m| *m) {

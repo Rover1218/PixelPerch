@@ -211,6 +211,12 @@ the clock, while theHUB runs: its arrow opens the whole bar there. The two apps
 tell each other where that is through two small files in
 `%LOCALAPPDATA%\PixelPerch-theHUB`.
 
+A small tab sits just above the dock's right end (over theHUB's bar when it is
+there). One click hides the dock: Auto-hide goes on, set to **Always**. Only the
+tab stays at the screen's edge, and a click on it brings the dock back
+(Auto-hide off). Pushing the pointer against the edge still calls the hidden
+dock as before. **Hide button** in **Settings, Taskbar** switches the tab off.
+
 ## File preview
 
 Select a file in Explorer or on the desktop and press **Space**. The arrow keys

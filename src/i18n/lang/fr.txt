@@ -707,3 +707,5 @@ Todo	Tâches
 {} done	{} terminées
 theHUB on the dock	theHUB dans le dock
 While theHUB runs in its mini layout, its bar sits at the dock's end	Quand theHUB est en mode mini, sa barre se place au bout du dock
+Hide button	Bouton masquer
+A small tab above the dock's end: one click hides the dock or brings it back	Un petit onglet au-dessus du bout du dock : un clic masque le dock ou le fait revenir

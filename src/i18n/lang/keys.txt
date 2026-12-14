@@ -4,6 +4,7 @@
 1 event
 7 days
 A note before events
+A small tab above the dock's end: one click hides the dock or brings it back
 A thin strip at the end of the dock
 AI
 AI apps on this PC, a website, or any program
@@ -184,6 +185,7 @@ Hanging joins the top edge like a laptop notch
 Heavy rain
 Hidden (password). Click to copy it again.
 Hidden on screen and encrypted for your Windows account
+Hide button
 Hide in fullscreen
 Hide the dock
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.

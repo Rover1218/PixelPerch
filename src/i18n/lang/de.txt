@@ -707,3 +707,5 @@ Todo	Aufgaben
 {} done	{} erledigt
 theHUB on the dock	theHUB im Dock
 While theHUB runs in its mini layout, its bar sits at the dock's end	Während theHUB im Mini-Layout läuft, sitzt seine Leiste am Ende des Docks
+Hide button	Ausblende-Taste
+A small tab above the dock's end: one click hides the dock or brings it back	Ein kleiner Reiter über dem Ende des Docks: ein Klick blendet das Dock aus oder holt es zurück

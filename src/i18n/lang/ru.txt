@@ -707,3 +707,5 @@ Todo	Задачи
 {} done	Выполнено: {}
 theHUB on the dock	theHUB в доке
 While theHUB runs in its mini layout, its bar sits at the dock's end	Когда theHUB в мини-режиме, его панель стоит в конце дока
+Hide button	Кнопка скрытия
+A small tab above the dock's end: one click hides the dock or brings it back	Небольшая вкладка над концом дока: один щелчок скрывает док или возвращает его

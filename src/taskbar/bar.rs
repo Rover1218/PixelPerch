@@ -295,6 +295,8 @@ pub struct Bar {
     hang: Option<Edge>,
     /// Along the screen's whole edge rather than fitted to its contents.
     pub full: bool,
+    /// The hide tab beside its end (`handle`), while that is on.
+    pub handle: Option<super::handle::Handle>,
 }
 
 fn register_class() {
@@ -453,6 +455,7 @@ impl Bar {
             gap,
             hang,
             full,
+            handle: None,
         };
         bar.place(dev)?;
         drop::accept(hwnd);
@@ -523,6 +526,10 @@ impl Bar {
         self.rect = r;
         let show = if place == Place::Gone { SWP_HIDEWINDOW } else { SWP_SHOWWINDOW };
         unsafe { SetWindowPos(self.hwnd, Some(HWND_TOPMOST), r.left, r.top, r.width(), r.height(), SWP_NOACTIVATE | show)? };
+        // The hide tab stays above the strip: a click there is for the tab.
+        if let Some(h) = &self.handle {
+            h.raise();
+        }
         self.clip(None);
         Ok(())
     }
@@ -563,6 +570,9 @@ impl Bar {
         if self.hiding.place() == Place::Tucked && !crate::monitors::game_holds_screen() {
             unsafe {
                 let _ = SetWindowPos(self.hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            }
+            if let Some(h) = &self.handle {
+                h.raise();
             }
         }
     }
@@ -825,6 +835,18 @@ impl Bar {
         let r = RectI { left: along.left, top: rest.top, right: along.right, bottom: rest.bottom };
         let out = self.hiding.place() == Place::Out && !self.tucking;
         Some((r, out))
+    }
+
+    /// Where the dock rests and what its hide tab sits over (physical px):
+    /// theHUB's room, or else the dock's far end. `None` until drawn.
+    pub fn handle_spot(&self) -> Option<(RectI, RectI)> {
+        let rest = self.rest?;
+        let near = match self.hub_on_screen() {
+            Some((hub, _)) => hub,
+            None if self.side.is_vertical() => RectI { top: rest.bottom, ..rest },
+            None => RectI { left: rest.right, ..rest },
+        };
+        Some((rest, near))
     }
 
     /// How many apps have a button; the rest are under "more".
