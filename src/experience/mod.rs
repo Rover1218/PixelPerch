@@ -2,6 +2,7 @@
 //! start, what's new after an update, an update's notes before it is
 //! installed, and backups. The window is in `window.rs`, on its own thread.
 
+pub mod backup;
 use crate::{
     events::{AppEvent, EventSender},
     i18n::tr,
@@ -26,6 +27,16 @@ use windows::{
     },
     core::{HSTRING, w},
 };
+
+/// A message box, for what can't be shown in the window.
+pub fn error(msg: String) {
+    if msg.is_empty() {
+        return;
+    }
+    unsafe {
+        MessageBoxW(None, &HSTRING::from(msg), w!("PixelPerch"), MB_OK | MB_ICONERROR);
+    }
+}
 
 /// Tab's next place among `count`, or Shift+Tab's.
 pub fn next_focus(current: Option<usize>, count: usize, back: bool) -> usize {

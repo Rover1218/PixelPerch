@@ -99,6 +99,11 @@ fn run() -> Result<()> {
             return Ok(());
         }
 
+        let data = config::data_dir();
+        if let Err(e) = experience::backup::finish(&data) {
+            experience::error(i18n::trf("The backup couldn't be restored: {}", &[&e]));
+            return Ok(());
+        }
         // A run that ended without restoring Windows' taskbar left a marker.
         // With the dock on, it takes over the taskbar as it is, still hidden.
         let (cfg, cfg_err) = app::load_startup_config();
