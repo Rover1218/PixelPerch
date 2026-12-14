@@ -124,6 +124,7 @@ const FADE_IN_DELAY_MS: i64 = 90;
 pub struct App {
     pub cfg: ConfigHolder,
     config_text: String,
+    release_unread: bool,
     key_focus: Option<usize>,
     swallow_char: bool,
     tx: EventSender,
@@ -316,6 +317,17 @@ fn app_of_popup(popup: Option<&PopupKind>) -> Option<&str> {
     }
 }
 
+/// The note that says the app was updated: clicked, it shows what's new.
+fn is_update_note(popup: Option<&PopupKind>) -> bool {
+    matches!(popup, Some(PopupKind::Note { glyph, .. }) if *glyph == GLYPH_UPDATE)
+}
+
+/// An update ready to install shows its notes first; otherwise what this
+/// version brought.
+fn news_or_update() -> crate::experience::Window {
+    if matches!(update::status(), Status::Ready(_)) { crate::experience::Window::Available } else { crate::experience::Window::News }
+}
+
 fn panel_ids(cfg: &Config) -> Vec<PanelId> {
     // The dock's battery opens Windows' quick settings instead.
     let windows_quick = cfg.taskbar.enabled && cfg.taskbar.battery == crate::config::BatteryOpens::Windows;
@@ -391,6 +403,7 @@ impl App {
             panels,
             active: 0,
             hits: Vec::new(),
+            release_unread: false,
             key_focus: None,
             swallow_char: false,
             dragging: None,
@@ -695,7 +708,7 @@ impl App {
         let current = self.popups.current(now);
         // A notification can be clicked to open its app; the rest let
         // clicks through to what is under them.
-        let clickable = app_of_popup(current).is_some();
+        let clickable = app_of_popup(current).is_some() || is_update_note(current);
         let showing = current.map(PopupKind::size);
         if self.size != SizeClass::Expanded {
             overlay::set_click_through(self.hwnd(), !clickable);
@@ -882,7 +895,7 @@ impl App {
             match size {
                 SizeClass::Expanded => {
                     let area = draw_tabs(p, full, &order, order[active], marker, &mut hits);
-                    if matches!(update::status(), Status::Ready(_)) {
+                    if self.release_unread || matches!(update::status(), Status::Ready(_)) {
                         draw_update(p, full, order.len(), &mut hits);
                     }
                     panels[active].draw(p, area, &mut hits);
@@ -1266,6 +1279,16 @@ impl App {
             self.route_to_panels(&e);
         }
         match e {
+            // The first start shows the tour; one after an update, a note.
+            AppEvent::Welcome(first) => {
+                if first {
+                    crate::experience::open(crate::experience::Window::Tour);
+                } else {
+                    self.release_unread = true;
+                    self.note(GLYPH_UPDATE, &format!("PixelPerch {}", env!("CARGO_PKG_VERSION")), tr("Open the island for what's new"));
+                    self.redraw();
+                }
+            }
             AppEvent::PlaylistsChanged => self.route_to_panels(&e),
             AppEvent::TrySearch => {
                 if self.show_tab(PanelId::Search) {
@@ -2066,6 +2089,14 @@ impl App {
                 Some(LRESULT(1))
             }
             WM_LBUTTONUP if self.size.is_popup() => {
+                if is_update_note(self.popups.current(Self::now_ms())) {
+                    self.release_unread = false;
+                    self.waiting.extend(self.popups.clear());
+                    overlay::set_click_through(self.hwnd(), true);
+                    self.close_popup();
+                    crate::experience::open(news_or_update());
+                    return Some(LRESULT(0));
+                }
                 if let Some(id) = app_of_popup(self.popups.current(Self::now_ms())).map(str::to_owned) {
                     // Checked and opened as a shell item, never as a command line.
                     crate::taskbar::pins::launch_app(&id);

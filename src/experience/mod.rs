@@ -85,6 +85,17 @@ pub enum Window {
     Restore,
 }
 
+/// None: this version was seen already. Some(true): the very first start
+/// (no files in `data` yet, no update just done); Some(false): after an update.
+pub fn arrival(dir: &Path) -> Option<bool> {
+    let seen = kept::read(&dir.join("seen-version")).ok();
+    if seen.as_deref() == Some(VERSION.as_bytes()) {
+        return None;
+    }
+    let existing = dir.read_dir().ok().is_some_and(|mut entries| entries.any(|e| e.ok().is_some_and(|e| e.file_type().is_ok_and(|t| t.is_file()))));
+    Some(seen.is_none() && !existing && !dir.parent().is_some_and(|p| p.join("pixelperch.old").exists()))
+}
+
 /// The tour or what's new was shown: not again until the next version.
 pub fn seen() {
     let _ = kept::write(&crate::config::data_dir().join("seen-version"), VERSION.as_bytes().to_vec());

@@ -108,6 +108,7 @@ fn run() -> Result<()> {
             experience::error(i18n::trf("The backup couldn't be restored: {}", &[&e]));
             return Ok(());
         }
+        let welcome = experience::arrival(&data);
         // A run that ended without restoring Windows' taskbar left a marker.
         // With the dock on, it takes over the taskbar as it is, still hidden.
         let (cfg, cfg_err) = app::load_startup_config();
@@ -125,6 +126,9 @@ fn run() -> Result<()> {
         experience::connect(tx.clone());
         let app = app::App::new(cfg, tx.clone(), rx, mutex)?;
         window::overlay::attach(hwnd, Box::new(app));
+        if let Some(first) = welcome {
+            tx.send(events::AppEvent::Welcome(first));
+        }
         if settings {
             let _ = PostMessageW(Some(hwnd), events::WM_APP_SHOW, WPARAM(1), LPARAM(0));
         }

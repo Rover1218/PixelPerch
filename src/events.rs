@@ -50,6 +50,8 @@ pub enum AppEvent {
     TrySearch,
     /// A playlist was pinned in the welcome window.
     PlaylistsChanged,
+    /// At the start: the first one ever (true), or the first after an update.
+    Welcome(bool),
     ConfigChanged,
     /// A bar along a screen edge took, moved or gave back its space.
     WorkArea,
