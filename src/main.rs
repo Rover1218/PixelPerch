@@ -22,6 +22,7 @@ mod music;
 mod net;
 mod panels;
 mod settings;
+mod experience;
 mod shelf;
 mod setup;
 mod store;

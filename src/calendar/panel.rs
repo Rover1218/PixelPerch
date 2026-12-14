@@ -56,6 +56,9 @@ pub enum CalAction {
     Move(i32),
     Pick(Day),
     Today,
+    /// The next seven days as a list (true), or the month again.
+    Agenda(bool),
+    AgendaPage(i32),
     /// One event in full: its whole title, day and time.
     ShowEvent(Event),
     CloseEvent,
@@ -71,6 +74,8 @@ pub struct CalendarPanel {
     month: Month,
     picked: Day,
     detail: Option<EventDetail>,
+    agenda: bool,
+    week: super::agenda::Week,
     week_starts: u8,
     /// Wheel movement not yet worth a month.
     wheel: i32,
@@ -93,6 +98,8 @@ impl CalendarPanel {
             month: Month::of(today),
             picked: today,
             detail: None,
+            agenda: false,
+            week: Default::default(),
             week_starts: 0,
             wheel: 0,
             reminders: Reminders::default(),
@@ -480,9 +487,14 @@ impl Panel for CalendarPanel {
         if let Some(detail) = &mut self.detail {
             return detail.draw(p, area, hits);
         }
+        if self.agenda {
+            return self.week.draw(p, area, hits);
+        }
         let today = Day::today();
         let left = RectF { w: DAY_W, ..area };
         self.day_area = left;
+        let agenda = RectF { x: left.x + left.w - 62.0, y: left.y, w: 62.0, h: 25.0 };
+        crate::experience::button(p, agenda, "Agenda", Action::Cal(CalAction::Agenda(true)), hits);
         self.draw_day(p, RectF { h: DAY_H, ..left }, today);
         let write = RectF { y: left.y + left.h - WRITE_H, h: WRITE_H, ..left };
         let list = RectF { y: left.y + DAY_H, h: left.h - DAY_H - WRITE_H - 6.0, ..left };
@@ -518,6 +530,11 @@ impl Panel for CalendarPanel {
                     detail.turn(*by);
                 }
             }
+            CalAction::Agenda(on) => {
+                self.agenda = *on;
+                self.week.reset();
+            }
+            CalAction::AgendaPage(by) => self.week.turn(*by),
             CalAction::Move(by) => self.month = self.month.moved(*by),
             CalAction::Pick(d) => self.go_to(*d),
             CalAction::Today => self.go_to(Day::today()),
@@ -581,6 +598,10 @@ impl Panel for CalendarPanel {
             detail.turn(-notches);
             return notches != 0;
         }
+        if self.agenda {
+            self.week.turn(-notches);
+            return notches != 0;
+        }
         if self.over_day {
             self.first = self.first.saturating_add_signed(-notches as isize);
             return notches != 0;
@@ -605,6 +626,27 @@ mod tests {
         assert_eq!(schedule(&ev(0, 2 * DAY_MIN, true)), format!("{date} – {next}  ·  {}", tr("All day")));
         assert_eq!(schedule(&ev(600, 630, false)), format!("{date}  ·  {} – {}", time_of(600), time_of(630)));
         assert_eq!(schedule(&ev(1380, DAY_MIN + 30, false)), format!("{date} {} – {next} {}", time_of(1380), time_of(30)));
+    }
+
+    /// Run alone with NP_SHOTS set: it switches the language while it draws.
+    #[test]
+    #[ignore = "a picture to look at"]
+    fn picture_new_agenda() {
+        use crate::i18n::{Lang, set};
+        set(Lang::Es);
+        let today = Day::today().number() * DAY_MIN;
+        let ev = |title: &str, start: i64, end: i64, all_day| Event { title: title.into(), start: today + start, end: today + end, all_day };
+        super::feeds::pretend(&["Google"], vec![
+            (0, ev("Coursera learning: fundamentos de análisis de datos, semana 3", 0, DAY_MIN, true)),
+            (0, ev("Reunión de equipo", 23 * 60, 23 * 60 + 30, false)),
+            (0, ev("Dentista", DAY_MIN + 16 * 60, DAY_MIN + 17 * 60, false)),
+            (0, ev("Entrega del proyecto final de la materia de redes", 3 * DAY_MIN + 9 * 60, 3 * DAY_MIN + 10 * 60, false)),
+        ]);
+        let mut c = CalendarPanel::bare();
+        crate::ui::painter::shot::tab_as("tab-calendar-month-es", PanelId::Calendar, |p, area, hits| c.draw(p, area, hits));
+        c.agenda = true;
+        crate::ui::painter::shot::tab_as("tab-agenda-es", PanelId::Calendar, |p, area, hits| c.draw(p, area, hits));
+        set(Lang::En);
     }
 
     #[test]
