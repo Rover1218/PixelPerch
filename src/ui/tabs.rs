@@ -52,9 +52,16 @@ pub fn draw_update(p: &mut Painter, full: RectF, tabs: usize, hits: &mut Vec<Hit
     hits.push(HitRegion { rect: r, action: Action::Update, drag: false });
 }
 
+/// The marker under the open tab at cell `r`: a short pill, as in Windows 11's
+/// own tab bars. The app shows it as a compositor layer that glides from tab
+/// to tab (`IslandVisual::set_indicator`); pictures draw it in place.
+pub fn marker(r: RectF) -> RectF {
+    RectF { x: r.x + r.w / 2.0 - 6.0, y: r.y + TAB_SIZE - 5.0, w: 12.0, h: 3.0 }
+}
+
 /// Draws tab icons centred in the top row (the active one bright with a dot
 /// under it) and returns the remaining area.
-pub fn draw_tabs(p: &mut Painter, full: RectF, order: &[PanelId], active: PanelId, hits: &mut Vec<HitRegion>) -> RectF {
+pub fn draw_tabs(p: &mut Painter, full: RectF, order: &[PanelId], active: PanelId, hits: &mut Vec<HitRegion>, dot: bool) -> RectF {
     let (mut x, step) = row(full, order.len());
     let y = full.y + (TAB_ROW_HEIGHT - TAB_SIZE) / 2.0 + 4.0;
     let theme = p.theme.clone();
@@ -63,8 +70,8 @@ pub fn draw_tabs(p: &mut Painter, full: RectF, order: &[PanelId], active: PanelI
         let selected = id == active;
         let color = if selected { theme.text } else { theme.subtext };
         p.icon(id.glyph(), RectF { h: TAB_SIZE - 6.0, ..r }, 15.0, color);
-        if selected {
-            p.round_rect(RectF { x: r.x + step / 2.0 - 2.0, y: r.y + TAB_SIZE - 6.0, w: 4.0, h: 4.0 }, 1.0, theme.text);
+        if selected && dot {
+            p.round_rect(marker(r), 1.5, theme.text);
         }
         hits.push(HitRegion { rect: r, action: Action::SelectTab(id), drag: false });
         x += step;
@@ -86,6 +93,17 @@ pub struct TabWheel {
 impl TabWheel {
     /// Adds `delta` (positive: towards the next tab); returns how many tabs
     /// to move.
+    /// How far into the next tab (positive) or the last one (negative) the
+    /// fingers are, -1 to 1: what is left over after whole tabs.
+    pub fn progress(&self) -> f32 {
+        self.acc as f32 / NOTCH as f32
+    }
+
+    /// The swipe is over: what was left over is dropped.
+    pub fn reset(&mut self) {
+        self.acc = 0;
+    }
+
     pub fn turn(&mut self, delta: i32) -> i32 {
         // Turning back drops what was left of the other way.
         if delta.signum() == -self.acc.signum() {

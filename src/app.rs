@@ -45,7 +45,7 @@ use crate::tools::{self, News, capture, picker::{self, Picked, Picker}};
 use crate::ui::hit::{Action, HitRegion, drag_action, drag_out, hit_test};
 use crate::ui::hover::Hover;
 use crate::ui::painter::{Painter, TextCache, TextStyle, draw_on};
-use crate::ui::tabs::{TAB_ROW_HEIGHT, TabWheel, draw_tabs, draw_update, step_tab};
+use crate::ui::tabs::{TAB_ROW_HEIGHT, TabWheel, draw_tabs, draw_update, marker, step_tab};
 use crate::ui::touch::{self, Lift, TouchDrag};
 use crate::update::{self, Finished, Status};
 use crate::window::tray::{Tray, TrayCommand};
@@ -86,6 +86,16 @@ const RECHECK_LOOKS: u32 = 6;
 const TIMER_KEYS: usize = 10;
 /// A second look at the work area: Windows can finish moving it a little later.
 const TIMER_AREA: usize = 13;
+/// How far a new page starts from its place (DIP).
+const SLIDE_DIP: f32 = 24.0;
+/// How far a swipe pulls the page along at most (DIP), and how much of the
+/// finger's way it follows: less where there is no tab to go to.
+const SWIPE_PULL_DIP: f32 = 36.0;
+const SWIPE_FOLLOW: f32 = 0.55;
+const SWIPE_FOLLOW_END: f32 = 0.2;
+/// A touchpad swipe has ended when nothing came for this long (ms).
+const SWIPE_IDLE_MS: u32 = 110;
+const TIMER_SWIPE: usize = 14;
 /// The highlight's colour at full strength (of 255): the text colour, faint.
 const HOVER_ALPHA: u8 = 0x2A;
 const AREA_AGAIN_MS: u32 = 400;
@@ -124,6 +134,17 @@ const FADE_OUT_MS: i64 = 90;
 const FADE_IN_MS: i64 = 160;
 const FADE_IN_DELAY_MS: i64 = 90;
 
+/// Everything the tab row is drawn from.
+#[derive(PartialEq)]
+struct ChromeKey {
+    order: Vec<PanelId>,
+    active: PanelId,
+    update: bool,
+    colours: [u8; 12],
+    scale: u32,
+    full: [u32; 4],
+}
+
 pub struct App {
     pub cfg: ConfigHolder,
     config_text: String,
@@ -158,6 +179,20 @@ pub struct App {
     hits: Vec<HitRegion>,
     /// The highlight under the pointer in the open island.
     hover: Hover,
+    /// What the tab row was drawn from last time: it is drawn again only
+    /// when this changes, as the pages are drawn far more often.
+    chrome_key: Option<ChromeKey>,
+    chrome_hits: Vec<HitRegion>,
+    content_area: RectF,
+    /// A page change is due: how far the new page starts to the right (-1 or
+    /// 1 times the distance).
+    slide: Option<f32>,
+    /// Where the tab marker is, and in what colour.
+    marker_at: Option<(RectF, crate::config::Rgba)>,
+    /// A swipe is pulling the page: it has to glide home when it ends.
+    pulled: bool,
+    /// The swipe already changed tab: the page is moving by itself now.
+    swipe_stepped: bool,
     /// The seek bar being dragged (DIP rect), while the button is down.
     /// A slider or seek bar being dragged: its rect and its action.
     dragging: Option<(RectF, Action)>,
@@ -384,6 +419,13 @@ impl App {
             presence: Presence::Normal,
             dwell: HoverDwell::default(),
             hover: Hover::default(),
+            chrome_key: None,
+            chrome_hits: Vec::new(),
+            content_area: RectF::default(),
+            slide: None,
+            marker_at: None,
+            pulled: false,
+            swipe_stepped: false,
             window_rect: RectI::default(),
             target_rect: RectI::default(),
             area: RectI::default(),
@@ -775,6 +817,7 @@ impl App {
     fn resize_content(&mut self) -> Result<()> {
         let (w, h) = island_size_dip(&self.cfg.current.island, SizeClass::Expanded);
         let s = self.monitor.scale;
+        self.chrome_key = None;
         self.visual.resize_content(&self.dev, (w * s).ceil(), (h * s).ceil())
     }
 
@@ -873,19 +916,20 @@ impl App {
         let glow = slim_glow(live.as_ref().map(|l| l.color), self.cfg.current.music.tint);
         // Without a picture there is no colour of its own to take.
         self.follow_music_colour(live.as_ref().filter(|l| l.art.is_some()).map(|l| l.color));
+        let _ = self.visual.set_stage_visible(size == SizeClass::Expanded);
+        if size == SizeClass::Expanded {
+            self.redraw_expanded(&theme, full);
+            return;
+        }
+        // The tab row's surface is drawn over by the other sizes.
+        self.chrome_key = None;
+        self.show_marker(None);
         let panels = &mut self.panels;
-        let mut content_area = RectF::default();
         let mut hits = Vec::new();
         let res = draw_on(self.visual.content_surface(), &self.dev.dwrite, &self.text, &theme, self.monitor.scale, |p| {
             match size {
-                SizeClass::Expanded => {
-                    let area = draw_tabs(p, full, &order, order[active], &mut hits);
-                    if matches!(update::status(), Status::Ready(_)) {
-                        draw_update(p, full, order.len(), &mut hits);
-                    }
-                    panels[active].draw(p, area, &mut hits);
-                    content_area = area;
-                }
+                // Drawn by `redraw_expanded`.
+                SizeClass::Expanded => {}
                 SizeClass::Slim => {
                     // No room for art here: the line may glow in the music's colour.
                     if let Some(c) = glow {
@@ -929,11 +973,74 @@ impl App {
             log::debug(&format!("redraw failed: {e}"));
         }
         self.hits = hits;
-        if size == SizeClass::Expanded {
-            self.hover.set_area(content_area);
-            self.sync_hover();
-        }
         self.update_tick();
+    }
+
+    /// The open island: the tab row (only when it changed) and the page.
+    fn redraw_expanded(&mut self, theme: &crate::config::Theme, full: RectF) {
+        let order: Vec<PanelId> = self.panels.iter().map(|p| p.id()).collect();
+        let active = self.active;
+        let update_ready = matches!(update::status(), Status::Ready(_));
+        let t = theme;
+        let key = ChromeKey {
+            order: order.clone(),
+            active: order[active],
+            update: update_ready,
+            colours: [t.text.0, t.text.1, t.text.2, t.text.3, t.subtext.0, t.subtext.1, t.subtext.2, t.subtext.3, t.accent.0, t.accent.1, t.accent.2, t.accent.3],
+            scale: self.monitor.scale.to_bits(),
+            full: [full.x.to_bits(), full.y.to_bits(), full.w.to_bits(), full.h.to_bits()],
+        };
+        if self.chrome_key.as_ref() != Some(&key) {
+            let mut hits = Vec::new();
+            let mut area = RectF::default();
+            let res = draw_on(self.visual.content_surface(), &self.dev.dwrite, &self.text, theme, self.monitor.scale, |p| {
+                area = draw_tabs(p, full, &order, order[active], &mut hits, false);
+                if update_ready {
+                    draw_update(p, full, order.len(), &mut hits);
+                }
+            });
+            match res {
+                Ok(()) => self.chrome_key = Some(key),
+                Err(e) => log::debug(&format!("tab row failed: {e}")),
+            }
+            self.chrome_hits = hits;
+            self.content_area = area;
+        }
+        // A new page comes in on the other layer, the old one leaves.
+        if let Some(dir) = self.slide.take() {
+            if let Err(e) = self.visual.swap_stage(dir * SLIDE_DIP * self.monitor.scale) {
+                log::debug(&format!("page change failed: {e}"));
+            }
+        }
+        let mut hits = self.chrome_hits.clone();
+        let area = self.content_area;
+        let panels = &mut self.panels;
+        let res = draw_on(self.visual.stage_surface(), &self.dev.dwrite, &self.text, theme, self.monitor.scale, |p| {
+            panels[active].draw(p, area, &mut hits);
+        });
+        if let Err(e) = res {
+            log::debug(&format!("redraw failed: {e}"));
+        }
+        let cell = hits.iter().find_map(|h| matches!(h.action, Action::SelectTab(id) if id == order[active]).then_some(h.rect));
+        self.hits = hits;
+        self.show_marker(cell.map(marker).map(|r| (r, theme.text)));
+        self.hover.set_area(area);
+        self.sync_hover();
+        self.update_tick();
+    }
+
+    /// Puts the tab marker where `at` says (DIPs), or takes it away.
+    fn show_marker(&mut self, at: Option<(RectF, crate::config::Rgba)>) {
+        if self.marker_at == at {
+            return;
+        }
+        self.marker_at = at;
+        let s = self.monitor.scale;
+        let px = at.map(|(r, _)| RectF { x: r.x * s, y: r.y * s, w: r.w * s, h: r.h * s });
+        let col = at.map_or(crate::config::Rgba(0, 0, 0, 0), |(_, c)| c);
+        if let Err(e) = self.visual.set_indicator(px, 1.5 * s, col) {
+            log::debug(&format!("marker failed: {e}"));
+        }
     }
 
     /// Runs the redraw timer only while the open panel needs it, at its rate.
@@ -1079,6 +1186,45 @@ impl App {
     }
 
     /// Wheel steps towards the next tab (`delta` > 0) or the one before.
+    /// The page follows the fingers (`dip`, positive: to the right) a little,
+    /// as far as there is a tab to go to.
+    fn pull_page(&mut self, dip: f32) {
+        let has_next = self.active + 1 < self.panels.len();
+        let has_prev = self.active > 0;
+        // Going left reaches for the next tab, going right the last one.
+        let reach = if dip < 0.0 { has_next } else { has_prev };
+        let k = if reach { SWIPE_FOLLOW } else { SWIPE_FOLLOW_END };
+        let by = (dip * k).clamp(-SWIPE_PULL_DIP, SWIPE_PULL_DIP) * self.monitor.scale;
+        if self.visual.set_stage_offset(by).is_ok() {
+            self.pulled = true;
+        }
+    }
+
+    /// The fingers let go: the page glides back to its place.
+    fn release_pull(&mut self) {
+        if std::mem::take(&mut self.pulled) {
+            let _ = self.visual.settle_stage();
+        }
+    }
+
+    /// A sideways wheel or touchpad swipe: the page follows the fingers and
+    /// the next tab comes in when they have gone far enough.
+    fn swipe_tabs(&mut self, delta: i32) {
+        unsafe {
+            SetTimer(Some(self.hwnd()), TIMER_SWIPE, SWIPE_IDLE_MS, None);
+        }
+        let step = self.tab_wheel.turn(delta);
+        let to = step_tab(self.active, self.panels.len(), step);
+        if to != self.active {
+            self.pulled = false;
+            self.swipe_stepped = true;
+            self.select_tab(self.panels[to].id());
+        } else if !self.swipe_stepped {
+            // Positive turns go to the next tab, which is to the left.
+            self.pull_page(-self.tab_wheel.progress() * SWIPE_PULL_DIP / SWIPE_FOLLOW);
+        }
+    }
+
     fn turn_tabs(&mut self, delta: i32) {
         let step = self.tab_wheel.turn(delta);
         let to = step_tab(self.active, self.panels.len(), step);
@@ -1094,6 +1240,8 @@ impl App {
             return;
         }
         self.with_active(|p, ctx| p.on_close(ctx));
+        // The new page comes from the side it is on in the row.
+        self.slide = Some(if idx > self.active { 1.0 } else { -1.0 });
         self.active = idx;
         self.with_active(|p, ctx| p.on_open(ctx));
         self.redraw();
@@ -1862,7 +2010,16 @@ impl App {
             // Sideways (a tilted wheel, two fingers on a touchpad) goes from tab
             // to tab anywhere on the island: right is the next one.
             WM_MOUSEHWHEEL if self.size == SizeClass::Expanded => {
-                self.turn_tabs(((wparam.0 >> 16) & 0xFFFF) as i16 as i32);
+                self.swipe_tabs(((wparam.0 >> 16) & 0xFFFF) as i16 as i32);
+                Some(LRESULT(0))
+            }
+            WM_TIMER if wparam.0 == TIMER_SWIPE => {
+                unsafe {
+                    let _ = KillTimer(Some(self.hwnd()), TIMER_SWIPE);
+                }
+                self.tab_wheel.reset();
+                self.swipe_stepped = false;
+                self.release_pull();
                 Some(LRESULT(0))
             }
             WM_MOUSEWHEEL if self.size == SizeClass::Expanded => {
@@ -1890,6 +2047,9 @@ impl App {
                 }
                 let (x, y) = self.dip_from_lparam(lparam);
                 let notches = self.touch.as_mut().map_or(0, |t| t.move_to(x, y));
+                if let Some(dx) = self.touch.as_ref().and_then(|t| t.sideways(x)) {
+                    self.pull_page(dx);
+                }
                 if notches != 0 && y >= TAB_ROW_HEIGHT {
                     self.panels[self.active].on_hover(x, y);
                     if self.panels[self.active].on_wheel(notches) {
@@ -2024,6 +2184,7 @@ impl App {
                     }
                     let (x, y) = self.dip_from_lparam(lparam);
                     let lift = t.lift(x, y);
+                    let before = self.active;
                     match lift {
                         Lift::Tap => {}
                         Lift::NextTab => self.turn_tabs(WHEEL_NOTCH),
@@ -2031,6 +2192,10 @@ impl App {
                         Lift::Close => self.collapse(),
                         Lift::Nothing => {}
                     }
+                    if self.active == before {
+                        self.release_pull();
+                    }
+                    self.pulled = false;
                     // The finger held the close back; lifted off the island,
                     // it closes as a pointer that left would.
                     if !matches!(lift, Lift::Close) && !self.cursor_inside() {
