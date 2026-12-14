@@ -56,6 +56,11 @@ pub enum CalAction {
     Move(i32),
     Pick(Day),
     Today,
+    /// One event in full: its whole title, day and time.
+    ShowEvent(Event),
+    CloseEvent,
+    /// On or back through a title too long for one page.
+    EventPage(i32),
     /// Into the box for a new reminder.
     Write,
     /// The one at this time, with these words.
@@ -65,6 +70,7 @@ pub enum CalAction {
 pub struct CalendarPanel {
     month: Month,
     picked: Day,
+    detail: Option<EventDetail>,
     week_starts: u8,
     /// Wheel movement not yet worth a month.
     wheel: i32,
@@ -86,6 +92,7 @@ impl CalendarPanel {
         CalendarPanel {
             month: Month::of(today),
             picked: today,
+            detail: None,
             week_starts: 0,
             wheel: 0,
             reminders: Reminders::default(),
@@ -179,7 +186,10 @@ impl CalendarPanel {
                     p.icon(GLYPH_REMOVE, x, 9.0, theme.subtext);
                     hits.push(HitRegion { rect: x, action: Action::Cal(CalAction::Remove(one.at, one.what.clone())), drag: false });
                 }
-                (Item::Event(colour, e), _) => draw_event(p, at, *colour, e, self.picked),
+                (Item::Event(colour, e), _) => {
+                    draw_event(p, at, *colour, e, self.picked);
+                    hits.push(HitRegion { rect: at, action: Action::Cal(CalAction::ShowEvent(e.clone())), drag: false });
+                }
                 (Item::Mine(_), None) => {}
             }
             y += h;
@@ -309,7 +319,75 @@ fn draw_event(p: &mut Painter, r: RectF, colour: Rgba, e: &Event, day: Day) {
     let tw = p.text_width(&when, &bold).ceil() + 1.0;
     p.text(&when, RectF { x: r.x + 20.0, w: tw, ..line }, &bold);
     let x = r.x + 20.0 + tw + 7.0;
-    p.text(&e.title, RectF { x, w: r.x + r.w - x, ..line }, &TextStyle { weight: 400, ellipsis: true, ..bold });
+    let preview = e.title.char_indices().nth(200).map_or(&*e.title, |(end, _)| &e.title[..end]);
+    p.text(preview, RectF { x, w: r.x + r.w - x, ..line }, &TextStyle { weight: 400, ellipsis: true, ..bold });
+}
+
+/// Includes both dates for an overnight event. An all-day end date is exclusive.
+fn schedule(e: &Event) -> String {
+    let date = |at: i64| Day::from_number(at.div_euclid(DAY_MIN)).text("d MMM yyyy");
+    let time = |at: i64| time_of(at.rem_euclid(DAY_MIN) as u16);
+    let first = date(e.start);
+    if e.all_day {
+        let last = date((e.end - 1).max(e.start));
+        let days = if last == first { first } else { format!("{first} – {last}") };
+        return format!("{days}  ·  {}", tr("All day"));
+    }
+    let from = time(e.start);
+    if e.end <= e.start {
+        return format!("{first}  ·  {from}");
+    }
+    let last = date(e.end);
+    let until = time(e.end);
+    if last == first { format!("{first}  ·  {from} – {until}") } else { format!("{first} {from} – {last} {until}") }
+}
+
+struct EventDetail {
+    event: Event,
+    page: usize,
+    last_page: usize,
+}
+
+impl EventDetail {
+    fn turn(&mut self, by: i32) {
+        self.page = self.page.saturating_add_signed(by as isize).min(self.last_page);
+    }
+
+    fn draw(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
+        let r = area.inset(6.0);
+        let close = RectF { x: r.x + r.w - BUTTON, w: BUTTON, h: BUTTON, ..r };
+        p.icon(GLYPH_REMOVE, close, 13.0, p.theme.subtext);
+        hits.push(HitRegion { rect: close, action: Action::Cal(CalAction::CloseEvent), drag: false });
+        let when = TextStyle { size: 13.0, weight: 600, color: p.theme.accent, ..TextStyle::default() };
+        p.text(&schedule(&self.event), RectF { w: r.w - BUTTON - 6.0, h: BUTTON, ..r }, &when);
+
+        let title = TextStyle { size: 18.0, weight: 600, color: p.theme.text, ..TextStyle::default() };
+        let Some(lines) = p.lines(&self.event.title, r.w - 2.0, &title) else { return };
+        let mut metrics = DWRITE_TEXT_METRICS::default();
+        let mut body = RectF { y: r.y + BUTTON + 10.0, h: (r.h - BUTTON - 10.0).max(1.0), ..r };
+        self.last_page = 0;
+        let mut stride = body.h;
+        if unsafe { lines.GetMetrics(&mut metrics) }.is_ok() && metrics.height > body.h {
+            body.h = (body.h - BUTTON - 4.0).max(1.0);
+            // Overlap the pages so a line crossing the edge is readable in full.
+            stride = (body.h - 26.0).max(1.0);
+            self.last_page = ((metrics.height - body.h) / stride).ceil() as usize;
+            self.page = self.page.min(self.last_page);
+            for (i, glyph, by, enabled) in [(0, GLYPH_BACK, -1, self.page > 0), (1, GLYPH_ON, 1, self.page < self.last_page)] {
+                if enabled {
+                    let b = RectF { x: r.x + r.w - (2 - i) as f32 * BUTTON, y: r.y + r.h - BUTTON, w: BUTTON, h: BUTTON };
+                    p.icon(glyph, b, 13.0, p.theme.text);
+                    hits.push(HitRegion { rect: b, action: Action::Cal(CalAction::EventPage(by)), drag: false });
+                }
+            }
+        } else {
+            self.page = 0;
+        }
+        let offset = (self.page as f32 * stride).min((metrics.height - body.h).max(0.0));
+        p.push_clip(body);
+        p.draw_lines(&lines, body.x, body.y - offset, title.color);
+        p.pop_clip();
+    }
 }
 
 /// Which of the rows show from `first` on in `room`, as (first, how many).
@@ -393,11 +471,15 @@ impl Panel for CalendarPanel {
     }
 
     fn on_close(&mut self, _ctx: &mut Ctx) {
+        self.detail = None;
         self.field.release();
         self.reminders.see();
     }
 
     fn draw(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
+        if let Some(detail) = &mut self.detail {
+            return detail.draw(p, area, hits);
+        }
         let today = Day::today();
         let left = RectF { w: DAY_W, ..area };
         self.day_area = left;
@@ -422,6 +504,20 @@ impl Panel for CalendarPanel {
     fn on_action(&mut self, a: &Action, ctx: &mut Ctx) -> bool {
         let Action::Cal(a) = a else { return false };
         match a {
+            CalAction::ShowEvent(e) => {
+                self.field.release();
+                self.wheel = 0;
+                self.detail = Some(EventDetail { event: e.clone(), page: 0, last_page: 0 });
+            }
+            CalAction::CloseEvent => {
+                self.detail = None;
+                self.wheel = 0;
+            }
+            CalAction::EventPage(by) => {
+                if let Some(detail) = &mut self.detail {
+                    detail.turn(*by);
+                }
+            }
             CalAction::Move(by) => self.month = self.month.moved(*by),
             CalAction::Pick(d) => self.go_to(*d),
             CalAction::Today => self.go_to(Day::today()),
@@ -481,6 +577,10 @@ impl Panel for CalendarPanel {
         self.wheel += delta;
         let notches = self.wheel / WHEEL_NOTCH;
         self.wheel -= notches * WHEEL_NOTCH;
+        if let Some(detail) = &mut self.detail {
+            detail.turn(-notches);
+            return notches != 0;
+        }
         if self.over_day {
             self.first = self.first.saturating_add_signed(-notches as isize);
             return notches != 0;
@@ -493,6 +593,37 @@ impl Panel for CalendarPanel {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn details_show_local_end_times_and_inclusive_all_day_dates() {
+        let day = Day { year: 2026, month: 12, day: 14 };
+        let next = Day::from_number(day.number() + 1).text("d MMM yyyy");
+        let start = day.number() * DAY_MIN;
+        let date = day.text("d MMM yyyy");
+        let ev = |a, b, all_day| Event { title: "Review".into(), start: start + a, end: start + b, all_day };
+        assert_eq!(schedule(&ev(0, DAY_MIN, true)), format!("{date}  ·  {}", tr("All day")));
+        assert_eq!(schedule(&ev(0, 2 * DAY_MIN, true)), format!("{date} – {next}  ·  {}", tr("All day")));
+        assert_eq!(schedule(&ev(600, 630, false)), format!("{date}  ·  {} – {}", time_of(600), time_of(630)));
+        assert_eq!(schedule(&ev(1380, DAY_MIN + 30, false)), format!("{date} {} – {next} {}", time_of(1380), time_of(30)));
+    }
+
+    #[test]
+    fn event_details_can_page_through_the_entire_title() {
+        let e = Event { title: "Long calendar event ".repeat(65).into(), start: 600, end: 630, all_day: false };
+        let mut d = EventDetail { event: e, page: 0, last_page: 0 };
+        let draw = |d: &mut EventDetail, name| {
+            let mut hits = Vec::new();
+            crate::ui::painter::shot::take(name, 448, 188, |p| d.draw(p, RectF { x: 0.0, y: 0.0, w: 448.0, h: 188.0 }, &mut hits));
+            hits
+        };
+        let hits = draw(&mut d, "event-first-page");
+        assert!(hits.iter().any(|h| h.action == Action::Cal(CalAction::EventPage(1))));
+        d.turn(i32::MAX);
+        assert_eq!(d.page, d.last_page);
+        let hits = draw(&mut d, "event-last-page");
+        assert!(hits.iter().any(|h| h.action == Action::Cal(CalAction::CloseEvent)));
+        assert!(!hits.iter().any(|h| h.action == Action::Cal(CalAction::EventPage(1))));
+    }
 
     #[test]
     fn an_event_says_when_it_is_on_the_day_shown() {
