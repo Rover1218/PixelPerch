@@ -647,13 +647,10 @@ impl App {
         }
     }
 
-    /// The volume keys are ours exactly while the notch would show their
-    /// popup; otherwise Windows handles them and shows its own.
+    /// The volume keys are ours while the volume popup is enabled and the
+    /// notch is active (including when expanded, so Windows' own OSD stays away).
     fn update_volume_keys(&self) {
-        let shows = self.cfg.current.popups.volume
-            && !self.paused
-            && self.presence != Presence::Hidden
-            && self.size != SizeClass::Expanded;
+        let shows = self.cfg.current.popups.volume && !self.paused && self.presence != Presence::Hidden;
         volume_keys::set_taking(shows && self.volume_keys.is_some());
     }
 

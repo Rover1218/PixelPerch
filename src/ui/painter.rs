@@ -5,6 +5,7 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::sync::OnceLock;
 
 use windows::Foundation::Numerics::{Matrix3x2, Vector2};
 use windows::UI::Composition::CompositionDrawingSurface;
@@ -124,6 +125,21 @@ pub fn draw_on<F: FnOnce(&mut Painter)>(
     }
 }
 
+/// Cached checks for Windows 11 fonts so Windows 10 falls back cleanly.
+static HAS_SEGOE_VAR: OnceLock<bool> = OnceLock::new();
+static HAS_FLUENT_ICONS: OnceLock<bool> = OnceLock::new();
+
+fn has_font(dwrite: &IDWriteFactory, name: windows::core::PCWSTR) -> bool {
+    let mut col = None;
+    if unsafe { dwrite.GetSystemFontCollection(&mut col, false) }.is_err() {
+        return false;
+    }
+    let Some(col) = col else { return false };
+    let mut index = 0u32;
+    let mut exists = windows::core::BOOL(0);
+    unsafe { col.FindFamilyName(name, &mut index, &mut exists).is_ok() && exists.as_bool() }
+}
+
 impl Painter<'_> {
     fn set(&self, c: Rgba) {
         unsafe { self.brush.SetColor(&d2d_color(c)) }
@@ -136,8 +152,20 @@ impl Painter<'_> {
             return Some(f.clone());
         }
         let family = match fam {
-            Family::Text => w!("Segoe UI Variable Text"),
-            Family::Icon => w!("Segoe Fluent Icons"),
+            Family::Text => {
+                if *HAS_SEGOE_VAR.get_or_init(|| has_font(self.dwrite, w!("Segoe UI Variable Text"))) {
+                    w!("Segoe UI Variable Text")
+                } else {
+                    w!("Segoe UI")
+                }
+            }
+            Family::Icon => {
+                if *HAS_FLUENT_ICONS.get_or_init(|| has_font(self.dwrite, w!("Segoe Fluent Icons"))) {
+                    w!("Segoe Fluent Icons")
+                } else {
+                    w!("Segoe MDL2 Assets")
+                }
+            }
             Family::Mono => w!("Consolas"),
         };
         unsafe {

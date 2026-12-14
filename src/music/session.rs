@@ -79,6 +79,8 @@ struct State {
     /// Late-art lookups made for this track, and whether one is on its way.
     art_tries: u8,
     art_pending: bool,
+    /// Track for which we already attempted an online cover fallback.
+    art_web_key: Option<(String, String)>,
     last_sent: Option<Option<MediaSnapshot>>,
 }
 
@@ -301,6 +303,18 @@ fn refresh(weak: &Weak<Shared>) {
         };
     }
     let retry = snap.is_some() && wants_art_retry(&mut st);
+    // If SMTC gave no thumbnail after retries (e.g. MusicBee external art),
+    // fetch cover art once in the background via iTunes Search.
+    let web_fallback = snap.as_ref().and_then(|s| {
+        if s.art.is_none() && !retry && !st.art_pending && !s.title.is_empty() {
+            let key = (s.title.clone(), s.artist.clone());
+            if st.art_web_key.as_ref() != Some(&key) {
+                st.art_web_key = Some(key.clone());
+                return Some((key, s.album.clone()));
+            }
+        }
+        None
+    });
     let changed = st.last_sent.as_ref() != Some(&snap);
     if changed {
         st.last_sent = Some(snap.clone());
@@ -308,6 +322,34 @@ fn refresh(weak: &Weak<Shared>) {
     drop(st);
     if changed {
         shared.tx.send(AppEvent::Media(snap));
+    }
+    if let Some((key, album)) = web_fallback {
+        let w = weak.clone();
+        crate::net::spawn("music-art-web", move || {
+            if let Some(bytes) = fetch_web_art(&key.0, &key.1, &album) {
+                let art = Arc::new(bytes);
+                if let Some(shared) = w.upgrade() {
+                    let updated = if let Ok(mut st) = shared.state.lock() {
+                        if st.art_key.as_ref() == Some(&key) && st.art.is_none() {
+                            st.art = Some(art.clone());
+                            if let Some(Some(ref mut s)) = st.last_sent {
+                                s.art = Some(art);
+                                Some(s.clone())
+                            } else {
+                                None
+                            }
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    };
+                    if let Some(s) = updated {
+                        shared.tx.send(AppEvent::Media(Some(s)));
+                    }
+                }
+            }
+        });
     }
     if retry {
         let w = weak.clone();
@@ -408,4 +450,37 @@ fn read_thumbnail(props: &windows::Media::Control::GlobalSystemMediaTransportCon
     let mut buf = vec![0u8; n as usize];
     reader.ReadBytes(&mut buf).ok()?;
     Some(buf)
+}
+
+/// Fallback album art lookup via the public iTunes Search API when a player
+/// (such as MusicBee with external covers) does not send an SMTC thumbnail.
+fn fetch_web_art(title: &str, artist: &str, album: &str) -> Option<Vec<u8>> {
+    let net = crate::net::Net::new().ok()?;
+    let queries = [
+        if artist.is_empty() { title.to_string() } else { format!("{artist} {title}") },
+        if !album.is_empty() && !artist.is_empty() { format!("{artist} {album}") } else { String::new() },
+    ];
+    for q in queries {
+        if q.is_empty() {
+            continue;
+        }
+        let url = format!("https://itunes.apple.com/search?term={}&entity=song&limit=1", crate::net::url_encode(&q));
+        let Some(json) = net.json(&url).ok().flatten() else { continue };
+        let Some(art_url) = json
+            .get("results")
+            .and_then(|r| r.as_array())
+            .and_then(|a| a.first())
+            .and_then(|item| item.get("artworkUrl100"))
+            .and_then(|u| u.as_str())
+        else {
+            continue;
+        };
+        let hi_res = art_url.replace("100x100bb", "300x300bb");
+        if let Ok(Some(bytes)) = net.bytes_up_to(&hi_res, MAX_ART_BYTES) {
+            if !bytes.is_empty() {
+                return Some(bytes);
+            }
+        }
+    }
+    None
 }

@@ -21,6 +21,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{PCWSTR, w};
 
 const CLASS: PCWSTR = w!("XamlExplorerHostIslandWindow");
+/// Windows 10 volume/media OSD host window (contains a DirectUIHWND child).
+const WIN10_CLASS: PCWSTR = w!("NativeHWNDHost");
+const WIN10_CHILD: PCWSTR = w!("DirectUIHWND");
 /// Windows' popup is smaller than this (DIP). The same class also carries
 /// Alt+Tab and Task View, which are far larger.
 const MAX_W: i32 = 420;
@@ -76,19 +79,29 @@ pub fn keep_away(ms: u64) {
     // Explorer has a handful of these; the bound only guards against a loop.
     for _ in 0..64 {
         let Ok(h) = (unsafe { FindWindowExW(None, at, CLASS, None) }) else { break };
-        hide_if_popup(h, pid);
+        hide_if_popup(h, pid, false);
         at = Some(h);
+    }
+    let mut at10 = None;
+    for _ in 0..64 {
+        let Ok(h) = (unsafe { FindWindowExW(None, at10, WIN10_CLASS, None) }) else { break };
+        hide_if_popup(h, pid, true);
+        at10 = Some(h);
     }
 }
 
-fn hide_if_popup(h: HWND, pid: u32) {
+fn hide_if_popup(h: HWND, pid: u32, win10: bool) {
     let (mut r, mut owner) = (RECT::default(), 0);
     unsafe {
         GetWindowThreadProcessId(h, Some(&mut owner));
         if owner != pid || !IsWindowVisible(h).as_bool() || GetWindowRect(h, &mut r).is_err() {
             return;
         }
-        if is_popup_size(r.right - r.left, r.bottom - r.top, GetDpiForWindow(h)) {
+        if win10 {
+            if FindWindowExW(Some(h), None, WIN10_CHILD, None).is_ok() {
+                let _ = ShowWindowAsync(h, SW_HIDE);
+            }
+        } else if is_popup_size(r.right - r.left, r.bottom - r.top, GetDpiForWindow(h)) {
             let _ = ShowWindowAsync(h, SW_HIDE);
         }
     }
@@ -100,9 +113,12 @@ unsafe extern "system" fn on_show(_hook: HWINEVENTHOOK, _event: u32, hwnd: HWND,
     }
     let mut buf = [0u16; 64];
     let n = unsafe { GetClassNameW(hwnd, &mut buf) } as usize;
-    // SAFETY: CLASS is a static string literal.
-    if buf[..n.min(buf.len())] == *unsafe { CLASS.as_wide() } {
-        hide_if_popup(hwnd, shell_process());
+    let slice = &buf[..n.min(buf.len())];
+    // SAFETY: CLASS and WIN10_CLASS are static string literals.
+    if slice == unsafe { CLASS.as_wide() } {
+        hide_if_popup(hwnd, shell_process(), false);
+    } else if slice == unsafe { WIN10_CLASS.as_wide() } {
+        hide_if_popup(hwnd, shell_process(), true);
     }
 }
 
