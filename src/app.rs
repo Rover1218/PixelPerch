@@ -175,6 +175,8 @@ pub struct App {
     popups: PopupQueue,
     /// Popups that wait until the island can show them.
     waiting: Vec<PopupKind>,
+    /// Makes a burst of notifications one sound.
+    chime: popup::chime::Chime,
     audio: Option<AudioWatch>,
     bluetooth: Option<BluetoothWatch>,
     /// Holds the volume keys so only the notch shows the volume popup.
@@ -400,6 +402,7 @@ impl App {
             half_char: None,
             popups: PopupQueue::default(),
             waiting: Vec::new(),
+            chime: Default::default(),
             audio: None,
             bluetooth: None,
             volume_keys: None,
@@ -663,17 +666,25 @@ impl App {
 
     /// Queues a popup and shows it unless the island is open, hidden or paused.
     fn push_popup(&mut self, k: PopupKind) {
+        let cfg = &self.cfg.current.popups;
+        // Heard also while the island is open; not while it is paused or
+        // hidden for a fullscreen window, nor when Windows keeps quiet.
+        if matches!(k, PopupKind::Notification { .. }) && cfg.notification_sound && !self.paused && self.presence != Presence::Hidden {
+            if self.chime.due(Self::now_ms()) && !popup::chime::windows_keeps_quiet() {
+                popup::chime::play();
+            }
+        }
         if self.paused || self.presence == Presence::Hidden || self.size == SizeClass::Expanded {
             if k.can_wait() {
                 self.waiting.push(k);
             }
             return;
         }
-        let dur = self.cfg.current.popups.duration_ms as u64;
+        let cfg = &self.cfg.current.popups;
         if k.doubles_windows() {
-            popup::osd::keep_away(dur.max(OSD_AWAY_MS));
+            popup::osd::keep_away(k.duration(cfg).max(OSD_AWAY_MS));
         }
-        self.popups.push(k, Self::now_ms(), dur);
+        self.popups.push(k, Self::now_ms(), cfg);
         self.show_current_popup();
     }
 
@@ -893,7 +904,7 @@ impl App {
                     let dot = panels.iter().find_map(|p| p.strip_indicator());
                     draw_idle(p, full, &theme, dot, panels.iter().find_map(|p| p.countdown()));
                 }
-                SizeClass::Level | SizeClass::Popup if popup_kind.is_some() => {
+                SizeClass::Level | SizeClass::Popup | SizeClass::Message if popup_kind.is_some() => {
                     if let Some(k) = &popup_kind {
                         popup::draw(p, full, k);
                     }
@@ -911,7 +922,7 @@ impl App {
                     }
                 }
                 // A popup on its way out has nothing left to show.
-                SizeClass::Level | SizeClass::Popup => {}
+                SizeClass::Level | SizeClass::Popup | SizeClass::Message => {}
                 SizeClass::Collapsed | SizeClass::Music => {
                     let indicators: Vec<_> = panels.iter().filter_map(|p| p.strip_indicator()).collect();
                     let mut x = full.x + full.w - 14.0 - 16.0 * indicators.len() as f32;
@@ -2207,7 +2218,7 @@ mod tests {
     }
 
     fn notice(aumid: &str) -> PopupKind {
-        PopupKind::Notification { app: "App".into(), title: "Hi".into(), aumid: aumid.into() }
+        PopupKind::Notification { app: "App".into(), title: "Hi".into(), body: String::new(), aumid: aumid.into() }
     }
 
     #[test]
@@ -2258,7 +2269,7 @@ mod tests {
     #[test]
     fn the_music_colour_is_on_the_closed_island_only() {
         let c = Some(Rgba(250, 250, 250, 255));
-        for size in [SizeClass::Slim, SizeClass::Idle, SizeClass::Collapsed, SizeClass::Level, SizeClass::Popup] {
+        for size in [SizeClass::Slim, SizeClass::Idle, SizeClass::Collapsed, SizeClass::Level, SizeClass::Popup, SizeClass::Message] {
             assert_eq!(music_colour(c, true, size), c, "{size:?}");
         }
         assert_eq!(music_colour(c, true, SizeClass::Expanded), None, "open, the text must stay easy to read");

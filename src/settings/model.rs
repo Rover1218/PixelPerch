@@ -251,6 +251,8 @@ pub fn pages() -> Vec<Page> {
                 row(k!("Brightness"), "", toggle("popups", "brightness", |c| c.popups.brightness)),
                 row(k!("Bluetooth devices"), "", toggle("popups", "bluetooth", |c| c.popups.bluetooth)),
                 row(k!("Notifications"), k!("New notifications drop down from the island"), toggle("popups", "notifications", |c| c.popups.notifications)),
+                row(k!("Notification time"), k!("How long a notification stays to be read"), slider("popups", "notification_ms", 2000.0, 15000.0, 500.0, " ms", |c| c.popups.notification_ms as f32)),
+                row(k!("Notification sound"), k!("Windows' notification sound, not while Do not disturb is on"), toggle("popups", "notification_sound", |c| c.popups.notification_sound)),
             ],
         },
         Page {

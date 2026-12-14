@@ -179,6 +179,7 @@ Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	
 Hold it down and drag	누른 채로 끌어 놓으세요
 How fast the dock moves	독이 움직이는 속도
 How large the app icons are	앱 아이콘 크기
+How long a notification stays to be read	알림을 읽을 수 있도록 표시하는 시간
 How long the pointer rests before it opens	열리기 전 포인터를 올려 둘 시간
 How long volume, caps lock… popups stay	볼륨, Caps Lock… 팝업이 표시되는 시간
 How quickly the island opens and closes	아일랜드가 열리고 닫히는 속도
@@ -308,6 +309,8 @@ Nothing counted here yet	아직 기록된 화면 사용 시간이 없습니다
 Nothing on this day	이날 일정 없음
 Nothing playing	재생 중인 항목 없음
 Notification access is off	알림 액세스가 꺼져 있음
+Notification sound	알림 소리
+Notification time	알림 표시 시간
 Notifications	알림
 Notifications aren't set up: {}. You can do it later in the Notifications tab.	알림이 설정되지 않았습니다: {}. 나중에 알림 탭에서 설정할 수 있습니다.
 Notifications couldn't be set up: {}	알림을 설정할 수 없습니다: {}
@@ -582,6 +585,7 @@ Windows notifications in the island	아일랜드의 Windows 알림
 Windows refused the change	Windows에서 변경을 거부했습니다
 Windows refused the change ({})	Windows에서 변경을 거부했습니다({})
 Windows' folder wasn't found	Windows 폴더를 찾을 수 없습니다
+Windows' notification sound, not while Do not disturb is on	Windows 알림 소리 (방해 금지가 켜져 있으면 울리지 않음)
 Windows' picture support is missing	Windows의 사진 지원 기능이 없습니다
 Windows' search isn't running, so files are left out	Windows 검색이 실행되지 않아 파일은 제외됩니다
 With Auto-hide on	자동 숨기기가 켜져 있을 때

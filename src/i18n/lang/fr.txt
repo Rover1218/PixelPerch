@@ -179,6 +179,7 @@ Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	
 Hold it down and drag	Maintenez enfoncé et faites glisser
 How fast the dock moves	Vitesse de déplacement du dock
 How large the app icons are	Taille des icônes d'application
+How long a notification stays to be read	Combien de temps une notification reste pour être lue
 How long the pointer rests before it opens	Durée de survol avant l'ouverture
 How long volume, caps lock… popups stay	Durée d'affichage des popups (volume, Verr. Maj…)
 How quickly the island opens and closes	Vitesse d'ouverture et de fermeture de l'îlot
@@ -308,6 +309,8 @@ Nothing counted here yet	Aucun temps d’écran enregistré
 Nothing on this day	Rien ce jour-là
 Nothing playing	Aucune lecture
 Notification access is off	L'accès aux notifications est désactivé
+Notification sound	Son de notification
+Notification time	Durée des notifications
 Notifications	Notifications
 Notifications aren't set up: {}. You can do it later in the Notifications tab.	Notifications non configurées : {}. Vous pourrez le faire plus tard dans l'onglet Notifications.
 Notifications couldn't be set up: {}	Impossible de configurer les notifications : {}
@@ -582,6 +585,7 @@ Windows notifications in the island	Notifications Windows dans l'îlot
 Windows refused the change	Windows a refusé la modification
 Windows refused the change ({})	Windows a refusé la modification ({})
 Windows' folder wasn't found	Le dossier de Windows est introuvable
+Windows' notification sound, not while Do not disturb is on	Le son de notification de Windows, sauf en mode Ne pas déranger
 Windows' picture support is missing	La prise en charge des images de Windows est absente
 Windows' search isn't running, so files are left out	La recherche Windows ne fonctionne pas : les fichiers sont exclus
 With Auto-hide on	Avec le masquage auto

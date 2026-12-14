@@ -179,6 +179,7 @@ Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	
 Hold it down and drag	Зажмите и перетащите
 How fast the dock moves	Как быстро движется док
 How large the app icons are	Размер значков приложений
+How long a notification stays to be read	Сколько уведомление остаётся на экране, чтобы его прочитать
 How long the pointer rests before it opens	Сколько держать указатель до открытия
 How long volume, caps lock… popups stay	Сколько видны окна громкости, Caps Lock…
 How quickly the island opens and closes	Как быстро остров открывается и закрывается
@@ -308,6 +309,8 @@ Nothing counted here yet	Экранное время ещё не записан�
 Nothing on this day	В этот день ничего нет
 Nothing playing	Ничего не воспроизводится
 Notification access is off	Доступ к уведомлениям выключен
+Notification sound	Звук уведомления
+Notification time	Время уведомления
 Notifications	Уведомления
 Notifications aren't set up: {}. You can do it later in the Notifications tab.	Уведомления не настроены: {}. Это можно сделать позже на вкладке «Уведомления».
 Notifications couldn't be set up: {}	Не удалось настроить уведомления: {}
@@ -582,6 +585,7 @@ Windows notifications in the island	Уведомления Windows на остр
 Windows refused the change	Windows отклонила изменение
 Windows refused the change ({})	Windows отклонила изменение ({})
 Windows' folder wasn't found	Папка Windows не найдена
+Windows' notification sound, not while Do not disturb is on	Звук уведомлений Windows, кроме режима «Не беспокоить»
 Windows' picture support is missing	В Windows нет поддержки изображений
 Windows' search isn't running, so files are left out	Поиск Windows не запущен, поэтому файлы не показываются
 With Auto-hide on	При включенном автоскрытии

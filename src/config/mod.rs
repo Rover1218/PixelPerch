@@ -292,11 +292,26 @@ pub struct PopupsCfg {
     pub bluetooth: bool,
     pub notifications: bool,
     pub duration_ms: u32,
+    /// How long a notification stays: there is more to read in it.
+    pub notification_ms: u32,
+    /// Windows' notification sound when one pops up, unless Do not disturb
+    /// is on.
+    pub notification_sound: bool,
 }
 
 impl Default for PopupsCfg {
     fn default() -> Self {
-        Self { volume: true, mic: true, caps_lock: true, brightness: true, bluetooth: true, notifications: true, duration_ms: 1500 }
+        Self {
+            volume: true,
+            mic: true,
+            caps_lock: true,
+            brightness: true,
+            bluetooth: true,
+            notifications: true,
+            duration_ms: 1500,
+            notification_ms: 6000,
+            notification_sound: false,
+        }
     }
 }
 

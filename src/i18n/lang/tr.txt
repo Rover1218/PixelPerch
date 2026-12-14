@@ -187,6 +187,7 @@ Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	
 Hold it down and drag	Basılı tutup sürükleyin
 How fast the dock moves	Dock'un ne kadar hızlı hareket ettiği
 How large the app icons are	Uygulama simgelerinin boyutu
+How long a notification stays to be read	Bildirimin okunmak için ekranda kalma süresi
 How long the pointer rests before it opens	Açılmadan önce işaretçinin ne kadar bekleyeceği
 How long volume, caps lock… popups stay	Ses düzeyi, Caps Lock… açılır pencerelerinin ekranda kalma süresi
 How quickly the island opens and closes	Adanın ne kadar hızlı açılıp kapandığı
@@ -326,6 +327,8 @@ Nothing counted here yet	Henüz ekran süresi kaydedilmedi
 Nothing on this day	Bu günde bir şey yok
 Nothing playing	Çalan bir şey yok
 Notification access is off	Bildirim erişimi kapalı
+Notification sound	Bildirim sesi
+Notification time	Bildirim süresi
 Notifications	Bildirimler
 Notifications aren't set up: {}. You can do it later in the Notifications tab.	Bildirimler ayarlanmadı: {}. Bunu daha sonra Bildirimler sekmesinde yapabilirsiniz.
 Notifications couldn't be set up: {}	Bildirimler ayarlanamadı: {}
@@ -619,6 +622,7 @@ Windows notifications in the island	Adada Windows bildirimleri
 Windows refused the change	Windows değişikliği reddetti
 Windows refused the change ({})	Windows değişikliği reddetti ({})
 Windows' folder wasn't found	Windows klasörü bulunamadı
+Windows' notification sound, not while Do not disturb is on	Windows'un bildirim sesi; Rahatsız etmeyin açıkken çalmaz
 Windows' picture support is missing	Windows resim desteği eksik
 Windows' search isn't running, so files are left out	Windows Search çalışmıyor, bu yüzden dosyalar dahil edilmedi
 Wired	Kablolu

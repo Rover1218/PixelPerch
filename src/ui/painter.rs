@@ -20,7 +20,7 @@ use windows::Win32::Graphics::Direct2D::Common::{D2D1_FIGURE_BEGIN_FILLED, D2D1_
 use windows::Win32::Graphics::DirectWrite::{
     DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_WEIGHT, DWRITE_MEASURING_MODE_NATURAL,
     DWRITE_PARAGRAPH_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_NEAR, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT_LEADING,
-    DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_TRIMMING, DWRITE_TRIMMING_GRANULARITY_CHARACTER, DWRITE_WORD_WRAPPING_NO_WRAP,
+    DWRITE_LINE_METRICS, DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_TRIMMING, DWRITE_TRIMMING_GRANULARITY_CHARACTER, DWRITE_TRIMMING_GRANULARITY_WORD, DWRITE_WORD_WRAPPING_NO_WRAP,
     DWRITE_WORD_WRAPPING_WRAP, IDWriteFactory, IDWriteTextFormat, IDWriteTextLayout,
 };
 use windows::Win32::System::WinRT::Composition::ICompositionDrawingSurfaceInterop;
@@ -241,6 +241,28 @@ impl Painter<'_> {
             let layout = self.dwrite.CreateTextLayout(&wide, &f, w, 0.0).ok()?;
             layout.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR).ok()?;
             Some(layout)
+        }
+    }
+
+    /// `s` wrapped `w` wide, at most `most` lines, the last cut with "…" when
+    /// more is left; with the height those lines take.
+    pub fn lines_at_most(&self, s: &str, w: f32, st: &TextStyle, most: usize) -> Option<(IDWriteTextLayout, f32)> {
+        let layout = self.lines(s, w, st)?;
+        unsafe {
+            let mut count = 0u32;
+            let _ = layout.GetLineMetrics(None, &mut count);
+            let mut metrics = vec![DWRITE_LINE_METRICS::default(); count as usize];
+            layout.GetLineMetrics(Some(&mut metrics), &mut count).ok()?;
+            let h: f32 = metrics.iter().take(most).map(|m| m.height).sum();
+            if metrics.len() > most {
+                // Lines below the box are dropped; the last one left ends in "…".
+                layout.SetMaxHeight(h).ok()?;
+                if let Ok(sign) = self.dwrite.CreateEllipsisTrimmingSign(&layout) {
+                    let trim = DWRITE_TRIMMING { granularity: DWRITE_TRIMMING_GRANULARITY_WORD, ..Default::default() };
+                    let _ = layout.SetTrimming(&trim, &sign);
+                }
+            }
+            Some((layout, h))
         }
     }
 

@@ -179,6 +179,7 @@ Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	
 Hold it down and drag	押したままドラッグ
 How fast the dock moves	ドックが動く速さ
 How large the app icons are	アプリ アイコンの大きさ
+How long a notification stays to be read	通知を読めるように表示しておく時間
 How long the pointer rests before it opens	開くまでポインターを置いておく時間
 How long volume, caps lock… popups stay	音量や Caps Lock などのポップアップの表示時間
 How quickly the island opens and closes	アイランドが開閉する速さ
@@ -308,6 +309,8 @@ Nothing counted here yet	スクリーン タイムはまだ記録されていま
 Nothing on this day	この日の予定はありません
 Nothing playing	再生していません
 Notification access is off	通知へのアクセスはオフです
+Notification sound	通知音
+Notification time	通知の表示時間
 Notifications	通知
 Notifications aren't set up: {}. You can do it later in the Notifications tab.	通知は設定されていません：{}。後で通知タブから設定できます。
 Notifications couldn't be set up: {}	通知を設定できませんでした：{}
@@ -582,6 +585,7 @@ Windows notifications in the island	アイランドに Windows の通知
 Windows refused the change	Windows に変更を拒否されました
 Windows refused the change ({})	Windows に変更を拒否されました（{}）
 Windows' folder wasn't found	Windows フォルダーが見つかりません
+Windows' notification sound, not while Do not disturb is on	Windows の通知音 (応答不可がオンのときは鳴りません)
 Windows' picture support is missing	Windows の画像サポートがありません
 Windows' search isn't running, so files are left out	Windows Search が実行されていないため、ファイルは含まれません
 With Auto-hide on	自動的に隠すがオンのとき

@@ -179,6 +179,7 @@ Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	
 Hold it down and drag	दबाए रखें और खींचें
 How fast the dock moves	डॉक कितनी तेज़ी से चलता है
 How large the app icons are	ऐप आइकन कितने बड़े हों
+How long a notification stays to be read	पढ़ने के लिए सूचना कितनी देर रहे
 How long the pointer rests before it opens	खुलने से पहले पॉइंटर कितनी देर रुके
 How long volume, caps lock… popups stay	वॉल्यूम, Caps Lock… पॉपअप कितनी देर दिखें
 How quickly the island opens and closes	आइलैंड कितनी जल्दी खुलता और बंद होता है
@@ -308,6 +309,8 @@ Nothing counted here yet	अभी तक स्क्रीन टाइम द
 Nothing on this day	इस दिन कुछ नहीं
 Nothing playing	कुछ नहीं चल रहा
 Notification access is off	सूचना पहुँच बंद है
+Notification sound	सूचना ध्वनि
+Notification time	सूचना का समय
 Notifications	सूचनाएँ
 Notifications aren't set up: {}. You can do it later in the Notifications tab.	सूचनाएँ सेट अप नहीं हैं: {}। आप इसे बाद में सूचनाएँ टैब में कर सकते हैं।
 Notifications couldn't be set up: {}	सूचनाएँ सेट अप नहीं की जा सकीं: {}
@@ -582,6 +585,7 @@ Windows notifications in the island	आइलैंड में Windows सू�
 Windows refused the change	Windows ने बदलाव अस्वीकार किया
 Windows refused the change ({})	Windows ने बदलाव अस्वीकार किया ({})
 Windows' folder wasn't found	Windows का फ़ोल्डर नहीं मिला
+Windows' notification sound, not while Do not disturb is on	Windows की सूचना ध्वनि, 'परेशान न करें' चालू होने पर नहीं
 Windows' picture support is missing	Windows में चित्र समर्थन नहीं है
 Windows' search isn't running, so files are left out	Windows खोज नहीं चल रही, इसलिए फ़ाइलें छोड़ दी गई हैं
 With Auto-hide on	स्वतः छिपाएँ चालू होने पर

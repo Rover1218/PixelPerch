@@ -179,6 +179,7 @@ Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	
 Hold it down and drag	按住并拖动
 How fast the dock moves	程序坞的移动速度
 How large the app icons are	应用图标的大小
+How long a notification stays to be read	通知保留多久以便阅读
 How long the pointer rests before it opens	指针停留多久后打开
 How long volume, caps lock… popups stay	音量、大写锁定等弹窗的显示时长
 How quickly the island opens and closes	灵动岛打开和关闭的速度
@@ -308,6 +309,8 @@ Nothing counted here yet	尚未记录屏幕使用时间
 Nothing on this day	这一天没有日程
 Nothing playing	未在播放
 Notification access is off	通知访问权限已关闭
+Notification sound	通知声音
+Notification time	通知显示时间
 Notifications	通知
 Notifications aren't set up: {}. You can do it later in the Notifications tab.	通知未设置：{}。你可以稍后在“通知”标签页中设置。
 Notifications couldn't be set up: {}	无法设置通知：{}
@@ -582,6 +585,7 @@ Windows notifications in the island	灵动岛中的 Windows 通知
 Windows refused the change	Windows 拒绝了此更改
 Windows refused the change ({})	Windows 拒绝了此更改（{}）
 Windows' folder wasn't found	未找到 Windows 文件夹
+Windows' notification sound, not while Do not disturb is on	Windows 的通知声音，开启“请勿打扰”时不播放
 Windows' picture support is missing	缺少 Windows 图片支持组件
 Windows' search isn't running, so files are left out	Windows 搜索未运行，因此不包括文件
 With Auto-hide on	开启自动隐藏时

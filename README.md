@@ -99,7 +99,10 @@ Settings. Every tab can be switched on or off there.
 **Todo**: tasks to tick off. Write "pay rent friday" and it gets that day; overdue ones turn red, and done ones fold away under "3 done".
 
 **Popups**: volume, brightness, microphone, Caps Lock, Bluetooth devices,
-reminders and new notifications show in the island for a moment.
+reminders and new notifications show in the island for a moment. A
+notification shows who wrote and up to three lines of what, for six seconds.
+If you turned Windows' banners off, **Notification sound** plays Windows'
+sound with it, unless Do not disturb is on. Both are in **Settings, Popups**.
 
 **Colours**: in **Settings, Appearance** there are several sets. "Wallpaper"
 takes its colour from your desktop picture and changes with it.
@@ -278,6 +281,8 @@ bin in the tab deletes what was counted.
 
 **I see every notification twice.** Windows still shows its own banner. Turn
 off "Show notification banners" in Windows Settings, System, Notifications.
+With the banners off, **Notification sound** in **Settings, Popups** gives
+the island Windows' sound.
 
 **A song doesn't show up.** The app that plays it must appear in Windows' own
 media controls. Browsers, Spotify and most players do.
