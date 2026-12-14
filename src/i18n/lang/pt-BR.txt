@@ -705,3 +705,5 @@ Start on the dock	Iniciar no dock
 Off: the Windows key still opens Start	Desligado: a tecla Windows continua abrindo o Iniciar
 Todo	Tarefas
 {} done	{} concluídas
+theHUB on the dock	theHUB no dock
+While theHUB runs in its mini layout, its bar sits at the dock's end	Com o theHUB no layout mini, a barra dele fica no fim do dock

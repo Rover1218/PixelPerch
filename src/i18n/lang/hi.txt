@@ -705,3 +705,5 @@ Start on the dock	डॉक पर Start
 Off: the Windows key still opens Start	बंद: Windows कुंजी से Start अब भी खुलता है
 Todo	कार्य सूची
 {} done	{} पूरे
+theHUB on the dock	डॉक पर theHUB
+While theHUB runs in its mini layout, its bar sits at the dock's end	जब theHUB मिनी लेआउट में चलता है, उसकी पट्टी डॉक के सिरे पर रहती है

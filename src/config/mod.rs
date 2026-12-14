@@ -545,6 +545,9 @@ pub struct TaskbarCfg {
     pub desktop: bool,
     /// The short line on that strip; it lights up under the pointer either way.
     pub desktop_line: bool,
+    /// Keeps room at the dock's end for theHUB's mini bar while it runs
+    /// (see `taskbar/hub.rs`).
+    pub thehub: bool,
     /// The button for Windows' search, after Start.
     pub search: bool,
     /// The microphone's button; a click opens its settings.
@@ -604,6 +607,7 @@ impl Default for TaskbarCfg {
             speed: BarSpeed::Normal,
             desktop: false,
             desktop_line: true,
+            thehub: false,
             search: true,
             mic: true,
             network: true,

@@ -229,6 +229,8 @@ pub struct BarScene {
     pub desktop: bool,
     /// Its short line; without it the strip shows only under the pointer.
     pub desktop_line: bool,
+    /// Room kept for theHUB's mini bar (DIP), 0 for none; see `hub`.
+    pub hub: f32,
 }
 
 /// One app's button.
@@ -702,6 +704,8 @@ impl Bar {
             quick: scene.quick,
             battery: scene.battery.is_some(),
             clock: scene.clock.is_some(),
+            // theHUB's bar is a row: it fits only a dock that lies along it.
+            hub: if vertical { 0.0 } else { scene.hub },
             desktop: scene.desktop,
         };
         let swell = rest_swell() + bump(&self.lens);
@@ -807,6 +811,17 @@ impl Bar {
     pub fn part_on_screen(&self, part: BarHit) -> Option<RectI> {
         let (r, _) = self.hits.iter().find(|(_, h)| *h == part)?;
         Some(cell_on_screen(self.laid, *r, self.monitor.scale))
+    }
+
+    /// Where theHUB's mini bar goes (physical px), and whether the dock is
+    /// out to be seen; `None` when it keeps no room for it.
+    pub fn hub_on_screen(&self) -> Option<(RectI, bool)> {
+        let (hub, rest) = (self.parts.hub?, self.rest?);
+        let along = cell_on_screen(self.laid, hub, self.monitor.scale);
+        // Across, the dock as it is when the icons haven't grown.
+        let r = RectI { left: along.left, top: rest.top, right: along.right, bottom: rest.bottom };
+        let out = self.hiding.place() == Place::Out && !self.tucking;
+        Some((r, out))
     }
 
     /// How many apps have a button; the rest are under "more".
@@ -1494,7 +1509,7 @@ mod tests {
             active,
             flashing: false,
         };
-        let contents = Contents { no_start: false, search: true, tasks: 8, tray: 0, chevron: true, mic: true, lang: true, net: true, sound: false, net_speed: true, quick: false, battery: true, clock: true, desktop: true };
+        let contents = Contents { no_start: false, search: true, tasks: 8, tray: 0, chevron: true, mic: true, lang: true, net: true, sound: false, net_speed: true, quick: false, battery: true, clock: true, hub: 0.0, desktop: true };
         let w = layout_dock(THICK, 1200.0, false, contents, BUTTON_W).len.ceil();
         let lens = lens(w);
         let thick = THICK + lens.swell();
@@ -1530,6 +1545,7 @@ mod tests {
                 chevron: Some(false),
                 desktop: true,
                 desktop_line: true,
+                hub: 0.0,
             };
             let look = Look { theme: &theme, side: Side::Bottom, lens, hair: 0.5, icons: 1.0, radius: DOCK_RADIUS };
             paint(p, &parts, RectF { x: 0.0, y: h - thick, w, h: thick }, &scene, &look);

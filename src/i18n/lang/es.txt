@@ -705,3 +705,5 @@ Start on the dock	Inicio en el dock
 Off: the Windows key still opens Start	Desactivado: la tecla Windows sigue abriendo Inicio
 Todo	Tareas
 {} done	{} hechas
+theHUB on the dock	theHUB en el dock
+While theHUB runs in its mini layout, its bar sits at the dock's end	Mientras theHUB está en su diseño mini, su barra va al final del dock

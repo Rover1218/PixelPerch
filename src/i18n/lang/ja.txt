@@ -705,3 +705,5 @@ Start on the dock	ドックにスタート
 Off: the Windows key still opens Start	オフ: Windows キーでスタートは引き続き開きます
 Todo	ToDo
 {} done	完了 {} 件
+theHUB on the dock	ドックに theHUB
+While theHUB runs in its mini layout, its bar sits at the dock's end	theHUB がミニレイアウトのとき、そのバーをドックの端に置きます

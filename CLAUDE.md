@@ -125,6 +125,14 @@ Every file starts with a `//!` comment saying what it is for. Read that first.
   Messages that come then are queued (`Deferred`). Keep to that pattern, or it
   panics, and a panic ends the app (`panic = "abort"`).
 - **Pins** are imported from Windows once, then kept in the config.
+- **theHUB at the dock's end** (`hub.rs`, `[taskbar] thehub`): theHUB, the
+  owner's own Tauri app, writes the room its mini bar wants to `hub.json` and
+  posts `PixelPerch.theHUB` to our bars; the dock keeps that room after the
+  clock (horizontal docks only) and writes where it is to `slot.json`, both in
+  `%LOCALAPPDATA%\PixelPerch-theHUB`. theHUB places its own windows there; we
+  never move them. Each side writes its pid, so a crashed side is ignored (the
+  minute tick notices a crashed theHUB). The Store's copy has its AppData
+  written to a private place, so there theHUB can't see `slot.json`.
 - `[taskbar] preview = true` draws the dock over Windows' taskbar without
   hiding it. Use that to look at changes.
 
