@@ -45,13 +45,9 @@ pub struct IslandVisual {
     tint: SpriteVisual,
     content: SpriteVisual,
     /// The glass highlight under the hovered taskbar icon.
-    hl: SpriteVisual,
-    hl_geo: CompositionRoundedRectangleGeometry,
-    hl_on: bool,
+    hl: Pills,
     /// The hover highlight over the open island's content.
-    hv: SpriteVisual,
-    hv_geo: CompositionRoundedRectangleGeometry,
-    hv_on: bool,
+    hv: Pills,
     /// The marker under the open tab; it glides from tab to tab.
     ind: SpriteVisual,
     ind_geo: CompositionRoundedRectangleGeometry,
@@ -174,6 +170,77 @@ fn glide3(c: &Compositor, pace: f32, v: Vector3) -> Result<windows::UI::Composit
     Ok(a)
 }
 
+/// One rounded, tinted rectangle that is faded in and out.
+struct Pill {
+    sprite: SpriteVisual,
+    geo: CompositionRoundedRectangleGeometry,
+}
+
+impl Pill {
+    fn new(c: &Compositor, parent: &ContainerVisual) -> Result<Self> {
+        let sprite = c.CreateSpriteVisual()?;
+        sprite.SetOpacity(0.0)?;
+        let geo = c.CreateRoundedRectangleGeometry()?;
+        sprite.SetClip(&c.CreateGeometricClipWithGeometry(&geo)?)?;
+        // The clip follows the sprite's size.
+        let follow = c.CreateExpressionAnimationWithExpression(&HSTRING::from("pill.Size"))?;
+        follow.SetReferenceParameter(&HSTRING::from("pill"), &sprite)?;
+        geo.StartAnimation(&HSTRING::from("Size"), &follow)?;
+        parent.Children()?.InsertAtTop(&sprite)?;
+        Ok(Self { sprite, geo })
+    }
+}
+
+/// A highlight that never travels: it fades in where the pointer is, and
+/// the place it leaves fades out where it was. Two rectangles take turns.
+struct Pills {
+    pills: [Pill; 2],
+    cur: usize,
+    lit: Option<crate::layout::RectF>,
+}
+
+impl Pills {
+    fn new(c: &Compositor, parent: &ContainerVisual) -> Result<Self> {
+        Ok(Self { pills: [Pill::new(c, parent)?, Pill::new(c, parent)?], cur: 0, lit: None })
+    }
+
+    /// Lights `r` (or nothing) with `col` at opacity `peak`.
+    fn show(&mut self, c: &Compositor, pace: f32, r: Option<crate::layout::RectF>, radius: f32, col: Rgba, peak: f32) -> Result<()> {
+        let opacity = HSTRING::from("Opacity");
+        let now = &self.pills[self.cur];
+        match r {
+            None => {
+                if self.lit.take().is_some() {
+                    now.sprite.StartAnimation(&opacity, &fade(c, pace, 0.0, super::motion::BASE_MS)?)?;
+                }
+            }
+            Some(r) if self.lit == Some(r) => {
+                // The same place: only how bright it is changes.
+                now.sprite.SetBrush(&c.CreateColorBrushWithColor(color(col))?)?;
+                now.sprite.StartAnimation(&opacity, &fade(c, pace, peak, super::motion::FAST_MS)?)?;
+            }
+            Some(r) => {
+                if self.lit.is_some() {
+                    now.sprite.StartAnimation(&opacity, &fade(c, pace, 0.0, super::motion::BASE_MS)?)?;
+                }
+                self.cur = 1 - self.cur;
+                let next = &self.pills[self.cur];
+                next.sprite.SetBrush(&c.CreateColorBrushWithColor(color(col))?)?;
+                next.geo.SetCornerRadius(Vector2 { x: radius, y: radius })?;
+                next.sprite.SetOffset(Vector3 { x: r.x, y: r.y, z: 0.0 })?;
+                next.sprite.SetSize(Vector2 { x: r.w, y: r.h })?;
+                let up = c.CreateScalarKeyFrameAnimation()?;
+                up.InsertKeyFrame(0.0, 0.0)?;
+                up.InsertKeyFrame(1.0, peak)?;
+                up.SetDuration(TimeSpan { duration: super::motion::ticks(super::motion::FAST_MS, pace) })?;
+                next.sprite.StartAnimation(&opacity, &up)?;
+                self.lit = Some(r);
+            }
+        }
+        Ok(())
+    }
+}
+
 /// Shows, moves or hides a highlight sprite: it fades in where it first
 /// appears, glides from place to place after that, and fades out on `None`.
 /// `peak` is its opacity when shown.
@@ -249,25 +316,9 @@ impl IslandVisual {
         tint.SetRelativeSizeAdjustment(full)?;
         let content = c.CreateSpriteVisual()?;
         let hl_layer = c.CreateContainerVisual()?;
-        let hl = c.CreateSpriteVisual()?;
-        hl.SetOpacity(0.0)?;
-        let hl_geo = c.CreateRoundedRectangleGeometry()?;
-        hl.SetClip(&c.CreateGeometricClipWithGeometry(&hl_geo)?)?;
-        // The clip follows the highlight's (animated) size.
-        let follow = c.CreateExpressionAnimationWithExpression(&HSTRING::from("hl.Size"))?;
-        follow.SetReferenceParameter(&HSTRING::from("hl"), &hl)?;
-        hl_geo.StartAnimation(&HSTRING::from("Size"), &follow)?;
-        hl_layer.Children()?.InsertAtTop(&hl)?;
-        // The same for the highlight that sits over the content.
+        let hl = Pills::new(c, &hl_layer)?;
         let over = c.CreateContainerVisual()?;
-        let hv = c.CreateSpriteVisual()?;
-        hv.SetOpacity(0.0)?;
-        let hv_geo = c.CreateRoundedRectangleGeometry()?;
-        hv.SetClip(&c.CreateGeometricClipWithGeometry(&hv_geo)?)?;
-        let follow_hv = c.CreateExpressionAnimationWithExpression(&HSTRING::from("hv.Size"))?;
-        follow_hv.SetReferenceParameter(&HSTRING::from("hv"), &hv)?;
-        hv_geo.StartAnimation(&HSTRING::from("Size"), &follow_hv)?;
-        over.Children()?.InsertAtTop(&hv)?;
+        let hv = Pills::new(c, &over)?;
         let ind = c.CreateSpriteVisual()?;
         ind.SetOpacity(0.0)?;
         let ind_geo = c.CreateRoundedRectangleGeometry()?;
@@ -341,11 +392,7 @@ impl IslandVisual {
             tint,
             content,
             hl,
-            hl_geo,
-            hl_on: false,
             hv,
-            hv_geo,
-            hv_on: false,
             ind,
             ind_geo,
             ind_on: false,
@@ -484,15 +531,15 @@ impl IslandVisual {
     /// gliding there with the island's spring if it is already showing;
     /// `None` fades it out.
     pub fn set_highlight(&mut self, r: Option<crate::layout::RectF>, radius: f32, col: Rgba) -> Result<()> {
-        glide_highlight(&self.dev_compositor, self.pace, &self.hl, &self.hl_geo, &mut self.hl_on, r, radius, col, 1.0)
+        self.hl.show(&self.dev_compositor, self.pace, r, radius, col, 1.0)
     }
 
     /// The soft highlight over the open island's content, under the pointer
     /// (physical px, from the content's corner). `strength` is how bright it
-    /// is, 0 to 1: lower for hovering, full while pressed. It fades in where
-    /// it first shows, glides after that, and fades out on `None`.
+    /// is, 0 to 1: lower for hovering, full while pressed. It appears where
+    /// it is, never moving: the old place fades out, the new one fades in.
     pub fn set_hover(&mut self, r: Option<crate::layout::RectF>, radius: f32, col: Rgba, strength: f32) -> Result<()> {
-        glide_highlight(&self.dev_compositor, self.pace, &self.hv, &self.hv_geo, &mut self.hv_on, r, radius, col, strength)
+        self.hv.show(&self.dev_compositor, self.pace, r, radius, col, strength)
     }
 
     /// Springs the whole visual to `by` px from its place, fading to

@@ -3,6 +3,7 @@ pub mod edit;
 pub mod field;
 pub mod hit;
 pub mod hover;
+pub mod page;
 pub mod menu;
 pub mod scroll;
 pub mod painter;

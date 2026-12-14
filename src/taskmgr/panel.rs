@@ -97,12 +97,15 @@ impl History {
     }
 }
 
-/// The first row shown after a wheel turn of `delta` (120 a notch, positive
-/// = up), with `total` rows and room for `visible`.
-pub fn scroll_rows(first: usize, delta: i32, total: usize, visible: usize) -> usize {
-    let last = total.saturating_sub(visible) as i64;
-    (first as i64 - i64::from(delta / 120)).clamp(0, last) as usize
+/// How far the list is scrolled (px) after a wheel turn of `delta` (120 a
+/// notch, positive = up), with `total` rows and `view` px of room.
+pub fn scroll_by(offset: f32, delta: i32, total: usize, view: f32) -> f32 {
+    let last = (total as f32 * ROW_H - view).max(0.0);
+    (offset - delta as f32 / 120.0 * ROW_H * WHEEL_ROWS).clamp(0.0, last)
 }
+
+/// Rows a notch of the wheel moves.
+const WHEEL_ROWS: f32 = 2.0;
 
 pub fn rows_that_fit(height: f32, cap: usize) -> usize {
     ((height / ROW_H).floor().max(0.0) as usize).min(cap)
@@ -144,11 +147,11 @@ pub struct TaskPanel {
     icons: HashMap<String, Option<ID2D1Bitmap1>>,
     end: EndState,
     end_procs: Vec<ProcId>,
-    /// The first app row shown, the rows there are and room for: the
-    /// wheel scrolls the list when it is longer than the island.
-    first: usize,
+    /// How far the app list is scrolled (px), the rows there are and the
+    /// room for them: the wheel scrolls it when it is longer than the island.
+    scroll: f32,
     total: usize,
-    visible: usize,
+    view: f32,
     /// Typed to find an app among all of them, not only the top ones (#22).
     find: Field,
 }
@@ -163,9 +166,9 @@ impl TaskPanel {
             icons: HashMap::new(),
             end: EndState::Idle,
             end_procs: Vec::new(),
-            first: 0,
+            scroll: 0.0,
             total: 0,
-            visible: 0,
+            view: 0.0,
             find: Field::default(),
         }
     }
@@ -228,7 +231,7 @@ impl TaskPanel {
 
     /// The search changed: the sampler looks again.
     fn search(&mut self) {
-        self.first = 0;
+        self.scroll = 0.0;
         if let Some(s) = &self.sampler {
             s.find(&self.find.text);
         }
@@ -427,13 +430,24 @@ impl Panel for TaskPanel {
             let st = TextStyle { size: 12.0, color: theme.subtext, align: Align::Center, ..TextStyle::default() };
             p.text(tr("No app matches"), RectF { y: top, h: ROW_H * 2.0, ..area }, &st);
         }
-        let n = rows_that_fit(area.y + area.h - top, s.apps.len());
-        (self.total, self.visible) = (s.apps.len(), n);
-        self.first = self.first.min(s.apps.len().saturating_sub(n));
-        for (i, row) in s.apps.iter().skip(self.first).take(n).enumerate() {
-            let r = RectF { x: area.x - 4.0, y: top + i as f32 * ROW_H, w: area.w + 8.0, h: ROW_H };
+        let view = RectF { x: area.x - 4.0, y: top, w: area.w + 8.0, h: (area.y + area.h - top).max(0.0) };
+        (self.total, self.view) = (s.apps.len(), view.h);
+        let all = s.apps.len() as f32 * ROW_H;
+        self.scroll = self.scroll.clamp(0.0, (all - view.h).max(0.0));
+        crate::ui::scroll::report(view, self.scroll, all, false);
+        // Only the rows that show are drawn, the edge ones cut by the clip.
+        let first = (self.scroll / ROW_H).floor() as usize;
+        let n = rows_that_fit(view.h + ROW_H, s.apps.len()).min(s.apps.len().saturating_sub(first)) + 1;
+        let first_hit = hits.len();
+        p.push_clip(view);
+        for (i, row) in s.apps.iter().enumerate().skip(first).take(n) {
+            let r = RectF { y: top + i as f32 * ROW_H - self.scroll, h: ROW_H, ..view };
             self.draw_row(p, r, row, hits);
         }
+        p.pop_clip();
+        // A row cut by the edge must not take clicks outside the list.
+        let tail: Vec<HitRegion> = hits.split_off(first_hit);
+        hits.extend(tail.into_iter().filter(|h| h.rect.y + h.rect.h > view.y && h.rect.y < view.y + view.h));
     }
 
     fn on_action(&mut self, a: &Action, ctx: &mut Ctx) -> bool {
@@ -470,11 +484,17 @@ impl Panel for TaskPanel {
     }
 
     fn on_wheel(&mut self, delta: i32) -> bool {
-        if self.total <= self.visible {
-            return false;
-        }
-        self.first = scroll_rows(self.first, delta, self.total, self.visible);
+        let was = self.scroll;
+        self.scroll = scroll_by(self.scroll, delta, self.total, self.view);
+        self.scroll != was
+    }
+
+    fn smooth_wheel(&self) -> bool {
         true
+    }
+
+    fn set_scroll(&mut self, v: f32) {
+        self.scroll = v;
     }
 
     fn on_event(&mut self, e: &AppEvent, ctx: &mut Ctx) -> bool {
@@ -560,13 +580,15 @@ mod tests {
     }
 
     #[test]
-    fn the_wheel_scrolls_the_list_a_row_a_notch_and_stops_at_the_ends() {
-        assert_eq!(scroll_rows(0, -120, 12, 5), 1);
-        assert_eq!(scroll_rows(0, -240, 12, 5), 2);
-        assert_eq!(scroll_rows(3, 120, 12, 5), 2);
-        assert_eq!(scroll_rows(0, 120, 12, 5), 0);
-        assert_eq!(scroll_rows(7, -120, 12, 5), 7);
-        assert_eq!(scroll_rows(0, -120, 4, 5), 0);
+    fn the_wheel_scrolls_the_list_smoothly_and_stops_at_the_ends() {
+        // 12 rows in room for 5: 7 rows (147 px) can scroll.
+        let view = 5.0 * ROW_H;
+        assert_eq!(scroll_by(0.0, -120, 12, view), 2.0 * ROW_H);
+        assert_eq!(scroll_by(0.0, -30, 12, view), 0.5 * ROW_H);
+        assert_eq!(scroll_by(3.0 * ROW_H, 120, 12, view), ROW_H);
+        assert_eq!(scroll_by(0.0, 120, 12, view), 0.0);
+        assert_eq!(scroll_by(7.0 * ROW_H, -120, 12, view), 7.0 * ROW_H);
+        assert_eq!(scroll_by(0.0, -120, 4, view), 0.0);
     }
 
     #[test]

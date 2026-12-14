@@ -692,7 +692,6 @@ under 1 min
 {} is ready
 {} is taken by another app. Pick other keys in Settings, Tabs.
 {} min
-{} more, scroll here
 {} on the shelf
 {} pictures
 {} presentations

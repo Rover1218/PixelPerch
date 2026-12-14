@@ -656,7 +656,6 @@ under 1 min	1 dk'dan az
 {} is ready	{} hazır
 {} is taken by another app. Pick other keys in Settings, Tabs.	{} başka bir uygulama tarafından kullanılıyor. Ayarlar, Sekmeler'den başka tuşlar seçin.
 {} min	{} dk
-{} more, scroll here	{} tane daha, buradan kaydırın
 {} on the shelf	Rafta {}
 {} pictures	{} resim
 {} presentations	{} sunu

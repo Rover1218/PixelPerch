@@ -616,7 +616,6 @@ under 1 min	менее 1 мин
 {} is ready	Версия {} готова
 {} is taken by another app. Pick other keys in Settings, Tabs.	Сочетание {} занято другим приложением. Выберите другие клавиши в Параметрах, раздел «Вкладки».
 {} min	{} мин
-{} more, scroll here	Еще {}, прокрутите
 {} on the shelf	На полке: {}
 {} pictures	Изображений: {}
 {} presentations	Презентаций: {}

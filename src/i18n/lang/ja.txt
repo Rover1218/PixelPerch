@@ -616,7 +616,6 @@ under 1 min	1 分未満
 {} is ready	{} の準備ができました
 {} is taken by another app. Pick other keys in Settings, Tabs.	{} は別のアプリで使われています。[設定] の [タブ] で別のキーを選んでください。
 {} min	{} 分
-{} more, scroll here	あと {} 件、ここでスクロール
 {} on the shelf	シェルフに {} 件
 {} pictures	{} 枚の画像
 {} presentations	{} 個のプレゼンテーション

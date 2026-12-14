@@ -616,7 +616,6 @@ under 1 min	1 मिनट से कम
 {} is ready	{} तैयार है
 {} is taken by another app. Pick other keys in Settings, Tabs.	{} किसी दूसरे ऐप द्वारा उपयोग में है। सेटिंग्स, टैब में दूसरी कुंजियाँ चुनें।
 {} min	{} मिनट
-{} more, scroll here	{} और, यहाँ स्क्रॉल करें
 {} on the shelf	शेल्फ़ पर {}
 {} pictures	{} चित्र
 {} presentations	{} प्रस्तुतियाँ
