@@ -75,6 +75,10 @@ Clipboard history, screenshots and wallpapers	Lịch sử bảng nhớ tạm, �
 Clipboard settings	Cài đặt bảng nhớ tạm
 Clock	Đồng hồ
 Clock on the dock	Đồng hồ trên dock
+Date format	Định dạng ngày
+For the clocks on the island and the dock	Cho đồng hồ trên đảo và dock
+Time format	Định dạng giờ
+24 or 12 hours	24 hoặc 12 giờ
 Close	Đóng
 Close after leaving	Đóng sau khi rời đi
 Close all windows	Đóng tất cả cửa sổ

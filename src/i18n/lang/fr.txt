@@ -75,6 +75,10 @@ Clipboard history, screenshots and wallpapers	Historique du Presse-papiers, capt
 Clipboard settings	Paramètres du Presse-papiers
 Clock	Horloge
 Clock on the dock	Horloge sur le dock
+Date format	Format de date
+For the clocks on the island and the dock	Pour les horloges de l'île et du dock
+Time format	Format de l'heure
+24 or 12 hours	24 ou 12 heures
 Close	Fermer
 Close after leaving	Délai avant fermeture
 Close all windows	Fermer toutes les fenêtres

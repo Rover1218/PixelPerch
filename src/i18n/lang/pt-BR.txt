@@ -75,6 +75,10 @@ Clipboard history, screenshots and wallpapers	Histórico da área de transferên
 Clipboard settings	Configurações da área de transferência
 Clock	Relógio
 Clock on the dock	Relógio no dock
+Date format	Formato de data
+For the clocks on the island and the dock	Para os relógios da ilha e do dock
+Time format	Formato de hora
+24 or 12 hours	24 ou 12 horas
 Close	Fechar
 Close after leaving	Fechar ao sair
 Close all windows	Fechar todas as janelas
