@@ -588,6 +588,9 @@ pub struct TaskbarCfg {
     pub windows_pins: Option<Vec<String>>,
     /// The tray icons on the dock in the order they were dragged into (#34).
     pub tray_order: Vec<String>,
+    /// The system buttons (mic, language, network, sound, quick, battery,
+    /// clock) in the order they were dragged into; those left out follow.
+    pub system_order: Vec<String>,
 }
 
 impl Default for TaskbarCfg {
@@ -627,6 +630,7 @@ impl Default for TaskbarCfg {
             pinned: None,
             windows_pins: None,
             tray_order: Vec::new(),
+            system_order: Vec::new(),
         }
     }
 }

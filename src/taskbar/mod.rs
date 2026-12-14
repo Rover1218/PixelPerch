@@ -789,6 +789,7 @@ impl Host {
             desktop: self.cfg.desktop,
             desktop_line: self.cfg.desktop_line,
             hub: self.hub.width,
+            order: layout::SysOrder::from_names(&self.cfg.system_order),
         }
     }
 

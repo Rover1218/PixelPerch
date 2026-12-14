@@ -29,7 +29,7 @@ use windows::core::{BOOL, PCWSTR, Result, w};
 use super::geometry::{self, Side};
 use super::hide::{self, Hiding, Place};
 use super::drop;
-use super::layout::{BUTTON_W, Contents, DockParts, TRAY_W, layout_dock, stretch};
+use super::layout::{BUTTON_W, Contents, DockParts, SysOrder, TRAY_W, layout_dock, stretch};
 use super::lens::{GROWTH, Lens};
 use crate::config::{BarShape, Rgba, StartLogo, TaskbarCfg, Theme};
 use crate::controls::panel::{battery_color, battery_glyph};
@@ -231,6 +231,8 @@ pub struct BarScene {
     pub desktop_line: bool,
     /// Room kept for theHUB's mini bar (DIP), 0 for none; see `hub`.
     pub hub: f32,
+    /// The order of the system buttons (`[taskbar] system_order`).
+    pub order: SysOrder,
 }
 
 /// One app's button.
@@ -707,6 +709,7 @@ impl Bar {
             // theHUB's bar is a row: it fits only a dock that lies along it.
             hub: if vertical { 0.0 } else { scene.hub },
             desktop: scene.desktop,
+            order: scene.order,
         };
         let swell = rest_swell() + bump(&self.lens);
         let parts = layout_dock(self.thick + swell, span, vertical, contents, BUTTON_W * self.icons);
@@ -1509,7 +1512,7 @@ mod tests {
             active,
             flashing: false,
         };
-        let contents = Contents { no_start: false, search: true, tasks: 8, tray: 0, chevron: true, mic: true, lang: true, net: true, sound: false, net_speed: true, quick: false, battery: true, clock: true, hub: 0.0, desktop: true };
+        let contents = Contents { no_start: false, search: true, tasks: 8, tray: 0, chevron: true, mic: true, lang: true, net: true, sound: false, net_speed: true, quick: false, battery: true, clock: true, hub: 0.0, desktop: true, order: SysOrder::default() };
         let w = layout_dock(THICK, 1200.0, false, contents, BUTTON_W).len.ceil();
         let lens = lens(w);
         let thick = THICK + lens.swell();
@@ -1546,6 +1549,7 @@ mod tests {
                 desktop: true,
                 desktop_line: true,
                 hub: 0.0,
+                order: SysOrder::default(),
             };
             let look = Look { theme: &theme, side: Side::Bottom, lens, hair: 0.5, icons: 1.0, radius: DOCK_RADIUS };
             paint(p, &parts, RectF { x: 0.0, y: h - thick, w, h: thick }, &scene, &look);
