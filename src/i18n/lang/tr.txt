@@ -77,6 +77,10 @@ Clipboard history, screenshots and wallpapers	Pano geçmişi, ekran görüntüle
 Clipboard settings	Pano ayarları
 Clock	Saat
 Clock on the dock	Dock'ta saat
+Date format	Tarih biçimi
+For the clocks on the island and the dock	Adadaki ve dock'taki saatler için
+Time format	Saat biçimi
+24 or 12 hours	24 veya 12 saat
 Close	Kapat
 Close after leaving	Ayrılınca kapanma süresi
 Close all windows	Tüm pencereleri kapat

@@ -75,6 +75,10 @@ Clipboard history, screenshots and wallpapers	Журнал буфера обме
 Clipboard settings	Параметры буфера обмена
 Clock	Часы
 Clock on the dock	Часы в доке
+Date format	Формат даты
+For the clocks on the island and the dock	Для часов на острове и в доке
+Time format	Формат времени
+24 or 12 hours	24 или 12 часов
 Close	Закрыть
 Close after leaving	Закрывать после ухода указателя
 Close all windows	Закрыть все окна

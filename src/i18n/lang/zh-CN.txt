@@ -75,6 +75,10 @@ Clipboard history, screenshots and wallpapers	剪贴板历史记录、屏幕截�
 Clipboard settings	剪贴板设置
 Clock	时钟
 Clock on the dock	程序坞上的时钟
+Date format	日期格式
+For the clocks on the island and the dock	用于岛和程序坞上的时钟
+Time format	时间格式
+24 or 12 hours	24 或 12 小时制
 Close	关闭
 Close after leaving	离开后关闭
 Close all windows	关闭所有窗口

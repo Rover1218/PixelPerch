@@ -75,6 +75,10 @@ Clipboard history, screenshots and wallpapers	클립보드 기록, 스크린샷,
 Clipboard settings	클립보드 설정
 Clock	시계
 Clock on the dock	독에 시계 표시
+Date format	날짜 형식
+For the clocks on the island and the dock	아일랜드와 독의 시계에 적용
+Time format	시간 형식
+24 or 12 hours	24시간 또는 12시간
 Close	닫기
 Close after leaving	벗어난 후 닫기
 Close all windows	모든 창 닫기

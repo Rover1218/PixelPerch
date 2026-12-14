@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use crate::config::{Backdrop, Rgba, BarApps, BatteryOpens, QuickButton, StartLogo, BarEdge, BarHide, BarMonitors, BarShape, BarSpeed, BarWidth, Config, Dodge, FollowMode, Idle, PANELS, Shape, SortBy, with_panel};
+use crate::config::{Backdrop, Rgba, BarApps, BatteryOpens, QuickButton, StartLogo, BarEdge, BarHide, BarMonitors, BarShape, BarSpeed, BarWidth, Config, Dodge, FollowMode, Idle, PANELS, Shape, SortBy, TimeFormat, with_panel};
 use crate::i18n::Lang;
 use crate::layout::{OPEN_WIDTH_MIN, SLIM_H_MAX, SLIM_H_MIN};
 use crate::panels::PanelId;
@@ -18,6 +18,9 @@ fn panel_words(id: PanelId) -> &'static str {
 }
 
 const SEARCH_KEYS: &[(&str, &str)] = &[("alt+space", k!("Alt+Space")), ("ctrl+space", k!("Ctrl+Space")), ("off", k!("Off"))];
+/// Dates as people write them; others can be typed into config.toml. The
+/// pictures' own words need no translating.
+const DATE_FORMATS: &[(&str, &str)] = &[("system", k!("Windows")), ("dd/MM/yyyy", "31/12/2026"), ("dd.MM.yyyy", "31.12.2026"), ("yyyy-MM-dd", "2026-12-31")];
 const SHOT_KEYS: &[(&str, &str)] = &[("ctrl+printscreen", k!("Ctrl+Print Screen")), ("ctrl+shift+s", k!("Ctrl+Shift+S")), ("off", k!("Off"))];
 
 /// Which of `options` is in use; none when config.toml has other keys.
@@ -197,6 +200,30 @@ pub fn pages() -> Vec<Page> {
                     k!("Song title on the closed island"),
                     k!("Wider while music plays, with the title and artist beside the cover"),
                     toggle("island", "music_title", |c| c.island.music_title),
+                ),
+                row(
+                    k!("Date format"),
+                    k!("For the clocks on the island and the dock"),
+                    Control::Choice {
+                        table: "general",
+                        key: "date_format",
+                        options: DATE_FORMATS,
+                        get: |c| DATE_FORMATS.iter().find(|(v, _)| *v == c.general.date_format.trim()).map_or("", |(v, _)| v),
+                    },
+                ).apart(),
+                row(
+                    k!("Time format"),
+                    k!("24 or 12 hours"),
+                    Control::Choice {
+                        table: "general",
+                        key: "time_format",
+                        options: &[("system", k!("Windows")), ("24h", "13:00"), ("12h", "1:00 PM")],
+                        get: |c| match c.general.time_format {
+                            TimeFormat::System => "system",
+                            TimeFormat::H24 => "24h",
+                            TimeFormat::H12 => "12h",
+                        },
+                    },
                 ),
                 row(k!("Language"), k!("Of the words in the island, the dock and Settings"), Control::Language),
             ],

@@ -75,6 +75,10 @@ Clipboard history, screenshots and wallpapers	Historial del portapapeles, captur
 Clipboard settings	Configuración del portapapeles
 Clock	Reloj
 Clock on the dock	Reloj en el dock
+Date format	Formato de fecha
+For the clocks on the island and the dock	Para los relojes de la isla y del dock
+Time format	Formato de hora
+24 or 12 hours	24 o 12 horas
 Close	Cerrar
 Close after leaving	Cerrar al salir
 Close all windows	Cerrar todas las ventanas

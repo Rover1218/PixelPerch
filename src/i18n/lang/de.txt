@@ -75,6 +75,10 @@ Clipboard history, screenshots and wallpapers	Zwischenablageverlauf, Screenshots
 Clipboard settings	Zwischenablage-Einstellungen
 Clock	Uhr
 Clock on the dock	Uhr im Dock
+Date format	Datumsformat
+For the clocks on the island and the dock	Für die Uhren auf der Insel und im Dock
+Time format	Zeitformat
+24 or 12 hours	24 oder 12 Stunden
 Close	Schließen
 Close after leaving	Schließverzögerung
 Close all windows	Alle Fenster schließen

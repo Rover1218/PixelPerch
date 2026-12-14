@@ -75,6 +75,10 @@ Clipboard history, screenshots and wallpapers	क्लिपबोर्ड इ
 Clipboard settings	क्लिपबोर्ड सेटिंग्स
 Clock	घड़ी
 Clock on the dock	डॉक पर घड़ी
+Date format	तारीख़ का प्रारूप
+For the clocks on the island and the dock	आइलैंड और डॉक की घड़ियों के लिए
+Time format	समय का प्रारूप
+24 or 12 hours	24 या 12 घंटे
 Close	बंद करें
 Close after leaving	हटने के बाद बंद करें
 Close all windows	सभी विंडो बंद करें

@@ -117,12 +117,41 @@ pub struct General {
     /// `zh-CN`, `es`, `fr`, `de`, `hi`, `ja`, `ko`, `ru`, `vi`, `tr`. Anything else
     /// follows Windows too.
     pub language: String,
+    /// How the clocks write the date: `system` (Windows' short date), or a
+    /// picture such as `dd/MM/yyyy` or `dd.MM.yyyy` (d, M, y as in Windows).
+    pub date_format: String,
+    /// `system` (Windows' own), `24h` or `12h`.
+    pub time_format: TimeFormat,
 }
 
 impl Default for General {
     fn default() -> Self {
-        Self { start_with_windows: true, updates: true, show_tray_icon: true, follow: FollowMode::Follow, fixed_monitor: None, language: crate::i18n::SYSTEM.to_string() }
+        Self {
+            start_with_windows: true,
+            updates: true,
+            show_tray_icon: true,
+            follow: FollowMode::Follow,
+            fixed_monitor: None,
+            language: crate::i18n::SYSTEM.to_string(),
+            date_format: SYSTEM_FORMAT.to_string(),
+            time_format: TimeFormat::System,
+        }
     }
+}
+
+/// `general.date_format` that keeps Windows' own short date.
+pub const SYSTEM_FORMAT: &str = "system";
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+pub enum TimeFormat {
+    /// As Windows writes it.
+    #[default]
+    #[serde(rename = "system")]
+    System,
+    #[serde(rename = "24h")]
+    H24,
+    #[serde(rename = "12h")]
+    H12,
 }
 
 /// Island geometry. All sizes are in DIPs (scaled by monitor DPI at runtime).

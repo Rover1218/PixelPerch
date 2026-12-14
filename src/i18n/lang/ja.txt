@@ -75,6 +75,10 @@ Clipboard history, screenshots and wallpapers	クリップボードの履歴、�
 Clipboard settings	クリップボードの設定
 Clock	時計
 Clock on the dock	ドックの時計
+Date format	日付の形式
+For the clocks on the island and the dock	アイランドとドックの時計に使います
+Time format	時刻の形式
+24 or 12 hours	24 時間制または 12 時間制
 Close	閉じる
 Close after leaving	離れてから閉じるまで
 Close all windows	すべてのウィンドウを閉じる

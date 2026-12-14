@@ -295,6 +295,12 @@ off "Show notification banners" in Windows Settings, System, Notifications.
 **A song doesn't show up.** The app that plays it must appear in Windows' own
 media controls. Browsers, Spotify and most players do.
 
+**The clock writes the date or time the wrong way.** It follows Windows' short
+date and time. To choose another, such as 31/12/2026 or 31.12.2026, and 24 or
+12 hours, open **Settings, General**. Other pictures can be typed into
+`config.toml` as `date_format` under `[general]`, with `d`, `M` and `y` as in
+Windows.
+
 **Something is wrong.**
 [Open an issue](https://github.com/Rover1218/PixelPerch/issues) and say what
 you did, what happened, and your Windows version.
