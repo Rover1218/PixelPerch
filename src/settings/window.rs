@@ -105,6 +105,7 @@ enum Hit {
     /// Keep the clipboard copies of this app again.
     Unskip(String),
     OpenData,
+    Feature(crate::experience::Window),
     OpenConfig,
     Project,
     Support,
@@ -579,6 +580,7 @@ impl Win {
                 let list: Vec<String> = self.view.cfg.clipboard.skip_apps.iter().filter(|a| **a != app).cloned().collect();
                 self.write("clipboard", "skip_apps", &toml_array(&list));
             }
+            Hit::Feature(page) => crate::experience::open(page),
             Hit::OpenData => shell_open(&config::data_dir().to_string_lossy()),
             Hit::OpenConfig => shell_open(&config::config_path().to_string_lossy()),
             Hit::Project => shell_open(crate::update::PAGE),
@@ -1107,7 +1109,7 @@ fn row_height(r: &Row, w: f32, cfg: &Config) -> f32 {
         Control::AiAdd => apps::add_height(cfg, w),
         Control::Player => apps::player_height(cfg, w),
         Control::Muted | Control::Skipped => 100.0,
-        Control::DataFolder => 150.0,
+        Control::DataFolder => 222.0,
         Control::Updates => 112.0,
         Control::Calendars => calendars::height(feeds::feeds().len()),
         Control::Language => language_height(w),
@@ -1142,6 +1144,9 @@ fn draw_data(p: &mut Painter, ptr: &Pointer, r: RectF, hits: &mut Vec<(RectF, Hi
     draw_buttons(p, ptr, r.x + INSET, r.y + 86.0, [(tr("Open data folder"), Hit::OpenData), (tr("Open config file"), Hit::OpenConfig)], hits);
     let ident = if crate::notifications::listener::has_package_identity() { tr("Notifications: set up") } else { tr("Notifications: not set up yet: see the Notifications tab") };
     let st = TextStyle { size: 11.5, color: faint(0x88), ..TextStyle::default() };
+    use crate::experience::Window;
+    draw_buttons(p, ptr, r.x + INSET, r.y + 151.0, [(tr("Export backup"), Hit::Feature(Window::Export)), (tr("Restore backup"), Hit::Feature(Window::Restore))], hits);
+    draw_buttons(p, ptr, r.x + INSET, r.y + 185.0, [(tr("What's new"), Hit::Feature(Window::News)), (tr("Welcome tour"), Hit::Feature(Window::Tour))], hits);
     p.text(ident, RectF { x: r.x + INSET, y: r.y + 124.0, w: r.w - 2.0 * INSET, h: 18.0 }, &st);
 }
 
@@ -1308,6 +1313,9 @@ mod tests {
             set(lang);
             drawn(&format!("settings-taskbar-{name}"), &view("Taskbar", Pointer::default()));
         }
+        set(Lang::Es);
+        drawn("settings-music-es", &view("Music", Pointer::default()));
+        drawn("settings-about-es", &view("Data & about", Pointer::default()));
         set(Lang::En);
     }
 

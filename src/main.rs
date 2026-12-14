@@ -89,6 +89,10 @@ fn run() -> Result<()> {
     if let Some(job) = setup::job(&exe, &args[1.min(args.len())..]) {
         std::process::exit(setup::run(job));
     }
+    if let Some(i) = args.iter().position(|a| a == "--preview") {
+        experience::preview(args.get(i + 1).map(String::as_str));
+        return Ok(());
+    }
     let settings = args.iter().any(|a| a == "--settings");
     unsafe {
         let mutex = CreateMutexW(None, true, w!("Local\\PixelPerch.Personal.SingleInstance"))?;
@@ -118,7 +122,8 @@ fn run() -> Result<()> {
         if let Some(e) = cfg_err {
             log::debug(&e.to_string());
         }
-        let app = app::App::new(cfg, tx, rx, mutex)?;
+        experience::connect(tx.clone());
+        let app = app::App::new(cfg, tx.clone(), rx, mutex)?;
         window::overlay::attach(hwnd, Box::new(app));
         if settings {
             let _ = PostMessageW(Some(hwnd), events::WM_APP_SHOW, WPARAM(1), LPARAM(0));

@@ -44,6 +44,10 @@ pub const WM_APP_NET: u32 = WM_APP + 14;
 pub enum AppEvent {
     /// A quick action picked in Search.
     Command(crate::search::commands::Command),
+    /// From what's new: the Calendar tab's agenda.
+    OpenAgenda,
+    /// From the tour: Search, ready to type.
+    TrySearch,
     /// A playlist was pinned in the welcome window.
     PlaylistsChanged,
     ConfigChanged,

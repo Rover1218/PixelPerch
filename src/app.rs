@@ -1267,6 +1267,16 @@ impl App {
         }
         match e {
             AppEvent::PlaylistsChanged => self.route_to_panels(&e),
+            AppEvent::TrySearch => {
+                if self.show_tab(PanelId::Search) {
+                    self.panel_action(&Action::Search(SearchAction::Focus));
+                }
+            }
+            AppEvent::OpenAgenda => {
+                if self.show_tab(PanelId::Calendar) {
+                    self.panel_action(&Action::Cal(crate::calendar::panel::CalAction::Agenda(true)));
+                }
+            }
             AppEvent::Command(command) => self.run_command(command),
             AppEvent::ConfigChanged => self.reload_config(),
             AppEvent::WorkArea => {
