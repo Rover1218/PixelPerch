@@ -48,6 +48,10 @@ pub struct IslandVisual {
     hl: SpriteVisual,
     hl_geo: CompositionRoundedRectangleGeometry,
     hl_on: bool,
+    /// The hover highlight over the open island's content.
+    hv: SpriteVisual,
+    hv_geo: CompositionRoundedRectangleGeometry,
+    hv_on: bool,
     surface: CompositionDrawingSurface,
     /// Equaliser bars shown on the closed island while music plays; animated
     /// by the compositor so the app does no per-frame work.
@@ -111,7 +115,7 @@ fn at_once3(c: &Compositor, v: Vector3) -> Result<Vector3KeyFrameAnimation> {
 
 /// A spring's period, `pace` times the usual.
 fn period(pace: f32) -> TimeSpan {
-    TimeSpan { duration: (SPRING_PERIOD_100NS as f32 * pace) as i64 }
+    TimeSpan { duration: ((SPRING_PERIOD_100NS as f32 * pace * super::motion::factor()) as i64).max(10_000) }
 }
 
 fn spring2(c: &windows::UI::Composition::Compositor, pace: f32, v: Vector2) -> Result<windows::UI::Composition::SpringVector2NaturalMotionAnimation> {
@@ -133,8 +137,64 @@ fn spring3(c: &windows::UI::Composition::Compositor, pace: f32, v: Vector3) -> R
 fn fade(c: &windows::UI::Composition::Compositor, pace: f32, to: f32, ms: i64) -> Result<windows::UI::Composition::ScalarKeyFrameAnimation> {
     let a = c.CreateScalarKeyFrameAnimation()?;
     a.InsertKeyFrame(1.0, to)?;
-    a.SetDuration(TimeSpan { duration: (ms as f32 * pace) as i64 * 10_000 })?;
+    a.SetDuration(TimeSpan { duration: super::motion::ticks(ms, pace) })?;
     Ok(a)
+}
+
+/// A spring that settles without overshooting, for things that glide (a
+/// highlight): `damping` 1 is critical.
+fn glide2(c: &Compositor, pace: f32, v: Vector2) -> Result<windows::UI::Composition::SpringVector2NaturalMotionAnimation> {
+    let a = spring2(c, pace, v)?;
+    a.SetDampingRatio(1.0)?;
+    Ok(a)
+}
+
+fn glide3(c: &Compositor, pace: f32, v: Vector3) -> Result<windows::UI::Composition::SpringVector3NaturalMotionAnimation> {
+    let a = spring3(c, pace, v)?;
+    a.SetDampingRatio(1.0)?;
+    Ok(a)
+}
+
+/// Shows, moves or hides a highlight sprite: it fades in where it first
+/// appears, glides from place to place after that, and fades out on `None`.
+/// `peak` is its opacity when shown.
+#[allow(clippy::too_many_arguments)]
+fn glide_highlight(
+    c: &Compositor,
+    pace: f32,
+    sprite: &SpriteVisual,
+    geo: &CompositionRoundedRectangleGeometry,
+    on: &mut bool,
+    r: Option<crate::layout::RectF>,
+    radius: f32,
+    col: Rgba,
+    peak: f32,
+) -> Result<()> {
+    let opacity = HSTRING::from("Opacity");
+    let Some(r) = r else {
+        if *on {
+            *on = false;
+            sprite.StartAnimation(&opacity, &fade(c, pace, 0.0, super::motion::BASE_MS)?)?;
+        }
+        return Ok(());
+    };
+    sprite.SetBrush(&c.CreateColorBrushWithColor(color(col))?)?;
+    geo.SetCornerRadius(Vector2 { x: radius, y: radius })?;
+    let off = Vector3 { x: r.x, y: r.y, z: 0.0 };
+    let size = Vector2 { x: r.w, y: r.h };
+    if *on {
+        sprite.StartAnimation(&HSTRING::from("Offset"), &glide3(c, pace, off)?)?;
+        sprite.StartAnimation(&HSTRING::from("Size"), &glide2(c, pace, size)?)?;
+        sprite.StartAnimation(&opacity, &fade(c, pace, peak, super::motion::FAST_MS)?)?;
+    } else {
+        sprite.SetOffset(off)?;
+        sprite.SetSize(size)?;
+        sprite.StartAnimation(&HSTRING::from("Offset"), &at_once3(c, off)?)?;
+        sprite.StartAnimation(&HSTRING::from("Size"), &at_once2(c, size)?)?;
+        sprite.StartAnimation(&opacity, &fade(c, pace, peak, super::motion::FAST_MS)?)?;
+        *on = true;
+    }
+    Ok(())
 }
 
 impl IslandVisual {
@@ -179,11 +239,22 @@ impl IslandVisual {
         follow.SetReferenceParameter(&HSTRING::from("hl"), &hl)?;
         hl_geo.StartAnimation(&HSTRING::from("Size"), &follow)?;
         hl_layer.Children()?.InsertAtTop(&hl)?;
+        // The same for the highlight that sits over the content.
+        let over = c.CreateContainerVisual()?;
+        let hv = c.CreateSpriteVisual()?;
+        hv.SetOpacity(0.0)?;
+        let hv_geo = c.CreateRoundedRectangleGeometry()?;
+        hv.SetClip(&c.CreateGeometricClipWithGeometry(&hv_geo)?)?;
+        let follow_hv = c.CreateExpressionAnimationWithExpression(&HSTRING::from("hv.Size"))?;
+        follow_hv.SetReferenceParameter(&HSTRING::from("hv"), &hv)?;
+        hv_geo.StartAnimation(&HSTRING::from("Size"), &follow_hv)?;
+        over.Children()?.InsertAtTop(&hv)?;
         let kids = island.Children()?;
         kids.InsertAtTop(&backdrop)?;
         kids.InsertAtTop(&tint)?;
         kids.InsertAtTop(&hl_layer)?;
         kids.InsertAtTop(&content)?;
+        kids.InsertAtTop(&over)?;
         let bars = c.CreateContainerVisual()?;
         bars.SetIsVisible(false)?;
         kids.InsertAtTop(&bars)?;
@@ -205,6 +276,7 @@ impl IslandVisual {
         pin.SetReferenceParameter(&HSTRING::from("anchor"), &anchor)?;
         content.StartAnimation(&HSTRING::from("Offset"), &pin)?;
         hl_layer.StartAnimation(&HSTRING::from("Offset"), &pin)?;
+        over.StartAnimation(&HSTRING::from("Offset"), &pin)?;
 
         Ok(Self {
             _target: target,
@@ -217,6 +289,9 @@ impl IslandVisual {
             hl,
             hl_geo,
             hl_on: false,
+            hv,
+            hv_geo,
+            hv_on: false,
             surface,
             bars,
             bar_sprites: Vec::new(),
@@ -343,30 +418,15 @@ impl IslandVisual {
     /// gliding there with the island's spring if it is already showing;
     /// `None` fades it out.
     pub fn set_highlight(&mut self, r: Option<crate::layout::RectF>, radius: f32, col: Rgba) -> Result<()> {
-        let c = &self.dev_compositor;
-        let Some(r) = r else {
-            if self.hl_on {
-                self.hl_on = false;
-                self.hl.StartAnimation(&HSTRING::from("Opacity"), &fade(c, self.pace, 0.0, HIGHLIGHT_FADE_MS)?)?;
-            }
-            return Ok(());
-        };
-        self.hl.SetBrush(&c.CreateColorBrushWithColor(color(col))?)?;
-        self.hl_geo.SetCornerRadius(Vector2 { x: radius, y: radius })?;
-        let off = Vector3 { x: r.x, y: r.y, z: 0.0 };
-        let size = Vector2 { x: r.w, y: r.h };
-        if self.hl_on {
-            self.hl.StartAnimation(&HSTRING::from("Offset"), &spring3(c, self.pace, off)?)?;
-            self.hl.StartAnimation(&HSTRING::from("Size"), &spring2(c, self.pace, size)?)?;
-        } else {
-            self.hl.SetOffset(off)?;
-            self.hl.SetSize(size)?;
-            self.hl.StartAnimation(&HSTRING::from("Offset"), &at_once3(c, off)?)?;
-            self.hl.StartAnimation(&HSTRING::from("Size"), &at_once2(c, size)?)?;
-            self.hl.StartAnimation(&HSTRING::from("Opacity"), &fade(c, self.pace, 1.0, HIGHLIGHT_FADE_MS)?)?;
-            self.hl_on = true;
-        }
-        Ok(())
+        glide_highlight(&self.dev_compositor, self.pace, &self.hl, &self.hl_geo, &mut self.hl_on, r, radius, col, 1.0)
+    }
+
+    /// The soft highlight over the open island's content, under the pointer
+    /// (physical px, from the content's corner). `strength` is how bright it
+    /// is, 0 to 1: lower for hovering, full while pressed. It fades in where
+    /// it first shows, glides after that, and fades out on `None`.
+    pub fn set_hover(&mut self, r: Option<crate::layout::RectF>, radius: f32, col: Rgba, strength: f32) -> Result<()> {
+        glide_highlight(&self.dev_compositor, self.pace, &self.hv, &self.hv_geo, &mut self.hv_on, r, radius, col, strength)
     }
 
     /// Springs the whole visual to `by` px from its place, fading to
@@ -419,7 +479,7 @@ impl IslandVisual {
     pub fn fade_content(&self, to: f32, duration_ms: i64, delay_ms: i64) -> Result<()> {
         let a = self.dev_compositor.CreateScalarKeyFrameAnimation()?;
         a.InsertKeyFrame(1.0, to)?;
-        a.SetDuration(TimeSpan { duration: duration_ms * 10_000 })?;
+        a.SetDuration(TimeSpan { duration: super::motion::ticks(duration_ms, 1.0) })?;
         a.SetDelayTime(TimeSpan { duration: delay_ms * 10_000 })?;
         self.content.StartAnimation(&HSTRING::from("Opacity"), &a)
     }

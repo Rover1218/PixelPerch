@@ -86,10 +86,8 @@ const RECHECK_LOOKS: u32 = 6;
 const TIMER_KEYS: usize = 10;
 /// A second look at the work area: Windows can finish moving it a little later.
 const TIMER_AREA: usize = 13;
-/// Redraws while a hover highlight fades.
-const TIMER_HOVER: usize = 14;
-/// About 60 frames a second, only during a fade.
-const HOVER_FRAME_MS: u32 = 16;
+/// The highlight's colour at full strength (of 255): the text colour, faint.
+const HOVER_ALPHA: u8 = 0x2A;
 const AREA_AGAIN_MS: u32 = 400;
 /// Room between a bar along the top and the island below it (DIP): more
 /// than a dock grows under the pointer.
@@ -356,7 +354,8 @@ impl App {
         let dev = RenderDevice::new()?;
         let mut visual = IslandVisual::new(&dev, hwnd)?;
         visual.content_from_island();
-        visual.set_theme(cfg.active_theme())?;
+        crate::render::motion::refresh();
+        visual.set_theme(&crate::render::motion::for_contrast(cfg.active_theme().clone()))?;
         let monitor = choose_monitor(&cfg).unwrap_or(MonitorInfo {
             id: String::new(),
             rect: RectI { left: 0, top: 0, right: 1920, bottom: 1080 },
@@ -861,7 +860,7 @@ impl App {
 
     /// Redraws the content surface for the current state.
     fn redraw(&mut self) {
-        let theme = self.cfg.current.active_theme().clone();
+        let theme = crate::render::motion::for_contrast(self.cfg.current.active_theme().clone());
         let (cw, ch) = island_size_dip(&self.cfg.current.island, self.size);
         // Draw inside the body: a hanging notch's shoulders take the outer columns.
         let sh = crate::layout::shoulder_dip(&self.cfg.current.island, self.size);
@@ -875,8 +874,7 @@ impl App {
         // Without a picture there is no colour of its own to take.
         self.follow_music_colour(live.as_ref().filter(|l| l.art.is_some()).map(|l| l.color));
         let panels = &mut self.panels;
-        let hover = &mut self.hover;
-        let mut fading = false;
+        let mut content_area = RectF::default();
         let mut hits = Vec::new();
         let res = draw_on(self.visual.content_surface(), &self.dev.dwrite, &self.text, &theme, self.monitor.scale, |p| {
             match size {
@@ -886,7 +884,7 @@ impl App {
                         draw_update(p, full, order.len(), &mut hits);
                     }
                     panels[active].draw(p, area, &mut hits);
-                    fading = hover.draw(p, &hits, area, Self::now_ms());
+                    content_area = area;
                 }
                 SizeClass::Slim => {
                     // No room for art here: the line may glow in the music's colour.
@@ -931,12 +929,9 @@ impl App {
             log::debug(&format!("redraw failed: {e}"));
         }
         self.hits = hits;
-        unsafe {
-            if fading {
-                SetTimer(Some(self.hwnd()), TIMER_HOVER, HOVER_FRAME_MS, None);
-            } else {
-                let _ = KillTimer(Some(self.hwnd()), TIMER_HOVER);
-            }
+        if size == SizeClass::Expanded {
+            self.hover.set_area(content_area);
+            self.sync_hover();
         }
         self.update_tick();
     }
@@ -1026,6 +1021,7 @@ impl App {
     fn collapse(&mut self) {
         self.collapse_pending = false;
         self.hover.clear();
+        self.apply_hover();
         self.held_until = None;
         if self.size != SizeClass::Expanded {
             return;
@@ -1327,7 +1323,7 @@ impl App {
     /// The island's theme, its tint leaning towards the music's colour
     /// while it plays (with that option on).
     fn island_theme(&self) -> crate::config::Theme {
-        let theme = self.cfg.current.active_theme().clone();
+        let theme = crate::render::motion::for_contrast(self.cfg.current.active_theme().clone());
         let theme = match self.tinted {
             Some(c) => crate::config::Theme { tint: crate::render::music_tint(theme.tint, c), ..theme },
             None => theme,
@@ -1638,7 +1634,41 @@ impl App {
     }
 
     /// Returns `Some` when the message was fully handled.
+    /// Looks again at what is under the pointer and moves the highlight.
+    fn sync_hover(&mut self) {
+        if self.hover.sync(&self.hits) {
+            self.apply_hover();
+        }
+    }
+
+    /// Puts the compositor's highlight where `hover` says.
+    fn apply_hover(&mut self) {
+        let s = self.monitor.scale;
+        let rect = self.hover.rect();
+        let px = rect.map(|r| RectF { x: r.x * s, y: r.y * s, w: r.w * s, h: r.h * s });
+        let radius = rect.map_or(0.0, |r| crate::ui::hover::radius(r) * s);
+        let t = crate::render::motion::for_contrast(self.cfg.current.active_theme().clone());
+        let col = crate::config::Rgba(t.text.0, t.text.1, t.text.2, HOVER_ALPHA);
+        if let Err(e) = self.visual.set_hover(px, radius, col, self.hover.strength()) {
+            log::debug(&format!("hover failed: {e}"));
+        }
+    }
+
     pub fn handle_message(&mut self, msg: u32, wparam: WPARAM, lparam: LPARAM) -> Option<LRESULT> {
+        // The highlight brightens while the button is down.
+        match msg {
+            WM_LBUTTONDOWN if self.size == SizeClass::Expanded => {
+                if self.hover.set_pressed(true) {
+                    self.apply_hover();
+                }
+            }
+            WM_LBUTTONUP | WM_CAPTURECHANGED => {
+                if self.hover.set_pressed(false) {
+                    self.apply_hover();
+                }
+            }
+            _ => {}
+        }
         match msg {
             WM_APP_EVENT => {
                 while let Ok(e) = self.rx.try_recv() {
@@ -1647,8 +1677,12 @@ impl App {
                 Some(LRESULT(0))
             }
             WM_SETTINGCHANGE => {
-                // Transparency effects switched on/off: glass or dense tint.
+                // Transparency effects, animations or High Contrast switched.
+                crate::render::motion::refresh();
                 self.set_island_theme();
+                if self.size == SizeClass::Expanded {
+                    self.redraw();
+                }
                 if wparam.0 == SPI_SETDESKWALLPAPER.0 as usize {
                     self.look_at_wallpaper(true);
                 }
@@ -1909,18 +1943,14 @@ impl App {
                 if self.size == SizeClass::Expanded {
                     let at = self.dip_from_lparam(lparam);
                     self.hover.set_pointer(Some(at));
-                    if self.hover.would_change(&self.hits) {
-                        self.redraw();
-                    }
+                    self.sync_hover();
                 }
                 Some(LRESULT(0))
             }
             WM_MOUSELEAVE => {
                 self.tracking_leave = false;
                 self.hover.set_pointer(None);
-                if self.size == SizeClass::Expanded && self.hover.would_change(&self.hits) {
-                    self.redraw();
-                }
+                self.sync_hover();
                 self.schedule_collapse();
                 Some(LRESULT(0))
             }
@@ -2031,16 +2061,6 @@ impl App {
                 }
                 let (x, y) = self.island_px(lparam);
                 self.on_click(x, y);
-                Some(LRESULT(0))
-            }
-            WM_TIMER if wparam.0 == TIMER_HOVER => {
-                if self.size == SizeClass::Expanded {
-                    self.redraw();
-                } else {
-                    unsafe {
-                        let _ = KillTimer(Some(self.hwnd()), TIMER_HOVER);
-                    }
-                }
                 Some(LRESULT(0))
             }
             WM_TIMER if wparam.0 == TIMER_TICK => {

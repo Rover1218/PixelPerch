@@ -4,15 +4,9 @@
 //! It works from the hit regions every panel already records, so no tab has
 //! to know about it. It is drawn last, over the content.
 
-use crate::config::Rgba;
 use crate::layout::RectF;
 use crate::ui::hit::{Action, HitRegion, drag_out};
-use crate::ui::painter::Painter;
 
-/// How long a highlight takes to come or go.
-pub const FADE_MS: u64 = 120;
-/// How strong the highlight is at its fullest (of 255).
-const STRENGTH: f32 = 26.0;
 const RADIUS: f32 = 9.0;
 
 /// Whether a region should light up. Seek bars and sliders show their own
@@ -35,19 +29,24 @@ pub fn target(hits: &[HitRegion], area: RectF, x: f32, y: f32) -> Option<RectF> 
     })
 }
 
-fn ease(t: f32) -> f32 {
-    let t = t.clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
+/// The corner radius of a highlight around `r`.
+pub fn radius(r: RectF) -> f32 {
+    RADIUS.min(r.h / 2.0)
 }
 
+/// How bright the highlight is (0 to 1): softer while hovering, full while
+/// the button is down.
+const HOVER_STRENGTH: f32 = 0.6;
+
+/// What is lit under the pointer. The drawing is the compositor's
+/// (`IslandVisual::set_hover`): it fades and glides by itself, so moving the
+/// pointer costs no redraw.
 #[derive(Default)]
 pub struct Hover {
     /// Where the pointer is on the island, if it is there.
     pointer: Option<(f32, f32)>,
-    /// What is lit now, what is fading out, and when that started.
     now: Option<RectF>,
-    was: Option<RectF>,
-    since: u64,
+    pressed: bool,
     /// The content area of the last drawing.
     area: RectF,
 }
@@ -57,46 +56,39 @@ impl Hover {
         self.pointer = p;
     }
 
-    /// The pointer moved (or left) and the highlight would change.
-    pub fn would_change(&self, hits: &[HitRegion]) -> bool {
-        let want = self.pointer.and_then(|(x, y)| target(hits, self.area, x, y));
-        want != self.now
+    pub fn set_area(&mut self, area: RectF) {
+        self.area = area;
     }
 
-    /// Draws the highlight over what is drawn; true while it is still fading.
-    pub fn draw(&mut self, p: &mut Painter, hits: &[HitRegion], area: RectF, now_ms: u64) -> bool {
-        self.area = area;
-        let want = self.pointer.and_then(|(x, y)| target(hits, area, x, y));
-        if want != self.now {
-            // What was half faded in keeps its strength as it starts to go.
-            self.was = self.now;
-            self.now = want;
-            self.since = now_ms;
-        }
-        let t = now_ms.saturating_sub(self.since) as f32 / FADE_MS as f32;
-        let k = ease(t);
-        let c = p.theme.text;
-        let mut paint = |r: RectF, level: f32| {
-            let a = (STRENGTH * level) as u8;
-            if a > 0 {
-                p.round_rect(r, RADIUS.min(r.h / 2.0), Rgba(c.0, c.1, c.2, a));
-            }
-        };
-        if let Some(r) = self.was {
-            paint(r, 1.0 - k);
-        }
-        if let Some(r) = self.now {
-            paint(r, k);
-        }
-        if t >= 1.0 {
-            self.was = None;
-        }
-        t < 1.0
+    /// The button went down or up; true when that changes the look.
+    pub fn set_pressed(&mut self, down: bool) -> bool {
+        let changed = self.pressed != down && self.now.is_some();
+        self.pressed = down;
+        changed
+    }
+
+    /// Looks again at what is under the pointer; true when the lit place changed.
+    pub fn sync(&mut self, hits: &[HitRegion]) -> bool {
+        let want = self.pointer.and_then(|(x, y)| target(hits, self.area, x, y));
+        let changed = want != self.now;
+        self.now = want;
+        changed
+    }
+
+    /// The rectangle that is lit.
+    pub fn rect(&self) -> Option<RectF> {
+        self.now
+    }
+
+    pub fn strength(&self) -> f32 {
+        if self.pressed { 1.0 } else { HOVER_STRENGTH }
     }
 
     /// Nothing is lit any more (the island closed).
     pub fn clear(&mut self) {
-        *self = Hover { area: self.area, ..Hover::default() };
+        self.pointer = None;
+        self.now = None;
+        self.pressed = false;
     }
 }
 
@@ -149,10 +141,18 @@ mod tests {
     }
 
     #[test]
-    fn the_fade_eases_between_nothing_and_everything() {
-        assert_eq!(ease(0.0), 0.0);
-        assert_eq!(ease(1.0), 1.0);
-        assert!(ease(0.5) > 0.49 && ease(0.5) < 0.51);
-        assert_eq!(ease(2.0), 1.0);
+    fn pressing_only_changes_the_look_while_something_is_lit() {
+        let mut h = Hover::default();
+        h.set_area(AREA);
+        let hits = [region(10.0, 10.0, 40.0, 30.0, Action::ToggleMute, false)];
+        assert!(!h.set_pressed(true));
+        h.set_pressed(false);
+        h.set_pointer(Some((20.0, 20.0)));
+        assert!(h.sync(&hits));
+        assert!(!h.sync(&hits));
+        assert!(h.set_pressed(true));
+        assert!(h.strength() > HOVER_STRENGTH);
+        h.set_pointer(None);
+        assert!(h.sync(&hits) && h.rect().is_none());
     }
 }
