@@ -616,7 +616,6 @@ under 1 min	unter 1 Min.
 {} is ready	{} ist bereit
 {} is taken by another app. Pick other keys in Settings, Tabs.	{} wird von einer anderen App verwendet. Wählen Sie andere Tasten unter Einstellungen, Tabs.
 {} min	{} Min.
-{} more, scroll here	{} weitere, hier scrollen
 {} on the shelf	{} in der Ablage
 {} pictures	{} Bilder
 {} presentations	{} Präsentationen

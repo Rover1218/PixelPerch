@@ -2,6 +2,7 @@
 //! at the right.
 
 use crate::i18n::{tr, trf};
+use crate::ui::page::PageSlide;
 use windows::Win32::Graphics::DirectWrite::{DWRITE_TEXT_METRICS, IDWriteTextLayout};
 use windows::Win32::System::Diagnostics::Debug::MessageBeep;
 use windows::Win32::UI::WindowsAndMessaging::MB_ICONINFORMATION;
@@ -41,7 +42,8 @@ const ROW_H: f32 = 25.0;
 const WRITE_H: f32 = 30.0;
 /// Four lines of a long one, and the line saying there are more.
 const WORDS_MOST: f32 = 64.0;
-const MORE_H: f32 = 15.0;
+/// What a notch of the wheel scrolls the day's list (DIP).
+const DAY_STEP: f32 = 44.0;
 
 const GLYPH_BELL: char = '\u{EA8F}';
 const GLYPH_DONE: char = '\u{E73E}';
@@ -70,10 +72,13 @@ pub struct CalendarPanel {
     wheel: i32,
     reminders: Reminders,
     field: Field,
-    /// Rows of the day's reminders scrolled past, and whether the wheel is
-    /// over them.
-    first: usize,
+    /// How far the day's list is scrolled (px), a row to bring to its top
+    /// when next drawn, and whether the wheel is over it.
+    scroll: f32,
+    jump: Option<usize>,
     over_day: bool,
+    /// The month that was shown while the new one goes by.
+    slide: Option<(PageSlide, Month)>,
     /// The day's column as drawn last.
     day_area: RectF,
     popups: Vec<PopupKind>,
@@ -90,8 +95,10 @@ impl CalendarPanel {
             wheel: 0,
             reminders: Reminders::default(),
             field: Field::default(),
-            first: 0,
+            scroll: 0.0,
+            jump: None,
             over_day: false,
+            slide: None,
             day_area: RectF::default(),
             popups: Vec::new(),
         }
@@ -112,7 +119,7 @@ impl CalendarPanel {
             let day = Day::from_number(at.div_euclid(DAY_MIN));
             self.go_to(day);
             let mine = self.reminders.on(day).iter().position(|r| r.at == at && r.what == what).unwrap_or(0);
-            self.first = mine;
+            self.jump = Some(mine);
         }
     }
 
@@ -130,10 +137,20 @@ impl CalendarPanel {
 
     fn go_to(&mut self, d: Day) {
         self.picked = d;
-        self.month = Month::of(d);
+        self.show_month(Month::of(d));
         // Those still to come are what matters (events come first).
         let events = feeds::on(d).len();
-        self.first = if events > 0 { 0 } else { self.reminders.on(d).iter().position(|r| !r.said).unwrap_or(0) };
+        self.scroll = 0.0;
+        self.jump = Some(if events > 0 { 0 } else { self.reminders.on(d).iter().position(|r| !r.said).unwrap_or(0) });
+    }
+
+    /// Shows `m`; the month goes by like a page when it is another one.
+    fn show_month(&mut self, m: Month) {
+        if m != self.month {
+            let dir = if (m.year, m.month) > (self.month.year, self.month.month) { 1.0 } else { -1.0 };
+            self.slide = Some((PageSlide::new(dir), self.month));
+        }
+        self.month = m;
     }
 
     fn draw_day(&self, p: &mut Painter, r: RectF, today: Day) {
@@ -167,11 +184,21 @@ impl CalendarPanel {
         items.sort_by_key(Item::order);
         let rows: Vec<Option<Row>> = items.iter().map(|i| if let Item::Mine(one) = i { Some(Row::of(p, one, r.w)) } else { None }).collect();
         let heights: Vec<f32> = rows.iter().map(|w| w.as_ref().map_or(ROW_H, |w| w.h)).collect();
-        let (first, shown) = fitting(&heights, self.first, r.h, MORE_H);
-        self.first = first;
-        let mut y = r.y;
-        for ((item, row), h) in items.iter().zip(&rows).zip(&heights).skip(first).take(shown) {
+        let all: f32 = heights.iter().sum();
+        if let Some(i) = self.jump.take() {
+            self.scroll = rows_above(&heights, i);
+        }
+        self.scroll = self.scroll.clamp(0.0, (all - r.h).max(0.0));
+        crate::ui::scroll::report(r, self.scroll, all, false);
+        let first_hit = hits.len();
+        p.push_clip(r);
+        let mut y = r.y - self.scroll;
+        for ((item, row), h) in items.iter().zip(&rows).zip(&heights) {
             let at = RectF { y, h: *h, ..r };
+            y += h;
+            if at.y + at.h < r.y || at.y > r.y + r.h {
+                continue;
+            }
             match (item, row) {
                 (Item::Mine(one), Some(row)) => {
                     row.draw(p, at, one);
@@ -182,13 +209,11 @@ impl CalendarPanel {
                 (Item::Event(colour, e), _) => draw_event(p, at, *colour, e, self.picked),
                 (Item::Mine(_), None) => {}
             }
-            y += h;
         }
-        let hidden = items.len() - shown;
-        if hidden > 0 {
-            let st = TextStyle { size: 11.0, color: theme.subtext, ..TextStyle::default() };
-            p.text(&trf("{} more, scroll here", &[&hidden]), RectF { x: r.x + 20.0, y, w: r.w - 20.0, h: MORE_H }, &st);
-        }
+        p.pop_clip();
+        // Rows cut by the edge must not take clicks outside the list.
+        let tail: Vec<HitRegion> = hits.split_off(first_hit);
+        hits.extend(tail.into_iter().filter(|h| h.rect.y + h.rect.h > r.y && h.rect.y < r.y + r.h));
     }
 
     /// The box for a new one, and above it what is understood so far.
@@ -233,8 +258,23 @@ impl CalendarPanel {
     }
 
     fn draw_month(&self, p: &mut Painter, r: RectF, today: Day, hits: &mut Vec<HitRegion>) {
+        match self.slide.and_then(|(s, from)| s.progress().map(|k| (s, from, k))) {
+            // The old month goes up (or down) and the new one follows it.
+            Some((s, from, k)) => {
+                let (out, into) = s.offsets(k, r.h);
+                p.push_clip(r);
+                self.draw_grid(p, RectF { y: r.y + out, ..r }, from, today, &mut Vec::new());
+                self.draw_grid(p, RectF { y: r.y + into, ..r }, self.month, today, hits);
+                p.pop_clip();
+            }
+            None => self.draw_grid(p, r, self.month, today, hits),
+        }
+    }
+
+    /// One month's weekday names and days in `r`.
+    fn draw_grid(&self, p: &mut Painter, r: RectF, month: Month, today: Day, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
-        let days = self.month.grid(self.week_starts);
+        let days = month.grid(self.week_starts);
         let (cw, ch) = (r.w / 7.0, (r.h - NAMES_H) / 6.0);
         let name = TextStyle { size: 10.5, weight: 600, color: theme.subtext, align: Align::Center, ..TextStyle::default() };
         for (i, d) in days[..7].iter().enumerate() {
@@ -243,7 +283,7 @@ impl CalendarPanel {
         for (i, d) in days.iter().enumerate() {
             let cell = RectF { x: r.x + (i % 7) as f32 * cw, y: r.y + NAMES_H + (i / 7) as f32 * ch, w: cw, h: ch };
             let mark = RectF { x: cell.x + (cw - MARK) / 2.0, y: cell.y + (ch - MARK) / 2.0, w: MARK, h: MARK };
-            let ours = Month::of(*d) == self.month;
+            let ours = Month::of(*d) == month;
             let color = if *d == today {
                 p.round_rect(mark, MARK / 2.0, theme.accent);
                 on_accent(theme.accent)
@@ -312,20 +352,9 @@ fn draw_event(p: &mut Painter, r: RectF, colour: Rgba, e: &Event, day: Day) {
     p.text(&e.title, RectF { x, w: r.x + r.w - x, ..line }, &TextStyle { weight: 400, ellipsis: true, ..bold });
 }
 
-/// Which of the rows show from `first` on in `room`, as (first, how many).
-/// When not all do, `more` is kept free for saying so.
-fn fitting(heights: &[f32], first: usize, room: f32, more: f32) -> (usize, usize) {
-    if heights.iter().sum::<f32>() <= room {
-        return (0, heights.len());
-    }
-    let fits = |h: &mut f32, row: &f32| {
-        *h += row;
-        (*h <= room - more).then_some(())
-    };
-    // The last page is full.
-    let last = heights.iter().rev().scan(0.0, fits).count().max(1);
-    let first = first.min(heights.len() - last);
-    (first, heights[first..].iter().scan(0.0, fits).count().max(1))
+/// How far down row `index` starts, for the rows of these `heights`.
+fn rows_above(heights: &[f32], index: usize) -> f32 {
+    heights.iter().take(index).sum()
 }
 
 /// A reminder in the day's list: on one line, or its words below the time.
@@ -422,7 +451,7 @@ impl Panel for CalendarPanel {
     fn on_action(&mut self, a: &Action, ctx: &mut Ctx) -> bool {
         let Action::Cal(a) = a else { return false };
         match a {
-            CalAction::Move(by) => self.month = self.month.moved(*by),
+            CalAction::Move(by) => self.show_month(self.month.moved(*by)),
             CalAction::Pick(d) => self.go_to(*d),
             CalAction::Today => self.go_to(Day::today()),
             CalAction::Write => self.field.focus(ctx.hwnd),
@@ -473,19 +502,38 @@ impl Panel for CalendarPanel {
     }
 
     fn tick_ms(&self) -> Option<u32> {
-        Some(TICK_MS)
+        Some(if self.moving() { crate::ui::page::FRAME_MS } else { TICK_MS })
+    }
+
+    fn moving(&self) -> bool {
+        self.slide.is_some_and(|(s, _)| s.progress().is_some())
+    }
+
+    fn smooth_wheel(&self) -> bool {
+        self.over_day
+    }
+
+    fn set_scroll(&mut self, v: f32) {
+        self.scroll = v;
     }
 
     /// One notch, one month; touchpads send notches in small pieces.
     fn on_wheel(&mut self, delta: i32) -> bool {
+        // The day's list follows the wheel, a little at a time.
+        if self.over_day {
+            self.scroll = (self.scroll - delta as f32 / 120.0 * DAY_STEP).max(0.0);
+            return delta != 0;
+        }
         self.wheel += delta;
         let notches = self.wheel / WHEEL_NOTCH;
         self.wheel -= notches * WHEEL_NOTCH;
-        if self.over_day {
-            self.first = self.first.saturating_add_signed(-notches as isize);
-            return notches != 0;
+        // A month at a time: one still going by finishes first.
+        if self.moving() {
+            return false;
         }
-        self.month = self.month.moved(-notches);
+        if notches != 0 {
+            self.show_month(self.month.moved(-notches));
+        }
         notches != 0
     }
 }
@@ -510,6 +558,9 @@ mod tests {
         c.month = Month { year: 2026, month: 12 };
         assert!(c.on_wheel(-120));
         assert_eq!(c.month, Month { year: 2027, month: 1 });
+        // The month going by is not interrupted by another turn.
+        assert!(!c.on_wheel(120));
+        c.slide = None;
         assert!(!c.on_wheel(60));
         assert!(c.on_wheel(60));
         assert_eq!(c.month, Month { year: 2026, month: 12 });
@@ -537,14 +588,20 @@ mod tests {
     }
 
     #[test]
-    fn a_full_day_scrolls_to_its_last_reminder_and_no_further() {
-        assert_eq!(fitting(&[25.0, 25.0], 5, 100.0, 15.0), (0, 2));
-        let many = [25.0; 7];
-        assert_eq!(fitting(&many, 0, 100.0, 15.0), (0, 3));
-        assert_eq!(fitting(&many, 2, 100.0, 15.0), (2, 3));
-        assert_eq!(fitting(&many, 99, 100.0, 15.0), (4, 3));
-        // Long ones: at least one always shows.
-        assert_eq!(fitting(&[25.0, 89.0, 25.0], 1, 80.0, 15.0), (1, 1));
+    fn a_reminder_to_show_is_found_by_the_rows_above_it() {
+        assert_eq!(rows_above(&[25.0, 89.0, 25.0], 0), 0.0);
+        assert_eq!(rows_above(&[25.0, 89.0, 25.0], 2), 114.0);
+        assert_eq!(rows_above(&[25.0], 9), 25.0);
+    }
+
+    #[test]
+    fn a_month_goes_by_in_the_direction_it_moves() {
+        let mut c = CalendarPanel::bare();
+        c.month = Month { year: 2026, month: 12 };
+        c.show_month(Month { year: 2027, month: 1 });
+        assert_eq!(c.slide.map(|(s, m)| (s.dir, m)), Some((1.0, Month { year: 2026, month: 12 })));
+        c.show_month(Month { year: 2026, month: 11 });
+        assert_eq!(c.slide.map(|(s, _)| s.dir), Some(-1.0));
     }
 
     #[test]

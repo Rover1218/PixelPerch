@@ -88,6 +88,8 @@ const TIMER_KEYS: usize = 10;
 const TIMER_AREA: usize = 13;
 /// How far a new page starts from its place (DIP).
 const SLIDE_DIP: f32 = 24.0;
+/// How much of the tab's width a sub-page travels when it opens.
+const SUBPAGE_PUSH: f32 = 0.3;
 /// The redraw rate while the tab icons change colour (ms).
 const TAB_FRAME_MS: u32 = 16;
 /// How far a swipe pulls the page along at most (DIP), and how much of the
@@ -1078,7 +1080,15 @@ impl App {
             if let Err(e) = self.visual.swap_stage(dir * SLIDE_DIP * self.monitor.scale) {
                 log::debug(&format!("page change failed: {e}"));
             }
-        } else if std::mem::take(&mut self.dissolve) && now >= self.stage_busy_until && crate::render::motion::animations() {
+        } else if let Some(dir) = self.panels[active].take_motion() {
+            // A sub-page opens or closes: the whole tab pushes sideways.
+            self.dissolve = false;
+            self.stage_busy_until = now + crate::render::motion::SLOW_MS as u64;
+            let wide = self.content_area.w * self.monitor.scale;
+            if let Err(e) = self.visual.swap_stage(dir * wide * SUBPAGE_PUSH) {
+                log::debug(&format!("sub-page change failed: {e}"));
+            }
+        } else if std::mem::take(&mut self.dissolve) && !self.panels[active].moving() && now >= self.stage_busy_until && crate::render::motion::animations() {
             self.stage_busy_until = now + crate::render::motion::BASE_MS as u64;
             if let Err(e) = self.visual.dissolve_stage() {
                 log::debug(&format!("dissolve failed: {e}"));

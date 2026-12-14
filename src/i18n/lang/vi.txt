@@ -626,7 +626,6 @@ under 1 min	dưới 1 phút
 {} is ready	{} đã sẵn sàng
 {} is taken by another app. Pick other keys in Settings, Tabs.	{} đang được ứng dụng khác sử dụng. Hãy chọn phím khác trong Cài đặt, Tab.
 {} min	{} phút
-{} more, scroll here	{} mục nữa, cuộn ở đây
 {} on the shelf	{} trên ngăn tệp
 {} pictures	{} ảnh
 {} presentations	{} bản trình chiếu

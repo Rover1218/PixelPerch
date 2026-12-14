@@ -616,7 +616,6 @@ under 1 min	1분 미만
 {} is ready	{} 준비됨
 {} is taken by another app. Pick other keys in Settings, Tabs.	{}은(는) 다른 앱에서 사용 중입니다. 설정의 탭에서 다른 키를 선택하세요.
 {} min	{}분
-{} more, scroll here	{}개 더 있음, 여기서 스크롤
 {} on the shelf	선반에 {}개
 {} pictures	사진 {}개
 {} presentations	프레젠테이션 {}개

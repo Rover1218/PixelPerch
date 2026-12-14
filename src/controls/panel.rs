@@ -477,6 +477,10 @@ pub struct ControlsPanel {
     outputs_open: bool,
     apps_open: bool,
     page: usize,
+    /// The tiles' page that was open, while the new one goes by.
+    page_slide: Option<(crate::ui::page::PageSlide, usize)>,
+    /// A sub-page opened (1) or closed (-1), not yet slid.
+    motion: Option<f32>,
     detail: Option<DetailKind>,
     detail_scroll: f32,
     /// A network or device being connected (cleared by the next state).
@@ -493,6 +497,8 @@ impl ControlsPanel {
             outputs_open: false,
             apps_open: false,
             page: 0,
+            page_slide: None,
+            motion: None,
             detail: None,
             detail_scroll: 0.0,
             pending: None,
@@ -685,8 +691,17 @@ impl ControlsPanel {
         hits.push(HitRegion { rect: gear, action: Action::Ctl(CtlAction::Settings), drag: false });
     }
 
+    /// Shows tiles' page `to`, the pages going by as a scroll.
+    fn go_to_page(&mut self, to: usize) {
+        if to != self.page {
+            self.page_slide = Some((crate::ui::page::PageSlide::new(crate::ui::page::dir(self.page, to)), self.page));
+        }
+        self.page = to;
+    }
+
     fn open_detail(&mut self, kind: DetailKind) -> bool {
         self.detail = Some(kind);
+        self.motion = Some(1.0);
         self.detail_scroll = 0.0;
         self.pending = None;
         self.act(ControlAction::Detail(Some(kind)));
@@ -695,6 +710,7 @@ impl ControlsPanel {
 
     fn close_detail(&mut self) -> bool {
         self.detail = None;
+        self.motion = Some(-1.0);
         self.pending = None;
         self.act(ControlAction::Detail(None));
         true
@@ -798,6 +814,7 @@ impl ControlsPanel {
         }
         let total = rows.len() as f32 * (DETAIL_ROW_H + 4.0);
         self.detail_scroll = self.detail_scroll.clamp(0.0, (total - list.h).max(0.0));
+        crate::ui::scroll::report(list, self.detail_scroll, total, false);
         let first_hit = hits.len();
         p.push_clip(list);
         let mut y = list.y - self.detail_scroll;
@@ -821,9 +838,22 @@ impl ControlsPanel {
         let grid = RectF { w: r.w - DOTS_W, ..r };
         let w = (grid.w - 2.0 * GAP) / 3.0;
         let h = (grid.h - GAP) / 2.0;
-        for (i, t) in all.iter().skip(page * TILES_PER_PAGE).take(TILES_PER_PAGE).enumerate() {
-            let cell = RectF { x: grid.x + (i % 3) as f32 * (w + GAP), y: grid.y + (i / 3) as f32 * (h + GAP), w, h };
-            draw_tile(p, cell, t, hits);
+        let page_at = |p: &mut Painter, which: usize, dy: f32, hits: &mut Vec<HitRegion>| {
+            for (i, t) in all.iter().skip(which * TILES_PER_PAGE).take(TILES_PER_PAGE).enumerate() {
+                let cell = RectF { x: grid.x + (i % 3) as f32 * (w + GAP), y: grid.y + (i / 3) as f32 * (h + GAP) + dy, w, h };
+                draw_tile(p, cell, t, hits);
+            }
+        };
+        match self.page_slide.and_then(|(s, from)| s.progress().map(|k| (s, from, k))) {
+            // The old page leaves and the new one comes, a page's height each.
+            Some((s, from, k)) => {
+                let (out, into) = s.offsets(k, grid.h + GAP);
+                p.push_clip(RectF { y: grid.y - 2.0, h: grid.h + 4.0, ..grid });
+                page_at(p, from.min(n_pages - 1), out, &mut Vec::new());
+                page_at(p, page, into, hits);
+                p.pop_clip();
+            }
+            None => page_at(p, page, 0.0, hits),
         }
         if n_pages > 1 {
             let theme = p.theme.clone();
@@ -1115,8 +1145,9 @@ impl Panel for ControlsPanel {
                 self.row_action(a)
             }
             CtlAction::Page(i) => {
-                self.page = *i;
-                true
+                let changed = *i != self.page;
+                self.go_to_page(*i);
+                changed
             }
             CtlAction::Settings => {
                 self.act(ControlAction::Open("ms-settings:"));
@@ -1125,15 +1156,39 @@ impl Panel for ControlsPanel {
         }
     }
 
+    fn smooth_wheel(&self) -> bool {
+        self.detail.is_some()
+    }
+
+    fn set_scroll(&mut self, v: f32) {
+        self.detail_scroll = v;
+    }
+
+    fn moving(&self) -> bool {
+        self.page_slide.is_some_and(|(s, _)| s.progress().is_some())
+    }
+
+    fn take_motion(&mut self) -> Option<f32> {
+        self.motion.take()
+    }
+
+    fn tick_ms(&self) -> Option<u32> {
+        self.moving().then_some(crate::ui::page::FRAME_MS)
+    }
+
     fn on_wheel(&mut self, delta: i32) -> bool {
         if self.detail.is_some() {
             self.detail_scroll = (self.detail_scroll - delta as f32 / 120.0 * WHEEL_STEP).max(0.0);
             return true;
         }
+        // One page at a time: a turn while one is going by waits for it.
+        if self.moving() {
+            return false;
+        }
         let n = self.state.as_ref().map_or(1, |st| pages(tiles(st).len()));
         let page = if delta < 0 { (self.page + 1).min(n - 1) } else { self.page.saturating_sub(1) };
         let changed = page != self.page;
-        self.page = page;
+        self.go_to_page(page);
         changed
     }
 

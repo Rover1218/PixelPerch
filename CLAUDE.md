@@ -103,8 +103,10 @@ scrollbar, tooltip).
   stays whole until it is covered, so what did not change never dims. Ticks and
   typing never dissolve.
 - **Hover** (`ui/hover.rs`): picks the topmost hit region that may light up
-  (no seek bars or sliders, nothing huge) and the compositor glides a
-  highlight there. No redraw when the pointer moves.
+  (no seek bars or sliders, nothing huge) and the compositor lights it. The
+  highlight never travels: two rectangles take turns, the old place fades out
+  while the new one fades in (`Pills` in `render/island.rs`). No redraw when
+  the pointer moves.
 - **Swipes**: a sideways wheel or touchpad (`swipe_tabs`) and a finger
   (`pull_page`) pull the page a little and let it glide home; far enough, the
   next tab comes in.
@@ -112,6 +114,12 @@ scrollbar, tooltip).
   wheel in small steps (`scroll_step`), easing out. Such a panel calls
   `ui::scroll::report` while drawing and implements `set_scroll`; the island
   moves a thin bar to match, which can be dragged.
+- **Pages inside a tab** (`ui/page.rs`): the tab's tiles, the calendar's
+  months and the search list move by redrawing at 60 fps for about 250 ms
+  (`Panel::tick_ms`), the old and new page both travelling (`PageSlide`). A
+  panel in the middle of that says `Panel::moving`, so a click on it doesn't
+  also dissolve. Opening or closing a sub-page (Wi-Fi, Bluetooth ...) is
+  `Panel::take_motion`: the island pushes the whole stage sideways.
 - **Right-click menus**: a panel answers `Panel::menu(&Action)`; the island
   shows Windows' own menu (`ui/menu.rs`) and stays open meanwhile (`menu_open`).
   With no answer the island's own menu shows.

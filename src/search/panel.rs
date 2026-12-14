@@ -83,6 +83,8 @@ pub struct SearchPanel {
     failed: bool,
     /// The first row on view.
     top: usize,
+    /// The list gliding to a new first row: where it started, in rows.
+    glide: Option<(crate::ui::page::PageSlide, f32)>,
     rows: usize,
     icons: HashMap<String, ID2D1Bitmap1>,
     icons_asked: HashSet<String>,
@@ -381,14 +383,29 @@ impl Panel for SearchPanel {
             return;
         }
         self.rows = ((list.h / ROW_H).floor() as usize).max(1);
+        let was = self.top;
         self.top = scrolled(self.top, self.selected, self.rows, self.found.len());
+        if self.top != was {
+            // Start where the rows were, so they glide instead of jumping.
+            let left = self.glide.and_then(|(s, from)| s.progress().map(|k| from * (1.0 - k))).unwrap_or(0.0);
+            self.glide = Some((crate::ui::page::PageSlide::new(1.0), left + (self.top as f32 - was as f32)));
+        }
         if self.found.is_empty() {
             self.draw_hint(p, list);
             return;
         }
-        for (k, i) in (self.top..self.found.len()).take(self.rows).enumerate() {
-            self.draw_row(p, RectF { y: list.y + k as f32 * ROW_H, h: ROW_H, ..list }, i, hits);
+        let shift = self.glide.and_then(|(s, from)| s.progress().map(|k| from * (1.0 - k) * ROW_H)).unwrap_or(0.0);
+        let first_hit = hits.len();
+        p.push_clip(list);
+        // One more row at each end shows while the rows are on their way.
+        let from = self.top.saturating_sub(1);
+        for i in (from..self.found.len()).take(self.rows + 2) {
+            let k = i as f32 - self.top as f32;
+            self.draw_row(p, RectF { y: list.y + k * ROW_H + shift, h: ROW_H, ..list }, i, hits);
         }
+        p.pop_clip();
+        let tail: Vec<HitRegion> = hits.split_off(first_hit);
+        hits.extend(tail.into_iter().filter(|h| h.rect.y + h.rect.h > list.y && h.rect.y < list.y + list.h));
     }
 
     fn on_action(&mut self, a: &Action, ctx: &mut Ctx) -> bool {
@@ -452,6 +469,14 @@ impl Panel for SearchPanel {
 
     fn holds_open(&self) -> bool {
         self.field.has_keyboard()
+    }
+
+    fn moving(&self) -> bool {
+        self.glide.is_some_and(|(s, _)| s.progress().is_some())
+    }
+
+    fn tick_ms(&self) -> Option<u32> {
+        self.moving().then_some(crate::ui::page::FRAME_MS)
     }
 
     fn on_event(&mut self, e: &AppEvent, ctx: &mut Ctx) -> bool {

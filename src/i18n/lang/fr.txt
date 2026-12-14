@@ -616,7 +616,6 @@ under 1 min	moins d'1 min
 {} is ready	{} est prêt
 {} is taken by another app. Pick other keys in Settings, Tabs.	{} est utilisé par une autre application. Choisissez d'autres touches dans Paramètres, Onglets.
 {} min	{} min
-{} more, scroll here	{} de plus, faites défiler ici
 {} on the shelf	{} sur l'étagère
 {} pictures	{} images
 {} presentations	{} présentations

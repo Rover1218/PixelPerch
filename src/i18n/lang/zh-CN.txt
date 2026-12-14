@@ -616,7 +616,6 @@ under 1 min	不到 1 分钟
 {} is ready	{} 已就绪
 {} is taken by another app. Pick other keys in Settings, Tabs.	{} 已被其他应用占用。请在“设置 › 标签页”中选择其他快捷键。
 {} min	{} 分钟
-{} more, scroll here	还有 {} 项，在此滚动
 {} on the shelf	文件架上有 {} 项
 {} pictures	{} 张图片
 {} presentations	{} 个演示文稿

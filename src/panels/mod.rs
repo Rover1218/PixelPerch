@@ -198,6 +198,16 @@ pub trait Panel {
     fn smooth_wheel(&self) -> bool {
         false
     }
+    /// The tab is moving a page by itself (`ui::page`): a click that changed
+    /// it must not also dissolve.
+    fn moving(&self) -> bool {
+        false
+    }
+    /// The whole tab changed to or from a sub-page: 1 went in, -1 came back.
+    /// Asked after every action; the island slides the tab.
+    fn take_motion(&mut self) -> Option<f32> {
+        None
+    }
     /// What a right click on `under` (a region this panel drew) offers: words
     /// and the action each one does. Nothing: the island's own menu shows.
     fn menu(&self, _under: &Action) -> Vec<(String, Action)> {
