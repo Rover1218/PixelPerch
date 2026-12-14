@@ -179,26 +179,41 @@ fn chip(p: &mut Painter, x: f32, y: f32, label: &str, fg: Rgba, bg: Rgba) -> f32
 
 /// Title, artist (in the accent colour), then the app it plays in and,
 /// while paused, a "Paused" label.
-fn draw_titles(p: &mut Painter, r: RectF, s: &MediaSnapshot, accent: Rgba, playing: bool) {
+fn draw_titles(p: &mut Painter, r: RectF, s: &MediaSnapshot, accent: Rgba, hits: &mut Vec<HitRegion>) {
     let theme = p.theme.clone();
-    let mid = r.y + r.h / 2.0;
+    let album = s.album.trim();
+    let top = if album.is_empty() { r.y + 12.0 } else { r.y };
     let title = TextStyle { size: 18.0, weight: 700, color: theme.text, ..TextStyle::default() };
     let name = if s.title.is_empty() { tr("Unknown title") } else { s.title.as_str() };
-    p.text(name, RectF { y: mid - 32.0, h: 26.0, ..r }, &title);
+    p.text(name, RectF { y: top, h: 26.0, ..r }, &title);
     let artist = TextStyle { size: 13.5, weight: 600, color: accent, ..TextStyle::default() };
     let app = app_name(&s.app_id);
     // Browsers often send no artist: where it plays goes in its place, once.
-    let (second, app_chip) = if s.artist.is_empty() { (app.as_str(), None) } else { (s.artist.as_str(), Some(app.as_str())) };
-    p.text(second, RectF { y: mid - 5.0, h: 20.0, ..r }, &artist);
+    let show_chip = !s.artist.is_empty() || app == "Spotify";
+    let second = if show_chip { s.artist.as_str() } else { &app };
+    let mut y = top + 26.0;
+    if !second.is_empty() {
+        p.text(second, RectF { y, h: 20.0, ..r }, &artist);
+        y += 20.0;
+    }
+    if !album.is_empty() {
+        p.text(album, RectF { y, h: 18.0, ..r }, &TextStyle { size: 12.0, color: theme.subtext, ..TextStyle::default() });
+        y += 18.0;
+    }
+    y += 3.0;
     let Rgba(red, green, blue, _) = theme.text;
     let faint = Rgba(red, green, blue, 0x16);
     let mut x = r.x;
-    if let Some(app) = app_chip.filter(|a| !a.is_empty()) {
-        x += chip(p, x, mid + 19.0, app, theme.subtext, faint) + 6.0;
+    if show_chip && !app.is_empty() {
+        let w = chip(p, x, y, &app, theme.subtext, faint);
+        if app == "Spotify" {
+            hits.push(HitRegion { rect: RectF { x, y, w, h: CHIP_H }, action: Action::OpenSpotify, drag: false });
+        }
+        x += w + 6.0;
     }
-    if !playing {
+    if !s.playing {
         let Rgba(ar, ag, ab, _) = accent;
-        chip(p, x, mid + 19.0, tr("Paused"), accent, Rgba(ar, ag, ab, 0x26));
+        chip(p, x, y, tr("Paused"), accent, Rgba(ar, ag, ab, 0x26));
     }
 }
 
@@ -548,7 +563,7 @@ impl Panel for MusicPanel {
         let (art, text, ctl) = row_boxes(area, top);
         let phase = s.playing.then(|| wave_phase(now));
         self.draw_art(p, art, accent, phase);
-        draw_titles(p, text, &s, accent, s.playing);
+        draw_titles(p, text, &s, accent, hits);
         let glow = self.pressed.and_then(|(a, at)| press_glow(now.saturating_sub(at)).map(|k| (a, k)));
         draw_controls(p, ctl, s.playing, accent, glow, hits);
         self.draw_volume(p, ctl, accent, hits);
@@ -589,6 +604,11 @@ impl Panel for MusicPanel {
 
     fn on_action(&mut self, a: &Action, ctx: &mut Ctx) -> bool {
         match a {
+            Action::OpenSpotify => {
+                crate::controls::system::open(empty::SPOTIFY_URI);
+                ctx.tx.send(AppEvent::CloseIsland);
+                false
+            }
             Action::Listen(i) => {
                 if let Some(place) = self.places.get(*i) {
                     crate::controls::system::open(&place.target);
@@ -829,6 +849,26 @@ mod tests {
             let first_button = ctl.x + ctl.w - PREV_FROM_RIGHT - BUTTON_R;
             assert!(text.x + text.w + TEXT_GAP <= first_button, "{w}");
             assert!(text.x >= art.x + art.w + 16.0 && ctl.x + ctl.w <= area.x + area.w, "{w}");
+        }
+    }
+
+    #[test]
+    fn the_spotify_chip_opens_the_app_with_or_without_track_metadata() {
+        let mut m = playing();
+        let s = m.snap.as_mut().unwrap();
+        for (source, artist, album, clickable) in [
+            ("Spotify.exe", "An artist", "An album", true),
+            ("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", "", "", true),
+            ("Chrome", "An artist", "An album", false),
+        ] {
+            s.app_id = source.into();
+            s.artist = artist.into();
+            s.album = album.into();
+            let mut hits = Vec::new();
+            shot::take("music-metadata", 180, 88, |p| {
+                draw_titles(p, RectF { x: 0.0, y: 0.0, w: 180.0, h: ART }, s, p.theme.accent, &mut hits);
+            });
+            assert_eq!(hits.iter().any(|h| h.action == Action::OpenSpotify && h.rect.y + h.rect.h <= ART), clickable);
         }
     }
 

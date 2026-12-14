@@ -29,6 +29,8 @@ pub enum Action {
     Ai(usize),
     /// One of the places the empty Music tab offers.
     Listen(usize),
+    /// The "Spotify" label under a song: opens the app.
+    OpenSpotify,
     /// The music panel's volume bar (a drag region).
     VolumeBar,
     /// Set the speaker volume (0..=1), from the volume bar.
