@@ -104,7 +104,7 @@ Every file starts with a `//!` comment saying what it is for. Read that first.
   Explorer puts its own value back whenever it hears of a change, and the two
   would argue for ever.
 - **Right-clicking the dock** (`buttons.rs`, `dock_lines`) also offers
-  Settings, Pause notch, Restart and Quit, so the tray icon can be hidden
+  Settings, Task Manager, Pause notch, Restart and Quit, so the tray icon can be hidden
   (`general.show_tray_icon`, on by default; its menu stays while shown). It
   is visible whenever the dock is off, whatever the switch says: then it is
   the only way to Settings and Quit.

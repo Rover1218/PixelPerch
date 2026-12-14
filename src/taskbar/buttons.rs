@@ -48,6 +48,7 @@ const GLYPH_UNPIN: char = '\u{E77A}';
 const GLYPH_SETTINGS: char = '\u{E713}';
 const GLYPH_OPEN: char = '\u{E8A7}';
 const GLYPH_TASKBAR: char = '\u{E75B}';
+const GLYPH_DIAGNOSTIC: char = '\u{E9D9}';
 const GLYPH_PAUSE: char = '\u{E769}';
 const GLYPH_PLAY: char = '\u{E768}';
 const GLYPH_REFRESH: char = '\u{E72C}';
@@ -106,6 +107,8 @@ enum DockLine {
     /// Install the update that is ready.
     Update,
     Settings,
+    /// Windows' own Task Manager, as on Windows' taskbar menu.
+    TaskManager,
     /// Pause the notch, or show it again while paused.
     Pause(bool),
     /// Turn the dock's auto-hide on or off.
@@ -120,6 +123,7 @@ impl DockLine {
         match self {
             DockLine::Update => k!("Install update"),
             DockLine::Settings => k!("Settings"),
+            DockLine::TaskManager => k!("Task Manager"),
             DockLine::Pause(paused) => if paused { k!("Show notch") } else { k!("Pause notch") },
             DockLine::Autohide(on) => if on { k!("Turn auto-hide on") } else { k!("Turn auto-hide off") },
             DockLine::WindowsTaskbar => k!("Show Windows' taskbar"),
@@ -132,6 +136,7 @@ impl DockLine {
         match self {
             DockLine::Update => None,
             DockLine::Settings => Some(GLYPH_SETTINGS),
+            DockLine::TaskManager => Some(GLYPH_DIAGNOSTIC),
             DockLine::Pause(paused) => Some(if paused { GLYPH_PLAY } else { GLYPH_PAUSE }),
             DockLine::Autohide(on) => Some(if on { GLYPH_UNPIN } else { GLYPH_PIN }),
             DockLine::WindowsTaskbar => Some(GLYPH_TASKBAR),
@@ -144,6 +149,7 @@ impl DockLine {
         match self {
             DockLine::Update => MenuCmd::Run(TrayCommand::Update),
             DockLine::Settings => MenuCmd::Run(TrayCommand::OpenSettings),
+            DockLine::TaskManager => MenuCmd::OpenTaskManager,
             DockLine::Pause(_) => MenuCmd::Run(TrayCommand::TogglePause),
             DockLine::Autohide(on) => MenuCmd::SetAutohide(on),
             DockLine::WindowsTaskbar => MenuCmd::Run(TrayCommand::ShowWindowsTaskbar),
@@ -154,7 +160,7 @@ impl DockLine {
 }
 
 /// The dock menu's lines, top to bottom: a ready update first, then
-/// Settings and Pause, auto-hide, Windows' taskbar back while ours replaces
+/// Settings, Task Manager and Pause, auto-hide, Windows' taskbar back while ours replaces
 /// it, and Restart and Quit last.
 fn dock_lines(paused: bool, hides: bool, windows_taskbar: bool, update: bool) -> Vec<DockLine> {
     let mut v = Vec::new();
@@ -162,6 +168,7 @@ fn dock_lines(paused: bool, hides: bool, windows_taskbar: bool, update: bool) ->
         v.push(DockLine::Update);
     }
     v.push(DockLine::Settings);
+    v.push(DockLine::TaskManager);
     v.push(DockLine::Pause(paused));
     v.push(DockLine::Autohide(!hides));
     if windows_taskbar {
@@ -253,6 +260,8 @@ pub(super) enum MenuCmd {
     Open(String),
     Run(TrayCommand),
     SetAutohide(bool),
+    /// Windows' own Task Manager.
+    OpenTaskManager,
     /// Start this program (one already running then shows itself).
     Start(String),
     /// Type with this keyboard layout.
@@ -634,6 +643,7 @@ impl Host {
                 }
             }
             MenuCmd::Run(c) => self.tx.send(AppEvent::Run(c)),
+            MenuCmd::OpenTaskManager => crate::taskmgr::endtask::open_task_manager(),
             MenuCmd::Start(exe) => crate::controls::system::open(&exe),
             MenuCmd::SetAutohide(on) => self.save("autohide", if on { "true" } else { "false" }),
             MenuCmd::Language(hkl) => {
@@ -1007,6 +1017,7 @@ mod tests {
             dock_lines(false, true, true, false),
             [
                 DockLine::Settings,
+                DockLine::TaskManager,
                 DockLine::Pause(false),
                 DockLine::Autohide(false),
                 DockLine::WindowsTaskbar,
@@ -1022,6 +1033,9 @@ mod tests {
         // Windows' taskbar is offered only while ours replaces it.
         assert!(!lines.contains(&DockLine::WindowsTaskbar));
         assert_eq!((DockLine::Pause(true).label(), DockLine::Pause(false).label()), ("Show notch", "Pause notch"));
+        // Task Manager follows Settings, as on Windows' taskbar menu.
+        assert_eq!(DockLine::TaskManager.label(), "Task Manager");
+        assert!(lines.windows(2).any(|w| w == [DockLine::Settings, DockLine::TaskManager]));
         // Settings, Restart and Quit are always there, Restart and Quit last.
         assert_eq!(lines[lines.len() - 2..], [DockLine::Restart, DockLine::Quit]);
     }

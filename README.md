@@ -198,7 +198,7 @@ Windows' taskbar:
 
 Drag apps to reorder them. Drop a file on an app to open it there. To get
 Windows' own taskbar back, right-click the dock or PixelPerch's tray icon.
-Right-clicking the dock also gives Settings, Pause notch, Restart and Quit,
+Right-clicking the dock also gives Settings, Task Manager, Pause notch, Restart and Quit,
 so the tray icon can be switched off in **Settings, General** while the dock
 is on; with the dock off the icon stays, since it is then the way to Settings
 and Quit. If PixelPerch
