@@ -379,6 +379,14 @@ impl Panel for ShelfPanel {
         self.at = (x, y);
     }
 
+    fn menu(&self, under: &Action) -> Vec<(String, Action)> {
+        let Action::Shelf(ShelfAction::Show(path)) = under else { return Vec::new() };
+        vec![
+            (tr("Show in folder").to_string(), under.clone()),
+            (tr("Remove from shelf").to_string(), Action::Shelf(ShelfAction::Remove(path.clone()))),
+        ]
+    }
+
     fn smooth_wheel(&self) -> bool {
         true
     }

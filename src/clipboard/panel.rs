@@ -596,6 +596,17 @@ impl Panel for ClipPanel {
         true
     }
 
+    fn menu(&self, under: &Action) -> Vec<(String, Action)> {
+        let Action::Clip(ClipAction::Copy(id)) = under else { return Vec::new() };
+        let Some(item) = self.store.items.iter().find(|i| i.id == *id) else { return Vec::new() };
+        let pin = if item.pinned { tr("Unpin") } else { tr("Pin") };
+        vec![
+            (tr("Copy").to_string(), Action::Clip(ClipAction::Copy(*id))),
+            (pin.to_string(), Action::Clip(ClipAction::Pin(*id, !item.pinned))),
+            (tr("Delete").to_string(), Action::Clip(ClipAction::Delete(*id))),
+        ]
+    }
+
     fn smooth_wheel(&self) -> bool {
         true
     }

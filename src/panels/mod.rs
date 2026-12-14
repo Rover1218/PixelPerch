@@ -198,6 +198,11 @@ pub trait Panel {
     fn smooth_wheel(&self) -> bool {
         false
     }
+    /// What a right click on `under` (a region this panel drew) offers: words
+    /// and the action each one does. Nothing: the island's own menu shows.
+    fn menu(&self, _under: &Action) -> Vec<(String, Action)> {
+        Vec::new()
+    }
     /// The scrollbar was dragged: the offset it asks for.
     fn set_scroll(&mut self, _offset: f32) {}
     /// Mouse wheel over the open panel (120 per notch, positive = away).

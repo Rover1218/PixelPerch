@@ -118,6 +118,7 @@ Data folder
 Data usage
 Date and time
 Default apps
+Delete
 Delete it?
 Delete settings and history too
 Desktop PCs only
@@ -255,6 +256,8 @@ Magnifier
 Main screen
 Make it…
 Make them… (one PDF for all)
+Mark as done
+Mark as not done
 Maximised and snapped windows stop below it
 Measuring…
 Memory
@@ -387,6 +390,7 @@ Paused
 Permission wasn't given
 Photos
 Pick an area or a window, from any app
+Pin
 Pin to taskbar
 Pinned items are always kept
 PixelPerch Settings
@@ -426,6 +430,7 @@ Remote Desktop
 Remove
 Remove PixelPerch
 Remove PixelPerch from this PC?
+Remove from shelf
 Removing. Windows may ask for your permission…
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.
 Restart
@@ -460,6 +465,7 @@ Show Windows taskbar
 Show Windows' taskbar
 Show desktop
 Show hidden icons
+Show in folder
 Show it
 Show notch
 Show notifications
@@ -580,6 +586,7 @@ Typing
 Under the record: the apps' icons, without their names
 Under “Publish a calendar”, pick a calendar and “Can view all details”, then Publish.
 Unknown title
+Unpin
 Unpin from taskbar
 Unread badges
 Until {}

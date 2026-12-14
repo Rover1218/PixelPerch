@@ -705,3 +705,10 @@ Start on the dock	«Пуск» на доке
 Off: the Windows key still opens Start	Выкл.: клавиша Windows по-прежнему открывает «Пуск»
 Todo	Задачи
 {} done	Выполнено: {}
+Pin	Закрепить
+Unpin	Открепить
+Delete	Удалить
+Mark as done	Отметить выполненным
+Mark as not done	Отметить невыполненным
+Show in folder	Показать в папке
+Remove from shelf	Убрать с полки

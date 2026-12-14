@@ -166,7 +166,7 @@ pub fn wants_dark_menu(theme: &crate::config::Theme) -> bool {
 /// Notepad's) follow its colour mode. Windows offers this only by number in
 /// uxtheme.dll (since 2018's 1809); where those aren't there, menus stay as
 /// Windows draws them.
-fn theme_menus(dark: bool) {
+pub fn theme_menus(dark: bool) {
     type SetPreferredAppMode = unsafe extern "system" fn(i32) -> i32;
     type FlushMenuThemes = unsafe extern "system" fn();
     const FORCE_DARK: i32 = 2;

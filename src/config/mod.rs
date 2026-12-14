@@ -201,6 +201,18 @@ const WHITE_DIM: Rgba = Rgba(0xFF, 0xFF, 0xFF, 0x99);
 const INK: Rgba = Rgba(0x1C, 0x1C, 0x1E, 0xFF);
 const INK_DIM: Rgba = Rgba(0x1C, 0x1C, 0x1E, 0x99);
 
+/// The colour Windows is set to use for accents (Settings > Personalisation >
+/// Colours), or the usual cyan where it can't be read.
+pub fn system_accent() -> Rgba {
+    use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
+    use windows::core::w;
+    let mut v = 0u32;
+    let mut len = size_of::<u32>() as u32;
+    let r = unsafe { RegGetValueW(HKEY_CURRENT_USER, w!(r"Software\Microsoft\Windows\DWM"), w!("AccentColor"), RRF_RT_REG_DWORD, None, Some((&mut v as *mut u32).cast()), Some(&mut len)) };
+    // Stored as 0xAABBGGRR.
+    if r.is_err() { ACCENT } else { Rgba((v & 0xFF) as u8, ((v >> 8) & 0xFF) as u8, ((v >> 16) & 0xFF) as u8, 0xFF) }
+}
+
 impl Default for Theme {
     /// A dark glass theme; user themes fill missing fields from this.
     fn default() -> Self {
@@ -209,7 +221,7 @@ impl Default for Theme {
             tint: Rgba(0x1C, 0x1C, 0x1E, 0x80),
             text: WHITE,
             subtext: WHITE_DIM,
-            accent: ACCENT,
+            accent: system_accent(),
         }
     }
 }
