@@ -93,6 +93,10 @@ impl CalcPanel {
         if self.fresh && !goes_on {
             self.field.text.clear();
         }
+        // "-4" squared is 16, not -(4²).
+        if self.fresh && s.starts_with(['^', '!']) && self.field.text.starts_with('-') {
+            self.field.text = format!("({})", self.field.text);
+        }
         self.fresh = false;
         self.field.text = typed(&self.field.text, s);
     }
@@ -335,6 +339,18 @@ mod tests {
         assert_eq!(c.field.text, "43");
         assert_eq!(c.kept.history.len(), 2);
         assert_eq!(c.kept.history[0].sum, "42+1");
+    }
+
+    #[test]
+    fn a_negative_answer_is_squared_whole() {
+        let mut c = CalcPanel::new();
+        keys(&mut c, "2-6=");
+        assert_eq!(c.field.text, "-4");
+        c.press(Key::Put("^2"));
+        c.press(Key::Equals);
+        assert_eq!(c.field.text, "16");
+        keys(&mut c, "0-3=!");
+        assert_eq!(c.field.text, "(-3)!");
     }
 
     #[test]

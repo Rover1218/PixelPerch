@@ -230,7 +230,7 @@ impl Sum {
         if !matches!(name, "sin" | "cos" | "tan" | "asin" | "acos" | "atan" | "sqrt" | "log" | "ln") {
             return None;
         }
-        let x = self.unary()?;
+        let x = self.argument()?;
         self.worked = true;
         let to_rad = |x: f64| if self.angle == Angle::Deg { x.to_radians() } else { x };
         let from_rad = |x: f64| if self.angle == Angle::Deg { x.to_degrees() } else { x };
@@ -248,6 +248,39 @@ impl Sum {
             _ => x.ln(),
         };
         v.is_finite().then_some(v)
+    }
+}
+
+impl Sum {
+    /// What a function works on: its brackets alone when it has them
+    /// ("sin(30)^2" squares the sine), else the value after it with any
+    /// constant right behind ("sin2π" is the sine of 2π).
+    fn argument(&mut self) -> Option<f64> {
+        if self.next() == Some('(') {
+            return self.atom();
+        }
+        let mut x = self.unary()?;
+        while let Some(c) = self.constant_ahead() {
+            x *= c;
+        }
+        Some(x)
+    }
+
+    /// Takes π, "pi" or "e" when it is next, as a whole word.
+    fn constant_ahead(&mut self) -> Option<f64> {
+        if self.eat(&['π']).is_some() {
+            return Some(std::f64::consts::PI);
+        }
+        let start = self.at;
+        let end = (start..self.chars.len()).find(|&i| !self.chars[i].is_alphabetic()).unwrap_or(self.chars.len());
+        let word: String = self.chars[start..end].iter().collect::<String>().to_lowercase();
+        let v = match word.as_str() {
+            "pi" => std::f64::consts::PI,
+            "e" => std::f64::consts::E,
+            _ => return None,
+        };
+        self.at = end;
+        Some(v)
     }
 }
 
@@ -339,6 +372,22 @@ mod tests {
         for no in ["2.5!", "171!", "(-1)!", "sqrt(-1)", "log(0)", "asin(2)", "tan(90)"] {
             assert_eq!(answer(no, Angle::Deg), None, "{no:?}");
         }
+    }
+
+    #[test]
+    fn a_functions_brackets_end_its_argument() {
+        assert!(near(answer("sin(30)^2", Angle::Deg), 0.25));
+        assert!(near(answer("cos(60)^2", Angle::Deg), 0.25));
+        assert!(near(answer("ln(e)^2", Angle::Deg), 1.0));
+        assert!(near(answer("log(1000)^2", Angle::Deg), 9.0));
+        assert!(near(answer("sin(30)cos(60)", Angle::Deg), 0.25));
+    }
+
+    #[test]
+    fn a_constant_right_after_a_functions_number_belongs_to_it() {
+        assert!(near(answer("sin2π", Angle::Rad), 0.0));
+        assert!(near(answer("cos 2pi", Angle::Rad), 1.0));
+        assert!(near(answer("sin30 cos60", Angle::Deg), 0.25));
     }
 
     #[test]
