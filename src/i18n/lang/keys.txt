@@ -599,6 +599,7 @@ Update
 Update ready
 Updated
 Updates
+Updates come from git: pull and run install.ps1
 Updates come from the Microsoft Store
 Use PixelPerch's taskbar
 VPN

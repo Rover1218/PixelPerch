@@ -539,6 +539,7 @@ Update	अपडेट
 Update ready	अपडेट तैयार है
 Updated	अपडेट हो गया
 Updates	अपडेट
+Updates come from git: pull and run install.ps1	अपडेट git से आते हैं: pull करें और install.ps1 चलाएँ
 Updates come from the Microsoft Store	अपडेट Microsoft Store से आते हैं
 Use PixelPerch's taskbar	PixelPerch का टास्कबार उपयोग करें
 VPN	VPN

@@ -545,6 +545,7 @@ Update	Cập nhật
 Update ready	Bản cập nhật đã sẵn sàng
 Updated	Đã cập nhật
 Updates	Cập nhật
+Updates come from git: pull and run install.ps1	Bản cập nhật đến từ git: pull rồi chạy install.ps1
 Updates come from the Microsoft Store	Bản cập nhật đến từ Microsoft Store
 Use PixelPerch's taskbar	Dùng thanh tác vụ của PixelPerch
 VPN	VPN

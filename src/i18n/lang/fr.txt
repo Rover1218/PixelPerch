@@ -539,6 +539,7 @@ Update	Mettre à jour
 Update ready	Mise à jour prête
 Updated	Mis à jour
 Updates	Mises à jour
+Updates come from git: pull and run install.ps1	Les mises à jour passent par git : pull puis lancer install.ps1
 Updates come from the Microsoft Store	Les mises à jour viennent du Microsoft Store
 Use PixelPerch's taskbar	Utiliser la barre des tâches de PixelPerch
 VPN	VPN

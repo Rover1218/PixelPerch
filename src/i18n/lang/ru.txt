@@ -539,6 +539,7 @@ Update	Обновить
 Update ready	Обновление готово
 Updated	Обновлено
 Updates	Обновления
+Updates come from git: pull and run install.ps1	Обновления приходят через git: pull и запуск install.ps1
 Updates come from the Microsoft Store	Обновления приходят из Microsoft Store
 Use PixelPerch's taskbar	Использовать панель задач PixelPerch
 VPN	VPN

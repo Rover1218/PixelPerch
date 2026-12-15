@@ -539,6 +539,7 @@ Update	更新
 Update ready	更新の準備ができました
 Updated	更新しました
 Updates	更新
+Updates come from git: pull and run install.ps1	更新は git から: pull して install.ps1 を実行
 Updates come from the Microsoft Store	更新は Microsoft Store から配信されます
 Use PixelPerch's taskbar	PixelPerch のタスクバーを使う
 VPN	VPN

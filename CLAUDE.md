@@ -196,6 +196,12 @@ is installed only on a click.
 - To try updates without GitHub, build with `PIXELPERCH_FEED` set to an address
   such as `http://127.0.0.1:8765/` and serve the two files there. `release.ps1`
   clears that variable.
+- **This fork (isoplease) doesn't update itself.** Without `PIXELPERCH_FEED`
+  there is no feed: the original project's setup would replace the fork and
+  drop its features. Settings says to pull and run `install.ps1`, and its
+  button opens the fork's page. Upstream versions are merged by hand; keep this
+  when merging. The original's config refuses the fork's keys
+  (`deny_unknown_fields`) and starts with defaults, though `config.toml` stays.
 
 ## Making a release
 

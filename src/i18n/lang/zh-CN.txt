@@ -539,6 +539,7 @@ Update	更新
 Update ready	更新已就绪
 Updated	已更新
 Updates	更新
+Updates come from git: pull and run install.ps1	更新来自 git：pull 后运行 install.ps1
 Updates come from the Microsoft Store	更新来自 Microsoft Store
 Use PixelPerch's taskbar	使用 PixelPerch 的任务栏
 VPN	VPN

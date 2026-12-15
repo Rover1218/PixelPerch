@@ -539,6 +539,7 @@ Update	Actualizar
 Update ready	Actualización lista
 Updated	Actualizado
 Updates	Actualizaciones
+Updates come from git: pull and run install.ps1	Las actualizaciones llegan por git: haz pull y ejecuta install.ps1
 Updates come from the Microsoft Store	Las actualizaciones llegan desde Microsoft Store
 Use PixelPerch's taskbar	Usar la barra de tareas de PixelPerch
 VPN	VPN

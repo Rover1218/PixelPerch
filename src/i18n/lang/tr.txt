@@ -566,6 +566,7 @@ Update	Güncelle
 Update ready	Güncelleme hazır
 Updated	Güncellendi
 Updates	Güncellemeler
+Updates come from git: pull and run install.ps1	Güncellemeler git'ten gelir: pull yapıp install.ps1'i çalıştır
 Updates come from the Microsoft Store	Güncellemeler Microsoft Store'dan gelir
 Use PixelPerch's taskbar	PixelPerch görev çubuğunu kullan
 VPN	VPN
