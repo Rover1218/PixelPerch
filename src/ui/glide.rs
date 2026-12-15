@@ -25,6 +25,19 @@ const REST_SPEED: f32 = 4.0;
 /// A frame that took longer than this (s) counts as this long: after a stall the
 /// glide goes on from where it was, it doesn't jump.
 const MAX_DT: f32 = 0.05;
+/// Pages: no more than a page per this long (ms) right after the first one (a
+/// flick of a free-spinning wheel sends a burst of notches), and quicker when
+/// the turning goes on. A pause this long (ms) ends the turning.
+const FLICK_MS: u64 = 220;
+const KEEP_ON_MS: u64 = 140;
+const FAST_MS: u64 = 90;
+const TURN_PAUSE_MS: u64 = 250;
+
+/// Milliseconds since the first call (a clock for `wheel_pages`).
+pub fn now_ms() -> u64 {
+    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    START.get_or_init(std::time::Instant::now).elapsed().as_millis() as u64
+}
 
 /// What a click asks of the glide.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -43,6 +56,11 @@ pub struct Glide {
     speed: f32,
     /// Wheel turned but not yet a whole page (a touchpad sends small pieces).
     part: f32,
+    /// When (ms) the last page was taken, when the wheel last turned, and how
+    /// many pages the turning that goes on has taken.
+    last_page: u64,
+    last_turn: u64,
+    run: u32,
 }
 
 impl Glide {
@@ -57,7 +75,7 @@ impl Glide {
 
     /// Sits at `at`, going nowhere (the tab put it there, or the bar was dragged).
     pub fn jump(&mut self, at: f32) {
-        *self = Self { target: at, pos: at, speed: 0.0, part: 0.0 };
+        *self = Self { target: at, pos: at, speed: 0.0, part: 0.0, ..*self };
     }
 
     /// A turn of the wheel: `delta` is 120 for a notch away from the user (back
@@ -70,9 +88,10 @@ impl Glide {
         self.target = (self.target - delta as f32 / 120.0 * step).clamp(0.0, max.max(0.0));
     }
 
-    /// A turn of the wheel over pages of `page` each: the glide always ends on
-    /// a page, a whole notch at a time.
-    pub fn wheel_pages(&mut self, delta: i32, page: f32, max: f32) {
+    /// A turn of the wheel over pages of `page` each, at `now` (ms): the glide
+    /// always ends on a page. One flick of the wheel is one page; only a turn
+    /// that goes on takes more, and quicker the longer it goes on.
+    pub fn wheel_pages(&mut self, delta: i32, page: f32, max: f32, now: u64) {
         if page <= 0.0 {
             return;
         }
@@ -80,12 +99,28 @@ impl Glide {
         if turn * self.part < 0.0 {
             self.part = 0.0;
         }
+        if now.saturating_sub(self.last_turn) > TURN_PAUSE_MS {
+            self.run = 0;
+        }
+        self.last_turn = now;
+        // What came too soon after the last page is part of the same flick.
+        let gap = match self.run {
+            0 => 0,
+            1 => FLICK_MS,
+            2 | 3 => KEEP_ON_MS,
+            _ => FAST_MS,
+        };
+        if now.saturating_sub(self.last_page) < gap {
+            return;
+        }
         self.part += turn;
-        let pages = self.part.trunc();
-        self.part -= pages;
-        if pages != 0.0 {
+        if self.part.abs() >= 1.0 {
+            let one = self.part.signum();
+            self.part = 0.0;
             let from = (self.target / page).round() * page;
-            self.target = (from + pages * page).clamp(0.0, max.max(0.0));
+            self.target = (from + one * page).clamp(0.0, max.max(0.0));
+            self.last_page = now;
+            self.run += 1;
         }
     }
 
@@ -287,28 +322,59 @@ mod tests {
     }
 
     #[test]
-    fn pages_come_one_notch_at_a_time_and_it_ends_on_a_page() {
+    fn a_flick_is_one_page_whatever_the_number_of_notches() {
         let mut g = Glide::default();
         g.jump(300.0);
-        // A touchpad: pieces of a notch add up to a page.
-        for _ in 0..3 {
-            g.wheel_pages(-40, 100.0, 1000.0);
+        // Eight notches in 120 ms: one page.
+        for i in 0..8 {
+            g.wheel_pages(-120, 100.0, 1000.0, 1000 + i * 15);
         }
         assert_eq!(g.target, 400.0);
-        g.wheel_pages(-60, 100.0, 1000.0);
-        assert_eq!(g.target, 400.0);
-        g.wheel_pages(-60, 100.0, 1000.0);
+        // A deliberate turn later is the next page, and one back the one before.
+        g.wheel_pages(-120, 100.0, 1000.0, 1600);
         assert_eq!(g.target, 500.0);
-        // Two notches at once; and not past the last page.
-        g.wheel_pages(-240, 100.0, 1000.0);
-        assert_eq!(g.target, 700.0);
-        g.wheel_pages(-1200, 100.0, 1000.0);
+        g.wheel_pages(120, 100.0, 1000.0, 2200);
+        assert_eq!(g.target, 400.0);
+    }
+
+    #[test]
+    fn pieces_of_a_notch_add_up_to_a_page() {
+        let mut g = Glide::default();
+        g.jump(300.0);
+        for i in 0..3 {
+            g.wheel_pages(-40, 100.0, 1000.0, 1000 + i * 10);
+        }
+        assert_eq!(g.target, 400.0);
+        g.wheel_pages(-60, 100.0, 1000.0, 2000);
+        assert_eq!(g.target, 400.0);
+        g.wheel_pages(-60, 100.0, 1000.0, 2010);
+        assert_eq!(g.target, 500.0);
+    }
+
+    #[test]
+    fn turning_on_and_on_goes_faster_but_only_so_fast() {
+        let mut g = Glide::default();
+        g.jump(0.0);
+        // A notch every 10 ms for two seconds.
+        for i in 0..200 {
+            g.wheel_pages(-120, 100.0, 100_000.0, 1000 + i * 10);
+        }
+        let pages = g.target / 100.0;
+        assert!((10.0..=20.0).contains(&pages), "{pages} pages in two seconds");
+        run(&mut g, 1.0, 60.0);
+        assert_eq!(g.pos(), g.target);
+    }
+
+    #[test]
+    fn pages_stop_at_the_ends() {
+        let mut g = Glide::default();
+        g.jump(900.0);
+        g.wheel_pages(-120, 100.0, 1000.0, 1000);
+        g.wheel_pages(-120, 100.0, 1000.0, 2000);
         assert_eq!(g.target, 1000.0);
-        run(&mut g, 1.0, 60.0);
-        assert_eq!(g.pos(), 1000.0);
-        g.wheel_pages(120, 100.0, 1000.0);
-        run(&mut g, 1.0, 60.0);
-        assert_eq!(g.pos(), 900.0);
+        g.jump(0.0);
+        g.wheel_pages(120, 100.0, 1000.0, 3000);
+        assert_eq!(g.target, 0.0);
     }
 
     #[test]

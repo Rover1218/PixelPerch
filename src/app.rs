@@ -2242,7 +2242,7 @@ impl App {
                         self.glide.wheel(delta, info.step * crate::ui::glide::BOOST, info.max());
                     } else {
                         // Pages (months, Quick Controls' tiles) snap one by one.
-                        self.glide.wheel_pages(delta, info.step, info.max());
+                        self.glide.wheel_pages(delta, info.step, info.max(), crate::ui::glide::now_ms());
                     }
                     self.start_glide();
                     return Some(LRESULT(0));
