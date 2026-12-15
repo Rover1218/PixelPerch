@@ -71,9 +71,15 @@ pub fn stop() {
     }
 }
 
+/// Arms the hook to hide Windows' OSD for the next `ms` without enumerating
+/// windows (safe to call from a low-level keyboard hook).
+pub fn arm(ms: u64) {
+    UNTIL.store(unsafe { GetTickCount64() } + ms, Ordering::Relaxed);
+}
+
 /// The notch shows a level for the next `ms`: Windows' popup goes.
 pub fn keep_away(ms: u64) {
-    UNTIL.store(unsafe { GetTickCount64() } + ms, Ordering::Relaxed);
+    arm(ms);
     let pid = shell_process();
     let mut at = None;
     // Explorer has a handful of these; the bound only guards against a loop.
