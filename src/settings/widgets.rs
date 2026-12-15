@@ -166,9 +166,10 @@ pub fn switch_at(p: &mut Painter, right: f32, cy: f32, on: f32, look: Look) -> R
 }
 
 /// The words beside a switch, "On" or "Off", as Windows' Settings shows them.
+/// They get the width they need: "Desactivado" is wider than a fixed 60.
 pub fn switch_words(p: &mut Painter, right: f32, cy: f32, words: &str) {
     let st = TextStyle { size: 14.0, color: WHITE, align: Align::Right, ..TextStyle::default() };
-    let w = 60.0;
+    let w = p.text_width(words, &st).ceil() + 1.0;
     p.text(words, RectF { x: right - SWITCH_W - SWITCH_WORDS_GAP - w, y: cy - 10.0, w, h: 20.0 }, &st);
 }
 
