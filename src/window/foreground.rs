@@ -17,7 +17,7 @@ use windows::Win32::Graphics::Gdi::{HMONITOR, MONITOR_DEFAULTTONEAREST, MonitorF
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::WindowsAndMessaging::{
     EVENT_OBJECT_LOCATIONCHANGE, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZESTART, EnumWindows, GWL_EXSTYLE, GWL_STYLE, GetForegroundWindow, GetWindowLongW, GetWindowRect,
-    GetWindowThreadProcessId, IsIconic, IsWindowVisible, IsZoomed, OBJID_WINDOW, PostMessageW, WINEVENT_OUTOFCONTEXT,
+    GetWindowThreadProcessId, IsIconic, IsWindowArranged, IsWindowVisible, IsZoomed, OBJID_WINDOW, PostMessageW, WINEVENT_OUTOFCONTEXT,
     WINEVENT_SKIPOWNPROCESS, WS_CAPTION, WS_EX_TOPMOST, WS_THICKFRAME,
 };
 use windows::core::BOOL;
@@ -46,6 +46,22 @@ pub struct AppWindow {
     pub framed: bool,
     /// Always on top (picture-in-picture, floating widgets).
     pub topmost: bool,
+    /// Snapped to a side, corner or layout by Windows.
+    pub snapped: bool,
+}
+
+/// How far below the screen's top a snapped window may start and still
+/// lie under the island (Windows' snapping leaves no gap there).
+const SNAP_TOP_SLACK: i32 = 16;
+/// How far either side of the screen's middle the island reaches, at the
+/// least: a snapped window over this band is under it.
+const ISLAND_BAND: i32 = 40;
+
+/// Whether snapped window `w` lies under the island, at the top middle of
+/// `screen` (#56): side-by-side halves both do.
+fn snapped_under_island(w: &AppWindow, screen: RectI) -> bool {
+    let mid = (screen.left + screen.right) / 2;
+    w.snapped && w.rect.top <= screen.top + SNAP_TOP_SLACK && w.rect.left < mid + ISLAND_BAND && w.rect.right > mid - ISLAND_BAND
 }
 
 /// (fullscreen, maximized) for a screen showing `windows`, front one first.
@@ -61,7 +77,7 @@ pub fn screen_state(windows: &[AppWindow], screen: RectI) -> (bool, bool) {
     let windows = windows.split(|w| is_desktop(&w.class)).next().unwrap_or_default();
     // A small always-on-top window floats over a video without ending it.
     let front = windows.iter().find(|w| !w.topmost || fills(w));
-    (front.is_some_and(fills), windows.iter().any(|w| w.zoomed || fills(w)))
+    (front.is_some_and(fills), windows.iter().any(|w| w.zoomed || fills(w) || snapped_under_island(w, screen)))
 }
 
 /// The app windows on the screen at `screen` that can matter to
@@ -90,7 +106,8 @@ pub fn app_windows(screen: RectI) -> Vec<AppWindow> {
             }
             let rect = RectI { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
             let zoomed = IsZoomed(hwnd).as_bool();
-            if walk.found.iter().any(|w| !w.topmost) && !zoomed && !is_fullscreen(rect, walk.screen, "") {
+            let snapped = !zoomed && IsWindowArranged(hwnd).as_bool();
+            if walk.found.iter().any(|w| !w.topmost) && !zoomed && !snapped && !is_fullscreen(rect, walk.screen, "") {
                 return BOOL(1);
             }
             let f = facts(hwnd);
@@ -98,7 +115,7 @@ pub fn app_windows(screen: RectI) -> Vec<AppWindow> {
             if desktop || counts_as_task(&f) {
                 let framed = GetWindowLongW(hwnd, GWL_STYLE) as u32 & (WS_THICKFRAME.0 | WS_CAPTION.0) != 0;
                 let topmost = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST.0 != 0;
-                walk.found.push(AppWindow { rect, class: f.class, zoomed, framed, topmost });
+                walk.found.push(AppWindow { rect, class: f.class, zoomed, framed, topmost, snapped });
             }
         }
         BOOL(1)
@@ -216,7 +233,34 @@ mod tests {
     const SCREEN: RectI = RectI { left: 0, top: 0, right: 1920, bottom: 1080 };
 
     fn app(rect: RectI, zoomed: bool) -> AppWindow {
-        AppWindow { rect, class: "App".into(), zoomed, framed: true, topmost: false }
+        AppWindow { rect, class: "App".into(), zoomed, framed: true, topmost: false, snapped: false }
+    }
+
+    fn snapped(rect: RectI) -> AppWindow {
+        AppWindow { snapped: true, ..app(rect, false) }
+    }
+
+    #[test]
+    fn windows_snapped_side_by_side_under_the_island_count_as_maximised() {
+        // Two halves (with Windows' invisible borders) both reach the top
+        // middle, where the island is (#56).
+        let left = snapped(RectI { left: -7, top: 0, right: 967, bottom: 1087 });
+        let right = snapped(RectI { left: 953, top: 0, right: 1927, bottom: 1087 });
+        assert_eq!(screen_state(&[left.clone(), right.clone()], SCREEN), (false, true));
+        assert_eq!(screen_state(&[right], SCREEN), (false, true));
+        assert_eq!(screen_state(&[left], SCREEN), (false, true));
+    }
+
+    #[test]
+    fn a_snapped_window_away_from_the_island_does_not() {
+        // A bottom quarter, and a left third far from the middle.
+        let bottom = snapped(RectI { left: -7, top: 540, right: 967, bottom: 1087 });
+        let third = snapped(RectI { left: -7, top: 0, right: 640, bottom: 1087 });
+        assert_eq!(screen_state(&[bottom], SCREEN), (false, false));
+        assert_eq!(screen_state(&[third], SCREEN), (false, false));
+        // Not snapped, just placed at the top: it can be moved.
+        let placed = app(RectI { left: 500, top: 0, right: 1400, bottom: 900 }, false);
+        assert_eq!(screen_state(&[placed], SCREEN), (false, false));
     }
 
     #[test]

@@ -205,11 +205,11 @@ Into another format	转为其他格式
 Island	灵动岛
 Island in the music's colour	灵动岛随音乐变色
 It couldn't be put in that folder: {}	无法放入该文件夹：{}
-It couldn't be saved	无法保存
+It couldn't be saved	无法保存截图
 It couldn't be started: {}	无法启动：{}
 It is in {}	位于 {}
 It starts with Windows, for this account only.	仅对此帐户随 Windows 启动。
-It stays on your PC. Off in Settings, Tabs.	数据只保存在你的电脑上。可在“设置 › 标签页”中关闭。
+It stays on your PC. Off in Settings, Tabs.	数据仅保存在本机。可在“设置 › 标签页”中关闭统计。
 Items to keep	保留项目数
 Its settings and history are gone too.	其设置和历史记录也已删除。
 Its settings are kept for the next time.	其设置已保留，供下次使用。
@@ -289,7 +289,7 @@ No networks found	未找到网络
 No output device	没有输出设备
 No paired devices	没有已配对的设备
 No place by that name	找不到该地点
-No screenshot	没有屏幕截图
+No screenshot	截图失败
 No sound device	没有声音设备
 No wireless displays found	未找到无线显示器
 None. Use the bell-off button on a notification to mute its app.	无。在通知上使用静音铃铛按钮，即可将其应用静音。
@@ -306,9 +306,9 @@ Not supported on this Windows build	此 Windows 版本不支持
 Not there now	已不在原处
 Notch	刘海
 Notes	笔记
-Nothing came out of that file	该文件未生成任何内容
+Nothing came out of that file	转换后未生成文件
 Nothing copied yet	尚未复制任何内容
-Nothing counted here yet	这里尚未统计任何内容
+Nothing counted here yet	尚未记录屏幕使用时间
 Nothing on this day	这一天没有日程
 Nothing playing	未在播放
 Notification access is off	通知访问权限已关闭
@@ -322,7 +322,7 @@ Notifications: set up	通知：已设置
 Ocean	海洋
 Of the words in the island, the dock and Settings	灵动岛、程序坞和设置中的文字
 Off	关
-Off: nothing is counted. It never leaves your PC.	关：不统计任何内容。数据绝不会离开你的电脑。
+Off: nothing is counted. It never leaves your PC.	关闭此标签页后将停止统计屏幕使用时间。数据仅保存在本机。
 Office couldn't be started	无法启动 Office
 Office couldn't convert that file	Office 无法转换该文件
 Office took too long	Office 耗时过长
@@ -430,7 +430,7 @@ Show notch	显示刘海
 Show notifications	显示通知
 Show tray icon	显示托盘图标
 Showers	阵雨
-Shows when it's muted or in use; a click opens its settings	静音或使用中时显示；单击可打开其设置
+Shows when it's muted or in use; a click opens its settings	麦克风静音或使用中时显示，单击可打开麦克风设置
 Shrink to a thin line so it never covers tabs	缩成细线，避免遮挡标签页
 Side	位置
 Sign-in options	登录选项
@@ -478,7 +478,7 @@ That link gives a web page, not a calendar: copy the secret (iCal) address.	该�
 That picture couldn't be written	无法写入该图片
 That time is over	该时间已过
 The dock sits in the middle of this edge	程序坞位于此边缘的中间
-The last ones show here	最近的项目会显示在这里
+The last ones show here	最近的截图会显示在这里
 The link didn't answer: check the internet connection, or copy it again.	链接无响应：请检查网络连接，或重新复制。
 The notch already shows the time when nothing is playing	未播放时，刘海已会显示时间
 The picture service didn't answer	图片服务无响应
@@ -492,10 +492,10 @@ Theme, shape and size of the island	灵动岛的主题、形状和大小
 Themes	主题
 Then go to another folder or app and drag them out again	然后切换到其他文件夹或应用，再将其拖出
 There is no room for the pictures	没有空间存放图片
-There is no room to work in	没有可用的工作空间
+There is no room to work in	无法创建临时文件夹
 There is no update	没有可用更新
 There is no wallpaper of your own to go back to	没有可恢复的你自己的壁纸
-These never pop up	这些应用的通知永不弹出
+These never pop up	这些应用的通知不会在灵动岛弹出
 Thin line	细线
 Thin line thickness	细线粗细
 This file can't be made into that format	此文件无法转换为该格式
@@ -539,6 +539,7 @@ Update	更新
 Update ready	更新已就绪
 Updated	已更新
 Updates	更新
+Updates come from git: pull and run install.ps1	更新来自 git：pull 后运行 install.ps1
 Updates come from the Microsoft Store	更新来自 Microsoft Store
 Use PixelPerch's taskbar	使用 PixelPerch 的任务栏
 VPN	VPN
@@ -647,7 +648,7 @@ Volume with the wheel	用滚轮调节音量
 Scroll over the dock to turn the volume	在程序坞上滚动以调节音量
 End task	结束任务
 Keyboard language	键盘语言
-Shown when you have more than one; a click switches	有多种时显示；单击即可切换
+Shown when you have more than one; a click switches	有多种键盘语言时显示，单击可切换语言
 Start button	开始按钮
 The Windows logo in your accent colour, or in Windows' blue	Windows 徽标使用你的主题色或 Windows 蓝色
 Windows blue	Windows 蓝色
@@ -661,7 +662,7 @@ Fit	适应
 Full width	全宽
 Full over maximised windows	有最大化窗口时全宽
 Network on the dock	程序坞上的网络
-Wi-Fi or cable; a click shows how fast it is	Wi-Fi 或有线；点击显示速度
+Wi-Fi or cable; a click shows how fast it is	显示 Wi-Fi 或有线连接，单击可查看网速
 Network speed always shown	始终显示网速
 Down and up beside the icon, every second	在图标旁显示下载和上传速度，每秒更新
 Sound on the dock	程序坞上的声音
@@ -677,9 +678,9 @@ Volume, Wi-Fi and more in one click	一键调整音量、Wi-Fi 等
 Desktop PCs only	仅台式电脑
 Find an app	查找应用
 No app matches	没有匹配的应用
-Apps not kept	不保留的应用
-Their copies stay out of the history	它们的复制内容不进入历史记录
-None. Use the button on a clipboard item to skip its app.	无。使用剪贴板项目上的按钮可跳过其应用。
+Apps not kept	已排除的应用
+Their copies stay out of the history	从这些应用复制的内容不会保存在历史记录中。
+None. Use the button on a clipboard item to skip its app.	暂无。点击剪贴板条目旁的按钮，即可排除复制该内容的来源应用。
 Ready to paste; each one is saved in your Screenshots folder too	可直接粘贴；每张也会保存在“屏幕截图”文件夹中
 Without it, right-click the island for Settings and Quit	关闭后，右键单击岛以打开设置和退出
 AI apps on this PC, a website, or any program	此电脑上的 AI 应用、网站或任何程序
@@ -688,22 +689,22 @@ Add your own	添加你自己的
 Apps show up here once they play something.	应用播放内容后会显示在这里。
 Assistants	助手
 Automatic	自动
-Click one to show or hide it in the AI tab	点击可在 AI 标签页中显示或隐藏
+Click one to show or hide it in the AI tab	点击助手即可在 AI 标签页中显示或隐藏该助手
 Click to add	点击添加
-It is in the AI tab already.	它已在 AI 标签页中。
+It is in the AI tab already.	该助手已在 AI 标签页中。
 Looking for apps on this PC…	正在查找此电脑上的应用…
 No AI apps found on this PC.	此电脑上未找到 AI 应用。
 Nothing to do	没有待办
 Or copy a website's link or a program's path, then press Paste link.	或复制网站链接或程序路径，然后按“粘贴链接”。
-Player to follow	要跟随的播放器
-The AI tab is full: hide one to add another.	AI 标签页已满：隐藏一个才能再添加。
+Player to follow	优先显示的播放器
+The AI tab is full: hide one to add another.	AI 标签页已满。请先隐藏一个助手，再添加新助手。
 The clipboard has no link or program path.	剪贴板中没有链接或程序路径。
-The one playing	正在播放的那个
+The one playing	正在播放的应用
 Website	网站
-When several apps have music, the island shows this one	多个应用都有音乐时，岛显示这一个
+When several apps have music, the island shows this one	多个应用同时播放音乐时，灵动岛会显示所选播放器
 Which assistants the AI tab shows	AI 标签页显示哪些助手
-Pop up when Windows' banners are off	即使 Windows 横幅已关闭也弹出
-Turn off an app's banners in Windows to see it only here	在 Windows 中关闭某个应用的横幅，即可只在这里看到它
+Pop up when Windows' banners are off	关闭 Windows 通知横幅后仍弹出提醒
+Turn off an app's banners in Windows to see it only here	在 Windows 中关闭该应用的通知横幅，即可只在灵动岛查看提醒
 Support PixelPerch	支持 PixelPerch
 Start on the dock	在程序坞上显示“开始”
 Off: the Windows key still opens Start	关闭：仍可用 Windows 键打开“开始”
@@ -713,3 +714,8 @@ theHUB on the dock	程序坞上的 theHUB
 While theHUB runs in its mini layout, its bar sits at the dock's end	theHUB 处于迷你布局时，它的栏位于程序坞末端
 Hide button	隐藏按钮
 A small tab above the dock's end: one click hides the dock or brings it back	程序坞末端上方的小标签：单击即可隐藏程序坞或让它回来
+Clock while music plays	播放音乐时显示时钟
+On the closed island, between the cover and the bars	在收起的灵动岛上，位于封面和音柱之间
+Disconnected	已断开
+When a network connects or disconnects	网络连接或断开时
+Bluetooth devices disconnecting	蓝牙设备断开连接

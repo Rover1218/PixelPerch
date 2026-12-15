@@ -20,15 +20,14 @@ use crate::store::STORE;
 use crate::window::tray::TrayCommand;
 use offer::{Found, Offer};
 
-pub const PAGE: &str = "https://github.com/Rover1218/PixelPerch";
+/// This fork's page. Its copies are built from git, so it has no releases.
+pub const PAGE: &str = "https://github.com/isoplease/PixelPerch";
 /// Where people can support the project with a coffee or a monthly amount.
 pub const SPONSOR: &str = "https://github.com/sponsors/Rover1218";
-/// Where the newest release keeps its files. Set while building to try
-/// updates without GitHub.
-const FEED: &str = match option_env!("PIXELPERCH_FEED") {
-    Some(f) => f,
-    None => "https://github.com/Rover1218/PixelPerch/releases/latest/download/",
-};
+/// Where the newest release keeps its files: only when set while building.
+/// The fork never looks at the original project's releases, whose setup
+/// would replace it and drop the fork's own features.
+const FEED: Option<&str> = option_env!("PIXELPERCH_FEED");
 const SETUP: &str = "PixelPerch-Setup.exe";
 const EVERY: Duration = Duration::from_secs(10 * 60);
 /// After signing in, the network takes a moment.
@@ -58,7 +57,7 @@ fn folder() -> PathBuf {
 
 /// UI thread: starts looking, or only when asked to (`by_itself` off).
 pub fn sync(by_itself: bool, tx: &EventSender) {
-    if STORE {
+    if STORE || FEED.is_none() {
         return;
     }
     TO_APP.set(Some(tx.clone()));
@@ -79,10 +78,18 @@ pub fn status() -> Status {
     STATUS.with_borrow(Clone::clone)
 }
 
+/// Whether this build looks for updates at all.
+pub fn has_feed() -> bool {
+    FEED.is_some()
+}
+
 /// The user wants to know now.
 pub fn check_now() {
     if STORE {
         return crate::controls::system::open("ms-windows-store://downloadsandupdates");
+    }
+    if FEED.is_none() {
+        return crate::controls::system::open(PAGE);
     }
     let sent = THREAD.with_borrow(|t| t.as_ref().is_some_and(|(_, ask)| ask.send(()).is_ok()));
     if sent && !matches!(status(), Status::Ready(_)) {
@@ -140,8 +147,9 @@ fn fetched(offer: &Offer) -> Option<Vec<u8>> {
 
 /// Looks at the newest release, and fetches its setup if it is newer.
 fn look(ready: &Option<Offer>) -> Result<Status, String> {
+    let feed = FEED.ok_or("no feed")?;
     let net = Net::new().map_err(|e| e.to_string())?;
-    let json = net.json(&format!("{FEED}update.json")).map_err(|e| e.to_string())?.ok_or("no release to be found")?;
+    let json = net.json(&format!("{feed}update.json")).map_err(|e| e.to_string())?.ok_or("no release to be found")?;
     let offer = match offer::read(json, offer::current()) {
         Found::Latest => return Ok(Status::Latest),
         Found::Refused => return Err("the release isn't signed by the project".into()),
@@ -150,7 +158,7 @@ fn look(ready: &Option<Offer>) -> Result<Status, String> {
     if ready.as_ref() == Some(&offer) && fetched(&offer).is_some() {
         return Ok(Status::Ready(offer));
     }
-    let file = net.bytes(&format!("{FEED}{SETUP}")).map_err(|e| e.to_string())?.ok_or("the release has no setup")?;
+    let file = net.bytes(&format!("{feed}{SETUP}")).map_err(|e| e.to_string())?.ok_or("the release has no setup")?;
     if !offer.matches(&file) {
         return Err("the setup isn't the one the release speaks of".into());
     }
@@ -224,6 +232,13 @@ mod tests {
         let json = serde_json::from_str(offer::SIGNED).unwrap();
         let Found::Newer(o) = offer::read(json, [0, 0, 0]) else { panic!() };
         o
+    }
+
+    #[test]
+    fn the_fork_never_looks_at_the_original_projects_releases() {
+        // Its setup would replace the fork and drop the fork's features.
+        assert!(!PAGE.contains("Rover1218"));
+        assert!(FEED.is_none_or(|f| !f.contains("Rover1218")));
     }
 
     #[test]

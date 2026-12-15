@@ -4,13 +4,15 @@
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::Globalization::{GetLocaleInfoEx, LCIDToLocaleName, LOCALE_SISO639LANGNAME2, LOCALE_SISO3166CTRYNAME, LOCALE_SLOCALIZEDDISPLAYNAME};
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
+use windows::Win32::System::Registry::{HKEY, HKEY_LOCAL_MACHINE, KEY_READ, RRF_RT_REG_SZ, RegCloseKey, RegEnumKeyExW, RegGetValueW, RegOpenKeyExW};
 use windows::Win32::System::SystemServices::LOCALE_NAME_MAX_LENGTH;
 use windows::Win32::UI::TextServices::{
     CLSID_TF_InputProcessorProfiles, ITfInputProcessorProfileMgr, TF_IPPMF_DONTCARECURRENTINPUTLANGUAGE, TF_IPPMF_FORSESSION, TF_PROFILETYPE_KEYBOARDLAYOUT,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardLayout, GetKeyboardLayoutList, HKL};
 use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId, PostMessageW, WM_INPUTLANGCHANGEREQUEST};
-use windows::core::{GUID, PCWSTR, Result};
+use windows::Win32::UI::Shell::SHLoadIndirectString;
+use windows::core::{GUID, HSTRING, PCWSTR, PWSTR, Result};
 
 use crate::log;
 
@@ -69,10 +71,105 @@ pub fn installed() -> Vec<Layout> {
     // SAFETY: the buffer is as long as Windows said.
     let n = unsafe { GetKeyboardLayoutList(Some(&mut all)) }.max(0) as usize;
     all.truncate(n);
-    all.into_iter()
+    let rows = all
+        .into_iter()
         .map(|h| h.0 as isize)
-        .map(|hkl| Layout { hkl, name: locale_info(hkl, LOCALE_SLOCALIZEDDISPLAYNAME).unwrap_or_else(|| format!("{:04X}", hkl & 0xFFFF)) })
+        .map(|hkl| (hkl, locale_info(hkl, LOCALE_SLOCALIZEDDISPLAYNAME).unwrap_or_else(|| format!("{:04X}", hkl & 0xFFFF))))
+        .collect();
+    distinct(rows, keyboard_name)
+}
+
+/// The layouts with their names; layouts sharing a language name also say
+/// their keyboard (`keyboard`), as Windows' own switcher does (#60).
+fn distinct(rows: Vec<(isize, String)>, keyboard: impl Fn(isize) -> Option<String>) -> Vec<Layout> {
+    let shared = |name: &str| rows.iter().filter(|(_, n)| n == name).count() > 1;
+    rows.iter()
+        .map(|(hkl, name)| {
+            let name = match shared(name).then(|| keyboard(*hkl)).flatten() {
+                Some(k) => format!("{name} \u{b7} {k}"),
+                None => name.clone(),
+            };
+            Layout { hkl: *hkl, name }
+        })
         .collect()
+}
+
+/// Where a layout's keyboard is described, under Windows' keyboard layouts.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Klid {
+    /// Its key's name, such as "0000040C".
+    Key(String),
+    /// A variant (Dvorak and such): the key whose "Layout Id" is this.
+    LayoutId(u16),
+}
+
+/// Where layout `hkl`'s keyboard is described: its high word names it.
+fn klid_of(hkl: isize) -> Klid {
+    let hkl = hkl as usize & 0xFFFF_FFFF;
+    let high = (hkl >> 16) as u16;
+    match high & 0xF000 {
+        0xF000 => Klid::LayoutId(high & 0x0FFF),
+        // An input method is named by the whole handle.
+        0xE000 => Klid::Key(format!("{hkl:08X}")),
+        _ => Klid::Key(format!("{high:08X}")),
+    }
+}
+
+const LAYOUTS_KEY: &str = "SYSTEM\\CurrentControlSet\\Control\\Keyboard Layouts";
+
+/// A text value under the local machine's registry.
+fn reg_text(path: &str, value: &str) -> Option<String> {
+    let mut buf = [0u16; 260];
+    let mut len = (buf.len() * 2) as u32;
+    // SAFETY: the buffer outlives the call, and `len` is its size in bytes.
+    unsafe { RegGetValueW(HKEY_LOCAL_MACHINE, &HSTRING::from(path), &HSTRING::from(value), RRF_RT_REG_SZ, None, Some(buf.as_mut_ptr().cast()), Some(&mut len)) }
+        .ok()
+        .ok()?;
+    let n = (len as usize / 2).saturating_sub(1);
+    Some(String::from_utf16_lossy(&buf[..n])).filter(|s| !s.is_empty())
+}
+
+/// The key under Windows' keyboard layouts whose "Layout Id" is `id`.
+fn key_with_layout_id(id: u16) -> Option<String> {
+    let mut key = HKEY::default();
+    // SAFETY: the key is closed below; the name buffer outlives each call.
+    unsafe {
+        RegOpenKeyExW(HKEY_LOCAL_MACHINE, &HSTRING::from(LAYOUTS_KEY), None, KEY_READ, &mut key).ok().ok()?;
+        let mut found = None;
+        for i in 0.. {
+            let mut name = [0u16; 64];
+            let mut len = name.len() as u32;
+            if RegEnumKeyExW(key, i, Some(PWSTR(name.as_mut_ptr())), &mut len, None, None, None, None).is_err() {
+                break;
+            }
+            let sub = String::from_utf16_lossy(&name[..len as usize]);
+            if reg_text(&format!("{LAYOUTS_KEY}\\{sub}"), "Layout Id").and_then(|v| u16::from_str_radix(v.trim(), 16).ok()) == Some(id) {
+                found = Some(sub);
+                break;
+            }
+        }
+        let _ = RegCloseKey(key);
+        found
+    }
+}
+
+/// A "@file,-id" text in the user's language.
+fn indirect(text: &str) -> Option<String> {
+    let mut buf = [0u16; 260];
+    // SAFETY: the buffer outlives the call.
+    unsafe { SHLoadIndirectString(&HSTRING::from(text), &mut buf, None) }.ok()?;
+    let n = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+    Some(String::from_utf16_lossy(&buf[..n])).filter(|s| !s.is_empty())
+}
+
+/// The keyboard of layout `hkl` in the user's words, such as "French".
+fn keyboard_name(hkl: isize) -> Option<String> {
+    let key = match klid_of(hkl) {
+        Klid::Key(k) => k,
+        Klid::LayoutId(id) => key_with_layout_id(id)?,
+    };
+    let path = format!("{LAYOUTS_KEY}\\{key}");
+    reg_text(&path, "Layout Display Name").and_then(|t| indirect(&t)).or_else(|| reg_text(&path, "Layout Text"))
 }
 
 /// Types with `hkl` from now on, in every app as Windows' own language
@@ -123,6 +220,43 @@ fn locale_info(hkl: isize, what: u32) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Live check (run with --ignored): every installed layout's keyboard
+    /// is named. Prints counts only.
+    #[test]
+    #[ignore]
+    fn live_lang_names_every_keyboard() {
+        let mut all = vec![HKL::default(); layouts()];
+        let n = unsafe { GetKeyboardLayoutList(Some(&mut all)) }.max(0) as usize;
+        let named = all[..n].iter().filter(|h| keyboard_name(h.0 as isize).is_some()).count();
+        // The US keyboard and a Dvorak variant are on every Windows.
+        let us = keyboard_name(0x0409_0409).is_some();
+        let dvorak = keyboard_name(0xF002_0409u32 as i32 as isize).is_some();
+        println!("layouts {n} named {named} us {us} dvorak {dvorak}");
+        assert!(us && dvorak);
+    }
+
+    #[test]
+    fn a_layouts_registry_id_comes_from_its_high_word() {
+        assert_eq!(klid_of(0x0409_0409), Klid::Key("00000409".into()), "US");
+        assert_eq!(klid_of(0x040C_0409), Klid::Key("0000040C".into()), "English typed on the French keyboard");
+        assert_eq!(klid_of(0xF002_0409u32 as i32 as isize), Klid::LayoutId(0x0002), "a variant, such as Dvorak");
+        assert_eq!(klid_of(0xE001_0804u32 as i32 as isize), Klid::Key("E0010804".into()), "an input method");
+    }
+
+    #[test]
+    fn layouts_sharing_a_language_are_told_apart_by_their_keyboard() {
+        // #60: two English (United States) and two Arabic (Tunisia) layouts.
+        let rows = vec![(1, "English (United States)".to_string()), (2, "Arabic (Tunisia)".into()), (3, "English (United States)".into()), (4, "Arabic (Tunisia)".into())];
+        let keyboard = |h: isize| Some(["US", "Arabic (101)", "French", "French"][h as usize - 1].to_string());
+        let names: Vec<String> = distinct(rows, keyboard).into_iter().map(|l| l.name).collect();
+        assert_eq!(names, ["English (United States) · US", "Arabic (Tunisia) · Arabic (101)", "English (United States) · French", "Arabic (Tunisia) · French"]);
+        // One layout per language: just the language, and no keyboard looked up.
+        let one = distinct(vec![(1, "English (United States)".to_string()), (2, "Arabic (Tunisia)".into())], |_| panic!("not needed"));
+        assert_eq!(one.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["English (United States)", "Arabic (Tunisia)"]);
+        // No keyboard name found: the language alone.
+        assert_eq!(distinct(vec![(1, "X".to_string()), (2, "X".into())], |_| None)[0].name, "X");
+    }
 
     #[test]
     fn a_layouts_language_is_its_low_word() {

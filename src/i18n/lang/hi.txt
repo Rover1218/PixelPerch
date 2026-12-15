@@ -205,11 +205,11 @@ Into another format	दूसरे फ़ॉर्मेट में
 Island	आइलैंड
 Island in the music's colour	संगीत के रंग में आइलैंड
 It couldn't be put in that folder: {}	उस फ़ोल्डर में नहीं रखा जा सका: {}
-It couldn't be saved	सहेजा नहीं जा सका
+It couldn't be saved	स्क्रीनशॉट सहेजा नहीं जा सका
 It couldn't be started: {}	प्रारंभ नहीं किया जा सका: {}
 It is in {}	यह {} में है
 It starts with Windows, for this account only.	यह केवल इस खाते के लिए Windows के साथ शुरू होता है।
-It stays on your PC. Off in Settings, Tabs.	यह आपके PC पर ही रहता है। सेटिंग्स, टैब में बंद करें।
+It stays on your PC. Off in Settings, Tabs.	डेटा आपके PC पर ही रहता है। ट्रैकिंग बंद करने के लिए सेटिंग्स › टैब पर जाएँ।
 Items to keep	रखे जाने वाले आइटम
 Its settings and history are gone too.	इसकी सेटिंग्स और इतिहास भी हटा दिए गए।
 Its settings are kept for the next time.	इसकी सेटिंग्स अगली बार के लिए रखी गई हैं।
@@ -289,7 +289,7 @@ No networks found	कोई नेटवर्क नहीं मिला
 No output device	कोई आउटपुट डिवाइस नहीं
 No paired devices	कोई युग्मित डिवाइस नहीं
 No place by that name	इस नाम की कोई जगह नहीं
-No screenshot	कोई स्क्रीनशॉट नहीं
+No screenshot	स्क्रीनशॉट नहीं लिया जा सका
 No sound device	कोई ध्वनि डिवाइस नहीं
 No wireless displays found	कोई वायरलेस डिस्प्ले नहीं मिला
 None. Use the bell-off button on a notification to mute its app.	कोई नहीं। किसी ऐप को म्यूट करने के लिए उसकी सूचना पर घंटी-बंद बटन का उपयोग करें।
@@ -306,9 +306,9 @@ Not supported on this Windows build	इस Windows बिल्ड पर सम
 Not there now	अब यहाँ नहीं है
 Notch	नॉच
 Notes	नोट्स
-Nothing came out of that file	उस फ़ाइल से कुछ नहीं निकला
+Nothing came out of that file	रूपांतरण से कोई फ़ाइल नहीं बनी
 Nothing copied yet	अभी तक कुछ कॉपी नहीं किया गया
-Nothing counted here yet	अभी तक यहाँ कुछ गिना नहीं गया
+Nothing counted here yet	अभी तक स्क्रीन टाइम दर्ज नहीं हुआ है
 Nothing on this day	इस दिन कुछ नहीं
 Nothing playing	कुछ नहीं चल रहा
 Notification access is off	सूचना पहुँच बंद है
@@ -322,7 +322,7 @@ Notifications: set up	सूचनाएँ: सेट अप हैं
 Ocean	समुद्र
 Of the words in the island, the dock and Settings	आइलैंड, डॉक और सेटिंग्स में दिखने वाले शब्दों की
 Off	बंद
-Off: nothing is counted. It never leaves your PC.	बंद: कुछ नहीं गिना जाता। यह कभी आपके PC से बाहर नहीं जाता।
+Off: nothing is counted. It never leaves your PC.	टैब बंद होने पर स्क्रीन टाइम दर्ज नहीं होता। डेटा आपके PC पर ही रहता है।
 Office couldn't be started	Office प्रारंभ नहीं हो सका
 Office couldn't convert that file	Office वह फ़ाइल कन्वर्ट नहीं कर सका
 Office took too long	Office ने बहुत समय लिया
@@ -430,7 +430,7 @@ Show notch	नॉच दिखाएँ
 Show notifications	सूचनाएँ दिखाएँ
 Show tray icon	ट्रे आइकन दिखाएँ
 Showers	बौछारें
-Shows when it's muted or in use; a click opens its settings	म्यूट या उपयोग में होने पर दिखता है; क्लिक करने पर इसकी सेटिंग्स खुलती हैं
+Shows when it's muted or in use; a click opens its settings	माइक्रोफ़ोन म्यूट या इस्तेमाल में होने पर दिखता है। इसकी सेटिंग्स खोलने के लिए क्लिक करें
 Shrink to a thin line so it never covers tabs	पतली लाइन में सिमट जाए ताकि टैब कभी न ढकें
 Side	किनारा
 Sign-in options	साइन-इन विकल्प
@@ -478,7 +478,7 @@ That link gives a web page, not a calendar: copy the secret (iCal) address.	व�
 That picture couldn't be written	वह चित्र लिखा नहीं जा सका
 That time is over	वह समय बीत चुका है
 The dock sits in the middle of this edge	डॉक इस किनारे के बीच में रहता है
-The last ones show here	हाल की फ़ाइलें यहाँ दिखती हैं
+The last ones show here	हाल के स्क्रीनशॉट यहाँ दिखेंगे
 The link didn't answer: check the internet connection, or copy it again.	लिंक ने जवाब नहीं दिया: इंटरनेट कनेक्शन जाँचें या इसे फिर से कॉपी करें।
 The notch already shows the time when nothing is playing	कुछ न चलने पर नॉच पहले से समय दिखाता है
 The picture service didn't answer	चित्र सेवा ने जवाब नहीं दिया
@@ -492,10 +492,10 @@ Theme, shape and size of the island	आइलैंड की थीम, आक�
 Themes	थीम
 Then go to another folder or app and drag them out again	फिर किसी दूसरे फ़ोल्डर या ऐप में जाकर उन्हें फिर से बाहर खींचें
 There is no room for the pictures	चित्रों के लिए जगह नहीं है
-There is no room to work in	काम करने के लिए जगह नहीं है
+There is no room to work in	अस्थायी फ़ोल्डर नहीं बनाया जा सका
 There is no update	कोई अपडेट नहीं है
 There is no wallpaper of your own to go back to	वापस जाने के लिए आपका अपना कोई वॉलपेपर नहीं है
-These never pop up	ये कभी पॉप अप नहीं होते
+These never pop up	इन ऐप्स की सूचनाएँ आइलैंड पर पॉप अप नहीं होंगी
 Thin line	पतली लाइन
 Thin line thickness	पतली लाइन की मोटाई
 This file can't be made into that format	यह फ़ाइल उस फ़ॉर्मेट में नहीं बदली जा सकती
@@ -539,6 +539,7 @@ Update	अपडेट
 Update ready	अपडेट तैयार है
 Updated	अपडेट हो गया
 Updates	अपडेट
+Updates come from git: pull and run install.ps1	अपडेट git से आते हैं: pull करें और install.ps1 चलाएँ
 Updates come from the Microsoft Store	अपडेट Microsoft Store से आते हैं
 Use PixelPerch's taskbar	PixelPerch का टास्कबार उपयोग करें
 VPN	VPN
@@ -647,7 +648,7 @@ Volume with the wheel	व्हील से वॉल्यूम
 Scroll over the dock to turn the volume	वॉल्यूम बदलने के लिए डॉक पर स्क्रॉल करें
 End task	कार्य समाप्त करें
 Keyboard language	कीबोर्ड भाषा
-Shown when you have more than one; a click switches	एक से अधिक होने पर दिखती है; क्लिक से बदलती है
+Shown when you have more than one; a click switches	एक से ज़्यादा कीबोर्ड भाषाएँ होने पर दिखता है। भाषा बदलने के लिए क्लिक करें
 Start button	स्टार्ट बटन
 The Windows logo in your accent colour, or in Windows' blue	Windows लोगो आपके एक्सेंट रंग में या Windows के नीले रंग में
 Windows blue	Windows नीला
@@ -661,7 +662,7 @@ Fit	फ़िट
 Full width	पूरी चौड़ाई
 Full over maximised windows	बड़ी विंडो पर पूरी चौड़ाई
 Network on the dock	डॉक पर नेटवर्क
-Wi-Fi or cable; a click shows how fast it is	Wi-Fi या केबल; क्लिक करने पर उसकी स्पीड दिखती है
+Wi-Fi or cable; a click shows how fast it is	Wi-Fi या केबल कनेक्शन की गति देखने के लिए क्लिक करें
 Network speed always shown	नेटवर्क स्पीड हमेशा दिखाएँ
 Down and up beside the icon, every second	आइकन के पास डाउनलोड और अपलोड, हर सेकंड
 Sound on the dock	डॉक पर ध्वनि
@@ -677,9 +678,9 @@ Volume, Wi-Fi and more in one click	वॉल्यूम, Wi-Fi और बह�
 Desktop PCs only	सिर्फ़ डेस्कटॉप PC
 Find an app	ऐप ढूँढें
 No app matches	कोई ऐप नहीं मिला
-Apps not kept	जो ऐप सहेजे नहीं जाते
-Their copies stay out of the history	उनकी कॉपी इतिहास में नहीं रहती
-None. Use the button on a clipboard item to skip its app.	कोई नहीं। क्लिपबोर्ड आइटम के बटन से उसका ऐप छोड़ें।
+Apps not kept	बाहर रखे गए ऐप
+Their copies stay out of the history	इन ऐप से कॉपी की गई सामग्री इतिहास में नहीं दिखेगी।
+None. Use the button on a clipboard item to skip its app.	कोई नहीं। किसी ऐप को बाहर रखने के लिए उससे कॉपी किए गए आइटम के बटन पर क्लिक करें।
 Ready to paste; each one is saved in your Screenshots folder too	पेस्ट के लिए तैयार; हर एक आपके Screenshots फ़ोल्डर में भी सहेजा जाता है
 Without it, right-click the island for Settings and Quit	इसके बिना, सेटिंग्स और बंद करने के लिए आइलैंड पर राइट-क्लिक करें
 AI apps on this PC, a website, or any program	इस पीसी पर AI ऐप, कोई वेबसाइट या कोई भी प्रोग्राम
@@ -688,22 +689,22 @@ Add your own	अपने जोड़ें
 Apps show up here once they play something.	कुछ चलाते ही ऐप यहाँ दिखते हैं।
 Assistants	असिस्टेंट
 Automatic	अपने-आप
-Click one to show or hide it in the AI tab	AI टैब में दिखाने या छिपाने के लिए किसी पर क्लिक करें
+Click one to show or hide it in the AI tab	AI टैब में किसी असिस्टेंट को दिखाने या छिपाने के लिए उस पर क्लिक करें
 Click to add	जोड़ने के लिए क्लिक करें
-It is in the AI tab already.	यह पहले से AI टैब में है।
+It is in the AI tab already.	यह असिस्टेंट पहले से AI टैब में है।
 Looking for apps on this PC…	इस पीसी पर ऐप खोजे जा रहे हैं…
 No AI apps found on this PC.	इस पीसी पर कोई AI ऐप नहीं मिला।
 Nothing to do	कोई कार्य नहीं
 Or copy a website's link or a program's path, then press Paste link.	या किसी वेबसाइट का लिंक या किसी प्रोग्राम का पाथ कॉपी करें, फिर लिंक पेस्ट करें दबाएँ।
-Player to follow	किस प्लेयर को दिखाएँ
-The AI tab is full: hide one to add another.	AI टैब भरा है: दूसरा जोड़ने के लिए एक छिपाएँ।
+Player to follow	पसंदीदा प्लेयर
+The AI tab is full: hide one to add another.	AI टैब भरा हुआ है। नया असिस्टेंट जोड़ने के लिए पहले किसी असिस्टेंट को छिपाएँ।
 The clipboard has no link or program path.	क्लिपबोर्ड में कोई लिंक या प्रोग्राम पाथ नहीं है।
-The one playing	जो चल रहा है
+The one playing	सक्रिय प्लेयर
 Website	वेबसाइट
-When several apps have music, the island shows this one	जब कई ऐप में संगीत हो, तो आइलैंड यह दिखाता है
+When several apps have music, the island shows this one	कई ऐप में संगीत चलने पर आइलैंड में चुना हुआ प्लेयर दिखता है
 Which assistants the AI tab shows	AI टैब कौन से असिस्टेंट दिखाता है
-Pop up when Windows' banners are off	Windows के बैनर बंद होने पर भी दिखाएँ
-Turn off an app's banners in Windows to see it only here	किसी ऐप को सिर्फ़ यहाँ देखने के लिए Windows में उसके बैनर बंद करें
+Pop up when Windows' banners are off	Windows के बैनर बंद होने पर भी सूचनाएँ दिखाएँ
+Turn off an app's banners in Windows to see it only here	सूचनाएँ सिर्फ़ आइलैंड पर देखने के लिए Windows में उस ऐप के बैनर बंद करें
 Support PixelPerch	PixelPerch का समर्थन करें
 Start on the dock	डॉक पर Start
 Off: the Windows key still opens Start	बंद: Windows कुंजी से Start अब भी खुलता है
@@ -713,3 +714,8 @@ theHUB on the dock	डॉक पर theHUB
 While theHUB runs in its mini layout, its bar sits at the dock's end	जब theHUB मिनी लेआउट में चलता है, उसकी पट्टी डॉक के सिरे पर रहती है
 Hide button	छिपाने का बटन
 A small tab above the dock's end: one click hides the dock or brings it back	डॉक के सिरे के ऊपर एक छोटा टैब: एक क्लिक से डॉक छिपता है या वापस आता है
+Clock while music plays	संगीत चलते समय घड़ी
+On the closed island, between the cover and the bars	बंद आइलैंड पर, कवर और बार के बीच
+Disconnected	डिस्कनेक्ट हुआ
+When a network connects or disconnects	जब कोई नेटवर्क कनेक्ट या डिस्कनेक्ट हो
+Bluetooth devices disconnecting	ब्लूटूथ डिवाइस डिस्कनेक्ट होने पर

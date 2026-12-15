@@ -12,7 +12,7 @@
 7 days	7 gün
 A note before events	Etkinliklerden önce hatırlatma
 A thin strip at the end of the dock	Dock'un sonunda ince bir şerit
-AI	Yapay zeka
+AI	Yapay zekâ
 About this PC	Hakkında
 Accent colour	Vurgu rengi
 Accessibility	Erişilebilirlik
@@ -103,9 +103,9 @@ Copied, and kept in the Tools tab	Kopyalandı ve Araçlar sekmesinde saklandı
 Copy	Kopyala
 Copy screenshots	Ekran görüntülerini kopyala
 Copy text, links, pictures or files and they show up here	Metin, bağlantı, resim veya dosya kopyalayın; burada görünürler
-Copy the ICS link, then press Paste link.	ICS bağlantısını kopyalayın, ardından Bağlantıyı yapıştır'a basın.
-Copy the link, then press Paste link.	Bağlantıyı kopyalayın, ardından Bağlantıyı yapıştır'a basın.
-Copy “Secret address in iCal format”, then press Paste link.	“iCal biçimindeki gizli adres” öğesini kopyalayın, ardından Bağlantıyı yapıştır'a basın.
+Copy the ICS link, then press Paste link.	ICS bağlantısını kopyalayıp “Bağlantıyı yapıştır” düğmesine basın.
+Copy the link, then press Paste link.	Bağlantıyı kopyalayıp “Bağlantıyı yapıştır” düğmesine basın.
+Copy “Secret address in iCal format”, then press Paste link.	“iCal biçimindeki gizli adres”i kopyalayıp “Bağlantıyı yapıştır” düğmesine basın.
 Couldn't be opened	Açılamadı
 Couldn't keep a copy of your own wallpaper, so nothing was changed	Kendi duvar kağıdınızın kopyası saklanamadı, bu yüzden hiçbir şey değiştirilmedi
 Couldn't save the picture	Resim kaydedilemedi
@@ -127,7 +127,7 @@ Desktop PCs only	Yalnızca masaüstü bilgisayarlar
 Disconnect	Bağlantıyı kes
 Display	Ekran
 Drag all	Tümünü sürükle
-Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	Bir alanı sürükleyerek seçin veya bir pencereye tıklayın  ·  Enter her şeyi alır  ·  Esc
+Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	Alan seçin veya pencereye tıklayın  ·  Enter tüm ekranı yakalar  ·  Esc
 Drive {}	Sürücü {}
 Drives	Sürücüler
 Drizzle	Çisenti
@@ -187,7 +187,7 @@ Hidden (password). Click to copy it again.	Gizli (parola). Yeniden kopyalamak i�
 Hidden on screen and encrypted for your Windows account	Ekranda gizlenir ve Windows hesabınız için şifrelenir
 Hide in fullscreen	Tam ekranda gizle
 Hide the dock	Dock'u gizle
-Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	Açıkken Windows görev çubuğunu gizler. Windows görev çubuğunu göster için dock'a sağ tıklayın.
+Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	Açıkken Windows görev çubuğunu gizler. Geri getirmek için dock’a sağ tıklayıp “Windows görev çubuğunu göster”i seçin.
 Hold it down and drag	Basılı tutup sürükleyin
 How fast the dock moves	Dock'un ne kadar hızlı hareket ettiği
 How large the app icons are	Uygulama simgelerinin boyutu
@@ -217,7 +217,7 @@ It couldn't be saved	Kaydedilemedi
 It couldn't be started: {}	Başlatılamadı: {}
 It is in {}	Konumu: {}
 It starts with Windows, for this account only.	Yalnızca bu hesap için Windows ile başlar.
-It stays on your PC. Off in Settings, Tabs.	Bilgisayarınızda kalır. Ayarlar, Sekmeler'den kapatılabilir.
+It stays on your PC. Off in Settings, Tabs.	Veriler bilgisayarınızda kalır. Takibi Ayarlar › Sekmeler bölümünden kapatabilirsiniz.
 Items to keep	Saklanacak öğe sayısı
 Its settings and history are gone too.	Ayarları ve geçmişi de silindi.
 Its settings are kept for the next time.	Ayarları bir sonraki sefer için saklandı.
@@ -238,14 +238,14 @@ LibreOffice couldn't convert that file	LibreOffice bu dosyayı dönüştüremedi
 LibreOffice isn't there any more	LibreOffice artık yüklü değil
 LibreOffice took too long	LibreOffice çok uzun sürdü
 Light	Açık
-Line on Show desktop	Masaüstünü göster'de çizgi
+Line on Show desktop	“Masaüstünü göster” çizgisi
 Links	Bağlantılar
 Live captions	Canlı altyazılar
 Loading controls…	Denetimler yükleniyor…
 Location	Konum
 Lock screen	Kilit ekranı
 Look for updates	Güncellemeleri ara
-Looking outside…	Dışarıya bakılıyor…
+Looking outside…	Hava durumu alınıyor…
 Looking…	Aranıyor…
 Looking… Windows may ask for your location first	Aranıyor… Windows önce konumunuzu sorabilir
 Lyrics and colours while something plays	Bir şey çalarken şarkı sözleri ve renkler
@@ -253,7 +253,7 @@ Magnifier	Büyüteç
 Main screen	Ana ekran
 Make it…	Dönüştür…
 Make them… (one PDF for all)	Dönüştür… (hepsi tek PDF)
-Maximised and snapped windows stop below it	Ekranı kaplayan ve yaslanan pencereler altında durur
+Maximised and snapped windows stop below it	Büyütülmüş ve kenara yaslanmış pencereler adanın altında başlar
 Measuring…	Ölçülüyor…
 Memory	Bellek
 Microphone	Mikrofon
@@ -293,7 +293,7 @@ New note	Yeni not
 New notifications drop down from the island	Yeni bildirimler adadan aşağı açılır
 New notifications from your apps show up here	Uygulamalarınızdan gelen yeni bildirimler burada görünür
 New wallpaper every day	Her gün yeni duvar kağıdı
-Next to the original, which is unchanged	Değişmeyen orijinalin yanına
+Next to the original, which is unchanged	Orijinal dosya değişmez. Yeni dosya yanına kaydedilir
 Next: {}	Sıradaki: {}
 Night light	Gece ışığı
 Night light can't be changed on this Windows build	Bu Windows derlemesinde gece ışığı değiştirilemez
@@ -305,8 +305,8 @@ No more fit	Yer kalmadı
 No networks found	Ağ bulunamadı
 No output device	Çıkış cihazı yok
 No paired devices	Eşleştirilmiş cihaz yok
-No place by that name	Bu adda bir yer yok
-No screenshot	Ekran görüntüsü yok
+No place by that name	Bu adla bir yer bulunamadı
+No screenshot	Ekran görüntüsü alınamadı
 No sound device	Ses cihazı yok
 No wireless displays found	Kablosuz ekran bulunamadı
 None. Use the bell-off button on a notification to mute its app.	Yok. Bir uygulamayı sessize almak için bildirimindeki üstü çizili zil düğmesini kullanın.
@@ -324,9 +324,9 @@ Not supported on this Windows build	Bu Windows derlemesinde desteklenmiyor
 Not there now	Artık orada değil
 Notch	Çentik
 Notes	Notlar
-Nothing came out of that file	Bu dosyadan bir şey çıkmadı
+Nothing came out of that file	Dönüştürme sonucunda dosya oluşturulamadı
 Nothing copied yet	Henüz bir şey kopyalanmadı
-Nothing counted here yet	Burada henüz bir şey sayılmadı
+Nothing counted here yet	Henüz ekran süresi kaydedilmedi
 Nothing on this day	Bu günde bir şey yok
 Nothing playing	Çalan bir şey yok
 Notification access is off	Bildirim erişimi kapalı
@@ -340,12 +340,12 @@ Notifications: set up	Bildirimler: ayarlandı
 Ocean	Okyanus
 Of the words in the island, the dock and Settings	Ada, dock ve Ayarlar'daki metinlerin dili
 Off	Kapalı
-Off: nothing is counted. It never leaves your PC.	Kapalı: hiçbir şey sayılmaz. Hiçbir veri bilgisayarınızdan çıkmaz.
+Off: nothing is counted. It never leaves your PC.	Kapalıyken süre kaydedilmez. Veriler yalnızca bilgisayarınızda kalır.
 Office couldn't be started	Office başlatılamadı
 Office couldn't convert that file	Office bu dosyayı dönüştüremedi
 Office took too long	Office çok uzun sürdü
 On	Açık
-On GitHub, every 10 minutes; they are installed when you say so	GitHub'da, 10 dakikada bir; siz söyleyince yüklenir
+On GitHub, every 10 minutes; they are installed when you say so	GitHub her 10 dakikada bir kontrol edilir. Güncellemeler onayınızla yüklenir
 On the island, 10 minutes before each one starts	Adada, her biri başlamadan 10 dakika önce
 On the left, under “Settings for my calendars”, pick a calendar.	Solda, “Takvimlerimin ayarları” altında bir takvim seçin.
 One moment	Bir saniye
@@ -450,9 +450,9 @@ Show notch	Çentiği göster
 Show notifications	Bildirimleri göster
 Show tray icon	Tepsi simgesini göster
 Showers	Sağanak
-Shown when you have more than one; a click switches	Birden fazla olduğunda görünür; tıklayınca değiştirir
-Shows when it's muted or in use; a click opens its settings	Sessizken veya kullanımdayken görünür; tıklayınca ayarlarını açar
-Shrink to a thin line so it never covers tabs	Sekmeleri hiç kapatmaması için ince bir çizgiye küçülür
+Shown when you have more than one; a click switches	Birden fazla klavye dili varsa görünür. Dili değiştirmek için tıklayın
+Shows when it's muted or in use; a click opens its settings	Mikrofon sessizdeyken veya kullanımdayken görünür. Ayarları açmak için tıklayın
+Shrink to a thin line so it never covers tabs	Sekmelerin üzerini örtmemek için ince bir çizgiye dönüşür
 Side	Kenar
 Sign-in options	Oturum açma seçenekleri
 Size	Boyut
@@ -494,22 +494,22 @@ That file can't be read	Bu dosya okunamıyor
 That file has a password	Bu dosya parola korumalı
 That file has no name	Bu dosyanın adı yok
 That folder can't be written to	Bu klasöre yazılamıyor
-That isn't a calendar link: copy the link first, then press Paste link.	Bu bir takvim bağlantısı değil: önce bağlantıyı kopyalayın, ardından Bağlantıyı yapıştır'a basın.
+That isn't a calendar link: copy the link first, then press Paste link.	Takvim bağlantısı bulunamadı. Önce bağlantıyı kopyalayıp “Bağlantıyı yapıştır” düğmesine basın.
 That kind of file can't be converted	Bu tür dosyalar dönüştürülemez
-That link gives a web page, not a calendar: copy the secret (iCal) address.	Bu bağlantı takvim değil, web sayfası veriyor: gizli (iCal) adresi kopyalayın.
+That link gives a web page, not a calendar: copy the secret (iCal) address.	Bu bağlantı bir web sayfası açıyor. Takvimin gizli iCal adresini kopyalayın.
 That picture couldn't be written	Bu resim yazılamadı
 That time is over	Bu saat geçti
 The Windows logo in your accent colour, or in Windows' blue	Vurgu renginizde veya Windows mavisinde Windows logosu
-The closed island stays a thin line; hover it to see the music	Kapalı ada ince bir çizgi olarak kalır; müziği görmek için üzerine gelin
+The closed island stays a thin line; hover it to see the music	Kapalıyken ince bir çizgi görünür. Müzik bilgileri için işaretçiyi üzerine getirin
 Song title on the closed island	Kapalı adada şarkı adı
 Wider while music plays, with the title and artist beside the cover	Müzik çalarken daha geniş; kapağın yanında şarkı adı ve sanatçı
 The dock sits in the middle of this edge	Dock bu kenarın ortasında durur
-The last ones show here	Son kullanılanlar burada görünür
+The last ones show here	Son ekran görüntüleri burada görünür
 The link didn't answer: check the internet connection, or copy it again.	Bağlantı yanıt vermedi: internet bağlantısını denetleyin veya yeniden kopyalayın.
 The notch already shows the time when nothing is playing	Hiçbir şey çalmıyorken çentik zaten saati gösterir
 The picture service didn't answer	Resim hizmeti yanıt vermedi
 The shelf is full	Raf dolu
-The update couldn't be put in place. Nothing has changed.	Güncelleme yerleştirilemedi. Hiçbir şey değişmedi.
+The update couldn't be put in place. Nothing has changed.	Güncelleme uygulanamadı. Hiçbir değişiklik yapılmadı.
 The update is being fetched again	Güncelleme yeniden indiriliyor
 The weather service didn't answer	Hava durumu hizmeti yanıt vermedi
 The window couldn't be opened.	Pencere açılamadı.
@@ -518,10 +518,10 @@ Theme, shape and size of the island	Adanın teması, şekli ve boyutu
 Themes	Temalar
 Then go to another folder or app and drag them out again	Sonra başka bir klasöre veya uygulamaya gidip yeniden dışarı sürükleyin
 There is no room for the pictures	Resimler için yer yok
-There is no room to work in	Çalışmak için yer yok
+There is no room to work in	Geçici çalışma klasörü oluşturulamadı
 There is no update	Güncelleme yok
 There is no wallpaper of your own to go back to	Geri dönülecek kendi duvar kağıdınız yok
-These never pop up	Bunlar hiçbir zaman açılmaz
+These never pop up	Bu uygulamaların bildirimleri açılır pencerede gösterilmez
 Thin line	İnce çizgi
 Thin line thickness	İnce çizgi kalınlığı
 Thin line while music plays	Müzik çalarken ince çizgi
@@ -530,7 +530,7 @@ This file can't be read: {}	Bu dosya okunamıyor: {}
 This file couldn't be converted	Bu dosya dönüştürülemedi
 This file isn't whole ({} names)	Bu dosya eksik ({} ad)
 This is PixelPerch {}	Bu, PixelPerch {}
-This is the newest	Bu en yeni sürüm
+This is the newest	En yeni sürümü kullanıyorsunuz
 This needs Microsoft Office or LibreOffice	Bunun için Microsoft Office veya LibreOffice gerekir
 Thunderstorm	Gök gürültülü fırtına
 Time's up	Süre doldu
@@ -552,7 +552,7 @@ Turn auto-hide off	Otomatik gizlemeyi kapat
 Turn auto-hide on	Otomatik gizlemeyi aç
 Turn on location for desktop apps to see networks	Ağları görmek için masaüstü uygulamalarında konumu açın
 Turn on the color filter shortcut in Settings once	Ayarlar'da renk filtresi kısayolunu bir kez açın
-Type your town to see it here	Burada görmek için şehrinizi yazın
+Type your town to see it here	Hava durumunu görmek için şehrinizi yazın
 Typing	Yazma
 Under “Publish a calendar”, pick a calendar and “Can view all details”, then Publish.	“Takvim yayımla” altında bir takvim ve “Tüm ayrıntıları görüntüleyebilir” seçeneğini seçin, ardından Yayımla'ya basın.
 Under the record: the apps' icons, without their names	Plağın altında: uygulamaların simgeleri, adları olmadan
@@ -566,6 +566,7 @@ Update	Güncelle
 Update ready	Güncelleme hazır
 Updated	Güncellendi
 Updates	Güncellemeler
+Updates come from git: pull and run install.ps1	Güncellemeler git'ten gelir: pull yapıp install.ps1'i çalıştır
 Updates come from the Microsoft Store	Güncellemeler Microsoft Store'dan gelir
 Use PixelPerch's taskbar	PixelPerch görev çubuğunu kullan
 VPN	VPN
@@ -593,9 +594,9 @@ Which tabs the open island has, and their keys	Açık adadaki sekmeler ve tuşla
 While something plays	Bir şey çalarken
 Wi-Fi	Wi-Fi
 Wi-Fi is off	Wi-Fi kapalı
-Wi-Fi or cable; a click shows how fast it is	Wi-Fi veya kablo; tıklayınca hızını gösterir
+Wi-Fi or cable; a click shows how fast it is	Wi-Fi veya kablolu bağlantı hızını görmek için tıklayın
 Network speed always shown	Ağ hızını her zaman göster
-Down and up beside the icon, every second	İndirme ve yükleme simgenin yanında, her saniye
+Down and up beside the icon, every second	İndirme ve yükleme hızları simgenin yanında her saniye güncellenir
 Sound on the dock	Görev çubuğunda ses
 Its level; a click opens the volume, the wheel over it turns it	Ses düzeyini gösterir; tıklayınca açılır, üzerinde tekerlek çevirince değişir
 Widgets	Pencere öğeleri
@@ -673,9 +674,9 @@ under 1 min	1 dk'dan az
 {}d	{} g
 {}h	{} sa
 {}m	{} dk
-Apps not kept	Saklanmayan uygulamalar
-Their copies stay out of the history	Kopyaları geçmişe girmez
-None. Use the button on a clipboard item to skip its app.	Yok. Bir pano öğesindeki düğmeyle uygulamasını atlayın.
+Apps not kept	Hariç tutulan uygulamalar
+Their copies stay out of the history	Bu uygulamalardan kopyaladıklarınız pano geçmişine kaydedilmez.
+None. Use the button on a clipboard item to skip its app.	Henüz yok. Bir uygulamayı hariç tutmak için o uygulamadan kopyaladığınız pano öğesinin yanındaki düğmeyi kullanın.
 Ready to paste; each one is saved in your Screenshots folder too	Yapıştırmaya hazır; her biri Ekran Görüntüleri klasörünüze de kaydedilir
 Without it, right-click the island for Settings and Quit	Kapalıyken Ayarlar ve Çıkış için adaya sağ tıklayın
 Find an app	Uygulama bul
@@ -686,22 +687,22 @@ Add your own	Kendininkini ekle
 Apps show up here once they play something.	Uygulamalar bir şey çaldığında burada görünür.
 Assistants	Asistanlar
 Automatic	Otomatik
-Click one to show or hide it in the AI tab	Yapay zekâ sekmesinde göstermek veya gizlemek için birine tıklayın
+Click one to show or hide it in the AI tab	Asistanı Yapay zekâ sekmesinde göstermek veya gizlemek için üzerine tıklayın
 Click to add	Eklemek için tıklayın
 It is in the AI tab already.	Zaten yapay zekâ sekmesinde.
 Looking for apps on this PC…	Bu bilgisayardaki uygulamalar aranıyor…
 No AI apps found on this PC.	Bu bilgisayarda yapay zekâ uygulaması bulunamadı.
 Nothing to do	Yapılacak bir şey yok
-Or copy a website's link or a program's path, then press Paste link.	Ya da bir web sitesinin bağlantısını veya bir programın yolunu kopyalayıp Bağlantıyı yapıştır'a basın.
+Or copy a website's link or a program's path, then press Paste link.	Bir site bağlantısı veya program yolu da kopyalayabilirsiniz. Ardından “Bağlantıyı yapıştır” düğmesine basın.
 Player to follow	İzlenecek oynatıcı
-The AI tab is full: hide one to add another.	Yapay zekâ sekmesi dolu: başka birini eklemek için birini gizleyin.
+The AI tab is full: hide one to add another.	Yapay zekâ sekmesi dolu. Yeni asistan eklemek için mevcut asistanlardan birini gizleyin.
 The clipboard has no link or program path.	Panoda bağlantı veya program yolu yok.
 The one playing	Çalan
 Website	Web sitesi
 When several apps have music, the island shows this one	Birden çok uygulamada müzik varken ada bunu gösterir
 Which assistants the AI tab shows	Yapay zekâ sekmesinin gösterdiği asistanlar
-Pop up when Windows' banners are off	Windows başlıkları kapalıyken de göster
-Turn off an app's banners in Windows to see it only here	Yalnızca burada görmek için bir uygulamanın başlıklarını Windows'ta kapatın
+Pop up when Windows' banners are off	Windows bildirim bantları kapalıyken de göster
+Turn off an app's banners in Windows to see it only here	Bildirimleri yalnızca burada görmek için uygulamanın bildirim bantlarını Windows’ta kapatın
 Search on the dock	Görev çubuğunda arama
 Opens Windows' search	Windows aramasını açar
 Support PixelPerch	PixelPerch'ü destekle
@@ -713,3 +714,8 @@ theHUB on the dock	Dock'ta theHUB
 While theHUB runs in its mini layout, its bar sits at the dock's end	theHUB mini düzende çalışırken çubuğu dock'un ucunda durur
 Hide button	Gizleme düğmesi
 A small tab above the dock's end: one click hides the dock or brings it back	Dock'un ucunun üstünde küçük bir çıkıntı: tek tıkla dock'u gizler veya geri getirir
+Clock while music plays	Müzik çalarken saat
+On the closed island, between the cover and the bars	Kapalı adada, kapak ile çubukların arasında
+Disconnected	Bağlantı kesildi
+When a network connects or disconnects	Bir ağa bağlanıldığında veya bağlantı kesildiğinde
+Bluetooth devices disconnecting	Bluetooth cihazlarının bağlantısı kesildiğinde

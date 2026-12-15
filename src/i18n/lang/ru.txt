@@ -205,11 +205,11 @@ Into another format	В другой формат
 Island	Остров
 Island in the music's colour	Остров в цвет музыки
 It couldn't be put in that folder: {}	Не удалось поместить в эту папку: {}
-It couldn't be saved	Не удалось сохранить
+It couldn't be saved	Не удалось сохранить снимок экрана
 It couldn't be started: {}	Не удалось запустить: {}
 It is in {}	Расположение: {}
 It starts with Windows, for this account only.	Запускается вместе с Windows, только для этой учетной записи.
-It stays on your PC. Off in Settings, Tabs.	Остается на вашем ПК. Отключается в Параметрах, раздел «Вкладки».
+It stays on your PC. Off in Settings, Tabs.	Данные хранятся на ПК. Отключить учёт можно в разделе «Параметры › Вкладки».
 Items to keep	Сколько элементов хранить
 Its settings and history are gone too.	Его параметры и журнал тоже удалены.
 Its settings are kept for the next time.	Его параметры сохранены на будущее.
@@ -289,7 +289,7 @@ No networks found	Сети не найдены
 No output device	Нет устройства вывода
 No paired devices	Нет сопряженных устройств
 No place by that name	Место с таким названием не найдено
-No screenshot	Нет снимка экрана
+No screenshot	Не удалось сделать снимок
 No sound device	Нет звукового устройства
 No wireless displays found	Беспроводные дисплеи не найдены
 None. Use the bell-off button on a notification to mute its app.	Нет. Чтобы заглушить приложение, нажмите кнопку с перечеркнутым колокольчиком в его уведомлении.
@@ -306,9 +306,9 @@ Not supported on this Windows build	Не поддерживается в это�
 Not there now	Больше нет на месте
 Notch	Вырез
 Notes	Заметки
-Nothing came out of that file	Из этого файла ничего не получилось
+Nothing came out of that file	При преобразовании не создано ни одного файла
 Nothing copied yet	Пока ничего не скопировано
-Nothing counted here yet	Здесь пока ничего не подсчитано
+Nothing counted here yet	Экранное время ещё не записано
 Nothing on this day	В этот день ничего нет
 Nothing playing	Ничего не воспроизводится
 Notification access is off	Доступ к уведомлениям выключен
@@ -322,7 +322,7 @@ Notifications: set up	Уведомления: настроены
 Ocean	Океан
 Of the words in the island, the dock and Settings	Текста на острове, в доке и в параметрах
 Off	Откл.
-Off: nothing is counted. It never leaves your PC.	Откл.: ничего не подсчитывается. Данные не покидают ваш ПК.
+Off: nothing is counted. It never leaves your PC.	Если отключить вкладку, учёт экранного времени остановится. Данные останутся на ПК.
 Office couldn't be started	Не удалось запустить Office
 Office couldn't convert that file	Office не удалось преобразовать этот файл
 Office took too long	Office слишком долго не отвечал
@@ -430,7 +430,7 @@ Show notch	Показать вырез
 Show notifications	Показывать уведомления
 Show tray icon	Показывать значок в трее
 Showers	Ливни
-Shows when it's muted or in use; a click opens its settings	Показывает, когда он выключен или используется; щелчок открывает параметры
+Shows when it's muted or in use; a click opens its settings	Виден, когда микрофон отключён или занят. Щелчок открывает параметры микрофона
 Shrink to a thin line so it never covers tabs	Сжимать в тонкую линию, чтобы не закрывать вкладки
 Side	Сторона
 Sign-in options	Варианты входа
@@ -478,7 +478,7 @@ That link gives a web page, not a calendar: copy the secret (iCal) address.	Эт
 That picture couldn't be written	Не удалось записать изображение
 That time is over	Это время уже прошло
 The dock sits in the middle of this edge	Док располагается посередине этого края
-The last ones show here	Здесь показываются последние
+The last ones show here	Здесь появятся последние снимки экрана
 The link didn't answer: check the internet connection, or copy it again.	Ссылка не отвечает: проверьте подключение к Интернету или скопируйте ее снова.
 The notch already shows the time when nothing is playing	Вырез и так показывает время, когда ничего не играет
 The picture service didn't answer	Сервис изображений не ответил
@@ -492,10 +492,10 @@ Theme, shape and size of the island	Тема, форма и размер ост�
 Themes	Темы
 Then go to another folder or app and drag them out again	Затем перейдите в другую папку или приложение и перетащите их туда
 There is no room for the pictures	Недостаточно места для изображений
-There is no room to work in	Недостаточно места для работы
+There is no room to work in	Не удалось создать временную папку
 There is no update	Обновлений нет
 There is no wallpaper of your own to go back to	Нет ваших собственных обоев, чтобы вернуться к ним
-These never pop up	Эти никогда не всплывают
+These never pop up	Уведомления этих приложений не всплывают на острове
 Thin line	Тонкая линия
 Thin line thickness	Толщина тонкой линии
 This file can't be made into that format	Этот файл нельзя преобразовать в этот формат
@@ -539,6 +539,7 @@ Update	Обновить
 Update ready	Обновление готово
 Updated	Обновлено
 Updates	Обновления
+Updates come from git: pull and run install.ps1	Обновления приходят через git: pull и запуск install.ps1
 Updates come from the Microsoft Store	Обновления приходят из Microsoft Store
 Use PixelPerch's taskbar	Использовать панель задач PixelPerch
 VPN	VPN
@@ -647,7 +648,7 @@ Volume with the wheel	Громкость колёсиком
 Scroll over the dock to turn the volume	Прокрутите над доком, чтобы изменить громкость
 End task	Снять задачу
 Keyboard language	Язык клавиатуры
-Shown when you have more than one; a click switches	Показывается, если их несколько; щелчок переключает
+Shown when you have more than one; a click switches	Виден при нескольких языках ввода. Щелчок меняет язык
 Start button	Кнопка «Пуск»
 The Windows logo in your accent colour, or in Windows' blue	Логотип Windows в цвете акцента или в синем цвете Windows
 Windows blue	Синий Windows
@@ -661,7 +662,7 @@ Fit	По размеру
 Full width	Во всю ширину
 Full over maximised windows	Во всю ширину над развёрнутыми окнами
 Network on the dock	Сеть в доке
-Wi-Fi or cable; a click shows how fast it is	Wi-Fi или кабель; по щелчку показывает скорость
+Wi-Fi or cable; a click shows how fast it is	Wi-Fi или кабель. Щёлкните, чтобы увидеть скорость сети
 Network speed always shown	Всегда показывать скорость сети
 Down and up beside the icon, every second	Загрузка и отдача рядом со значком, каждую секунду
 Sound on the dock	Звук в доке
@@ -677,9 +678,9 @@ Volume, Wi-Fi and more in one click	Громкость, Wi-Fi и другое в
 Desktop PCs only	Только настольные ПК
 Find an app	Найти приложение
 No app matches	Нет подходящих приложений
-Apps not kept	Приложения без сохранения
-Their copies stay out of the history	Их копии не попадают в журнал
-None. Use the button on a clipboard item to skip its app.	Нет. Кнопка на элементе буфера обмена исключает его приложение.
+Apps not kept	Исключённые приложения
+Their copies stay out of the history	Содержимое, скопированное из этих приложений, не попадает в журнал.
+None. Use the button on a clipboard item to skip its app.	Нет. Чтобы исключить приложение, нажмите кнопку у скопированного из него элемента буфера обмена.
 Ready to paste; each one is saved in your Screenshots folder too	Готовы для вставки; каждый также сохраняется в папке «Снимки экрана»
 Without it, right-click the island for Settings and Quit	Без него щёлкните остров правой кнопкой для настроек и выхода
 AI apps on this PC, a website, or any program	ИИ-приложения на этом ПК, сайт или любая программа
@@ -688,22 +689,22 @@ Add your own	Добавить свои
 Apps show up here once they play something.	Приложения появятся здесь, когда что-то воспроизведут.
 Assistants	Ассистенты
 Automatic	Автоматически
-Click one to show or hide it in the AI tab	Нажмите, чтобы показать или скрыть его во вкладке ИИ
+Click one to show or hide it in the AI tab	Нажмите на ассистента, чтобы показать или скрыть его на вкладке ИИ
 Click to add	Нажмите, чтобы добавить
-It is in the AI tab already.	Он уже есть во вкладке ИИ.
+It is in the AI tab already.	Этот ассистент уже на вкладке ИИ.
 Looking for apps on this PC…	Поиск приложений на этом ПК…
 No AI apps found on this PC.	ИИ-приложения на этом ПК не найдены.
 Nothing to do	Задач нет
 Or copy a website's link or a program's path, then press Paste link.	Или скопируйте ссылку на сайт или путь к программе и нажмите «Вставить ссылку».
-Player to follow	Какой плеер показывать
-The AI tab is full: hide one to add another.	Вкладка ИИ заполнена: скройте один, чтобы добавить другой.
+Player to follow	Предпочитаемый плеер
+The AI tab is full: hide one to add another.	Вкладка ИИ заполнена. Чтобы добавить ассистента, скройте другого.
 The clipboard has no link or program path.	В буфере обмена нет ссылки или пути к программе.
-The one playing	Тот, что играет
+The one playing	Активный плеер
 Website	Сайт
-When several apps have music, the island shows this one	Когда музыка есть в нескольких приложениях, остров показывает это
+When several apps have music, the island shows this one	Если музыку воспроизводят несколько приложений, на острове виден выбранный плеер
 Which assistants the AI tab shows	Какие ассистенты показывает вкладка ИИ
-Pop up when Windows' banners are off	Показывать, даже если баннеры Windows выключены
-Turn off an app's banners in Windows to see it only here	Выключите баннеры приложения в Windows, чтобы видеть его только здесь
+Pop up when Windows' banners are off	Показывать уведомления и без баннеров Windows
+Turn off an app's banners in Windows to see it only here	Отключите баннеры приложения в Windows, чтобы видеть уведомления только на острове
 Support PixelPerch	Поддержать PixelPerch
 Start on the dock	«Пуск» на доке
 Off: the Windows key still opens Start	Выкл.: клавиша Windows по-прежнему открывает «Пуск»
@@ -713,3 +714,8 @@ theHUB on the dock	theHUB в доке
 While theHUB runs in its mini layout, its bar sits at the dock's end	Когда theHUB в мини-режиме, его панель стоит в конце дока
 Hide button	Кнопка скрытия
 A small tab above the dock's end: one click hides the dock or brings it back	Небольшая вкладка над концом дока: один щелчок скрывает док или возвращает его
+Clock while music plays	Часы во время музыки
+On the closed island, between the cover and the bars	На закрытом острове, между обложкой и полосками
+Disconnected	Отключено
+When a network connects or disconnects	Когда сеть подключается или отключается
+Bluetooth devices disconnecting	Отключение устройств Bluetooth

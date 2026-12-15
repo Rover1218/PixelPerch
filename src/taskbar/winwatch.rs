@@ -162,6 +162,11 @@ pub fn task_handles() -> Vec<isize> {
     out
 }
 
+/// Whether the window is minimised.
+pub fn is_minimised(h: isize) -> bool {
+    unsafe { IsIconic(HWND(h as *mut _)).as_bool() }
+}
+
 /// Brings a window forward, restoring it if minimised. The dock just took
 /// the user's click, so Windows lets us set the foreground.
 pub fn activate(h: isize) {

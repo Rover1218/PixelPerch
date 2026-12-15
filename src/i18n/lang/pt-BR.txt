@@ -205,11 +205,11 @@ Into another format	Para outro formato
 Island	Ilha
 Island in the music's colour	Ilha na cor da música
 It couldn't be put in that folder: {}	Não foi possível colocar nessa pasta: {}
-It couldn't be saved	Não foi possível salvar
+It couldn't be saved	Não foi possível salvar a captura
 It couldn't be started: {}	Não foi possível iniciar: {}
 It is in {}	Está em {}
 It starts with Windows, for this account only.	Ele inicia com o Windows, só nesta conta.
-It stays on your PC. Off in Settings, Tabs.	Fica no seu PC. Desative em Configurações, Guias.
+It stays on your PC. Off in Settings, Tabs.	Os dados ficam no seu PC. Desative o registro em Configurações › Guias.
 Items to keep	Itens a manter
 Its settings and history are gone too.	As configurações e o histórico também foram apagados.
 Its settings are kept for the next time.	As configurações ficam guardadas para a próxima vez.
@@ -289,7 +289,7 @@ No networks found	Nenhuma rede encontrada
 No output device	Nenhum dispositivo de saída
 No paired devices	Nenhum dispositivo emparelhado
 No place by that name	Nenhum lugar com esse nome
-No screenshot	Nenhuma captura
+No screenshot	Falha na captura
 No sound device	Nenhum dispositivo de som
 No wireless displays found	Nenhuma tela sem fio encontrada
 None. Use the bell-off button on a notification to mute its app.	Nenhum. Use o botão de sino cortado em uma notificação para silenciar o aplicativo.
@@ -306,9 +306,9 @@ Not supported on this Windows build	Sem suporte nesta versão do Windows
 Not there now	Não está mais lá
 Notch	Notch
 Notes	Notas
-Nothing came out of that file	Nada saiu desse arquivo
+Nothing came out of that file	A conversão não gerou nenhum arquivo
 Nothing copied yet	Nada copiado ainda
-Nothing counted here yet	Nada contado aqui ainda
+Nothing counted here yet	Ainda não há tempo de tela registrado
 Nothing on this day	Nada neste dia
 Nothing playing	Nada tocando
 Notification access is off	O acesso às notificações está desativado
@@ -322,7 +322,7 @@ Notifications: set up	Notificações: configuradas
 Ocean	Oceano
 Of the words in the island, the dock and Settings	Dos textos da ilha, do dock e das Configurações
 Off	Desativado
-Off: nothing is counted. It never leaves your PC.	Desativado: nada é contado. Nunca sai do seu PC.
+Off: nothing is counted. It never leaves your PC.	Ao desativar a guia, o tempo de tela deixa de ser registrado. Os dados ficam no seu PC.
 Office couldn't be started	Não foi possível iniciar o Office
 Office couldn't convert that file	O Office não conseguiu converter esse arquivo
 Office took too long	O Office demorou demais
@@ -430,7 +430,7 @@ Show notch	Mostrar notch
 Show notifications	Mostrar notificações
 Show tray icon	Mostrar ícone da bandeja
 Showers	Pancadas de chuva
-Shows when it's muted or in use; a click opens its settings	Mostra quando está mudo ou em uso; um clique abre as configurações
+Shows when it's muted or in use; a click opens its settings	Aparece se o microfone estiver em uso ou sem som. Clique para abrir as configurações dele
 Shrink to a thin line so it never covers tabs	Encolher para uma linha fina e nunca cobrir abas
 Side	Lado
 Sign-in options	Opções de entrada
@@ -478,7 +478,7 @@ That link gives a web page, not a calendar: copy the secret (iCal) address.	Esse
 That picture couldn't be written	Não foi possível gravar essa imagem
 That time is over	Esse horário já passou
 The dock sits in the middle of this edge	O dock fica no meio desta borda
-The last ones show here	As últimas aparecem aqui
+The last ones show here	Suas capturas recentes aparecem aqui
 The link didn't answer: check the internet connection, or copy it again.	O link não respondeu: verifique a conexão com a internet ou copie-o de novo.
 The notch already shows the time when nothing is playing	O notch já mostra a hora quando nada está tocando
 The picture service didn't answer	O serviço de imagens não respondeu
@@ -492,10 +492,10 @@ Theme, shape and size of the island	Tema, forma e tamanho da ilha
 Themes	Temas
 Then go to another folder or app and drag them out again	Depois vá a outra pasta ou aplicativo e arraste-os para fora
 There is no room for the pictures	Não há espaço para as imagens
-There is no room to work in	Não há espaço para trabalhar
+There is no room to work in	Não foi possível criar a pasta temporária
 There is no update	Não há atualização
 There is no wallpaper of your own to go back to	Não há um papel de parede seu para voltar
-These never pop up	Estes nunca aparecem
+These never pop up	As notificações desses apps não aparecem como pop-ups na ilha
 Thin line	Linha fina
 Thin line thickness	Espessura da linha fina
 This file can't be made into that format	Este arquivo não pode ser convertido nesse formato
@@ -539,6 +539,7 @@ Update	Atualizar
 Update ready	Atualização pronta
 Updated	Atualizado
 Updates	Atualizações
+Updates come from git: pull and run install.ps1	As atualizações vêm pelo git: faça pull e rode install.ps1
 Updates come from the Microsoft Store	As atualizações vêm da Microsoft Store
 Use PixelPerch's taskbar	Usar a barra de tarefas do PixelPerch
 VPN	VPN
@@ -647,7 +648,7 @@ Volume with the wheel	Volume com a roda do mouse
 Scroll over the dock to turn the volume	Role sobre o dock para mudar o volume
 End task	Finalizar tarefa
 Keyboard language	Idioma do teclado
-Shown when you have more than one; a click switches	Aparece quando você tem mais de um; um clique alterna
+Shown when you have more than one; a click switches	Aparece se houver vários idiomas do teclado. Clique para mudar de idioma
 Start button	Botão Iniciar
 The Windows logo in your accent colour, or in Windows' blue	O logotipo do Windows na sua cor de destaque ou no azul do Windows
 Windows blue	Azul do Windows
@@ -661,7 +662,7 @@ Fit	Ajustar
 Full width	Largura total
 Full over maximised windows	Largura total sobre janelas maximizadas
 Network on the dock	Rede no dock
-Wi-Fi or cable; a click shows how fast it is	Wi-Fi ou cabo; um clique mostra a velocidade
+Wi-Fi or cable; a click shows how fast it is	Wi-Fi ou cabo. Clique para ver a velocidade da rede
 Network speed always shown	Velocidade da rede sempre visível
 Down and up beside the icon, every second	Download e upload ao lado do ícone, a cada segundo
 Sound on the dock	Som no dock
@@ -677,9 +678,9 @@ Volume, Wi-Fi and more in one click	Volume, Wi-Fi e mais em um clique
 Desktop PCs only	Só PCs de mesa
 Find an app	Encontrar um app
 No app matches	Nenhum app corresponde
-Apps not kept	Apps não guardados
-Their copies stay out of the history	Suas cópias ficam fora do histórico
-None. Use the button on a clipboard item to skip its app.	Nenhum. Use o botão de um item da área de transferência para ignorar o app dele.
+Apps not kept	Apps excluídos do histórico
+Their copies stay out of the history	O que você copiar desses apps não aparecerá no histórico.
+None. Use the button on a clipboard item to skip its app.	Nenhum. Para excluir um app do histórico, use o botão de um dos itens copiados dele na área de transferência.
 Ready to paste; each one is saved in your Screenshots folder too	Prontas para colar; cada uma também é salva na sua pasta Capturas de Tela
 Without it, right-click the island for Settings and Quit	Sem ele, clique com o botão direito na ilha para Configurações e Sair
 AI apps on this PC, a website, or any program	Apps de IA neste PC, um site ou qualquer programa
@@ -688,22 +689,22 @@ Add your own	Adicionar os seus
 Apps show up here once they play something.	Os apps aparecem aqui quando tocam algo.
 Assistants	Assistentes
 Automatic	Automático
-Click one to show or hide it in the AI tab	Clique em um para mostrar ou ocultar na guia IA
+Click one to show or hide it in the AI tab	Clique em um assistente para exibi-lo ou ocultá-lo na guia IA
 Click to add	Clique para adicionar
-It is in the AI tab already.	Já está na guia IA.
+It is in the AI tab already.	Este assistente já está na guia IA.
 Looking for apps on this PC…	Procurando apps neste PC…
 No AI apps found on this PC.	Nenhum app de IA encontrado neste PC.
 Nothing to do	Nada a fazer
 Or copy a website's link or a program's path, then press Paste link.	Ou copie o link de um site ou o caminho de um programa e pressione Colar link.
-Player to follow	Player a seguir
-The AI tab is full: hide one to add another.	A guia IA está cheia: oculte um para adicionar outro.
+Player to follow	Player preferido
+The AI tab is full: hide one to add another.	A guia IA está cheia. Oculte um assistente para adicionar outro.
 The clipboard has no link or program path.	A área de transferência não tem um link nem caminho de programa.
-The one playing	O que está tocando
+The one playing	Player ativo
 Website	Site
-When several apps have music, the island shows this one	Quando vários apps têm música, a ilha mostra este
+When several apps have music, the island shows this one	Quando vários apps tocam música, a ilha mostra o player escolhido
 Which assistants the AI tab shows	Quais assistentes a guia IA mostra
-Pop up when Windows' banners are off	Mostrar mesmo com as faixas do Windows desativadas
-Turn off an app's banners in Windows to see it only here	Desative as faixas de um app no Windows para vê-lo só aqui
+Pop up when Windows' banners are off	Mostrar avisos mesmo sem banners do Windows
+Turn off an app's banners in Windows to see it only here	Desative os banners do app no Windows para ver os avisos só na ilha
 Support PixelPerch	Apoiar o PixelPerch
 Start on the dock	Iniciar no dock
 Off: the Windows key still opens Start	Desligado: a tecla Windows continua abrindo o Iniciar
@@ -713,3 +714,8 @@ theHUB on the dock	theHUB no dock
 While theHUB runs in its mini layout, its bar sits at the dock's end	Com o theHUB no layout mini, a barra dele fica no fim do dock
 Hide button	Botão de ocultar
 A small tab above the dock's end: one click hides the dock or brings it back	Uma pequena aba acima do fim do dock: um clique oculta o dock ou o traz de volta
+Clock while music plays	Relógio enquanto toca música
+On the closed island, between the cover and the bars	Na ilha fechada, entre a capa e as barras
+Disconnected	Desconectado
+When a network connects or disconnects	Quando uma rede se conecta ou se desconecta
+Bluetooth devices disconnecting	Dispositivos Bluetooth desconectando

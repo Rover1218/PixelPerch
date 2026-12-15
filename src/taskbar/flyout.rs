@@ -281,7 +281,8 @@ impl Flyout {
         let s = self.scale;
         let px = r.map(|r| RectF { x: r.x * s, y: r.y * s, w: r.w * s, h: r.h * s });
         let c = Rgba(theme.text.0, theme.text.1, theme.text.2, HOVER_ALPHA);
-        if let Err(e) = self.visual.set_highlight(px, HOVER_RADIUS * s, c) {
+        // Like Windows' menus, the row lights up under the pointer at once.
+        if let Err(e) = self.visual.set_highlight_now(px, HOVER_RADIUS * s, c) {
             crate::log::debug(&format!("taskbar flyout hover failed: {e}"));
         }
     }

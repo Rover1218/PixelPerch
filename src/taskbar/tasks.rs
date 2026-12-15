@@ -365,10 +365,13 @@ pub enum TaskClick {
     Choose,
 }
 
-pub fn click_action(g: &Group, active: Option<isize>) -> TaskClick {
+/// `minimised` asks Windows: a window can still be marked active after it
+/// minimised itself (a fullscreen game losing focus does), and must then come
+/// back rather than be minimised again.
+pub fn click_action(g: &Group, active: Option<isize>, minimised: impl Fn(isize) -> bool) -> TaskClick {
     match g.windows.as_slice() {
         [] => TaskClick::Launch,
-        [only] if Some(*only) == active => TaskClick::Minimize(*only),
+        [only] if Some(*only) == active && !minimised(*only) => TaskClick::Minimize(*only),
         [only] => TaskClick::Activate(*only),
         _ => TaskClick::Choose,
     }
@@ -638,10 +641,20 @@ mod tests {
     #[test]
     fn clicking_a_group_launches_activates_minimises_or_offers_a_choice() {
         let g = |w: Vec<isize>| Group { key: "k".into(), pin: Some(0), windows: w, flashing: false };
-        assert_eq!(click_action(&g(vec![]), None), TaskClick::Launch);
-        assert_eq!(click_action(&g(vec![5]), Some(9)), TaskClick::Activate(5));
-        assert_eq!(click_action(&g(vec![5]), Some(5)), TaskClick::Minimize(5));
-        assert_eq!(click_action(&g(vec![5, 6]), Some(5)), TaskClick::Choose);
+        let up = |_: isize| false;
+        assert_eq!(click_action(&g(vec![]), None, up), TaskClick::Launch);
+        assert_eq!(click_action(&g(vec![5]), Some(9), up), TaskClick::Activate(5));
+        assert_eq!(click_action(&g(vec![5]), Some(5), up), TaskClick::Minimize(5));
+        assert_eq!(click_action(&g(vec![5, 6]), Some(5), up), TaskClick::Choose);
+    }
+
+    #[test]
+    fn a_minimised_window_still_marked_active_is_restored_not_minimised() {
+        // A fullscreen game minimises itself when it loses focus, and the
+        // foreground may not move to another task window, so it stays marked
+        // active. Clicking its button must bring it back.
+        let g = Group { key: "k".into(), pin: None, windows: vec![5], flashing: false };
+        assert_eq!(click_action(&g, Some(5), |h| h == 5), TaskClick::Activate(5));
     }
 
     #[test]

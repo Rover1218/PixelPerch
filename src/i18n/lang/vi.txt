@@ -13,7 +13,7 @@
 A note before events	Nhắc nhở trước sự kiện
 A thin strip at the end of the dock	Một dải mỏng ở cuối dock
 AI	AI
-About this PC	Giới thiệu
+About this PC	Thông tin về PC này
 Accessibility	Hỗ trợ tiếp cận
 Activation	Kích hoạt
 Add a time, like 6pm or tomorrow	Thêm giờ, ví dụ 6pm hoặc “tomorrow”
@@ -114,7 +114,7 @@ Ctrl+Shift+S	Ctrl+Shift+S
 Ctrl+Space	Ctrl+Space
 DISK	ĐĨA
 Daily	Hằng ngày
-Data & about	Dữ liệu & giới thiệu
+Data & about	Dữ liệu và thông tin ứng dụng
 Data folder	Thư mục dữ liệu
 Data usage	Mức sử dụng dữ liệu
 Date and time	Ngày & giờ
@@ -132,7 +132,7 @@ Drop files here	Thả tệp vào đây
 Drop pictures, videos or documents here	Thả ảnh, video hoặc tài liệu vào đây
 Duplicate	Lặp lại
 Dynamic Island and dock	Dynamic Island và dock
-Empty pill	Viên thuốc trống
+Empty pill	Dạng con nhộng trống
 End	Kết thúc
 End task	Kết thúc tác vụ
 Energy saver	Trình tiết kiệm năng lượng
@@ -153,7 +153,7 @@ Folder with 10,000 items or more	Thư mục có từ 10.000 mục trở lên
 Folder with {} items	Thư mục có {} mục
 Follow mouse	Theo chuột
 Fonts	Phông chữ
-For the weather in the Widgets tab	Cho thời tiết trong tab Tiện ích
+For the weather in the Widgets tab	Dùng để xem thời tiết trong tab Tiện ích
 Force end	Buộc kết thúc
 Forest	Rừng
 Found 1 event in {} ✓	Tìm thấy 1 sự kiện trong {} ✓
@@ -168,7 +168,7 @@ General	Chung
 Get LibreOffice	Tải LibreOffice
 Getting today's pictures…	Đang lấy ảnh hôm nay…
 Ghibli	Ghibli
-GitHub couldn't be asked	Không thể hỏi GitHub
+GitHub couldn't be asked	Không thể kết nối với GitHub
 Glass	Kính
 Google Calendar, Outlook or Todoist, by their secret link	Google Calendar, Outlook hoặc Todoist, qua liên kết bí mật của chúng
 Graphite	Than chì
@@ -204,19 +204,19 @@ Installing…	Đang cài đặt…
 Into Word it needs Office or LibreOffice	Để chuyển sang Word cần có Office hoặc LibreOffice
 Into another format	Sang định dạng khác
 Island	Island
-Island in the music's colour	Island theo màu của bản nhạc
+Island in the music's colour	Đổi màu island theo nhạc
 It couldn't be put in that folder: {}	Không thể đặt vào thư mục đó: {}
 It couldn't be saved	Không thể lưu
 It couldn't be started: {}	Không thể khởi động: {}
 It is in {}	Nó ở trong {}
 It starts with Windows, for this account only.	Chạy cùng Windows, chỉ cho tài khoản này.
-It stays on your PC. Off in Settings, Tabs.	Dữ liệu chỉ ở trên máy bạn. Tắt trong Cài đặt, Tab.
+It stays on your PC. Off in Settings, Tabs.	Dữ liệu chỉ lưu trên máy. Bạn có thể tắt tính năng này trong Cài đặt › Tab.
 Items to keep	Số mục lưu giữ
 Its settings and history are gone too.	Cài đặt và lịch sử của nó cũng đã bị xóa.
 Its settings are kept for the next time.	Cài đặt của nó được giữ lại cho lần sau.
 Keep on the shelf	Giữ trên ngăn tệp
 Keep password copies	Lưu các bản sao mật khẩu
-Keep pill	Giữ viên thuốc
+Keep pill	Giữ dạng con nhộng
 Keep what you copy	Lưu những gì bạn sao chép
 Kept in the Tools tab	Được lưu trong tab Công cụ
 Language	Ngôn ngữ
@@ -235,14 +235,14 @@ Loading controls…	Đang tải các điều khiển…
 Location	Vị trí
 Lock screen	Màn hình khóa
 Look for updates	Tìm bản cập nhật
-Looking outside…	Đang nhìn ra ngoài trời…
+Looking outside…	Đang tải thông tin thời tiết…
 Looking…	Đang tìm…
 Looking… Windows may ask for your location first	Đang tìm… Windows có thể hỏi vị trí của bạn trước
 Lyrics and colours while something plays	Lời bài hát và màu sắc khi đang phát nhạc
 Magnifier	Kính lúp
 Main screen	Màn hình chính
-Make it…	Tạo…
-Make them… (one PDF for all)	Tạo chúng… (một PDF cho tất cả)
+Make it…	Chuyển sang…
+Make them… (one PDF for all)	Chuyển sang… (gộp thành một tệp PDF)
 Measuring…	Đang đo…
 Memory	Bộ nhớ
 Microphone	Micrô
@@ -279,7 +279,7 @@ New note	Ghi chú mới
 New notifications drop down from the island	Thông báo mới trượt xuống từ island
 New notifications from your apps show up here	Thông báo mới từ ứng dụng của bạn sẽ hiện ở đây
 New wallpaper every day	Hình nền mới mỗi ngày
-Next to the original, which is unchanged	Cạnh bản gốc, bản gốc không bị thay đổi
+Next to the original, which is unchanged	Lưu cạnh tệp gốc và giữ nguyên tệp gốc
 Next: {}	Tiếp theo: {}
 Night light	Ánh sáng ban đêm
 Night light can't be changed on this Windows build	Không thể đổi Ánh sáng ban đêm trên bản dựng Windows này
@@ -291,7 +291,7 @@ No networks found	Không tìm thấy mạng nào
 No output device	Không có thiết bị đầu ra
 No paired devices	Không có thiết bị đã ghép nối
 No place by that name	Không có địa điểm nào mang tên đó
-No screenshot	Chưa có ảnh chụp màn hình
+No screenshot	Không thể chụp màn hình
 No sound device	Không có thiết bị âm thanh
 No wireless displays found	Không tìm thấy màn hình không dây
 None. Use the bell-off button on a notification to mute its app.	Không có. Dùng nút chuông gạch chéo trên thông báo để tắt thông báo của ứng dụng đó.
@@ -310,7 +310,7 @@ Notch	Notch
 Notes	Ghi chú
 Nothing came out of that file	Không lấy được gì từ tệp đó
 Nothing copied yet	Chưa sao chép gì
-Nothing counted here yet	Chưa đếm được gì ở đây
+Nothing counted here yet	Chưa ghi nhận thời gian sử dụng
 Nothing on this day	Không có gì trong ngày này
 Nothing playing	Không có gì đang phát
 Notification access is off	Quyền truy cập thông báo đang tắt
@@ -324,12 +324,12 @@ Notifications: set up	Thông báo: đã thiết lập
 Ocean	Đại dương
 Of the words in the island, the dock and Settings	Ngôn ngữ của island, dock và Cài đặt
 Off	Tắt
-Off: nothing is counted. It never leaves your PC.	Tắt: không đếm gì cả. Dữ liệu không bao giờ rời khỏi máy bạn.
+Off: nothing is counted. It never leaves your PC.	Khi tắt, thời gian sử dụng không được ghi lại. Dữ liệu chỉ lưu trên máy.
 Office couldn't be started	Không thể khởi động Office
 Office couldn't convert that file	Office không thể chuyển đổi tệp đó
 Office took too long	Office mất quá nhiều thời gian
 On	Bật
-On GitHub, every 10 minutes; they are installed when you say so	Trên GitHub, mỗi 10 phút; chỉ cài đặt khi bạn đồng ý
+On GitHub, every 10 minutes; they are installed when you say so	Kiểm tra trên GitHub mỗi 10 phút. Chỉ cài đặt khi bạn đồng ý
 On the island, 10 minutes before each one starts	Trên island, 10 phút trước khi mỗi sự kiện bắt đầu
 On the left, under “Settings for my calendars”, pick a calendar.	Ở bên trái, dưới “Cài đặt cho lịch của tôi” (“Settings for my calendars”), hãy chọn một lịch.
 One moment	Chờ một chút
@@ -381,7 +381,7 @@ Preview files with Space	Xem trước tệp bằng Space
 Printers and scanners	Máy in & máy quét
 Privacy and security	Quyền riêng tư & bảo mật
 Project	Chiếu
-Project page	Trang Chiếu
+Project page	Trang dự án
 Push the pointer against the edge to bring the dock back	Đẩy con trỏ vào cạnh màn hình để hiện lại dock
 Quick	Nhanh
 Quick Controls	Điều khiển nhanh
@@ -432,13 +432,13 @@ Show notch	Hiện notch
 Show notifications	Hiện thông báo
 Show tray icon	Hiện biểu tượng khay hệ thống
 Showers	Mưa rào
-Shows when it's muted or in use; a click opens its settings	Hiện khi đang tắt tiếng hoặc đang dùng; nhấp để mở cài đặt của nó
+Shows when it's muted or in use; a click opens its settings	Hiện khi micrô bị tắt tiếng hoặc đang được dùng. Nhấp để mở cài đặt micrô
 Shrink to a thin line so it never covers tabs	Thu nhỏ thành đường mỏng để không bao giờ che các tab
 Side	Cạnh
 Sign-in options	Tùy chọn đăng nhập
 Size	Kích thước
 Snow	Tuyết
-Solid when closed	Đặc khi đóng
+Solid when closed	Không trong suốt khi đóng
 Some files are still in use: {}	Một số tệp vẫn đang được sử dụng: {}
 Sound	Âm thanh
 Sound output	Đầu ra âm thanh
@@ -483,7 +483,7 @@ The closed island stays a thin line; hover it to see the music	Island khi đóng
 Song title on the closed island	Tên bài hát trên đảo khi đóng
 Wider while music plays, with the title and artist beside the cover	Rộng hơn khi phát nhạc, có tên bài và nghệ sĩ cạnh ảnh bìa
 The dock sits in the middle of this edge	Dock nằm ở giữa cạnh này
-The last ones show here	Những mục gần nhất hiện ở đây
+The last ones show here	Ảnh chụp màn hình gần đây sẽ hiện ở đây
 The link didn't answer: check the internet connection, or copy it again.	Liên kết không phản hồi: hãy kiểm tra kết nối internet, hoặc sao chép lại.
 The notch already shows the time when nothing is playing	Notch đã hiện giờ khi không phát gì
 The picture service didn't answer	Dịch vụ ảnh không phản hồi
@@ -497,7 +497,7 @@ Theme, shape and size of the island	Chủ đề, hình dạng và kích thước
 Themes	Chủ đề
 Then go to another folder or app and drag them out again	Sau đó chuyển sang thư mục hoặc ứng dụng khác và kéo chúng ra lại
 There is no room for the pictures	Không đủ chỗ cho các ảnh
-There is no room to work in	Không đủ chỗ để làm việc
+There is no room to work in	Không thể tạo thư mục tạm
 There is no update	Không có bản cập nhật
 There is no wallpaper of your own to go back to	Không có hình nền riêng của bạn để quay lại
 These never pop up	Những mục này không bao giờ hiện lên
@@ -509,7 +509,7 @@ This file can't be read: {}	Không đọc được tệp này: {}
 This file couldn't be converted	Không thể chuyển đổi tệp này
 This file isn't whole ({} names)	Tệp này không đầy đủ ({} tên)
 This is PixelPerch {}	Đây là PixelPerch {}
-This is the newest	Đây là bản mới nhất
+This is the newest	Bạn đang dùng phiên bản mới nhất
 This needs Microsoft Office or LibreOffice	Cần có Microsoft Office hoặc LibreOffice
 Thunderstorm	Dông
 Time's up	Hết giờ
@@ -531,7 +531,7 @@ Turn auto-hide off	Tắt tự động ẩn
 Turn auto-hide on	Bật tự động ẩn
 Turn on location for desktop apps to see networks	Bật vị trí cho ứng dụng máy tính để xem các mạng
 Turn on the color filter shortcut in Settings once	Hãy bật phím tắt bộ lọc màu trong Cài đặt một lần
-Type your town to see it here	Nhập thị trấn của bạn để xem ở đây
+Type your town to see it here	Nhập tên thành phố để xem thời tiết
 Typing	Nhập liệu
 Under “Publish a calendar”, pick a calendar and “Can view all details”, then Publish.	Dưới “Xuất bản lịch” (“Publish a calendar”), chọn một lịch và “Có thể xem tất cả chi tiết” (“Can view all details”), rồi nhấn Xuất bản (Publish).
 Under the record: the apps' icons, without their names	Dưới đĩa: biểu tượng của các ứng dụng, không có tên
@@ -545,6 +545,7 @@ Update	Cập nhật
 Update ready	Bản cập nhật đã sẵn sàng
 Updated	Đã cập nhật
 Updates	Cập nhật
+Updates come from git: pull and run install.ps1	Bản cập nhật đến từ git: pull rồi chạy install.ps1
 Updates come from the Microsoft Store	Bản cập nhật đến từ Microsoft Store
 Use PixelPerch's taskbar	Dùng thanh tác vụ của PixelPerch
 VPN	VPN
@@ -576,7 +577,7 @@ Windows Security	Bảo mật Windows
 Windows Update	Windows Update
 Windows asks for your permission once	Windows chỉ xin phép bạn một lần
 Windows asks once; PixelPerch then restarts	Windows hỏi một lần; sau đó PixelPerch khởi động lại
-Windows behind don't show through; music colours still do	Cửa sổ phía sau không lộ qua; màu của nhạc vẫn lộ qua
+Windows behind don't show through; music colours still do	Ẩn các cửa sổ phía sau nhưng vẫn giữ màu theo nhạc
 Windows can't read that picture	Windows không đọc được ảnh đó
 Windows couldn't join {}	Windows không thể kết nối với {}
 Windows couldn't list Wi-Fi networks	Windows không thể liệt kê các mạng Wi-Fi
@@ -648,7 +649,7 @@ Fit	Vừa khít
 Fitted to its apps, or along the whole edge like Windows' taskbar	Vừa với các ứng dụng, hoặc trải dài cả cạnh như thanh tác vụ của Windows
 Full over maximised windows	Toàn bộ khi có cửa sổ phóng to
 Full width	Toàn chiều rộng
-Keep room for the island	Chừa chỗ cho đảo
+Keep room for the island	Chừa chỗ cho island
 Keyboard language	Ngôn ngữ bàn phím
 Length	Độ dài
 Maximised and snapped windows stop below it	Cửa sổ phóng to và cửa sổ gắn cạnh sẽ dừng bên dưới nó
@@ -657,13 +658,13 @@ Network on the dock	Mạng trên dock
 No app is playing sound	Không có ứng dụng nào đang phát âm thanh
 Not connected	Chưa kết nối
 Quick settings	Cài đặt nhanh
-Shown when you have more than one; a click switches	Hiện khi bạn có nhiều hơn một; nhấp để chuyển
+Shown when you have more than one; a click switches	Hiện khi có nhiều ngôn ngữ bàn phím. Nhấp để chuyển ngôn ngữ
 Start button	Nút Start
 The Windows logo in your accent colour, or in Windows' blue	Logo Windows theo màu nhấn của bạn, hoặc màu xanh của Windows
 Volume per app	Âm lượng theo ứng dụng
 Wi-Fi or cable; a click shows how fast it is	Wi-Fi hoặc cáp; nhấp để xem tốc độ
 Network speed always shown	Luôn hiện tốc độ mạng
-Down and up beside the icon, every second	Tải xuống và tải lên cạnh biểu tượng, mỗi giây
+Down and up beside the icon, every second	Tốc độ tải xuống và tải lên cạnh biểu tượng được cập nhật mỗi giây
 Sound on the dock	Âm thanh trên thanh dock
 Its level; a click opens the volume, the wheel over it turns it	Hiện mức âm lượng; nhấp để mở, lăn chuột trên biểu tượng để chỉnh
 Windows blue	Xanh Windows
@@ -675,9 +676,9 @@ Volume, Wi-Fi and more in one click	Âm lượng, Wi-Fi và hơn thế trong m�
 Desktop PCs only	Chỉ máy tính để bàn
 Find an app	Tìm ứng dụng
 No app matches	Không có ứng dụng nào khớp
-Apps not kept	Ứng dụng không lưu
-Their copies stay out of the history	Bản sao của chúng không vào lịch sử
-None. Use the button on a clipboard item to skip its app.	Không có. Dùng nút trên một mục bộ nhớ tạm để bỏ qua ứng dụng đó.
+Apps not kept	Ứng dụng bị loại trừ
+Their copies stay out of the history	Nội dung sao chép từ các ứng dụng này sẽ không được lưu vào lịch sử.
+None. Use the button on a clipboard item to skip its app.	Chưa có. Để loại trừ một ứng dụng, hãy dùng nút bên cạnh mục đã sao chép từ ứng dụng đó trong bảng nhớ tạm.
 Ready to paste; each one is saved in your Screenshots folder too	Sẵn sàng để dán; mỗi ảnh cũng được lưu vào thư mục Ảnh chụp màn hình
 Without it, right-click the island for Settings and Quit	Khi tắt, nhấp chuột phải vào đảo để mở Cài đặt và Thoát
 AI apps on this PC, a website, or any program	Ứng dụng AI trên máy này, một trang web hoặc bất kỳ chương trình nào
@@ -693,12 +694,12 @@ Looking for apps on this PC…	Đang tìm ứng dụng trên máy này…
 No AI apps found on this PC.	Không tìm thấy ứng dụng AI nào trên máy này.
 Nothing to do	Không có việc gì
 Or copy a website's link or a program's path, then press Paste link.	Hoặc sao chép liên kết trang web hay đường dẫn chương trình, rồi nhấn Dán liên kết.
-Player to follow	Trình phát cần theo
+Player to follow	Trình phát ưu tiên
 The AI tab is full: hide one to add another.	Thẻ AI đã đầy: ẩn bớt một mục để thêm mục khác.
 The clipboard has no link or program path.	Bộ nhớ tạm không có liên kết hay đường dẫn chương trình.
-The one playing	Cái đang phát
+The one playing	Ứng dụng đang phát nhạc
 Website	Trang web
-When several apps have music, the island shows this one	Khi nhiều ứng dụng có nhạc, đảo sẽ hiện ứng dụng này
+When several apps have music, the island shows this one	Khi nhiều ứng dụng cùng phát nhạc, island sẽ hiển thị thông tin từ ứng dụng này
 Which assistants the AI tab shows	Thẻ AI hiện những trợ lý nào
 Pop up when Windows' banners are off	Vẫn bật lên khi biểu ngữ của Windows đã tắt
 Turn off an app's banners in Windows to see it only here	Tắt biểu ngữ của một ứng dụng trong Windows để chỉ thấy nó ở đây
@@ -713,3 +714,8 @@ theHUB on the dock	theHUB trên dock
 While theHUB runs in its mini layout, its bar sits at the dock's end	Khi theHUB chạy ở bố cục mini, thanh của nó nằm ở cuối dock
 Hide button	Nút ẩn
 A small tab above the dock's end: one click hides the dock or brings it back	Một thẻ nhỏ phía trên cuối dock: một cú nhấp sẽ ẩn dock hoặc đưa nó trở lại
+Clock while music plays	Đồng hồ khi đang phát nhạc
+On the closed island, between the cover and the bars	Trên đảo khi đóng, giữa ảnh bìa và các thanh nhạc
+Disconnected	Đã ngắt kết nối
+When a network connects or disconnects	Khi mạng được kết nối hoặc ngắt kết nối
+Bluetooth devices disconnecting	Thiết bị Bluetooth ngắt kết nối
