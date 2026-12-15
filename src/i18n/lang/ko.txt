@@ -135,7 +135,6 @@ Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes	Enter: 열기  ·  
 Events from the calendars you use	사용하는 캘린더의 일정
 Every screen	모든 화면
 Extend	확장
-Fetched from LRCLIB using only the song title and artist	곡 제목과 아티스트만 사용해 LRCLIB에서 가져옵니다
 File shelf	파일 선반
 Files	파일
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).	“Calendar Subscription URL”(또는 프로젝트의 “Project calendar feed”)을 찾으세요.
@@ -713,3 +712,11 @@ Bluetooth devices disconnecting	Bluetooth 장치 연결 끊김
 Frequent	자주 사용
 Pinned	고정됨
 Tray icons	트레이 아이콘
+NetEase	NetEase
+InfLink-rs only	InfLink-rs만
+While something plays: NetEase Cloud Music (InfLink-rs / search) or LRCLIB	재생 중: NetEase Cloud Music(InfLink-rs / 검색) 또는 LRCLIB
+Where the lyrics come from	가사 가져오기
+One line in the middle with a karaoke sweep; needs wider island and lyrics	가운데 한 줄에 노래방 효과; 넓은 아일랜드와 가사 필요
+Lyrics source	가사 소스
+Lyrics on the closed island	닫힌 아일랜드에 가사
+LRCLIB	LRCLIB

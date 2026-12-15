@@ -8,7 +8,7 @@ use std::sync::Arc;
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 use windows::Win32::System::SystemInformation::GetTickCount64;
 
-use super::lyrics::{LyricLine, TrackQuery, current_line, fetch};
+use super::lyrics::{LyricLine, Source, TrackQuery, char_progress, current_line, current_or_next, fetch};
 use super::session::MusicService;
 use super::timeline::{estimate_position, steady_position};
 use super::{MediaSnapshot, MusicAction, empty};
@@ -17,7 +17,7 @@ use crate::controls::audio::{AppVolume, Audio};
 use crate::events::{AppEvent, EventSender};
 use crate::layout::RectF;
 use crate::log;
-use crate::panels::{Ctx, Live, Panel, PanelId};
+use crate::panels::{Ctx, Live, LyricLine as LiveLyric, Panel, PanelId};
 use crate::render::image::decode_art;
 use crate::ui::brand::Brands;
 use crate::ui::hit::{Action, HitRegion};
@@ -341,6 +341,8 @@ pub struct MusicPanel {
     /// Seek fraction while the user drags the bar.
     drag: Option<f32>,
     lyrics_on: bool,
+    /// Where lyrics are asked from (`[music] lyrics_source`).
+    lyrics_source: Source,
     /// Recent tracks' lyrics (empty = looked up, none found).
     lyrics: VecDeque<(TrackKey, Vec<LyricLine>)>,
     lyrics_pending: Option<TrackKey>,
@@ -370,6 +372,7 @@ impl MusicPanel {
             art_accent: None,
             drag: None,
             lyrics_on: false,
+            lyrics_source: Source::Auto,
             lyrics: VecDeque::new(),
             lyrics_pending: None,
             pressed: None,
@@ -419,11 +422,13 @@ impl MusicPanel {
         self.lyrics.iter().find(|(k, _)| k == key).map(|(_, l)| l)
     }
 
-    /// Asks LRCLIB once per track, only when lyrics are turned on.
+    /// Asks the configured lyric source once per track, only when lyrics are
+    /// turned on. The source and the session's NetEase id are taken now, so a
+    /// later change of settings doesn't mix sources.
     fn maybe_fetch_lyrics(&mut self, ctx: &Ctx) {
-        self.lyrics_on = ctx.cfg.music.lyrics;
+        self.read_lyric_settings(ctx);
         let Some(s) = &self.snap else { return };
-        if !self.lyrics_on || s.title.is_empty() {
+        if !self.lyrics_on || self.lyrics_source == Source::Off || s.title.is_empty() {
             return;
         }
         let key = (s.title.clone(), s.artist.clone());
@@ -431,7 +436,16 @@ impl MusicPanel {
             return;
         }
         self.lyrics_pending = Some(key.clone());
-        fetch(ctx.tx.clone(), TrackQuery { key, album: s.album.clone(), duration_ms: s.duration_ms });
+        fetch(
+            ctx.tx.clone(),
+            TrackQuery {
+                key,
+                album: s.album.clone(),
+                duration_ms: s.duration_ms,
+                song_id: s.song_id,
+                source: self.lyrics_source,
+            },
+        );
     }
 
     /// The current and next lyric lines, when lyrics are on and known.
@@ -443,6 +457,29 @@ impl MusicPanel {
         let i = current_line(lines, pos_ms)?;
         let next = lines.get(i + 1).map(|l| l.text.clone()).unwrap_or_default();
         Some((lines[i].text.clone(), next))
+    }
+
+    /// The lyric line for the closed island: the one being sung (or the first
+    /// one before singing starts), with how many characters of it are sung.
+    fn live_lyric(&self, s: &MediaSnapshot, pos_ms: u64) -> Option<LiveLyric> {
+        if !self.lyrics_on || self.lyrics_source == Source::Off {
+            return None;
+        }
+        let lines = self.lines_for(&(s.title.clone(), s.artist.clone()))?;
+        let i = current_or_next(lines, pos_ms, s.duration_ms)?;
+        let text = lines.get(i)?.text.clone();
+        if text.trim().is_empty() {
+            return None;
+        }
+        let (sung, _) = char_progress(lines, i, pos_ms, s.duration_ms);
+        Some(LiveLyric { text, sung })
+    }
+
+    /// Updates the lyric settings from the config, so the closed island knows
+    /// them before the panel is ever opened.
+    fn read_lyric_settings(&mut self, ctx: &Ctx) {
+        self.lyrics_on = ctx.cfg.music.lyrics;
+        self.lyrics_source = Source::from_config(ctx.cfg.music.lyrics_source.as_str());
     }
 
     fn accent(&self, theme_accent: Rgba) -> Rgba {
@@ -526,6 +563,7 @@ impl Panel for MusicPanel {
     }
 
     fn on_open(&mut self, ctx: &mut Ctx) {
+        self.read_lyric_settings(ctx);
         if self.snap.is_none() {
             self.places = empty::places(ctx.dev, &ctx.cfg.music.player, ctx.cfg.taskbar.pinned.as_deref().unwrap_or_default(), ctx.cfg.music.icons_only);
         }
@@ -694,12 +732,15 @@ impl Panel for MusicPanel {
         if !s.playing {
             return None;
         }
+        let now = now_ms();
+        let pos = estimate_position(s, now);
         Some(Live {
             art: self.art.clone(),
             color: self.art_accent.unwrap_or(Rgba(0xFF, 0xFF, 0xFF, 0xFF)),
             playing: true,
             title: s.title.clone(),
             artist: s.artist.clone(),
+            lyric: self.live_lyric(s, pos),
         })
     }
 }
@@ -805,6 +846,7 @@ mod tests {
             updated_at_ms: now_ms(),
             rate: 1.0,
             art: None,
+            song_id: None,
         });
         m.art_accent = Some(Rgba(0xFF, 0xA8, 0x8C, 0xFF));
         m.volume = Some((0.62, false));
@@ -822,6 +864,24 @@ mod tests {
             m.art = Some(shot::landscape(p, 320, 320, 0));
             m.draw(p, area, hits);
         });
+    }
+
+    #[test]
+    fn the_closed_island_gets_the_lyric_line_with_its_karaoke_progress() {
+        let mut m = playing();
+        let s = m.snap.clone().unwrap();
+        // 83 s into the song: the line that started at 80 s is 3 s into its 8 s.
+        let got = m.live_lyric(&s, 83_000).expect("a line");
+        assert_eq!(got.text, "And the lights come on below");
+        let total = got.text.chars().count();
+        assert!(got.sung > 0 && got.sung < total, "{} of {total}", got.sung);
+        // Before the first line: the first line, nothing sung yet.
+        let early = m.live_lyric(&s, 0).expect("a line");
+        assert_eq!(early.text, "And the lights come on below");
+        assert_eq!(early.sung, 0);
+        // With lyrics switched off there is no line.
+        m.lyrics_on = false;
+        assert!(m.live_lyric(&s, 83_000).is_none());
     }
 
     #[test]

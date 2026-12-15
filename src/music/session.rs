@@ -387,6 +387,7 @@ fn snapshot(st: &mut State, i: usize) -> Option<MediaSnapshot> {
     };
     let playing = t.playing;
     let app_id = t.id.clone();
+    let song_id = crate::music::netease::song_id_from_genres(&genres_of(&props));
 
     let key = (title.clone(), artist.clone());
     if st.art_key.as_ref() != Some(&key) {
@@ -415,7 +416,17 @@ fn snapshot(st: &mut State, i: usize) -> Option<MediaSnapshot> {
         updated_at_ms,
         rate,
         art: st.art.clone(),
+        song_id,
     })
+}
+
+/// The genres a media session carries: InfLink-rs puts the NetEase song id
+/// there (`NCM-<id>`). A session that doesn't report genres has none.
+fn genres_of(props: &windows::Media::Control::GlobalSystemMediaTransportControlsSessionMediaProperties) -> Vec<String> {
+    match props.Genres() {
+        Ok(g) => g.into_iter().map(|x| x.to_string_lossy()).collect(),
+        Err(_) => Vec::new(),
+    }
 }
 
 fn read_thumbnail(props: &windows::Media::Control::GlobalSystemMediaTransportControlsSessionMediaProperties) -> Option<Vec<u8>> {

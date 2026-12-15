@@ -154,6 +154,9 @@ pub struct IslandCfg {
     /// While music plays, the closed island is wider and shows the song's
     /// title and artist between the cover and the bars (#47).
     pub music_title: bool,
+    /// While music plays, the closed island's wider middle shows the lyric
+    /// line being sung, one line, centred, with a karaoke sweep.
+    pub music_lyric: bool,
     /// Windows keeps a strip at the top free for the island, so maximised
     /// and snapped windows stop below it (#28).
     pub reserve: bool,
@@ -180,6 +183,7 @@ impl Default for IslandCfg {
             solid: false,
             music_line: false,
             music_title: false,
+            music_lyric: false,
             reserve: false,
         }
     }
@@ -306,11 +310,42 @@ impl Default for PopupsCfg {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Deserialize, Default)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LyricsSource {
+    Auto,
+    Netease,
+    Inflink,
+    Lrclib,
+    Off,
+}
+
+impl Default for LyricsSource {
+    fn default() -> Self {
+        Self::Auto
+    }
+}
+
+impl LyricsSource {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::Netease => "netease",
+            Self::Inflink => "inflink",
+            Self::Lrclib => "lrclib",
+            Self::Off => "off",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct MusicCfg {
-    /// Synced lyrics from LRCLIB. The only network feature; off by default.
+    /// Synced lyrics, shown while something plays. Off by default.
     pub lyrics: bool,
+    /// Where lyrics come from: `auto` (InfLink-rs' NetEase id, then a NetEase
+    /// search, then LRCLIB), `netease`, `inflink`, `lrclib`, `off`.
+    pub lyrics_source: LyricsSource,
     /// The island takes on the music's colour while it plays.
     pub tint: bool,
     /// The player the island follows when several have music: its
@@ -321,6 +356,12 @@ pub struct MusicCfg {
     pub icons_only: bool,
     /// The time between the cover and the bars on the closed island (#57).
     pub clock: bool,
+}
+
+impl Default for MusicCfg {
+    fn default() -> Self {
+        Self { lyrics: false, lyrics_source: LyricsSource::Auto, tint: false, player: String::new(), icons_only: false, clock: false }
+    }
 }
 
 /// The AI tab (#27): which of the well-known assistants it shows, and the
@@ -1082,6 +1123,8 @@ speed = \"quick\"
         assert_eq!(c.panels, PANELS);
         assert_eq!(c.theme, "glass");
         assert!(!c.music.lyrics);
+        assert_eq!(c.music.lyrics_source, LyricsSource::Auto);
+        assert!(!c.island.music_lyric);
         assert_eq!(c.clipboard.max_items, 200);
         assert_eq!(c.island.collapsed_w, 200.0);
         assert_eq!(c.island.shape, Shape::Hanging);

@@ -139,7 +139,6 @@ Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes	Enter açar  ·  Ct
 Events from the calendars you use	Kullandığınız takvimlerdeki etkinlikler
 Every screen	Her ekran
 Extend	Genişlet
-Fetched from LRCLIB using only the song title and artist	Yalnızca şarkı adı ve sanatçı kullanılarak LRCLIB'den alındı
 File shelf	Dosya rafı
 Files	Dosyalar
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).	“Calendar Subscription URL” öğesini (veya bir projedeki “Project calendar feed” öğesini) bulun.
@@ -713,3 +712,11 @@ Bluetooth devices disconnecting	Bluetooth cihazlarının bağlantısı kesildiğ
 Frequent	Sık kullanılanlar
 Pinned	Sabitlenenler
 Tray icons	Tepsi simgeleri
+NetEase	NetEase
+InfLink-rs only	Yalnızca InfLink-rs
+While something plays: NetEase Cloud Music (InfLink-rs / search) or LRCLIB	Çalarken: NetEase Cloud Music (InfLink-rs / arama) veya LRCLIB
+Where the lyrics come from	Şarkı sözlerinin kaynağı
+One line in the middle with a karaoke sweep; needs wider island and lyrics	Ortada karaoke efektli tek satır; daha geniş ada ve sözler gerekir
+Lyrics source	Söz kaynağı
+Lyrics on the closed island	Kapalı adada şarkı sözleri
+LRCLIB	LRCLIB

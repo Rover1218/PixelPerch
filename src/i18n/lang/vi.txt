@@ -136,7 +136,6 @@ Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes	Enter để mở  �
 Events from the calendars you use	Sự kiện từ các lịch bạn dùng
 Every screen	Mọi màn hình
 Extend	Mở rộng
-Fetched from LRCLIB using only the song title and artist	Lấy từ LRCLIB chỉ bằng tên bài hát và nghệ sĩ
 File shelf	Ngăn tệp
 Files	Tệp
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).	Tìm “Calendar Subscription URL” (hoặc “Project calendar feed” của một dự án).
@@ -713,3 +712,11 @@ Bluetooth devices disconnecting	Thiết bị Bluetooth ngắt kết nối
 Frequent	Thường dùng
 Pinned	Đã ghim
 Tray icons	Biểu tượng khay hệ thống
+NetEase	NetEase
+InfLink-rs only	Chỉ InfLink-rs
+While something plays: NetEase Cloud Music (InfLink-rs / search) or LRCLIB	Khi phát nhạc: NetEase Cloud Music (InfLink-rs / tìm kiếm) hoặc LRCLIB
+Where the lyrics come from	Nguồn lời bài hát
+One line in the middle with a karaoke sweep; needs wider island and lyrics	Một dòng ở giữa với hiệu ứng karaoke; cần đảo rộng hơn và lời bài hát
+Lyrics source	Nguồn lời
+Lyrics on the closed island	Lời bài hát trên đảo thu gọn
+LRCLIB	LRCLIB

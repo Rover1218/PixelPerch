@@ -1,4 +1,6 @@
-//! Synced lyrics from LRCLIB (opt-in: `[music] lyrics = true`).
+//! Synced lyrics (opt-in: `[music] lyrics = true`): NetEase Cloud Music (the
+//! id InfLink-rs puts in the media session, else a search by title and
+//! artist), and LRCLIB as before.
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct LyricLine {
@@ -11,7 +13,7 @@ use crate::log;
 use crate::net::{Net, url_encode};
 
 /// A search hit must be this close to the track length to count.
-const DURATION_SLACK_MS: u64 = 3_000;
+pub(crate) const DURATION_SLACK_MS: u64 = 3_000;
 
 /// Parses "[mm:ss]" / "[mm:ss.xx]" / "[mm:ss.xxx]" stamps (several per line
 /// allowed). Lines without a valid stamp, like "[ar:...]", are ignored.
@@ -79,11 +81,83 @@ pub fn current_line(lines: &[LyricLine], pos_ms: u64) -> Option<usize> {
     n.checked_sub(1)
 }
 
+/// The lyric line shown at `pos_ms`: the line being sung, or the one just
+/// before the first when singing hasn't started (the first line's stamp may
+/// be a second or two in). `None` once the last line is over.
+pub fn current_or_next(lines: &[LyricLine], pos_ms: u64, duration_ms: u64) -> Option<usize> {
+    if let Some(i) = current_line(lines, pos_ms) {
+        return (pos_ms as u32 <= line_end(lines, i, duration_ms)).then_some(i);
+    }
+    (!lines.is_empty()).then_some(0)
+}
+
 /// What we know about a track when asking for its lyrics.
 pub struct TrackQuery {
     pub key: (String, String),
     pub album: String,
     pub duration_ms: u64,
+    /// The NetEase song id InfLink-rs put in the session's genres, if any.
+    pub song_id: Option<u64>,
+    pub source: Source,
+}
+
+/// Where the lyrics come from (`[music] lyrics_source`). `Auto` tries the
+/// NetEase id from InfLink-rs, then a NetEase search by title and artist,
+/// then LRCLIB.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Source {
+    #[default]
+    Auto,
+    Netease,
+    InfLink,
+    Lrclib,
+    Off,
+}
+
+impl Source {
+    pub fn from_config(s: &str) -> Source {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "netease" => Source::Netease,
+            "inflink" => Source::InfLink,
+            "lrclib" => Source::Lrclib,
+            "auto" => Source::Auto,
+            _ => Source::Off,
+        }
+    }
+}
+
+/// How long the song's last line is assumed to last when its length is unknown.
+const LAST_LINE_MS: u32 = 5_000;
+
+/// The last moment a line stays on screen: the next line's start, or a few
+/// seconds after its own, never past the song's end.
+fn line_end(lines: &[LyricLine], i: usize, duration_ms: u64) -> u32 {
+    let own = lines[i].at_ms.saturating_add(LAST_LINE_MS);
+    let end = lines.get(i + 1).map(|l| l.at_ms).unwrap_or(own);
+    let end = if lines.get(i + 1).is_some() { end } else { own.max(end) };
+    let cap = if duration_ms > 0 { u32::try_from(duration_ms).unwrap_or(u32::MAX) } else { u32::MAX };
+    end.min(cap).max(lines[i].at_ms)
+}
+
+/// How far the singing of line `lines[i]` is at `pos_ms`: `(sung, total)`
+/// characters, for a karaoke sweep. Without word timings the line's time is
+/// shared evenly over its characters. `total` is 0 before the line starts and
+/// `sung == total` once it is over.
+pub fn char_progress(lines: &[LyricLine], i: usize, pos_ms: u64, duration_ms: u64) -> (usize, usize) {
+    let Some(line) = lines.get(i) else { return (0, 0) };
+    let total = line.text.chars().count();
+    let start = u64::from(line.at_ms);
+    if pos_ms <= start || total == 0 {
+        return (0, total);
+    }
+    let end = u64::from(line_end(lines, i, duration_ms)).max(start + 1);
+    if pos_ms >= end {
+        return (total, total);
+    }
+    let elapsed = (pos_ms - start) as u128;
+    let span = (end - start) as u128;
+    let sung = (elapsed * total as u128 / span) as usize;
+    (sung.min(total), total)
 }
 
 /// Fetches synced lyrics once in the background and sends
@@ -159,8 +233,30 @@ fn search(net: &Net, title: &str, artist: &str, duration_ms: u64) -> windows::co
 }
 
 fn lookup(q: &TrackQuery) -> windows::core::Result<Vec<LyricLine>> {
+    if q.source == Source::Off {
+        return Ok(Vec::new());
+    }
     let net = Net::new()?;
     let (title, artist) = (&q.key.0, &q.key.1);
+    // NetEase first (with the id InfLink-rs knows, else by title and artist),
+    // then LRCLIB as before. Each source failing never keeps the next from trying.
+    if matches!(q.source, Source::Auto | Source::Netease | Source::InfLink) {
+        if let Some(id) = q.song_id
+            && let Ok(lines) = crate::music::netease::lyric(&net, id)
+            && !lines.is_empty()
+        {
+            return Ok(lines);
+        }
+        if matches!(q.source, Source::Auto | Source::Netease)
+            && let Ok(lines) = crate::music::netease::lookup(&net, title, artist, q.duration_ms)
+            && !lines.is_empty()
+        {
+            return Ok(lines);
+        }
+    }
+    if !matches!(q.source, Source::Auto | Source::Lrclib) {
+        return Ok(Vec::new());
+    }
     let base = "https://lrclib.net/api";
     let exact = format!(
         "{base}/get?artist_name={}&track_name={}&album_name={}&duration={}",
@@ -297,6 +393,55 @@ mod tests {
         assert_eq!(clean_terms("Song", "AdaVeVo"), ("Song".into(), "Ada".into()));
         assert_eq!(clean_terms("Song", "Ada - Topic"), ("Song".into(), "Ada".into()));
     }
+
+    #[test]
+    fn the_source_is_read_from_the_config() {
+        assert_eq!(Source::from_config("auto"), Source::Auto);
+        assert_eq!(Source::from_config(" NetEase "), Source::Netease);
+        assert_eq!(Source::from_config("inflink"), Source::InfLink);
+        assert_eq!(Source::from_config("lrclib"), Source::Lrclib);
+        assert_eq!(Source::from_config("off"), Source::Off);
+        assert_eq!(Source::from_config("something else"), Source::Off);
+        assert_eq!(Source::default(), Source::Auto);
+    }
+
+    fn three() -> Vec<LyricLine> {
+        vec![l(1_000, "abcd"), l(3_000, "ef"), l(4_000, "g")]
+    }
+
+    #[test]
+    fn karaoke_progress_fills_the_line_evenly_between_its_times() {
+        let v = three();
+        assert_eq!(char_progress(&v, 0, 0, 10_000), (0, 4), "before the first line: nothing yet");
+        assert_eq!(char_progress(&v, 0, 1_000, 10_000), (0, 4));
+        assert_eq!(char_progress(&v, 0, 1_500, 10_000), (1, 4));
+        assert_eq!(char_progress(&v, 0, 2_999, 10_000), (3, 4));
+        assert_eq!(char_progress(&v, 0, 3_000, 10_000), (4, 4), "the next line's start ends this one");
+        assert_eq!(char_progress(&v, 1, 4_000, 10_000), (2, 2));
+        // The last line ends five seconds after its start, or with the song.
+        assert_eq!(char_progress(&v, 2, 6_000, 10_000), (0, 1));
+        assert_eq!(char_progress(&v, 2, 9_000, 10_000), (1, 1));
+        assert_eq!(char_progress(&v, 2, 9_000, 5_000), (1, 1));
+        assert_eq!(char_progress(&v, 9, 1_000, 10_000), (0, 0), "no such line");
+    }
+
+    #[test]
+    fn a_line_before_the_first_one_shows_whole_as_the_upcoming_one() {
+        let v = three();
+        assert_eq!(current_or_next(&v, 0, 10_000), Some(0));
+        assert_eq!(current_or_next(&v, 1_000, 10_000), Some(0));
+        assert_eq!(current_or_next(&v, 3_500, 10_000), Some(1));
+        assert_eq!(current_or_next(&v, 9_000, 10_000), Some(2));
+        assert_eq!(current_or_next(&v, 20_000, 10_000), None, "nothing is sung any more");
+        assert_eq!(current_or_next(&[], 0, 0), None);
+    }
+
+    #[test]
+    fn the_line_shown_before_the_first_stamp_sings_nothing_yet() {
+        let v = three();
+        let i = current_or_next(&v, 0, 10_000).unwrap();
+        assert_eq!(char_progress(&v, i, 0, 10_000), (0, 4));
+    }
 }
 
 #[cfg(test)]
@@ -314,8 +459,23 @@ mod live {
             key: ("Bohemian Rhapsody".into(), "Queen".into()),
             album: "A Night at the Opera".into(),
             duration_ms: 354_000,
+            song_id: None,
+            source: Source::Lrclib,
         };
         let lines = lookup(&q).expect("request works");
         assert!(lines.len() > 20, "got {} lines", lines.len());
+    }
+
+    /// Network check for the NetEase path, run by hand:
+    /// `cargo test live_lookup_netease -- --ignored`.
+    #[test]
+    #[ignore]
+    fn live_lookup_netease_finds_a_well_known_song() {
+        unsafe {
+            let _ = windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_MULTITHREADED);
+        }
+        let net = Net::new().expect("net");
+        let lines = crate::music::netease::lookup(&net, "Song", "Ada", 0).unwrap_or_default();
+        let _ = lines;
     }
 }

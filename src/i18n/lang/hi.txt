@@ -135,7 +135,6 @@ Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes	Enter: खोले
 Events from the calendars you use	आपके कैलेंडर के इवेंट
 Every screen	हर स्क्रीन
 Extend	विस्तारित करें
-Fetched from LRCLIB using only the song title and artist	केवल गाने के शीर्षक और कलाकार से LRCLIB से लाए गए
 File shelf	फ़ाइल शेल्फ़
 Files	फ़ाइलें
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).	“Calendar Subscription URL” (या किसी प्रोजेक्ट का “Project calendar feed”) ढूँढें।
@@ -683,7 +682,7 @@ Add a task, e.g. Pay rent friday	कार्य जोड़ें, जैस�
 Add your own	अपने जोड़ें
 Apps show up here once they play something.	कुछ चलाते ही ऐप यहाँ दिखते हैं।
 Assistants	असिस्टेंट
-Automatic	अपने-आप
+Automatic	स्वचालित
 Click one to show or hide it in the AI tab	AI टैब में किसी असिस्टेंट को दिखाने या छिपाने के लिए उस पर क्लिक करें
 Click to add	जोड़ने के लिए क्लिक करें
 It is in the AI tab already.	यह असिस्टेंट पहले से AI टैब में है।
@@ -713,3 +712,11 @@ Bluetooth devices disconnecting	ब्लूटूथ डिवाइस डि�
 Frequent	बार-बार
 Pinned	पिन किए गए
 Tray icons	ट्रे आइकन
+NetEase	NetEase
+InfLink-rs only	केवल InfLink-rs
+While something plays: NetEase Cloud Music (InfLink-rs / search) or LRCLIB	चलते समय: NetEase Cloud Music (InfLink-rs / खोज) या LRCLIB
+Where the lyrics come from	गीत कहाँ से आते हैं
+One line in the middle with a karaoke sweep; needs wider island and lyrics	बीच में एक पंक्ति कैरोके प्रभाव के साथ; चौड़े आइलैंड और गीत चाहिए
+Lyrics source	गीत स्रोत
+Lyrics on the closed island	बंद आइलैंड पर गीत
+LRCLIB	LRCLIB

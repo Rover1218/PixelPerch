@@ -3,6 +3,7 @@
 
 pub mod empty;
 pub mod lyrics;
+pub mod netease;
 pub mod panel;
 pub mod session;
 pub mod timeline;
@@ -22,6 +23,9 @@ pub struct MediaSnapshot {
     pub rate: f64,
     /// Encoded thumbnail (PNG/JPEG), present when the track has art.
     pub art: Option<std::sync::Arc<Vec<u8>>>,
+    /// The NetEase song id InfLink-rs wrote into the session's genres
+    /// (`NCM-<id>`), when it is that player.
+    pub song_id: Option<u64>,
 }
 
 /// Things the music panel can ask the session to do.

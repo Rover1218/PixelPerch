@@ -90,6 +90,9 @@ const IDLE_WIDTH: f32 = 148.0;
 const IDLE_HEIGHT: f32 = 30.0;
 /// What the song's title and artist add to the closed island.
 pub const MUSIC_TITLE_W: f32 = 150.0;
+/// What a lyric line adds on top of the title when the closed island shows
+/// lyrics (`[island] music_lyric`).
+pub const MUSIC_LYRIC_W: f32 = 120.0;
 /// Open and narrower than this, the tabs' contents would overlap.
 pub const OPEN_WIDTH_MIN: f32 = 520.0;
 /// How thin and thick the thin line may be (DIP).
@@ -102,7 +105,10 @@ pub fn island_size_dip(cfg: &IslandCfg, size: SizeClass) -> (f32, f32) {
         SizeClass::Slim => (cfg.slim_w, cfg.slim_h.clamp(SLIM_H_MIN, SLIM_H_MAX)),
         SizeClass::Idle => ((IDLE_WIDTH + 2.0 * shoulder_dip(cfg, size)).min(cfg.collapsed_w), IDLE_HEIGHT.min(cfg.collapsed_h)),
         SizeClass::Collapsed => (cfg.collapsed_w, cfg.collapsed_h),
-        SizeClass::Music => ((cfg.collapsed_w + MUSIC_TITLE_W).min(cfg.expanded_w.max(OPEN_WIDTH_MIN)), cfg.collapsed_h),
+        SizeClass::Music => {
+            let extra = MUSIC_TITLE_W + if cfg.music_lyric { MUSIC_LYRIC_W } else { 0.0 };
+            ((cfg.collapsed_w + extra).min(cfg.expanded_w.max(OPEN_WIDTH_MIN)), cfg.collapsed_h)
+        }
         SizeClass::Level | SizeClass::Popup => {
             let (w, h) = if size == SizeClass::Level { LEVEL_SIZE } else { POPUP_SIZE };
             ((w + 2.0 * shoulder_dip(cfg, size)).min(cfg.expanded_w), h)
@@ -289,6 +295,14 @@ mod tests {
         let narrow = IslandCfg { expanded_w: OPEN_WIDTH_MIN, collapsed_w: 500.0, ..cfg.clone() };
         assert_eq!(island_size_dip(&narrow, SizeClass::Music).0, OPEN_WIDTH_MIN);
         assert_eq!(corner_radius(&cfg, SizeClass::Music, 1.0), corner_radius(&cfg, SizeClass::Collapsed, 1.0));
+        // With the lyric on the closed island it is wider again, still never past open.
+        let lyric = IslandCfg { music_lyric: true, ..cfg.clone() };
+        assert_eq!(island_size_dip(&lyric, SizeClass::Music), (cfg.collapsed_w + MUSIC_TITLE_W + MUSIC_LYRIC_W, cfg.collapsed_h));
+        // Open at its narrowest, so the cap is the open width.
+        let capped = IslandCfg { music_lyric: true, expanded_w: OPEN_WIDTH_MIN, collapsed_w: 400.0, ..cfg.clone() };
+        assert_eq!(island_size_dip(&capped, SizeClass::Music).0, OPEN_WIDTH_MIN, "capped by the open width");
+        let roomy = IslandCfg { music_lyric: true, expanded_w: 700.0, ..cfg.clone() };
+        assert_eq!(island_size_dip(&roomy, SizeClass::Music).0, cfg.collapsed_w + MUSIC_TITLE_W + MUSIC_LYRIC_W);
     }
 
     #[test]

@@ -135,7 +135,6 @@ Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes	Enter で開く  ·
 Events from the calendars you use	使っているカレンダーの予定
 Every screen	すべての画面
 Extend	拡張
-Fetched from LRCLIB using only the song title and artist	曲名とアーティスト名だけで LRCLIB から取得
 File shelf	ファイル シェルフ
 Files	ファイル
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).	「カレンダー購読 URL」（またはプロジェクトの「プロジェクト カレンダー フィード」）を探します。
@@ -713,3 +712,11 @@ Bluetooth devices disconnecting	Bluetooth デバイスの切断
 Frequent	よく使う
 Pinned	ピン留め済み
 Tray icons	トレイアイコン
+NetEase	NetEase
+InfLink-rs only	InfLink-rs のみ
+While something plays: NetEase Cloud Music (InfLink-rs / search) or LRCLIB	再生中: NetEase Cloud Music（InfLink-rs / 検索）または LRCLIB
+Where the lyrics come from	歌詞の取得元
+One line in the middle with a karaoke sweep; needs wider island and lyrics	中央に 1 行、カラオケ風に表示。幅広のアイランドと歌詞が必要
+Lyrics source	歌詞ソース
+Lyrics on the closed island	閉じたアイランドに歌詞
+LRCLIB	LRCLIB

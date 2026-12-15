@@ -226,6 +226,17 @@ pub struct Live {
     /// The song and who sings it, for the wider closed island.
     pub title: String,
     pub artist: String,
+    /// The lyric line being sung, for the closed island with lyrics on:
+    /// the text and how many of its characters have been sung.
+    pub lyric: Option<LyricLine>,
+}
+
+/// A lyric line and how far its karaoke sweep has got.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LyricLine {
+    pub text: String,
+    /// Characters already sung (0..=text.chars().count()).
+    pub sung: usize,
 }
 
 #[cfg(test)]

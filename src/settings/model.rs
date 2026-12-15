@@ -507,12 +507,33 @@ pub fn pages() -> Vec<Page> {
             rows: vec![
                 row(
                     k!("Synced lyrics"),
-                    k!("Fetched from LRCLIB using only the song title and artist"),
+                    k!("While something plays: NetEase Cloud Music (InfLink-rs / search) or LRCLIB"),
                     toggle("music", "lyrics", |c| c.music.lyrics),
                 ),
+                row(
+                    k!("Lyrics source"),
+                    k!("Where the lyrics come from"),
+                    Control::Choice {
+                        table: "music",
+                        key: "lyrics_source",
+                        options: &[
+                            ("auto", k!("Automatic")),
+                            ("netease", k!("NetEase")),
+                            ("inflink", k!("InfLink-rs only")),
+                            ("lrclib", k!("LRCLIB")),
+                            ("off", k!("Off")),
+                        ],
+                        get: |c| c.music.lyrics_source.as_str(),
+                    },
+                ).apart(),
                 row(k!("Island in the music's colour"), k!("While something plays"), toggle("music", "tint", |c| c.music.tint)),
                 row(k!("Clock while music plays"), k!("On the closed island, between the cover and the bars"), toggle("music", "clock", |c| c.music.clock)),
                 row(k!("Only icons on the buttons"), k!("Under the record: the apps' icons, without their names"), toggle("music", "icons_only", |c| c.music.icons_only)),
+                row(
+                    k!("Lyrics on the closed island"),
+                    k!("One line in the middle with a karaoke sweep; needs wider island and lyrics"),
+                    toggle("island", "music_lyric", |c| c.island.music_lyric),
+                ),
                 row(k!("Player to follow"), k!("When several apps have music, the island shows this one"), Control::Player),
             ],
         },

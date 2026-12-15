@@ -135,7 +135,6 @@ Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes	Enter — откр�
 Events from the calendars you use	События из ваших календарей
 Every screen	Все экраны
 Extend	Расширить
-Fetched from LRCLIB using only the song title and artist	Загружается из LRCLIB только по названию песни и исполнителю
 File shelf	Полка файлов
 Files	Файлы
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).	Найдите «URL подписки на календарь» (или «Фид календаря проекта» у проекта).
@@ -713,3 +712,11 @@ Bluetooth devices disconnecting	Отключение устройств Bluetoot
 Frequent	Частые
 Pinned	Закреплённые
 Tray icons	Значки в трее
+NetEase	NetEase
+InfLink-rs only	Только InfLink-rs
+While something plays: NetEase Cloud Music (InfLink-rs / search) or LRCLIB	Во время воспроизведения: NetEase Cloud Music (InfLink-rs / поиск) или LRCLIB
+Where the lyrics come from	Откуда берутся тексты
+One line in the middle with a karaoke sweep; needs wider island and lyrics	Одна строка по центру с эффектом караоке; нужен широкий остров и тексты
+Lyrics source	Источник текстов
+Lyrics on the closed island	Текст на закрытом острове
+LRCLIB	LRCLIB

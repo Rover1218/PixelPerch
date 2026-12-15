@@ -135,7 +135,6 @@ Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes	Enter abre  ·  Ctr
 Events from the calendars you use	Eventos dos calendários que você usa
 Every screen	Todas as telas
 Extend	Estender
-Fetched from LRCLIB using only the song title and artist	Obtida do LRCLIB usando só o título e o artista da música
 File shelf	Prateleira de arquivos
 Files	Arquivos
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).	Encontre “URL de assinatura do calendário” (ou o “Feed do calendário do projeto” de um projeto).
@@ -713,3 +712,11 @@ Bluetooth devices disconnecting	Dispositivos Bluetooth desconectando
 Frequent	Frequentes
 Pinned	Fixados
 Tray icons	Ícones da bandeja
+NetEase	NetEase
+InfLink-rs only	Somente InfLink-rs
+While something plays: NetEase Cloud Music (InfLink-rs / search) or LRCLIB	Durante a reprodução: NetEase Cloud Music (InfLink-rs / busca) ou LRCLIB
+Where the lyrics come from	De onde vêm as letras
+One line in the middle with a karaoke sweep; needs wider island and lyrics	Uma linha no centro com efeito karaokê; requer ilha mais larga e letras
+Lyrics source	Fonte das letras
+Lyrics on the closed island	Letras na ilha fechada
+LRCLIB	LRCLIB

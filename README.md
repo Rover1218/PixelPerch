@@ -252,7 +252,8 @@ files is sent.
 | GitHub | only with the setup file's copy: every ten minutes, with "Look for updates" on | a request for the newest version |
 | Open-Meteo | in the Widgets tab, once you typed a place | that place |
 | Wallhaven, Picsum, Bing | in the Wallpapers tab, and once a day with "Daily" on | the section you look at |
-| LRCLIB | while music plays, with "Synced lyrics" on (off at first) | the song's title and artist |
+| LRCLIB | while music plays, with "Synced lyrics" on (off at first), and no NetEase match | the song's title and artist |
+| NetEase Cloud Music | while music plays, with "Synced lyrics" on (off at first), and "Lyrics source" on NetEase or Automatic | the song's title and artist; or the song's NetEase id when InfLink-rs reports one |
 | Your calendar's service (Google Calendar, Outlook, Todoist) | every half hour, once you pasted its link in Settings, Calendar | a request for that calendar, by its link |
 | Google | only when you pick "Search the web for …" | the words you typed |
 
