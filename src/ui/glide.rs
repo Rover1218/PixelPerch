@@ -14,14 +14,26 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// How stiff the spring is (per second). The glide is over in about 6.6 / this
-/// many seconds: 0.28 s here, quick enough not to feel slow.
-const OMEGA: f32 = 24.0;
+/// many seconds: 0.22 s here, quick enough not to feel slow.
+const OMEGA: f32 = 30.0;
+/// A notch of the wheel goes this much further than a tab's own step says
+/// (not for pages, which go one at a time).
+pub const BOOST: f32 = 1.2;
 /// Closer than this (DIP) with less speed than `REST_SPEED` (DIP/s), it stops.
 const REST_DIST: f32 = 0.05;
 const REST_SPEED: f32 = 4.0;
 /// A frame that took longer than this (s) counts as this long: after a stall the
 /// glide goes on from where it was, it doesn't jump.
 const MAX_DT: f32 = 0.05;
+
+/// What a click asks of the glide.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Request {
+    /// Take the scroll this much further, gliding.
+    By(f32),
+    /// The tab moved the scroll itself: drop what was gliding.
+    Stop,
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Glide {
@@ -54,6 +66,11 @@ impl Glide {
             self.target = self.pos;
         }
         self.target = (self.target - delta as f32 / 120.0 * step).clamp(0.0, max.max(0.0));
+    }
+
+    /// Takes the target `by` further (a button, not the wheel).
+    pub fn shift(&mut self, by: f32, max: f32) {
+        self.target = (self.target + by).clamp(0.0, max.max(0.0));
     }
 
     /// The scrolled thing got shorter (or longer): the target stays inside it.
@@ -233,6 +250,19 @@ mod tests {
         assert_eq!(g.pos(), 120.0);
         g.wheel(-120, 50.0, 120.0);
         assert_eq!(g.target, 120.0);
+    }
+
+    #[test]
+    fn a_button_takes_the_target_one_page_on_each_press() {
+        let mut g = Glide::default();
+        g.shift(100.0, 1000.0);
+        run(&mut g, 0.05, 60.0);
+        g.shift(100.0, 1000.0);
+        run(&mut g, 1.0, 60.0);
+        assert_eq!(g.pos(), 200.0);
+        g.shift(-900.0, 1000.0);
+        run(&mut g, 1.0, 60.0);
+        assert_eq!(g.pos(), 0.0);
     }
 
     #[test]

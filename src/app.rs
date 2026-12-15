@@ -1421,6 +1421,24 @@ impl App {
         if self.with_active(|p, ctx| p.on_action(a, ctx)) {
             self.redraw();
         }
+        self.glide_request();
+    }
+
+    /// A click that scrolls (the month buttons) glides there.
+    fn glide_request(&mut self) {
+        use crate::ui::glide::Request;
+        match self.panels[self.active].glide_request() {
+            Some(Request::By(by)) => {
+                let Some(info) = self.scroll else { return };
+                if !self.glide.moving() {
+                    self.glide.jump(info.offset);
+                }
+                self.glide.shift(by, info.max());
+                self.start_glide();
+            }
+            Some(Request::Stop) => self.glide = Default::default(),
+            None => {}
+        }
     }
 
     fn on_click(&mut self, x_px: i32, y_px: i32) {
@@ -1442,6 +1460,7 @@ impl App {
         if redraw {
             self.redraw();
         }
+        self.glide_request();
     }
 
     pub fn on_event(&mut self, e: AppEvent) {
@@ -2219,7 +2238,8 @@ impl App {
                     if !self.glide.moving() {
                         self.glide.jump(info.offset);
                     }
-                    self.glide.wheel(delta, info.step, info.max());
+                    let step = if info.bar { info.step * crate::ui::glide::BOOST } else { info.step };
+                    self.glide.wheel(delta, step, info.max());
                     self.start_glide();
                     return Some(LRESULT(0));
                 }
