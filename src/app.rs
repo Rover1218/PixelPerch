@@ -1255,6 +1255,8 @@ impl App {
         self.dwell.block_until_leave();
         self.end_tab_drag();
         self.dragging = None;
+        self.bar_drag = None;
+        self.wheel_pending = 0.0;
         self.press = None;
         self.pressed_in = false;
         unsafe {
@@ -1724,7 +1726,7 @@ impl App {
         if unsafe { GetCursorPos(&mut pt) }.is_err() {
             return;
         }
-        if self.dragging.is_some() || self.tab_drag.is_some() || self.pressed_in || self.picker.is_some() {
+        if self.dragging.is_some() || self.bar_drag.is_some() || self.tab_drag.is_some() || self.pressed_in || self.picker.is_some() {
             return;
         }
         let inside = self.hot_zone().contains(pt.x, pt.y);
@@ -2194,6 +2196,7 @@ impl App {
                     self.redraw();
                 }
                 self.dragging = None;
+                self.bar_drag = None;
                 self.press = None;
                 // A finger kept the island open; with it gone, close as a
                 // pointer that left would.
@@ -2247,7 +2250,7 @@ impl App {
                     let _ = KillTimer(Some(self.hwnd()), TIMER_COLLAPSE);
                 }
                 self.collapse_pending = false;
-                if self.tab_drag.is_none() && !self.cursor_inside() && !self.panels[self.active].holds_open() {
+                if self.tab_drag.is_none() && self.bar_drag.is_none() && !self.cursor_inside() && !self.panels[self.active].holds_open() {
                     self.collapse();
                 }
                 Some(LRESULT(0))
