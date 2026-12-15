@@ -713,3 +713,20 @@ Bluetooth devices disconnecting	Dispositivos Bluetooth desconectando
 Frequent	Frequentes
 Pinned	Fixados
 Tray icons	Ícones da bandeja
+1 min	1 min
+10 min	10 min
+30 min	30 min
+1 hour	1 hora
+6 hours	6 horas
+1 day	1 dia
+No pictures in that folder	Nenhuma imagem nessa pasta
+Couldn't open the picture	Não foi possível abrir a imagem
+Change it by itself	Troque sozinho
+Pictures folder	Pasta de imagens
+Shown as one more section, beside the internet's	Aparece como mais uma seção, ao lado das da internet
+Where your pictures are	Onde estão suas imagens
+None: the internet's sections only	Nenhuma: só as seções da internet
+Choose folder	Escolher pasta
+Open folder	Abrir pasta
+Use internet only	Usar só a internet
+How often, while the switch above is on	Com que frequência, enquanto o interruptor acima estiver ligado

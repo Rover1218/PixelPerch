@@ -713,3 +713,20 @@ Bluetooth devices disconnecting	Bluetooth-Geräte werden getrennt
 Frequent	Häufig
 Pinned	Angeheftet
 Tray icons	Tray-Symbole
+1 min	1 Min
+10 min	10 Min
+30 min	30 Min
+1 hour	1 Stunde
+6 hours	6 Stunden
+1 day	1 Tag
+No pictures in that folder	In diesem Ordner sind keine Bilder
+Couldn't open the picture	Das Bild konnte nicht geöffnet werden
+Change it by itself	Ändert sich von selbst
+Pictures folder	Bilderordner
+Shown as one more section, beside the internet's	Erscheint als ein weiterer Bereich neben denen des Internets
+Where your pictures are	Wo Ihre Bilder liegen
+None: the internet's sections only	Keiner: nur die Bereiche aus dem Internet
+Choose folder	Ordner wählen
+Open folder	Ordner öffnen
+Use internet only	Nur Internet verwenden
+How often, while the switch above is on	Wie oft, solange der Schalter oben an ist

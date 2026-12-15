@@ -68,7 +68,7 @@ const CLIP_SETTLE_MS: u32 = 150;
 const OSD_AWAY_MS: u64 = 2500;
 /// The idle island's clock moves on.
 const TIMER_IDLE: usize = 6;
-/// Now and then, with "Change every day" on: is there a new wallpaper?
+/// At the time chosen, with the wallpaper changing by itself: is there a new one?
 const TIMER_DAILY: usize = 7;
 /// The file preview follows the selection.
 const TIMER_PREVIEW: usize = 8;
@@ -105,7 +105,6 @@ const AREA_AGAIN_MS: u32 = 400;
 const BAR_CLEAR_DIP: f32 = 6.0;
 /// How far below such a bar the closed island catches the pointer (DIP).
 const BAR_CATCH_DIP: f32 = 30.0;
-const DAILY_MS: u32 = 30 * 60_000;
 /// The idle island while a timer runs.
 const COUNTDOWN_MS: u32 = 1000;
 /// The idle island's text (DIP), and the gap between time and day.
@@ -224,8 +223,8 @@ pub struct App {
     picker: Option<Picker>,
     /// The screenshot waiting for the island to close is of the whole screen.
     shot_whole: bool,
-    /// The wallpaper section a new picture comes from every day.
-    daily_from: Option<crate::wallpaper::sources::Section>,
+    /// The wallpaper section a new picture comes from, and how often.
+    daily_from: Option<(crate::wallpaper::sources::Section, crate::wallpaper::every::Every)>,
     /// The calendar was opened for want of music, not picked.
     stood_in: bool,
     tray: Tray,
@@ -743,19 +742,24 @@ impl App {
         self.size == SizeClass::Expanded && self.panels[self.active].id() == id
     }
 
-    /// Looks for the picture of the day now and then while that is on.
+    /// Looks for a new wallpaper at the time chosen while that is on.
     fn update_daily(&mut self) {
-        let from = self.cfg.current.wallpapers.section();
+        let every = self.cfg.current.wallpapers.every;
+        let from = self.cfg.current.wallpapers.section().map(|s| (s, every));
         if from == self.daily_from {
             return;
         }
         self.daily_from = from;
         unsafe {
-            if from.is_some() {
-                SetTimer(Some(self.hwnd()), TIMER_DAILY, DAILY_MS, None);
-                self.tx.send(AppEvent::DailyWallpaper);
-            } else {
-                let _ = KillTimer(Some(self.hwnd()), TIMER_DAILY);
+            match from {
+                Some((_, every)) => {
+                    // The job itself knows whether its time has come.
+                    SetTimer(Some(self.hwnd()), TIMER_DAILY, every.millis().min(u64::from(u32::MAX)) as u32, None);
+                    self.tx.send(AppEvent::DailyWallpaper);
+                }
+                None => {
+                    let _ = KillTimer(Some(self.hwnd()), TIMER_DAILY);
+                }
             }
         }
     }

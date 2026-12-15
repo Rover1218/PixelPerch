@@ -713,3 +713,20 @@ Bluetooth devices disconnecting	Bluetooth 장치 연결 끊김
 Frequent	자주 사용
 Pinned	고정됨
 Tray icons	트레이 아이콘
+1 min	1분
+10 min	10분
+30 min	30분
+1 hour	1시간
+6 hours	6시간
+1 day	1일
+No pictures in that folder	그 폴더에 사진이 없습니다
+Couldn't open the picture	사진을 열 수 없습니다
+Change it by itself	자동으로 바꾸기
+Pictures folder	사진 폴더
+Shown as one more section, beside the internet's	인터넷 섹션 옆에 하나 더 표시됩니다
+Where your pictures are	사진이 있는 곳
+None: the internet's sections only	없음: 인터넷 섹션만
+Choose folder	폴더 선택
+Open folder	폴더 열기
+Use internet only	인터넷만 사용
+How often, while the switch above is on	위 스위치가 켜져 있는 동안의 간격

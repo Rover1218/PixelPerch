@@ -6,6 +6,7 @@
 
 use std::cell::Cell;
 use std::ops::Range;
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use windows::Foundation::Numerics::Vector2;
@@ -17,12 +18,13 @@ use windows::Win32::Graphics::Dwm::{
     DwmExtendFrameIntoClientArea,
     DwmSetWindowAttribute,
 };
+use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
 use windows::Win32::UI::Controls::MARGINS;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent};
-use windows::Win32::UI::Shell::ShellExecuteW;
+use windows::Win32::UI::Shell::{FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH, ShellExecuteW};
 use windows::Win32::UI::WindowsAndMessaging::{
     CS_HREDRAW, CS_VREDRAW, KillTimer, SetTimer, WM_TIMER, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOMOVE, SWP_NOSIZE, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow, GWLP_USERDATA, GetClientRect,
     GetSystemMetrics, GetWindowLongPtrW, HICON, IDC_ARROW, IMAGE_ICON, IsIconic, LR_DEFAULTCOLOR, LoadCursorW, LoadIconW, LoadImageW, MINMAXINFO,
@@ -110,6 +112,9 @@ enum Hit {
     Support,
     CheckUpdate,
     InstallUpdate,
+    ChooseFolder,
+    OpenFolder,
+    ClearFolder,
     Cal(CalHit),
     Apps(AppsHit),
 }
@@ -296,6 +301,22 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
         info.ptMinTrackSize.x = (MIN_W * scale) as i32;
         info.ptMinTrackSize.y = (MIN_H * scale) as i32;
         return LRESULT(0);
+    }
+    // A folder is picked in Windows' own dialog, which pumps messages of its
+    // own: nothing of the window may be held while it is open.
+    if msg == WM_LBUTTONDOWN {
+        let hit = state(hwnd).and_then(|w| {
+            let at = w.dip(lparam);
+            w.hit_at(at)
+        });
+        if matches!(hit, Some(Hit::ChooseFolder)) {
+            let picked = pick_folder(hwnd);
+            if let (Some(w), Ok(dir)) = (state(hwnd), picked) {
+                w.write("wallpapers", "folder", &toml_string(&dir.to_string_lossy()));
+                w.redraw();
+            }
+            return LRESULT(0);
+        }
     }
     match state(hwnd) {
         Some(w) => w.handle(msg, wparam, lparam).unwrap_or_else(|| unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }),
@@ -593,6 +614,10 @@ impl Win {
                 self.on_drag(x);
                 return;
             }
+            // Picked in the window procedure, before anything of the window is held.
+            Hit::ChooseFolder => {}
+            Hit::OpenFolder => shell_open(&self.view.cfg.wallpapers.folder),
+            Hit::ClearFolder => self.write("wallpapers", "folder", "\"\""),
             Hit::Cal(h) => self.on_calendar(h),
             Hit::Apps(h) => self.on_apps(h),
         }
@@ -882,6 +907,7 @@ impl View {
                 self.draw_chips(p, r, &self.cfg.clipboard.skip_apps, hint, Hit::Unskip, hits);
             }
             Control::DataFolder => draw_data(p, &self.ptr, r, hits),
+            Control::WallpaperFolder => draw_wall_folder(p, &self.ptr, r, &self.cfg, hits),
             Control::Updates => draw_updates(p, &self.ptr, r, &crate::update::status(), hits),
             Control::Language => self.draw_languages(p, r, hits),
             Control::Calendars => {
@@ -1108,6 +1134,7 @@ fn row_height(r: &Row, w: f32, cfg: &Config) -> f32 {
         Control::Player => apps::player_height(cfg, w),
         Control::Muted | Control::Skipped => 100.0,
         Control::DataFolder => 150.0,
+        Control::WallpaperFolder => 96.0,
         Control::Updates => 112.0,
         Control::Calendars => calendars::height(feeds::feeds().len()),
         Control::Language => language_height(w),
@@ -1139,16 +1166,55 @@ fn draw_data(p: &mut Painter, ptr: &Pointer, r: RectF, hits: &mut Vec<(RectF, Hi
     let mono = TextStyle { size: 12.0, color: faint(0xD8), mono: true, ..TextStyle::default() };
     let dir = config::data_dir();
     p.text(&dir.to_string_lossy(), RectF { x: r.x + INSET, y: r.y + 58.0, w: r.w - 2.0 * INSET, h: 18.0 }, &mono);
-    draw_buttons(p, ptr, r.x + INSET, r.y + 86.0, [(tr("Open data folder"), Hit::OpenData), (tr("Open config file"), Hit::OpenConfig)], hits);
+    draw_buttons(p, ptr, r.x + INSET, r.y + 86.0, &[(tr("Open data folder"), Hit::OpenData), (tr("Open config file"), Hit::OpenConfig)], hits);
     let ident = if crate::notifications::listener::has_package_identity() { tr("Notifications: set up") } else { tr("Notifications: not set up yet: see the Notifications tab") };
     let st = TextStyle { size: 11.5, color: faint(0x88), ..TextStyle::default() };
     p.text(ident, RectF { x: r.x + INSET, y: r.y + 124.0, w: r.w - 2.0 * INSET, h: 18.0 }, &st);
 }
 
-fn draw_buttons<const N: usize>(p: &mut Painter, ptr: &Pointer, mut x: f32, y: f32, all: [(&str, Hit); N], hits: &mut Vec<(RectF, Hit)>) {
+fn draw_wall_folder(p: &mut Painter, ptr: &Pointer, r: RectF, cfg: &Config, hits: &mut Vec<(RectF, Hit)>) {
+    let folder = cfg.wallpapers.folder.trim();
+    let mut buttons: Vec<(&str, Hit)> = vec![(tr("Choose folder"), Hit::ChooseFolder)];
+    if !folder.is_empty() {
+        buttons.push((tr("Open folder"), Hit::OpenFolder));
+        buttons.push((tr("Use internet only"), Hit::ClearFolder));
+    }
+    // The buttons at the row's right, the folder in what is left.
+    const GAP: f32 = 10.0;
+    let widths: Vec<f32> = buttons.iter().map(|(label, _)| widgets::button_width(p, label)).collect();
+    let all: f32 = widths.iter().sum::<f32>() + GAP * (buttons.len() - 1) as f32;
+    let right = r.x + r.w - INSET;
+    let start = right - all;
+    let mut x = start;
+    for ((label, hit), w) in buttons.into_iter().zip(widths) {
+        let b = widgets::button(p, ptr, x, r.y + 52.0, label);
+        hits.push((b, hit));
+        x += w + GAP;
+    }
+    let mono = TextStyle { size: 12.0, color: faint(0xD8), mono: true, ..TextStyle::default() };
+    let words = if folder.is_empty() { tr("None: the internet's sections only") } else { folder };
+    let room = (start - 16.0 - r.x - INSET).max(60.0);
+    p.text(words, RectF { x: r.x + INSET, y: r.y + 58.0, w: room, h: 18.0 }, &mono);
+}
+
+/// Windows' own dialog for a folder; Err too when it is closed without a choice.
+fn pick_folder(owner: HWND) -> Result<PathBuf> {
+    unsafe {
+        let dialog: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
+        dialog.SetOptions(dialog.GetOptions()? | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM)?;
+        dialog.SetTitle(&HSTRING::from(tr("Where your pictures are")))?;
+        dialog.Show(Some(owner))?;
+        let p = dialog.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;
+        let path = PathBuf::from(p.to_string().unwrap_or_default());
+        CoTaskMemFree(Some(p.0 as *const _));
+        Ok(path)
+    }
+}
+
+fn draw_buttons(p: &mut Painter, ptr: &Pointer, mut x: f32, y: f32, all: &[(&str, Hit)], hits: &mut Vec<(RectF, Hit)>) {
     for (label, hit) in all {
         let b = widgets::button(p, ptr, x, y, label);
-        hits.push((b, hit));
+        hits.push((b, hit.clone()));
         x += b.w + 10.0;
     }
 }
@@ -1175,7 +1241,7 @@ fn draw_updates(p: &mut Painter, ptr: &Pointer, r: RectF, status: &Status, hits:
         None => version,
     };
     p.text(&line, RectF { x: r.x + INSET, y: r.y + 40.0, w: r.w - 2.0 * INSET, h: 18.0 }, &st);
-    draw_buttons(p, ptr, r.x + INSET, r.y + 68.0, [(label, hit), (tr("Project page"), Hit::Project), (tr("Support PixelPerch"), Hit::Support)], hits);
+    draw_buttons(p, ptr, r.x + INSET, r.y + 68.0, &[(label, hit), (tr("Project page"), Hit::Project), (tr("Support PixelPerch"), Hit::Support)], hits);
 }
 
 /// What a theme card says: the built-in ones in the current language,
@@ -1266,6 +1332,22 @@ mod tests {
         assert!(r.y >= NAV_TOP + n as f32 * NAV_STEP, "under the last page");
         assert!(r.y + r.h <= H, "inside the window");
         assert_eq!(support_spot(NAV_TOP + n as f32 * NAV_STEP, n), None, "no room, no link");
+    }
+
+    #[test]
+    fn the_pictures_folder_row_stays_clear_of_the_one_after_it() {
+        // It drew past its card once and landed on the temperature row.
+        let mut v = view("Tabs", Pointer::default());
+        let rows = &v.pages[v.page].rows;
+        let i = rows.iter().position(|r| matches!(r.control, Control::WallpaperFolder)).expect("folder row");
+        let (ys, _) = stack(&v.row_heights(), &cards(rows));
+        // The row well up the page, so it and the one after it are drawn.
+        v.scroll = (ys[i] - 120.0).max(0.0);
+        v.clamp_scroll();
+        let hits = drawn("settings-tabs", &v);
+        let choose = hits.iter().find(|(_, h)| matches!(h, Hit::ChooseFolder)).map(|(r, _)| *r).expect("choose folder");
+        let after = hits.iter().find(|(_, h)| matches!(h, Hit::Choice("widgets", "units", _))).map(|(r, _)| *r).expect("the row after");
+        assert!(choose.y + choose.h <= after.y, "{} > {}", choose.y + choose.h, after.y);
     }
 
     #[test]

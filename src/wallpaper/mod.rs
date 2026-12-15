@@ -1,10 +1,12 @@
-//! The Wallpapers tab: sections of pictures that change every day, cut to
+//! The Wallpapers tab: sections of pictures that change now and then, cut to
 //! the screen's size; a click puts one on the desktop. The user's own
 //! wallpaper is copied first and stays one click away. Everything is kept in
 //! `data\wallpapers`.
 
 pub mod colours;
 pub mod desk;
+pub mod every;
+pub mod folder;
 pub mod panel;
 pub mod sources;
 
@@ -21,6 +23,7 @@ use crate::monitors;
 use crate::net::{self, Net};
 use crate::render::image::{decode_pixels, save_cut};
 use desk::Slot;
+use every::Every;
 use sources::{Picture, SECTIONS, Section, THUMB};
 
 /// One job at a time changes the desktop or deletes files.
@@ -81,6 +84,10 @@ struct Kept {
     yours: Vec<(String, String)>,
     /// The last picture put up by itself.
     daily: String,
+    /// The section `daily` came from.
+    daily_from: String,
+    /// When it was put up, in seconds since 1970.
+    last: u64,
 }
 
 /// A section's pictures as last fetched.
@@ -140,6 +147,11 @@ pub fn screen_size() -> (u32, u32) {
     sizes.max_by_key(|(w, h)| u64::from(*w) * u64::from(*h)).unwrap_or((1920, 1080))
 }
 
+/// Now, in seconds since 1970, as `kept.json` remembers it.
+fn now_secs() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
 fn same_path(a: &Path, b: &Path) -> bool {
     a.as_os_str().eq_ignore_ascii_case(b.as_os_str())
 }
@@ -150,13 +162,18 @@ fn in_ours(p: &Path, folder: &Path) -> bool {
     p.parent().is_some_and(|d| same_path(d, folder) || lower(d).ends_with(r"data\wallpapers"))
 }
 
+/// Which of our pictures a file name shows: a service's or the folder's.
+fn id_of_file(name: &str) -> Option<&str> {
+    sources::id_of_file(name).or_else(|| folder::id_of_file(name))
+}
+
 /// The picture of ours a desktop path shows; `None` for the user's own.
 fn ours(path: &str, folder: &Path) -> Option<String> {
     let p = Path::new(path);
     if !in_ours(p, folder) {
         return None;
     }
-    sources::id_of_file(p.file_name()?.to_str()?).map(str::to_string)
+    id_of_file(p.file_name()?.to_str()?).map(str::to_string)
 }
 
 fn current(slots: &[Slot], folder: &Path) -> Pick {
@@ -224,7 +241,7 @@ fn can_go(name: &str, slots: &[Slot], elsewhere: &[String], folder: &Path) -> bo
     let known = !slots.is_empty() && slots.iter().all(|s| !s.path.is_empty());
     let old_list = name == "pictures.json";
     let shown = slots.iter().map(|s| &s.path).chain(elsewhere).any(|p| same_path(Path::new(p), &folder.join(name)));
-    old_list || (known && !shown && (sources::id_of_file(name).is_some() || name.ends_with(".part")))
+    old_list || (known && !shown && (id_of_file(name).is_some() || name.ends_with(".part")))
 }
 
 /// Deletes what nothing needs any more: pictures off the desktop and cards
@@ -254,13 +271,14 @@ fn fetched(net: &Net, id: &str, size: (u32, u32), small: bool) -> Result<Vec<u8>
     got.filter(|b| sources::is_picture(b)).ok_or(OFFLINE.to_string())
 }
 
-/// The picture cut to the screen, as a file.
-fn full_file(net: &Net, id: &str, size: (u32, u32)) -> Result<PathBuf, String> {
+/// The picture cut to the screen, as a file: read from its folder for the
+/// folder's own, else fetched.
+fn full_file(net: &Net, id: &str, size: (u32, u32), folder: &Path) -> Result<PathBuf, String> {
     let file = dir().join(sources::file_name(id, size));
     if file.exists() {
         return Ok(file);
     }
-    let bytes = fetched(net, id, size, false)?;
+    let bytes = if folder::is_local(id) { folder::read(folder, id)? } else { fetched(net, id, size, false)? };
     let part = file.with_extension("part");
     save_cut(&bytes, size, &part).map_err(|e| {
         log::debug(&format!("cutting a wallpaper failed: {:#010x}", e.code().0));
@@ -286,9 +304,15 @@ fn small_file(id: &str) -> PathBuf {
 }
 
 /// Fills a section: what is kept at once, then (with `refresh`) what is new.
-pub fn look(tx: EventSender, section: Section, refresh: bool) {
+pub fn look(tx: EventSender, section: Section, refresh: bool, folder: PathBuf) {
     net::spawn("wallpapers", move || {
-        let known: Listed = read_json(&list_file(section));
+        let local = section == Section::Folder;
+        let known: Listed = if local {
+            // The folder is read where it is, never kept.
+            Listed { day: Day::today().number(), pictures: folder::list(&folder) }
+        } else {
+            read_json(&list_file(section))
+        };
         send(&tx, News::Pictures(section, known.pictures.clone()));
         let kept: Kept = read_json("kept.json");
         let slots = desk::now().unwrap_or_default();
@@ -304,17 +328,26 @@ pub fn look(tx: EventSender, section: Section, refresh: bool) {
             send_thumb(&tx, Pick::Yours, &path);
         }
         for p in &known.pictures {
-            send_thumb(&tx, Pick::Picture(p.id.clone()), &small_file(&p.id));
+            // Local pictures are read where they are; the others have a small card kept.
+            let path = if local { folder::path_of(&folder, &p.id).unwrap_or_default() } else { small_file(&p.id) };
+            send_thumb(&tx, Pick::Picture(p.id.clone()), &path);
         }
         if refresh {
-            send(&tx, News::Looked(section, look_for_new(&tx, section, &known)));
+            send(&tx, News::Looked(section, look_for_new(&tx, section, &known, &folder)));
         }
     });
 }
 
 /// Today's pictures of a section, asked for once a day (Bing's can change
-/// at any time).
-fn todays(net: &Net, section: Section, size: (u32, u32)) -> Result<Listed, String> {
+/// at any time), or the folder's own right now.
+fn todays(net: &Net, section: Section, size: (u32, u32), folder: &Path) -> Result<Listed, String> {
+    if section == Section::Folder {
+        let pictures = folder::list(folder);
+        if pictures.is_empty() {
+            return Err(k!("No pictures in that folder").into());
+        }
+        return Ok(Listed { day: Day::today().number(), pictures });
+    }
     let day = Day::today().number();
     let known: Listed = read_json(&list_file(section));
     if known.day == day && !known.pictures.is_empty() && !section.changes_any_time() {
@@ -334,9 +367,15 @@ fn todays(net: &Net, section: Section, size: (u32, u32)) -> Result<Listed, Strin
     Ok(new)
 }
 
-fn look_for_new(tx: &EventSender, section: Section, known: &Listed) -> Result<(), String> {
+fn look_for_new(tx: &EventSender, section: Section, known: &Listed, folder: &Path) -> Result<(), String> {
+    if section == Section::Folder {
+        // Nothing to fetch: its pictures are read from the folder.
+        let _one = JOB.lock().unwrap_or_else(|e| e.into_inner());
+        tidy(&desk::now().unwrap_or_default());
+        return Ok(());
+    }
     let net = Net::new().map_err(|_| OFFLINE)?;
-    let new = todays(&net, section, screen_size())?;
+    let new = todays(&net, section, screen_size(), folder)?;
     if new.pictures != known.pictures {
         send(tx, News::Pictures(section, new.pictures.clone()));
     }
@@ -385,8 +424,8 @@ fn desk_now() -> Vec<Slot> {
 }
 
 /// Puts picture `id` on every screen, keeping the user's own first.
-fn put_up(net: &Net, id: &str, size: (u32, u32)) -> Result<Kept, String> {
-    let file = full_file(net, id, size)?;
+fn put_up(net: &Net, id: &str, size: (u32, u32), folder: &Path) -> Result<Kept, String> {
+    let file = full_file(net, id, size, folder)?;
     let slots = desk::now().map_err(|_| NOT_SET)?;
     let kept = keep_yours(&slots, &read_kept()?).map_err(|e| {
         log::debug(&format!("keeping the old wallpaper failed: {e}"));
@@ -435,12 +474,12 @@ fn after_change(tx: &EventSender) {
 }
 
 /// Changes the wallpaper, as clicked.
-pub fn choose(tx: EventSender, pick: Pick, size: (u32, u32)) {
+pub fn choose(tx: EventSender, pick: Pick, size: (u32, u32), folder: PathBuf) {
     net::spawn("wallpaper", move || {
         let _one = JOB.lock().unwrap_or_else(|e| e.into_inner());
         let done = match &pick {
             Pick::Yours => put_back(),
-            Pick::Picture(id) => Net::new().map_err(|_| OFFLINE.to_string()).and_then(|net| put_up(&net, id, size).map(|_| ())),
+            Pick::Picture(id) => Net::new().map_err(|_| OFFLINE.to_string()).and_then(|net| put_up(&net, id, size, &folder).map(|_| ())),
         };
         if done.is_ok() {
             after_change(&tx);
@@ -449,11 +488,11 @@ pub fn choose(tx: EventSender, pick: Pick, size: (u32, u32)) {
     });
 }
 
-/// Puts the section's picture of the day up if it hasn't been yet.
-pub fn daily(tx: EventSender, section: Section, size: (u32, u32)) {
+/// Puts the section's next picture up when its time has come.
+pub fn daily(tx: EventSender, section: Section, size: (u32, u32), every: Every, folder: PathBuf) {
     net::spawn("wallpaper", move || {
         let _one = JOB.lock().unwrap_or_else(|e| e.into_inner());
-        let done = put_up_todays(section, size).inspect_err(|e| log::debug(e));
+        let done = put_up_todays(section, size, every, &folder).inspect_err(|e| log::debug(e));
         if done == Ok(true) {
             after_change(&tx);
         }
@@ -461,15 +500,36 @@ pub fn daily(tx: EventSender, section: Section, size: (u32, u32)) {
     });
 }
 
-fn put_up_todays(section: Section, size: (u32, u32)) -> Result<bool, String> {
-    let net = Net::new().map_err(|_| OFFLINE)?;
-    let listed = todays(&net, section, size)?;
-    let first = listed.pictures.first().ok_or(OFFLINE)?;
-    if read_kept()?.daily == first.id {
+/// The picture after the last one: the list goes round.
+fn next_picture(pictures: &[Picture], last: &str) -> Option<String> {
+    match pictures.iter().position(|p| p.id == last) {
+        Some(i) => Some(pictures[(i + 1) % pictures.len()].id.clone()),
+        None => pictures.first().map(|p| p.id.clone()),
+    }
+}
+
+fn put_up_todays(section: Section, size: (u32, u32), every: Every, folder: &Path) -> Result<bool, String> {
+    if every == Every::Never {
         return Ok(false);
     }
-    let kept = put_up(&net, &first.id, size)?;
-    write_json("kept.json", &Kept { daily: first.id.clone(), ..kept }).map_err(|e| e.to_string())?;
+    let kept = read_kept()?;
+    // Another section was picked: that one shows at once.
+    let other = kept.daily_from != section.name();
+    if !other && now_secs().saturating_sub(kept.last) < every.secs() {
+        return Ok(false);
+    }
+    let net = Net::new().map_err(|_| OFFLINE)?;
+    let listed = todays(&net, section, size, folder)?;
+    let Some(id) = next_picture(&listed.pictures, &kept.daily) else {
+        return Err(OFFLINE.into());
+    };
+    if id == kept.daily && !other {
+        // The only picture: nothing to change, but its time starts again.
+        write_json("kept.json", &Kept { last: now_secs(), ..kept }).map_err(|e| e.to_string())?;
+        return Ok(false);
+    }
+    let kept = put_up(&net, &id, size, folder)?;
+    write_json("kept.json", &Kept { daily: id, daily_from: section.name().into(), last: now_secs(), ..kept }).map_err(|e| e.to_string())?;
     Ok(true)
 }
 
@@ -504,7 +564,7 @@ mod tests {
 
     #[test]
     fn kept_state_reads_back_and_an_old_file_still_reads() {
-        let k = Kept { yours: vec![("A".into(), "yours-1-0.jpg".into())], daily: "OHR.X_1".into() };
+        let k = Kept { yours: vec![("A".into(), "yours-1-0.jpg".into())], daily: "OHR.X_1".into(), ..Kept::default() };
         assert_eq!(serde_json::from_str::<Kept>(&serde_json::to_string(&k).unwrap()).unwrap(), k);
         assert_eq!(serde_json::from_str::<Kept>("{}").unwrap(), Kept::default());
     }
@@ -534,7 +594,7 @@ mod tests {
     #[test]
     fn an_empty_desktop_never_replaces_the_picture_kept() {
         let folder = Path::new(FOLDER);
-        let kept = Kept { yours: vec![("A".into(), "yours-1-0.jpg".into())], daily: String::new() };
+        let kept = Kept { yours: vec![("A".into(), "yours-1-0.jpg".into())], daily: String::new(), ..Kept::default() };
         assert!(!is_new_own(&slot(""), &kept, folder));
         // A plain-colour desktop is remembered when nothing was kept yet.
         assert!(is_new_own(&slot(""), &Kept::default(), folder));
@@ -548,15 +608,25 @@ mod tests {
     #[test]
     fn each_screen_keeps_its_own_picture() {
         let folder = Path::new(FOLDER);
-        let kept = Kept { yours: vec![("A".into(), "yours-1-0.jpg".into()), ("B".into(), "yours-1-1.jpg".into())], daily: "d".into() };
+        let kept = Kept { yours: vec![("A".into(), "yours-1-0.jpg".into()), ("B".into(), "yours-1-1.jpg".into())], daily: "d".into(), ..Kept::default() };
         // The other screen's copy stays when one gets a new picture.
         let next = with_own(&kept, "B", "yours-2-0.png".into());
-        assert_eq!(next, Kept { yours: vec![("A".into(), "yours-1-0.jpg".into()), ("B".into(), "yours-2-0.png".into())], daily: "d".into() });
+        assert_eq!(next, Kept { yours: vec![("A".into(), "yours-1-0.jpg".into()), ("B".into(), "yours-2-0.png".into())], daily: "d".into(), ..Kept::default() });
         // Going back: A its own, B gone, C (new) the first there is.
         let on = |screen: &str| Slot { screen: screen.into(), path: "x".into() };
         let back = own_slots(&next, &[on("A"), on("C")], folder);
         assert_eq!(back.iter().map(|s| s.screen.as_str()).collect::<Vec<_>>(), ["A", "C"]);
         assert!(back.iter().all(|s| s.path.ends_with("yours-1-0.jpg")));
+    }
+
+    #[test]
+    fn the_next_picture_goes_round_the_list() {
+        let pics: Vec<Picture> = ["a", "b", "c"].iter().map(|id| Picture { id: (*id).into(), title: String::new() }).collect();
+        assert_eq!(next_picture(&pics, "a"), Some("b".into()));
+        assert_eq!(next_picture(&pics, "c"), Some("a".into()));
+        // Gone from the list (another section, or a new day's list): start over.
+        assert_eq!(next_picture(&pics, "z"), Some("a".into()));
+        assert_eq!(next_picture(&[], "a"), None);
     }
 
     #[test]
@@ -585,6 +655,10 @@ mod tests {
         let net = Net::new().unwrap();
         let (day, size) = (Day::today().number(), screen_size());
         for (s, name, _) in SECTIONS {
+            if s == Section::Folder {
+                // Read from a folder, not fetched.
+                continue;
+            }
             let got = sources::fetch(&net, s, day, size).unwrap();
             let tomorrow = sources::fetch(&net, s, day + 1, size).unwrap();
             assert!(got.len() >= 8, "{name}: {}", got.len());

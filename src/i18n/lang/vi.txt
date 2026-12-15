@@ -713,3 +713,20 @@ Bluetooth devices disconnecting	Thiết bị Bluetooth ngắt kết nối
 Frequent	Thường dùng
 Pinned	Đã ghim
 Tray icons	Biểu tượng khay hệ thống
+1 min	1 phút
+10 min	10 phút
+30 min	30 phút
+1 hour	1 giờ
+6 hours	6 giờ
+1 day	1 ngày
+No pictures in that folder	Không có hình nào trong thư mục đó
+Couldn't open the picture	Không mở được hình
+Change it by itself	Tự đổi
+Pictures folder	Thư mục hình
+Shown as one more section, beside the internet's	Hiện như một mục nữa, bên cạnh các mục trên internet
+Where your pictures are	Nơi chứa hình của bạn
+None: the internet's sections only	Không có: chỉ các mục trên internet
+Choose folder	Chọn thư mục
+Open folder	Mở thư mục
+Use internet only	Chỉ dùng internet
+How often, while the switch above is on	Bao lâu một lần, khi công tắc ở trên đang bật

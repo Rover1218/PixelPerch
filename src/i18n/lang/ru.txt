@@ -713,3 +713,20 @@ Bluetooth devices disconnecting	Отключение устройств Bluetoot
 Frequent	Частые
 Pinned	Закреплённые
 Tray icons	Значки в трее
+1 min	1 мин
+10 min	10 мин
+30 min	30 мин
+1 hour	1 час
+6 hours	6 часов
+1 day	1 день
+No pictures in that folder	В этой папке нет картинок
+Couldn't open the picture	Не удалось открыть картинку
+Change it by itself	Менять сами
+Pictures folder	Папка с картинками
+Shown as one more section, beside the internet's	Показывается ещё одним разделом, рядом с интернетными
+Where your pictures are	Где лежат ваши картинки
+None: the internet's sections only	Нет: только разделы из интернета
+Choose folder	Выбрать папку
+Open folder	Открыть папку
+Use internet only	Только интернет
+How often, while the switch above is on	Как часто, пока переключатель выше включён

@@ -713,3 +713,20 @@ Bluetooth devices disconnecting	Bluetooth デバイスの切断
 Frequent	よく使う
 Pinned	ピン留め済み
 Tray icons	トレイアイコン
+1 min	1分
+10 min	10分
+30 min	30分
+1 hour	1時間
+6 hours	6時間
+1 day	1日
+No pictures in that folder	そのフォルダーに画像はありません
+Couldn't open the picture	画像を開けませんでした
+Change it by itself	自動で変える
+Pictures folder	画像フォルダー
+Shown as one more section, beside the internet's	インターネットのカテゴリと並ぶ、もう一つのカテゴリとして表示
+Where your pictures are	画像のある場所
+None: the internet's sections only	なし：インターネットのカテゴリのみ
+Choose folder	フォルダーを選ぶ
+Open folder	フォルダーを開く
+Use internet only	インターネットのみ使う
+How often, while the switch above is on	上のスイッチがオンの間の間隔

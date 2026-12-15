@@ -713,3 +713,20 @@ Bluetooth devices disconnecting	Bluetooth cihazlarının bağlantısı kesildiğ
 Frequent	Sık kullanılanlar
 Pinned	Sabitlenenler
 Tray icons	Tepsi simgeleri
+1 min	1 dk
+10 min	10 dk
+30 min	30 dk
+1 hour	1 saat
+6 hours	6 saat
+1 day	1 gün
+No pictures in that folder	O klasörde resim yok
+Couldn't open the picture	Resim açılamadı
+Change it by itself	Kendi kendine değişsin
+Pictures folder	Resim klasörü
+Shown as one more section, beside the internet's	İnternet bölümlerinin yanında bir bölüm daha olarak gösterilir
+Where your pictures are	Resimlerinizin olduğu yer
+None: the internet's sections only	Yok: yalnızca internet bölümleri
+Choose folder	Klasör seç
+Open folder	Klasörü aç
+Use internet only	Yalnızca interneti kullan
+How often, while the switch above is on	Üstteki anahtar açıkken ne sıklıkta

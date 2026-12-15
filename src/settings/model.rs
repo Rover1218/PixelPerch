@@ -7,6 +7,7 @@ use crate::config::{Backdrop, Rgba, BarApps, BatteryOpens, QuickButton, StartLog
 use crate::i18n::Lang;
 use crate::layout::{OPEN_WIDTH_MIN, SLIM_H_MAX, SLIM_H_MIN};
 use crate::panels::PanelId;
+use crate::wallpaper::every::Every;
 use crate::window::hotkeys::Hotkey;
 
 /// What to say about a tab besides its name.
@@ -49,6 +50,8 @@ pub enum Control {
     AiAdd,
     /// The music player the island follows.
     Player,
+    /// The folder of the user's pictures, with its buttons.
+    WallpaperFolder,
     /// The languages as chips (`general.language`).
     Language,
 }
@@ -88,6 +91,7 @@ impl Control {
                 | Control::AiAssistants
                 | Control::AiAdd
                 | Control::Player
+                | Control::WallpaperFolder
         )
     }
 }
@@ -465,6 +469,12 @@ pub fn pages() -> Vec<Page> {
                     row(k!("Copy screenshots"), k!("Ready to paste; each one is saved in your Screenshots folder too"), toggle("screenshots", "copy", |c| c.screenshots.copy)),
                     row(k!("Preview files with Space"), k!("In Explorer and on the desktop; arrow keys go on, Space or Esc closes"), toggle("preview", "enabled", |c| c.preview.enabled)).apart(),
                     row(k!("New wallpaper every day"), k!("From the section you switch \"Daily\" on for in the Wallpapers tab"), toggle("wallpapers", "daily", |c| c.wallpapers.daily)),
+                    row(
+                        k!("Change it by itself"),
+                        k!("How often, while the switch above is on"),
+                        Control::Choice { table: "wallpapers", key: "every", options: &Every::CHOICES, get: |c| c.wallpapers.every.name() },
+                    ),
+                    row(k!("Pictures folder"), k!("Shown as one more section, beside the internet's"), Control::WallpaperFolder),
                     row(
                         k!("Temperature"),
                         k!("For the weather in the Widgets tab"),

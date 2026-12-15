@@ -13,6 +13,7 @@ use std::sync::Mutex;
 
 use serde::{Deserialize, Deserializer};
 
+use crate::wallpaper::every::Every;
 use crate::wallpaper::sources::Section;
 use crate::window::hotkeys::Hotkey;
 
@@ -711,16 +712,20 @@ pub struct WidgetsCfg {
 #[derive(Clone, Debug, PartialEq, Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 pub struct WallpapersCfg {
-    /// Put a new picture on the desktop every day by itself.
+    /// Put a new picture on the desktop by itself.
     pub daily: bool,
+    /// How often it changes while that is on.
+    pub every: Every,
     /// The section of the Wallpapers tab it comes from.
     pub from: Section,
+    /// A folder of the user's pictures, one more section; empty for none.
+    pub folder: String,
 }
 
 impl WallpapersCfg {
-    /// Where a new picture comes from every day, if that is on.
+    /// Where a new picture comes from by itself, if that is on.
     pub fn section(&self) -> Option<Section> {
-        self.daily.then_some(self.from)
+        (self.daily && self.every != Every::Never).then_some(self.from)
     }
 }
 
