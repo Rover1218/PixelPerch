@@ -49,8 +49,20 @@ fn question(query: &str) -> Option<String> {
     }
     let all = words.iter().map(|w| format!("\"{w}*\"")).collect::<Vec<_>>().join(" AND ");
     Some(format!(
-        "SELECT TOP {ROWS} System.ItemPathDisplay FROM SystemIndex WHERE SCOPE='file:' AND CONTAINS(System.FileName,'{all}') ORDER BY System.DateModified DESC"
+        "SELECT TOP {ROWS} System.ItemUrl FROM SystemIndex WHERE SCOPE='file:' AND CONTAINS(System.FileName,'{all}') ORDER BY System.DateModified DESC"
     ))
+}
+
+/// The real path of an index `file:` URL such as `file:C:/Users/a/Downloads/x.pdf`.
+/// `System.ItemPathDisplay` is no use for opening: on a Windows in another
+/// language it names folders as Explorer shows them (`İndirilenler`,
+/// `Kullanıcılar`), which the shell can't parse back, so nothing opens.
+fn path_of_url(url: &str) -> Option<String> {
+    let rest = url.get(..5).filter(|h| h.eq_ignore_ascii_case("file:")).map(|_| &url[5..])?;
+    let rest = rest.trim_start_matches('/');
+    let path = rest.replace('/', "\\");
+    // A drive path (`C:\...`) or a share (`server\share\...`, given as `//server/share`).
+    if path.get(1..3) == Some(":\\") { Some(path) } else if url[5..].starts_with("//") { Some(format!("\\\\{path}")) } else { None }
 }
 
 /// Folders full of files nobody looks for by hand.
@@ -132,7 +144,7 @@ unsafe fn read_rows(rows: &IRowset, accessor: HACCESSOR) -> Result<Vec<String>> 
                 let filled = unsafe { rows.GetData(*handle, accessor, (&raw mut *row).cast::<c_void>()) };
                 if filled.is_ok() && row.status == DBSTATUS_S_OK.0 as u32 {
                     let n = row.path.iter().position(|c| *c == 0).unwrap_or(PATH_UNITS);
-                    let path = String::from_utf16_lossy(&row.path[..n]);
+                    let Some(path) = path_of_url(&String::from_utf16_lossy(&row.path[..n])) else { continue };
                     if worth_showing(&path) && out.len() < KEEP {
                         out.push(path);
                     }
@@ -210,6 +222,15 @@ mod tests {
         assert!(q.is_empty() || !q.contains("1=1"));
         let q = question("o'neil \"x\" report%").unwrap();
         assert!(q.contains("CONTAINS(System.FileName,'\"o*\" AND \"neil*\" AND \"x*\" AND \"report*\"')"));
+    }
+
+    #[test]
+    fn index_urls_become_real_paths() {
+        assert_eq!(path_of_url("file:C:/Users/egesu/Downloads/AVP Final.pdf").as_deref(), Some(r"C:\Users\egesu\Downloads\AVP Final.pdf"));
+        assert_eq!(path_of_url("FILE:D:/Ders Notları/İş.docx").as_deref(), Some(r"D:\Ders Notları\İş.docx"));
+        assert_eq!(path_of_url("file://server/share/a.txt").as_deref(), Some(r"\\server\share\a.txt"));
+        assert_eq!(path_of_url("mapi://x/y"), None);
+        assert_eq!(path_of_url("file:"), None);
     }
 
     #[test]
