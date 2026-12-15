@@ -710,3 +710,7 @@ On the closed island, between the cover and the bars	बंद आइलैं�
 Disconnected	डिस्कनेक्ट हुआ
 When a network connects or disconnects	जब कोई नेटवर्क कनेक्ट या डिस्कनेक्ट हो
 Bluetooth devices disconnecting	ब्लूटूथ डिवाइस डिस्कनेक्ट होने पर
+Calculator	कैलकुलेटर
+Copied	कॉपी हो गया
+Scientific	वैज्ञानिक
+Type or tap a sum	गणना लिखें या दबाएँ

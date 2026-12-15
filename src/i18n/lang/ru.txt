@@ -710,3 +710,7 @@ On the closed island, between the cover and the bars	На закрытом ос�
 Disconnected	Отключено
 When a network connects or disconnects	Когда сеть подключается или отключается
 Bluetooth devices disconnecting	Отключение устройств Bluetooth
+Calculator	Калькулятор
+Copied	Скопировано
+Scientific	Инженерный
+Type or tap a sum	Введите или наберите пример
