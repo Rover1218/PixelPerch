@@ -730,3 +730,6 @@ Choose folder	Chọn thư mục
 Open folder	Mở thư mục
 Use internet only	Chỉ dùng internet
 How often, while the switch above is on	Bao lâu một lần, khi công tắc ở trên đang bật
+Automatic categories	Danh mục tự đổi
+One of them at random each time	Mỗi lần ngẫu nhiên một trong số đó
+None picked: the section the tab's switch is on	Không chọn: mục đang bật công tắc trong tab

@@ -730,3 +730,6 @@ Choose folder	Klasör seç
 Open folder	Klasörü aç
 Use internet only	Yalnızca interneti kullan
 How often, while the switch above is on	Üstteki anahtar açıkken ne sıklıkta
+Automatic categories	Otomatik değişim kategorileri
+One of them at random each time	Her seferinde bunlardan biri rastgele
+None picked: the section the tab's switch is on	Hiçbiri seçili değil: sekmedeki anahtarın olduğu bölüm

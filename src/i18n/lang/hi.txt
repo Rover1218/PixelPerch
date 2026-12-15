@@ -730,3 +730,6 @@ Choose folder	फ़ोल्डर चुनें
 Open folder	फ़ोल्डर खोलें
 Use internet only	सिर्फ़ इंटरनेट इस्तेमाल करें
 How often, while the switch above is on	कितनी बार, जब तक ऊपर वाला स्विच चालू है
+Automatic categories	अपने आप बदलने वाली श्रेणियाँ
+One of them at random each time	हर बार इनमें से कोई एक
+None picked: the section the tab's switch is on	कोई नहीं चुना: जिस अनुभाग पर टैब का स्विच है

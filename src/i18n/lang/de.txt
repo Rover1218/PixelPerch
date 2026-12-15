@@ -730,3 +730,6 @@ Choose folder	Ordner wählen
 Open folder	Ordner öffnen
 Use internet only	Nur Internet verwenden
 How often, while the switch above is on	Wie oft, solange der Schalter oben an ist
+Automatic categories	Automatische Kategorien
+One of them at random each time	Jedes Mal eine davon zufällig
+None picked: the section the tab's switch is on	Keine gewählt: der Bereich, in dem der Schalter im Tab steht

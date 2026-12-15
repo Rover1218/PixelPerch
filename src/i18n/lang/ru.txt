@@ -730,3 +730,6 @@ Choose folder	Выбрать папку
 Open folder	Открыть папку
 Use internet only	Только интернет
 How often, while the switch above is on	Как часто, пока переключатель выше включён
+Automatic categories	Категории для автоматической смены
+One of them at random each time	Каждый раз случайная из них
+None picked: the section the tab's switch is on	Ничего не выбрано: раздел, на котором переключатель во вкладке

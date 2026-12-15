@@ -730,3 +730,6 @@ Choose folder	폴더 선택
 Open folder	폴더 열기
 Use internet only	인터넷만 사용
 How often, while the switch above is on	위 스위치가 켜져 있는 동안의 간격
+Automatic categories	자동 변경 카테고리
+One of them at random each time	매번 그중 하나가 무작위로
+None picked: the section the tab's switch is on	선택 없음: 탭의 스위치가 있는 섹션

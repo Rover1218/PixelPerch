@@ -36,6 +36,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{BOOL, HSTRING, Interface, PCWSTR, Result, w};
 
 use super::apps::{self, AppsHit};
+use super::wall_sections::{self, WallHit};
 use super::calendars::{self, CalHit, PROVIDERS};
 use super::edit::{toml_array, toml_string};
 use crate::calendar::feeds::{self, Check};
@@ -117,6 +118,7 @@ enum Hit {
     ClearFolder,
     Cal(CalHit),
     Apps(AppsHit),
+    WallSections(WallHit),
 }
 
 /// Looks again while a calendar link is being checked.
@@ -620,6 +622,14 @@ impl Win {
             Hit::ClearFolder => self.write("wallpapers", "folder", "\"\""),
             Hit::Cal(h) => self.on_calendar(h),
             Hit::Apps(h) => self.on_apps(h),
+            Hit::WallSections(h) => match h {
+                WallHit::Section(s, on) => {
+                    let list = wall_sections::after(&self.view.cfg.wallpapers.selected(), s, on);
+                    let names: Vec<String> = list.iter().map(|s| s.name().to_string()).collect();
+                    // The tab's single switch is this same choice, now a list.
+                    self.write_all("wallpapers", &[("sections", &toml_array(&names)), ("daily", "false")]);
+                }
+            },
         }
         self.redraw();
     }
@@ -908,6 +918,11 @@ impl View {
             }
             Control::DataFolder => draw_data(p, &self.ptr, r, hits),
             Control::WallpaperFolder => draw_wall_folder(p, &self.ptr, r, &self.cfg, hits),
+            Control::WallSections => {
+                let mut got = Vec::new();
+                wall_sections::draw(p, &self.ptr, r, &self.cfg, &mut got);
+                hits.extend(got.into_iter().map(|(r, h)| (r, Hit::WallSections(h))));
+            }
             Control::Updates => draw_updates(p, &self.ptr, r, &crate::update::status(), hits),
             Control::Language => self.draw_languages(p, r, hits),
             Control::Calendars => {
@@ -1135,6 +1150,7 @@ fn row_height(r: &Row, w: f32, cfg: &Config) -> f32 {
         Control::Muted | Control::Skipped => 100.0,
         Control::DataFolder => 150.0,
         Control::WallpaperFolder => 96.0,
+        Control::WallSections => wall_sections::height(cfg, w),
         Control::Updates => 112.0,
         Control::Calendars => calendars::height(feeds::feeds().len()),
         Control::Language => language_height(w),
@@ -1341,8 +1357,8 @@ mod tests {
         let rows = &v.pages[v.page].rows;
         let i = rows.iter().position(|r| matches!(r.control, Control::WallpaperFolder)).expect("folder row");
         let (ys, _) = stack(&v.row_heights(), &cards(rows));
-        // The row well up the page, so it and the one after it are drawn.
-        v.scroll = (ys[i] - 120.0).max(0.0);
+        // The row at the top of the page, so it and the ones after it are drawn.
+        v.scroll = ys[i].max(0.0);
         v.clamp_scroll();
         let hits = drawn("settings-tabs", &v);
         let choose = hits.iter().find(|(_, h)| matches!(h, Hit::ChooseFolder)).map(|(r, _)| *r).expect("choose folder");

@@ -730,3 +730,6 @@ Choose folder	Choisir un dossier
 Open folder	Ouvrir le dossier
 Use internet only	Utiliser internet seulement
 How often, while the switch above is on	À quelle fréquence, tant que l'interrupteur ci-dessus est activé
+Automatic categories	Catégories automatiques
+One of them at random each time	Une d'elles au hasard à chaque fois
+None picked: the section the tab's switch is on	Aucune choisie : la section où est l'interrupteur de l'onglet

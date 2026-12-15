@@ -730,3 +730,6 @@ Choose folder	Escolher pasta
 Open folder	Abrir pasta
 Use internet only	Usar só a internet
 How often, while the switch above is on	Com que frequência, enquanto o interruptor acima estiver ligado
+Automatic categories	Categorias automáticas
+One of them at random each time	Uma delas ao acaso a cada vez
+None picked: the section the tab's switch is on	Nenhuma escolhida: a seção em que o interruptor da guia estiver

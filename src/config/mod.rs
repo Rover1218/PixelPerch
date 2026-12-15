@@ -718,14 +718,45 @@ pub struct WallpapersCfg {
     pub every: Every,
     /// The section of the Wallpapers tab it comes from.
     pub from: Section,
+    /// The sections picked in Settings, any of them at random; none for
+    /// the tab's own switch.
+    pub sections: Vec<Section>,
     /// A folder of the user's pictures, one more section; empty for none.
     pub folder: String,
 }
 
 impl WallpapersCfg {
-    /// Where a new picture comes from by itself, if that is on.
+    /// Where a new picture comes from by itself, if the tab's switch is on.
     pub fn section(&self) -> Option<Section> {
         (self.daily && self.every != Every::Never).then_some(self.from)
+    }
+
+    /// Whether pictures change by themselves: a section picked (in
+    /// Settings, or by the tab's switch) and a time that isn't "never".
+    pub fn auto(&self) -> bool {
+        self.every != Every::Never && !self.pool().is_empty()
+    }
+
+    /// The sections that change by themselves: those picked in Settings,
+    /// together with the one the tab's switch is on (both views show it).
+    pub fn selected(&self) -> Vec<Section> {
+        let mut list = self.sections.clone();
+        if let Some(single) = self.section() {
+            if !list.contains(&single) {
+                list.push(single);
+            }
+        }
+        list
+    }
+
+    /// Where an automatic picture comes from: `selected`, less the folder's
+    /// section while there is no folder.
+    pub fn pool(&self) -> Vec<Section> {
+        let mut list = self.selected();
+        if self.folder.trim().is_empty() {
+            list.retain(|s| *s != Section::Folder);
+        }
+        list
     }
 }
 
@@ -1154,5 +1185,51 @@ dodge = \"off\"").unwrap().island.dodge, Dodge::Off);
     fn unknown_theme_name_falls_back_to_glass() {
         let c = parse("theme=\"nope\"").unwrap();
         assert_eq!(c.active_theme().backdrop, Backdrop::Glass);
+    }
+
+    #[test]
+    fn the_wallpaper_pool_is_the_picked_sections_or_the_tabs_one() {
+        let mut c = Config::default();
+        assert!(!c.wallpapers.auto());
+        c.wallpapers.daily = true;
+        assert_eq!(c.wallpapers.pool(), vec![c.wallpapers.from]);
+        assert!(c.wallpapers.auto());
+        c.wallpapers.sections = vec![Section::Anime, Section::Space];
+        // The switch's section is part of it too, once.
+        assert_eq!(c.wallpapers.pool(), vec![Section::Anime, Section::Space, c.wallpapers.from]);
+        // The list goes on by itself with the tab's switch off...
+        c.wallpapers.daily = false;
+        assert_eq!(c.wallpapers.pool(), vec![Section::Anime, Section::Space]);
+        assert!(c.wallpapers.auto());
+        // ...but never while the time is "never".
+        c.wallpapers.every = Every::Never;
+        assert!(!c.wallpapers.auto());
+        // The folder's section waits for a folder.
+        c.wallpapers.every = Every::Hour1;
+        c.wallpapers.sections = vec![Section::Folder];
+        assert!(!c.wallpapers.auto());
+        c.wallpapers.folder = r"C:\Pictures".into();
+        assert!(c.wallpapers.auto());
+    }
+
+    #[test]
+    fn the_tabs_switch_and_the_list_are_one_selection() {
+        let mut c = Config::default();
+        c.wallpapers.daily = true;
+        c.wallpapers.from = Section::Space;
+        c.wallpapers.sections = vec![Section::Anime, Section::Space];
+        assert_eq!(c.wallpapers.selected(), vec![Section::Anime, Section::Space]);
+        // Switched on in the island, the section is there even if the list doesn't have it.
+        c.wallpapers.sections = vec![Section::Anime];
+        assert_eq!(c.wallpapers.selected(), vec![Section::Anime, Section::Space]);
+        c.wallpapers.daily = false;
+        assert_eq!(c.wallpapers.selected(), vec![Section::Anime]);
+    }
+
+    #[test]
+    fn a_config_with_the_old_wallpaper_keys_still_reads() {
+        let c = parse("[wallpapers]\ndaily = true\nfrom = \"space\"").unwrap();
+        assert!(c.wallpapers.daily && c.wallpapers.from == Section::Space);
+        assert_eq!(c.wallpapers.every, Every::Day1);
     }
 }

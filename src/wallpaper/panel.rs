@@ -13,12 +13,12 @@ use crate::i18n::tr;
 use super::{News, Pick, choose, daily, look, screen_size};
 use crate::calendar::dates::Day;
 use crate::config::{Rgba, Theme};
-use crate::events::AppEvent;
+use crate::events::{AppEvent, EventSender};
 use crate::layout::RectF;
 use crate::log;
 use crate::panels::{Ctx, Panel, PanelId};
 use crate::render::image::upload_pbgra;
-use crate::settings::edit::save_key;
+use crate::settings::edit::{save_keys, toml_array};
 use crate::ui::hit::{Action, HitRegion};
 use crate::ui::painter::{Align, Painter, TextStyle};
 
@@ -109,10 +109,9 @@ pub struct WallPanel {
     changes: Changes,
     trouble: Option<String>,
     daily_running: bool,
-    /// The section a new picture comes from by itself, if that is on.
-    daily: Option<Section>,
-    /// How often it changes, and the folder of pictures shown beside.
-    every: Every,
+    /// The sections that change by themselves (the switch and Settings).
+    selected: Vec<Section>,
+    /// The folder of pictures shown beside.
     folder: String,
     size: (u32, u32),
     open: bool,
@@ -176,7 +175,7 @@ impl WallPanel {
     /// The chips on the left, the section's switch on the right.
     fn draw_head(&self, p: &mut Painter, r: RectF, theme: &Theme, hits: &mut Vec<HitRegion>) {
         let (sw, sh) = SWITCH;
-        let on = self.daily == Some(self.section);
+        let on = self.selected.contains(&self.section);
         let track = RectF { x: r.x + r.w - sw, y: r.y + (r.h - sh) / 2.0, w: sw, h: sh };
         let off = Rgba(theme.text.0, theme.text.1, theme.text.2, 0x40);
         p.round_rect(track, sh / 2.0, if on { theme.accent } else { off });
@@ -208,7 +207,7 @@ impl WallPanel {
                 p.round_rect(chip, CHIP_H / 2.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x28));
             }
             p.text(name, chip, &TextStyle { color: if here { theme.text } else { theme.subtext }, ..st });
-            if self.daily == Some(section) {
+            if self.selected.contains(&section) {
                 p.circle(chip.x + chip.w - 4.0, chip.y + 5.0, 2.0, theme.accent);
             }
             hits.push(HitRegion { rect: RectF { w: w + CHIP_GAP, y: r.y, h: r.h, ..chip }, action: Action::Wall(WallAction::Section(section)), drag: false });
@@ -296,32 +295,47 @@ impl WallPanel {
     }
 
     fn see_to_daily(&mut self, ctx: &Ctx) {
-        let Some(section) = ctx.cfg.wallpapers.section() else { return };
-        self.start_daily(ctx, section);
+        self.selected = ctx.cfg.wallpapers.selected();
+        let w = &ctx.cfg.wallpapers;
+        if !w.auto() {
+            return;
+        }
+        self.start_daily(ctx.tx.clone(), w.pool(), w.every, PathBuf::from(&w.folder));
     }
 
-    fn start_daily(&mut self, ctx: &Ctx, section: Section) {
+    fn start_daily(&mut self, tx: EventSender, pool: Vec<Section>, every: Every, folder: PathBuf) {
         if self.daily_running {
             return;
         }
         self.daily_running = true;
-        daily(ctx.tx.clone(), section, screen_size(), ctx.cfg.wallpapers.every, PathBuf::from(&ctx.cfg.wallpapers.folder));
+        daily(tx, pool, screen_size(), every, folder);
     }
 
-    /// The switch: this section gives new pictures by itself, or none does.
+    /// The switch: this section changes by itself, or doesn't. It edits the
+    /// same list Settings shows (the old single switch becomes a list once).
     fn toggle_daily(&mut self, ctx: &Ctx) {
-        let on = self.daily != Some(self.section);
+        let on = !self.selected.contains(&self.section);
+        let mut list = self.selected.clone();
+        if on {
+            list.push(self.section);
+        } else {
+            list.retain(|s| *s != self.section);
+        }
+        // The tab's order, so the file reads the same however they were picked.
+        let list: Vec<Section> = SECTIONS.iter().map(|(s, ..)| *s).filter(|s| list.contains(s)).collect();
+        let names: Vec<String> = list.iter().map(|s| s.name().to_string()).collect();
         // On again after "never": a time to start from.
-        let every = if on && self.every == Every::Never { Every::Day1 } else { self.every };
-        let saved = save_key("wallpapers", "from", &format!("\"{}\"", self.section.name()))
-            .and_then(|_| save_key("wallpapers", "daily", if on { "true" } else { "false" }))
-            .and_then(|_| save_key("wallpapers", "every", &format!("\"{}\"", every.name())));
+        let every = if on && ctx.cfg.wallpapers.every == Every::Never { Every::Day1 } else { ctx.cfg.wallpapers.every };
+        let saved = save_keys("wallpapers", &[
+            ("sections", &toml_array(&names)),
+            ("daily", "false"),
+            ("every", &format!("\"{}\"", every.name())),
+        ]);
         match saved {
             Ok(c) => {
-                self.every = every;
-                self.daily = c.wallpapers.section();
-                if let Some(s) = self.daily {
-                    self.start_daily(ctx, s);
+                self.selected = c.wallpapers.selected();
+                if c.wallpapers.auto() {
+                    self.start_daily(ctx.tx.clone(), c.wallpapers.pool(), c.wallpapers.every, PathBuf::from(&c.wallpapers.folder));
                 }
             }
             Err(e) => self.trouble = Some(e),
@@ -370,8 +384,7 @@ impl Panel for WallPanel {
 
     fn on_open(&mut self, ctx: &mut Ctx) {
         self.open = true;
-        self.daily = ctx.cfg.wallpapers.section();
-        self.every = ctx.cfg.wallpapers.every;
+        self.selected = ctx.cfg.wallpapers.selected();
         self.folder = ctx.cfg.wallpapers.folder.clone();
         if !self.section_picked {
             self.section = ctx.cfg.wallpapers.from;
@@ -541,7 +554,7 @@ mod tests {
         use crate::ui::painter::shot;
         let mut w = WallPanel::new();
         w.shelf().pictures = pics(9);
-        w.daily = Some(w.section);
+        w.selected = vec![w.section];
         w.current = Some(Pick::Picture("p0".into()));
         shot::tab(PanelId::Wallpapers, |p, area, hits| {
             for (i, pick) in cards(&pics(9)).into_iter().enumerate() {

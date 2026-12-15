@@ -223,8 +223,8 @@ pub struct App {
     picker: Option<Picker>,
     /// The screenshot waiting for the island to close is of the whole screen.
     shot_whole: bool,
-    /// The wallpaper section a new picture comes from, and how often.
-    daily_from: Option<(crate::wallpaper::sources::Section, crate::wallpaper::every::Every)>,
+    /// How often an automatic wallpaper comes, while that is on.
+    daily_from: Option<crate::wallpaper::every::Every>,
     /// The calendar was opened for want of music, not picked.
     stood_in: bool,
     tray: Tray,
@@ -745,14 +745,14 @@ impl App {
     /// Looks for a new wallpaper at the time chosen while that is on.
     fn update_daily(&mut self) {
         let every = self.cfg.current.wallpapers.every;
-        let from = self.cfg.current.wallpapers.section().map(|s| (s, every));
+        let from = self.cfg.current.wallpapers.auto().then_some(every);
         if from == self.daily_from {
             return;
         }
         self.daily_from = from;
         unsafe {
             match from {
-                Some((_, every)) => {
+                Some(every) => {
                     // The job itself knows whether its time has come.
                     SetTimer(Some(self.hwnd()), TIMER_DAILY, every.millis().min(u64::from(u32::MAX)) as u32, None);
                     self.tx.send(AppEvent::DailyWallpaper);

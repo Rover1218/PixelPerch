@@ -730,3 +730,6 @@ Choose folder	フォルダーを選ぶ
 Open folder	フォルダーを開く
 Use internet only	インターネットのみ使う
 How often, while the switch above is on	上のスイッチがオンの間の間隔
+Automatic categories	自動変更のカテゴリ
+One of them at random each time	毎回その中からランダムに
+None picked: the section the tab's switch is on	未選択：タブのスイッチがあるカテゴリ

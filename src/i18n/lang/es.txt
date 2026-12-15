@@ -730,3 +730,6 @@ Choose folder	Elegir carpeta
 Open folder	Abrir carpeta
 Use internet only	Usar solo internet
 How often, while the switch above is on	Cada cuánto, mientras el interruptor de arriba está activado
+Automatic categories	Categorías automáticas
+One of them at random each time	Una de ellas al azar cada vez
+None picked: the section the tab's switch is on	Ninguna elegida: la sección en la que esté el interruptor de la pestaña

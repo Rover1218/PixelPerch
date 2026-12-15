@@ -52,6 +52,8 @@ pub enum Control {
     Player,
     /// The folder of the user's pictures, with its buttons.
     WallpaperFolder,
+    /// The sections the automatic change takes pictures from.
+    WallSections,
     /// The languages as chips (`general.language`).
     Language,
 }
@@ -92,6 +94,7 @@ impl Control {
                 | Control::AiAdd
                 | Control::Player
                 | Control::WallpaperFolder
+                | Control::WallSections
         )
     }
 }
@@ -475,6 +478,7 @@ pub fn pages() -> Vec<Page> {
                         Control::Choice { table: "wallpapers", key: "every", options: &Every::CHOICES, get: |c| c.wallpapers.every.name() },
                     ),
                     row(k!("Pictures folder"), k!("Shown as one more section, beside the internet's"), Control::WallpaperFolder),
+                    row(k!("Automatic categories"), "", Control::WallSections),
                     row(
                         k!("Temperature"),
                         k!("For the weather in the Widgets tab"),

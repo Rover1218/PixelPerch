@@ -730,3 +730,6 @@ Choose folder	选择文件夹
 Open folder	打开文件夹
 Use internet only	只用联网
 How often, while the switch above is on	上方开关开启时的间隔
+Automatic categories	自动更换的分类
+One of them at random each time	每次从中随机一个
+None picked: the section the tab's switch is on	未选择：标签页开关所在分类

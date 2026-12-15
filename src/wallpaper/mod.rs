@@ -488,11 +488,11 @@ pub fn choose(tx: EventSender, pick: Pick, size: (u32, u32), folder: PathBuf) {
     });
 }
 
-/// Puts the section's next picture up when its time has come.
-pub fn daily(tx: EventSender, section: Section, size: (u32, u32), every: Every, folder: PathBuf) {
+/// Puts one of the pool's next pictures up when its time has come.
+pub fn daily(tx: EventSender, pool: Vec<Section>, size: (u32, u32), every: Every, folder: PathBuf) {
     net::spawn("wallpaper", move || {
         let _one = JOB.lock().unwrap_or_else(|e| e.into_inner());
-        let done = put_up_todays(section, size, every, &folder).inspect_err(|e| log::debug(e));
+        let done = put_up_todays(&pool, size, every, &folder).inspect_err(|e| log::debug(e));
         if done == Ok(true) {
             after_change(&tx);
         }
@@ -508,16 +508,30 @@ fn next_picture(pictures: &[Picture], last: &str) -> Option<String> {
     }
 }
 
-fn put_up_todays(section: Section, size: (u32, u32), every: Every, folder: &Path) -> Result<bool, String> {
+/// The section a new picture comes from: one of the pool, never the last
+/// one twice running, mixed by the clock.
+fn pick_section(pool: &[Section], last: &str, now: u64) -> Option<Section> {
+    let n = pool.len();
+    if n == 0 {
+        return None;
+    }
+    let mixed = now.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 32;
+    let i = (mixed % n as u64) as usize;
+    let i = if n > 1 && pool[i].name() == last { (i + 1) % n } else { i };
+    Some(pool[i])
+}
+
+fn put_up_todays(pool: &[Section], size: (u32, u32), every: Every, folder: &Path) -> Result<bool, String> {
     if every == Every::Never {
         return Ok(false);
     }
     let kept = read_kept()?;
     // Another section was picked: that one shows at once.
-    let other = kept.daily_from != section.name();
+    let other = !pool.iter().any(|s| s.name() == kept.daily_from);
     if !other && now_secs().saturating_sub(kept.last) < every.secs() {
         return Ok(false);
     }
+    let section = pick_section(pool, &kept.daily_from, now_secs()).ok_or(OFFLINE)?;
     let net = Net::new().map_err(|_| OFFLINE)?;
     let listed = todays(&net, section, size, folder)?;
     let Some(id) = next_picture(&listed.pictures, &kept.daily) else {
@@ -617,6 +631,17 @@ mod tests {
         let back = own_slots(&next, &[on("A"), on("C")], folder);
         assert_eq!(back.iter().map(|s| s.screen.as_str()).collect::<Vec<_>>(), ["A", "C"]);
         assert!(back.iter().all(|s| s.path.ends_with("yours-1-0.jpg")));
+    }
+
+    #[test]
+    fn the_pool_gives_one_section_at_a_time_and_never_the_same_twice() {
+        let pool = [Section::Calm, Section::Space, Section::Nature];
+        for now in 0..50u64 {
+            assert!(pool.contains(&pick_section(&pool, "", now).unwrap()));
+            assert_ne!(pick_section(&pool, "space", now).unwrap(), Section::Space);
+        }
+        assert_eq!(pick_section(&[Section::Calm], "calm", 7), Some(Section::Calm));
+        assert_eq!(pick_section(&[], "", 7), None);
     }
 
     #[test]
