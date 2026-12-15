@@ -9,6 +9,7 @@ use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 use super::capture::{self, SHOWN};
 use super::convert::{self, Kind, Outcome, To};
 use super::documents::{self, Engine};
+use super::tidy::{self, Move, Moved};
 use super::{News, choose, libre};
 use crate::config::Rgba;
 use crate::controls::system;
@@ -40,6 +41,9 @@ const GLYPH_FOLDER: char = '\u{E838}';
 const GLYPH_FILES: char = '\u{E896}';
 const GLYPH_CLOSE: char = '\u{E711}';
 const GLYPH_DONE: char = '\u{E73E}';
+const GLYPH_TIDY: char = '\u{EA99}';
+/// Kinds listed in the tidy view; the others are summed up.
+const TIDY_LINES: usize = 4;
 pub const GLYPH_SHOT: char = '\u{E722}';
 pub const GLYPH_TROUBLE: char = '\u{E783}';
 
@@ -61,6 +65,24 @@ pub enum ToolAction {
     Clear,
     /// Where to get LibreOffice.
     GetLibre,
+    /// Look at what tidying the desktop would move.
+    Tidy,
+    TidyGo,
+    TidyUndo,
+    TidyClose,
+}
+
+/// Where tidying the desktop is; it takes the converter's place while on.
+#[derive(Default, Debug, PartialEq)]
+enum TidyView {
+    #[default]
+    Off,
+    /// Waiting for the desktop to be read, or for files to move.
+    Busy,
+    /// What would move, and the last tidy while it can be undone.
+    Planned(Vec<Move>, Option<Moved>),
+    Moved(Moved),
+    Undone { back: usize, skipped: usize },
 }
 
 /// Where the converter is.
@@ -86,6 +108,7 @@ pub struct ToolsPanel {
     trouble: Option<String>,
     jobs: u64,
     popups: Vec<PopupKind>,
+    tidy: TidyView,
 }
 
 fn faint(c: Rgba, a: u8) -> Rgba {
@@ -195,6 +218,87 @@ impl ToolsPanel {
         true
     }
 
+    /// Not while files move: their Undo would be lost.
+    fn close_tidy(&mut self) {
+        if self.tidy != TidyView::Busy {
+            self.tidy = TidyView::Off;
+        }
+    }
+
+    /// Answers from the tidy thread; dropped once the view was closed.
+    fn on_tidy(&mut self, n: &tidy::News) -> bool {
+        if self.tidy != TidyView::Busy {
+            return false;
+        }
+        self.tidy = match n {
+            tidy::News::Planned(moves, last) => TidyView::Planned(moves.clone(), last.clone()),
+            tidy::News::Moved(moved) => TidyView::Moved(moved.clone()),
+            tidy::News::Undone { back, skipped } => TidyView::Undone { back: *back, skipped: *skipped },
+        };
+        true
+    }
+
+    /// What tidying would move, has moved, or put back, in the right tile.
+    fn draw_tidy(&self, p: &mut Painter, r: RectF, hits: &mut Vec<HitRegion>) {
+        let theme = p.theme.clone();
+        head(p, r, tr("Tidy desktop"));
+        if self.tidy != TidyView::Busy {
+            corner(p, r, GLYPH_CLOSE, 11.0, ToolAction::TidyClose, hits);
+        }
+        let all = r.inset(PAD);
+        let inner = RectF { y: all.y + HEAD + 8.0, h: all.h - HEAD - 8.0, ..all };
+        let name = TextStyle { size: 13.0, weight: 600, color: theme.text, ..TextStyle::default() };
+        let soft = TextStyle { size: 12.0, color: theme.subtext, ..TextStyle::default() };
+        let line = |n: f32| RectF { y: inner.y + n, h: 18.0, ..inner };
+        let foot = RectF { y: inner.y + inner.h - BUTTON_H, h: BUTTON_H, ..inner };
+        let half = (foot.w - GAP) / 2.0;
+        let left = RectF { w: half, ..foot };
+        let right = RectF { x: foot.x + half + GAP, w: half, ..foot };
+        match &self.tidy {
+            TidyView::Off => {}
+            TidyView::Busy => p.text("…", line(0.0), &soft),
+            TidyView::Planned(moves, last) if moves.is_empty() => {
+                p.text(tr("The desktop is tidy"), line(0.0), &name);
+                // The last tidy, kept across restarts, can still be undone.
+                let (label, act) = if last.is_some() { (tr("Undo"), ToolAction::TidyUndo) } else { (tr("Close"), ToolAction::TidyClose) };
+                button(p, RectF { w: fit(p, label, 86.0).min(foot.w), ..foot }, None, label, act, hits);
+            }
+            TidyView::Planned(moves, last) => {
+                let kinds = tidy::summary(moves);
+                for (i, (folder, n)) in kinds.iter().take(TIDY_LINES).enumerate() {
+                    p.text(&format!("{n}  →  {folder}"), line(i as f32 * 20.0), &soft);
+                }
+                if kinds.len() > TIDY_LINES {
+                    let rest: usize = kinds[TIDY_LINES..].iter().map(|k| k.1).sum();
+                    p.text(&trf("+{} more", &[&rest]), line(TIDY_LINES as f32 * 20.0), &soft);
+                }
+                button(p, left, Some(GLYPH_TIDY), &trf("Move {} files", &[&moves.len()]), ToolAction::TidyGo, hits);
+                // Cancel stays in the corner's ✕ while the last tidy can be undone.
+                match last {
+                    Some(_) => button(p, right, None, tr("Undo"), ToolAction::TidyUndo, hits),
+                    None => button(p, right, None, tr("Cancel"), ToolAction::TidyClose, hits),
+                }
+            }
+            TidyView::Moved(m) => {
+                p.text(&trf("Moved {} files", &[&m.done.len()]), line(0.0), &name);
+                if m.skipped > 0 {
+                    p.text(&trf("{} left where they were", &[&m.skipped]), line(20.0), &soft);
+                }
+                if !m.done.is_empty() {
+                    button(p, left, None, tr("Undo"), ToolAction::TidyUndo, hits);
+                }
+                button(p, right, None, tr("Close"), ToolAction::TidyClose, hits);
+            }
+            TidyView::Undone { back, skipped } => {
+                p.text(&trf("{} put back", &[back]), line(0.0), &name);
+                if *skipped > 0 {
+                    p.text(&trf("{} left where they were", &[skipped]), line(20.0), &soft);
+                }
+                button(p, RectF { w: fit(p, tr("Close"), 86.0).min(foot.w), ..foot }, None, tr("Close"), ToolAction::TidyClose, hits);
+            }
+        }
+    }
+
     fn draw_shots(&self, p: &mut Painter, r: RectF, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
         head(p, r, tr("Screenshot"));
@@ -236,9 +340,12 @@ impl ToolsPanel {
                 p.icon(GLYPH_FILES, RectF { h: 30.0, ..inner }, 20.0, theme.subtext);
                 let mid = TextStyle { align: Align::Center, ..soft };
                 p.text(trouble.unwrap_or(tr("Drop pictures, videos or documents here")), line(34.0), &mid);
-                let label = tr("Choose files");
-                let w = fit(p, label, 124.0).min(foot.w);
-                button(p, RectF { x: foot.x + (foot.w - w) / 2.0, w, ..foot }, None, label, ToolAction::Choose, hits);
+                let w = (foot.w - GAP) / 2.0;
+                button(p, RectF { w, ..foot }, None, tr("Choose files"), ToolAction::Choose, hits);
+                // The broom only while the words still fit beside it.
+                let label = tr("Tidy desktop");
+                let glyph = (fit(p, label, 0.0) + 22.0 <= w).then_some(GLYPH_TIDY);
+                button(p, RectF { x: foot.x + w + GAP, w, ..foot }, glyph, label, ToolAction::Tidy, hits);
             }
             Work::Ready { kind, files } => {
                 corner(p, r, GLYPH_CLOSE, 11.0, ToolAction::Clear, hits);
@@ -348,7 +455,12 @@ impl Panel for ToolsPanel {
 
     fn draw(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
         self.draw_shots(p, RectF { w: SHOT_W, ..area }, hits);
-        self.draw_convert(p, RectF { x: area.x + SHOT_W + GAP, w: area.w - SHOT_W - GAP, ..area }, hits);
+        let right = RectF { x: area.x + SHOT_W + GAP, w: area.w - SHOT_W - GAP, ..area };
+        if self.tidy == TidyView::Off {
+            self.draw_convert(p, right, hits);
+        } else {
+            self.draw_tidy(p, right, hits);
+        }
     }
 
     fn on_action(&mut self, a: &Action, ctx: &mut Ctx) -> bool {
@@ -384,6 +496,23 @@ impl Panel for ToolsPanel {
                 }
             }
             ToolAction::GetLibre => system::open(libre::SITE),
+            ToolAction::Tidy => {
+                self.tidy = TidyView::Busy;
+                tidy::look(ctx.tx.clone());
+            }
+            ToolAction::TidyGo => {
+                if let TidyView::Planned(moves, _) = &self.tidy {
+                    tidy::go(ctx.tx.clone(), moves.clone());
+                    self.tidy = TidyView::Busy;
+                }
+            }
+            ToolAction::TidyUndo => {
+                if let TidyView::Moved(moved) | TidyView::Planned(_, Some(moved)) = &self.tidy {
+                    tidy::back(ctx.tx.clone(), moved.clone());
+                    self.tidy = TidyView::Busy;
+                }
+            }
+            ToolAction::TidyClose => self.close_tidy(),
             ToolAction::Clear => {
                 self.work = Work::Empty;
                 self.trouble = None;
@@ -413,6 +542,7 @@ impl Panel for ToolsPanel {
             }
             News::Progress { job, part } => self.on_progress(*job, *part),
             News::Converted { job, outcome } => self.on_converted(*job, outcome),
+            News::Tidy(t) => self.on_tidy(t),
         }
     }
 
@@ -466,6 +596,60 @@ mod tests {
         let mut t = running();
         t.on_converted(4, &Outcome { stopped: true, ..Default::default() });
         assert!(matches!(t.work, Work::Ready { .. }) && t.trouble.is_none() && t.popups.is_empty());
+    }
+
+    fn tidy_moves(names: &[&str]) -> Vec<Move> {
+        names.iter().map(|n| Move { from: PathBuf::from(format!("D:\\Desk\\{n}")), to: PathBuf::from(format!("D:\\Desk\\Images\\{n}")) }).collect()
+    }
+
+    #[test]
+    fn the_tidy_view_follows_what_was_found_and_moved() {
+        let mut t = ToolsPanel { tidy: TidyView::Busy, ..ToolsPanel::new() };
+        assert!(t.on_tidy(&tidy::News::Planned(tidy_moves(&["a.png"]), None)));
+        assert_eq!(t.tidy, TidyView::Planned(tidy_moves(&["a.png"]), None));
+        t.tidy = TidyView::Busy;
+        let last = Moved { done: tidy_moves(&["b.png"]), skipped: 0, made: Vec::new() };
+        assert!(t.on_tidy(&tidy::News::Planned(Vec::new(), Some(last.clone()))));
+        assert_eq!(t.tidy, TidyView::Planned(Vec::new(), Some(last)));
+        t.tidy = TidyView::Busy;
+        let moved = Moved { done: tidy_moves(&["a.png"]), skipped: 0, made: Vec::new() };
+        assert!(t.on_tidy(&tidy::News::Moved(moved.clone())));
+        assert_eq!(t.tidy, TidyView::Moved(moved));
+        t.tidy = TidyView::Busy;
+        assert!(t.on_tidy(&tidy::News::Undone { back: 1, skipped: 0 }));
+        assert_eq!(t.tidy, TidyView::Undone { back: 1, skipped: 0 });
+    }
+
+    #[test]
+    fn the_tidy_view_cant_be_closed_while_files_move() {
+        let mut t = ToolsPanel { tidy: TidyView::Busy, ..ToolsPanel::new() };
+        t.close_tidy();
+        assert_eq!(t.tidy, TidyView::Busy);
+        let moved = Moved { done: tidy_moves(&["a.png"]), skipped: 0, made: Vec::new() };
+        assert!(t.on_tidy(&tidy::News::Moved(moved.clone())));
+        assert_eq!(t.tidy, TidyView::Moved(moved));
+        t.close_tidy();
+        assert_eq!(t.tidy, TidyView::Off);
+    }
+
+    #[test]
+    fn a_late_answer_after_closing_the_tidy_view_shows_nothing() {
+        let mut t = ToolsPanel::new();
+        assert!(!t.on_tidy(&tidy::News::Planned(tidy_moves(&["a.png"]), None)));
+        assert_eq!(t.tidy, TidyView::Off);
+    }
+
+    #[test]
+    #[ignore = "a picture to look at"]
+    fn picture_tidy() {
+        let mut t = ToolsPanel { key: "Ctrl+Print Screen".into(), ..ToolsPanel::new() };
+        let mut moves = tidy_moves(&["a.png", "b.png", "c.jpg"]);
+        moves.push(Move { from: "D:\\Desk\\r.pdf".into(), to: "D:\\Desk\\Documents\\r.pdf".into() });
+        t.tidy = TidyView::Planned(moves, None);
+        use crate::ui::painter::shot;
+        shot::tab_as("tab-tools-tidy", PanelId::Tools, |p, area, hits| t.draw(p, area, hits));
+        t.tidy = TidyView::Off;
+        shot::tab_as("tab-tools-empty", PanelId::Tools, |p, area, hits| t.draw(p, area, hits));
     }
 
     #[test]

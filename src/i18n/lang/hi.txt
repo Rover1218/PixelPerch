@@ -710,3 +710,10 @@ On the closed island, between the cover and the bars	बंद आइलैं�
 Disconnected	डिस्कनेक्ट हुआ
 When a network connects or disconnects	जब कोई नेटवर्क कनेक्ट या डिस्कनेक्ट हो
 Bluetooth devices disconnecting	ब्लूटूथ डिवाइस डिस्कनेक्ट होने पर
+Move {} files	{} फ़ाइलें ले जाएँ
+Moved {} files	{} फ़ाइलें ले जाई गईं
+The desktop is tidy	डेस्कटॉप व्यवस्थित है
+Tidy desktop	डेस्कटॉप व्यवस्थित करें
+Undo	पूर्ववत करें
+{} left where they were	{} अपनी जगह पर रहीं
+{} put back	{} वापस रखी गईं

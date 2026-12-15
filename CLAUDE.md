@@ -253,6 +253,12 @@ it.
 - **Screen time** knows apps by name and minutes only: no titles, no addresses.
   Background time counts only apps that were in front in the kept days (most of
   what runs is no app), never Windows' own, and only while someone is there.
+- **Tidy desktop moves only what was shown, on a click**, never over another
+  file (`MoveFileExW` without replacing), and leaves shortcuts, folders, hidden
+  files, programs (.exe, .msi: portable ones run from there) and unknown kinds
+  alone. The last tidy is kept in `data\tidy-undo.json`, so Undo works after a
+  restart until it is used or a new tidy replaces it; it removes only the
+  folders it made, and only when they are empty again (`tools/tidy.rs`).
 - **Updates are never silent** and always signed.
 - **Files are never overwritten** by the converter, and originals only read.
   Office is used in its own hidden process with macros off; an Office the user

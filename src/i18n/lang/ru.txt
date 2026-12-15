@@ -710,3 +710,10 @@ On the closed island, between the cover and the bars	На закрытом ос�
 Disconnected	Отключено
 When a network connects or disconnects	Когда сеть подключается или отключается
 Bluetooth devices disconnecting	Отключение устройств Bluetooth
+Move {} files	Переместить файлы: {}
+Moved {} files	Перемещено файлов: {}
+The desktop is tidy	На рабочем столе порядок
+Tidy desktop	Убрать рабочий стол
+Undo	Отменить
+{} left where they were	Остались на месте: {}
+{} put back	Возвращено: {}

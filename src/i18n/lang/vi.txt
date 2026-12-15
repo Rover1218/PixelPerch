@@ -710,3 +710,10 @@ On the closed island, between the cover and the bars	Trên đảo khi đóng, gi
 Disconnected	Đã ngắt kết nối
 When a network connects or disconnects	Khi mạng được kết nối hoặc ngắt kết nối
 Bluetooth devices disconnecting	Thiết bị Bluetooth ngắt kết nối
+Move {} files	Di chuyển {} tệp
+Moved {} files	Đã di chuyển {} tệp
+The desktop is tidy	Màn hình nền đã gọn gàng
+Tidy desktop	Dọn màn hình nền
+Undo	Hoàn tác
+{} left where they were	{} tệp vẫn ở chỗ cũ
+{} put back	Đã trả lại {} tệp

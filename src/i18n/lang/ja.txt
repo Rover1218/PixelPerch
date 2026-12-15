@@ -710,3 +710,10 @@ On the closed island, between the cover and the bars	閉じたアイランドの
 Disconnected	切断されました
 When a network connects or disconnects	ネットワークの接続時と切断時
 Bluetooth devices disconnecting	Bluetooth デバイスの切断
+Move {} files	{} 個のファイルを移動
+Moved {} files	{} 個のファイルを移動しました
+The desktop is tidy	デスクトップは整理済みです
+Tidy desktop	デスクトップを整理
+Undo	元に戻す
+{} left where they were	{} 個は元の場所に残りました
+{} put back	{} 個を元に戻しました
