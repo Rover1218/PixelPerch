@@ -32,7 +32,7 @@ const CERTIFICATE: &[u8] = include_bytes!("../../package/pixelperch.cer");
 /// As in package\content\AppxManifest.xml.
 const NAME: &str = "PixelPerch.Personal";
 const PUBLISHER: &str = "CN=PixelPerch Dev";
-const VERSION: (u16, u16, u16, u16) = (1, 0, 2, 0);
+const VERSION: (u16, u16, u16, u16) = (1, 0, 3, 0);
 /// Part of the certificate's subject.
 const SUBJECT: PCWSTR = w!("PixelPerch Dev");
 
