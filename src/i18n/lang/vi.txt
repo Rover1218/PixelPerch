@@ -234,6 +234,7 @@ Look for updates	Tìm bản cập nhật
 Looking outside…	Đang tải thông tin thời tiết…
 Looking…	Đang tìm…
 Looking… Windows may ask for your location first	Đang tìm… Windows có thể hỏi vị trí của bạn trước
+Lower shows more of what is behind the island and the dock	Càng thấp càng thấy rõ những gì phía sau island và dock
 Lyrics and colours while something plays	Lời bài hát và màu sắc khi đang phát nhạc
 Magnifier	Kính lúp
 Main screen	Màn hình chính
@@ -332,6 +333,7 @@ One moment	Chờ một chút
 Only icons on the buttons	Chỉ biểu tượng trên các nút
 Only read: PixelPerch never changes your calendar.	Chỉ đọc: PixelPerch không bao giờ thay đổi lịch của bạn.
 Only that screen's	Chỉ của màn hình đó
+Opacity	Độ mờ đục
 Open	Mở
 Open Google Calendar's settings with the button below.	Mở cài đặt Google Calendar bằng nút bên dưới.
 Open Outlook's shared calendar settings with the button below.	Mở cài đặt lịch chia sẻ của Outlook bằng nút bên dưới.
@@ -477,6 +479,7 @@ That picture couldn't be written	Không thể ghi ảnh đó
 That time is over	Thời điểm đó đã qua
 The closed island stays a thin line; hover it to see the music	Island khi đóng chỉ là một đường mỏng; di chuột vào để xem nhạc
 Song title on the closed island	Tên bài hát trên đảo khi đóng
+Themes without an accent of their own use it, and follow when it changes	Giao diện không có màu nhấn riêng sẽ dùng màu này và đổi theo khi nó thay đổi
 Wider while music plays, with the title and artist beside the cover	Rộng hơn khi phát nhạc, có tên bài và nghệ sĩ cạnh ảnh bìa
 The dock sits in the middle of this edge	Dock nằm ở giữa cạnh này
 The last ones show here	Ảnh chụp màn hình gần đây sẽ hiện ở đây
@@ -570,6 +573,7 @@ Widgets	Tiện ích
 Windows	Windows
 Windows Security	Bảo mật Windows
 Windows Update	Windows Update
+Windows accent colour	Màu nhấn của Windows
 Windows asks for your permission once	Windows chỉ xin phép bạn một lần
 Windows asks once; PixelPerch then restarts	Windows hỏi một lần; sau đó PixelPerch khởi động lại
 Windows behind don't show through; music colours still do	Ẩn các cửa sổ phía sau nhưng vẫn giữ màu theo nhạc
@@ -733,3 +737,4 @@ How often, while the switch above is on	Bao lâu một lần, khi công tắc �
 Automatic categories	Danh mục tự đổi
 One of them at random each time	Mỗi lần ngẫu nhiên một trong số đó
 None picked: the section the tab's switch is on	Không chọn: mục đang bật công tắc trong tab
+Hidden	Ẩn

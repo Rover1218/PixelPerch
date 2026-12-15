@@ -28,12 +28,19 @@ pub fn presence(fullscreen: bool, maximized: bool, cfg: &IslandCfg) -> Presence 
 /// (music) is going on, and `music_line` keeps the thin line through it.
 pub fn rest_size(presence: Presence, live: bool, idle: Idle, music_line: bool, music_title: bool) -> SizeClass {
     match (presence, live, idle) {
-        (Presence::Slim, _, _) | (_, false, Idle::Line) => SizeClass::Slim,
+        (Presence::Slim, _, _) | (_, false, Idle::Line | Idle::Hidden) => SizeClass::Slim,
         (_, true, _) if music_line => SizeClass::Slim,
         (_, true, _) if music_title => SizeClass::Music,
         (_, false, Idle::Clock) => SizeClass::Idle,
         _ => SizeClass::Collapsed,
     }
+}
+
+/// Whether the island in `size` is not drawn at all: nothing is going on
+/// (`live`) and that should show nothing. Its window stays where the thin
+/// line is, so pointing there opens it.
+pub fn unseen(size: SizeClass, live: bool, idle: Idle) -> bool {
+    size == SizeClass::Slim && !live && idle == Idle::Hidden
 }
 
 /// Tracks how long the pointer has rested on the closed island.
@@ -128,6 +135,20 @@ mod tests {
         assert_eq!(rest_size(Presence::Normal, false, Idle::Pill, false, false), SizeClass::Collapsed);
         assert_eq!(rest_size(Presence::Normal, true, Idle::Line, false, false), SizeClass::Collapsed);
         assert_eq!(rest_size(Presence::Slim, true, Idle::Clock, false, false), SizeClass::Slim);
+    }
+
+    #[test]
+    fn hidden_leaves_nothing_on_the_screen_while_nothing_plays() {
+        let seen = |presence, live, music_line| !unseen(rest_size(presence, live, Idle::Hidden, music_line, false), live, Idle::Hidden);
+        assert!(!seen(Presence::Normal, false, false));
+        assert!(!seen(Presence::Slim, false, false), "over a maximised window too");
+        // With music on it shows as its other settings say: the pill, or the line.
+        assert!(seen(Presence::Normal, true, false));
+        assert!(seen(Presence::Slim, true, false), "the thin line over a maximised window");
+        assert!(seen(Presence::Normal, true, true), "the thin line while music plays");
+        // Open and popups are always drawn, and the plain thin line too.
+        assert!(!unseen(SizeClass::Expanded, false, Idle::Hidden) && !unseen(SizeClass::Popup, false, Idle::Hidden));
+        assert!(!unseen(SizeClass::Slim, false, Idle::Line));
     }
 
     #[test]

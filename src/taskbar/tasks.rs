@@ -110,11 +110,21 @@ fn versioned(exe: &str) -> Option<(String, String)> {
     (version.starts_with(|c: char| c.is_ascii_digit()) && !root.is_empty()).then(|| (root.to_string(), name.to_string()))
 }
 
+/// Whether `win` draws the windows of `pin`: `steamwebhelper.exe`, somewhere
+/// in the folder of `steam.exe` (#143). The whole name counts: the games
+/// in that folder are apps of their own.
+fn is_web_helper(pin: &str, win: &str) -> bool {
+    let (pin, win) = (pin.to_lowercase(), win.to_lowercase());
+    let Some((root, name)) = pin.rsplit_once('\\').and_then(|(root, file)| Some((root, file.strip_suffix(".exe")?))) else { return false };
+    let inside = win.strip_prefix(root).is_some_and(|rest| rest.starts_with('\\'));
+    inside && win.rsplit('\\').next().and_then(|f| f.strip_suffix("webhelper.exe")).is_some_and(|f| f == name)
+}
+
 /// Whether a pin's program `pin` is the window's program `win`: the same
-/// file, or the same self-updating app in another version folder, or its
+/// file, or the one that draws its windows, or the same self-updating app in another version folder, or its
 /// updater (what its shortcuts start).
 fn same_program(pin: &str, win: &str) -> bool {
-    if same(pin, win) {
+    if same(pin, win) || is_web_helper(pin, win) {
         return true;
     }
     let Some((root, name)) = versioned(win) else { return false };
@@ -435,6 +445,19 @@ mod tests {
 
     fn pin_exe(exe: &str) -> PinKeys {
         PinKeys { aumid: None, exe: Some(exe.into()) }
+    }
+
+    #[test]
+    fn steams_windows_join_steams_pin_and_its_games_do_not() {
+        let pin = r"C:\Program Files (x86)\Steam\steam.exe";
+        assert!(same_program(pin, r"C:\Program Files (x86)\Steam\bin\cef\cef.win64\steamwebhelper.exe"));
+        assert!(same_program(&pin.to_uppercase(), r"c:\program files (x86)\steam\bin\cef\cef.win7\steamwebhelper.exe"));
+        // A game in Steam's folder, whatever its name, is its own app.
+        assert!(!same_program(pin, r"C:\Program Files (x86)\Steam\steamapps\common\Game\game.exe"));
+        assert!(!same_program(pin, r"C:\Program Files (x86)\Steam\steamapps\common\SteamWorld\steamworld.exe"));
+        // Another program's helper, or one in a folder that only starts alike.
+        assert!(!same_program(pin, r"C:\Program Files (x86)\Steam\bin\otherwebhelper.exe"));
+        assert!(!same_program(pin, r"C:\Program Files (x86)\Steam2\bin\steamwebhelper.exe"));
     }
 
     #[test]

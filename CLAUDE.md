@@ -1,7 +1,7 @@
 # PixelPerch: notes for coding agents and contributors
 
 A Dynamic-Island-style notch and a taskbar replacement ("the dock") for
-Windows 11. One Rust program of about 5 MB, no framework, no web view. The
+Windows 11. One Rust program of about 3 MB, no framework, no web view. The
 [README](README.md) says what it does for people; this file says how it works
 and what to watch out for. Keep it true: when you change something described
 here, change it here too.
@@ -9,7 +9,7 @@ here, change it here too.
 ## Commands
 
 ```powershell
-cargo test --quiet                      # all tests; about a second
+cargo test --quiet                      # all tests; about half a minute
 cargo build --release                   # 1 to 4 minutes (LTO)
 powershell -ExecutionPolicy Bypass -File scripts\install.ps1    # build, then install to .\app and start
 python scripts\pictures.py              # draws docs\pictures again (needs Pillow)
@@ -292,10 +292,10 @@ it.
   Fences-style organiser (#106), Windows 10 (#111), and starting before
   Windows' own startup list (#109: it needs administrator rights). Files in
   `package\` that sign or pack never come from a pull request.
-- **Welcome as pull requests:** jump lists (discussion #101: the documented
-  `IApplicationDocumentLists` where it goes, the files read only on a
-  right-click, and no section at all when one can't be read) and previews
-  through Windows' own preview handlers, out of process (#117).
+  Also: a password for Notes (#125), a widget ecosystem (#126), dots for apps
+  with several windows (#129), a Task View button (#132), moving the island or
+  CPU and memory on it (#133), app folders (#134), Windows' own right-click menu
+  (#138) and lyrics from NetEase (#141).
 
 ## Style
 
@@ -372,8 +372,15 @@ When trying things in the running app on somebody's PC:
 
 ## Calendars by link
 
-`calendar/ics.rs` reads iCalendar files (repeats by the `rrule` crate; zones by
-chrono-tz, Outlook's Windows names through Windows' ICU); `calendar/feeds.rs`
+`calendar/ics.rs` reads iCalendar files. Repeats are worked out in
+`calendar/repeat.rs`, and time zones come from Windows' own ICU
+(`calendar/zone.rs`), Outlook's Windows names too. The `rrule` and `chrono-tz`
+crates did this until 1.2.10 and made the program 40% bigger; they are now in
+`[dev-dependencies]` only, where the tests compare our answers with theirs.
+Don't bring them back into the program. Rules with BYWEEKNO or BYHOUR, or more
+often than daily, are not worked out: such an event is shown once.
+A title is kept to 200 characters (`TITLE_MOST`) and drawn on up to about four
+lines (`Row::fit` in `calendar/panel.rs`). `calendar/feeds.rs`
 keeps the links sealed with DPAPI in `data\calendars.json`, fetches every 30
 minutes on its own thread and holds the events in memory only. The secret link
 is never logged or shown. Settings' page is `settings/calendars.rs`.
@@ -386,10 +393,31 @@ Since then, work follows GitHub issues: each fix is its own commit naming the
 issue, the issue is closed with "coming in the next update", and releases
 gather several days of fixes.
 
-Latest release: 1.2.10 (2026-12-15). Next, first of all: a reported crash when
-the dock goes from the top back to the bottom, then the Show desktop strip,
-which is small and hard to hit (both #108). The wiki is a git repository of its
-own (`PixelPerch.wiki.git`); when the README or a decision changes, so does it.
+Latest release: 1.3.0 (2026-12-16), the most stable one so far, and about 2.9 MB
+instead of 5.2. New in it, and where it is:
+
+- **Opacity** (`[island] opacity`, 20 to 100): `Theme::with_opacity`. One the
+  user chose skips the minimum `render::glass_tint` keeps when there is no blur.
+- **Windows accent colour** (`[general] windows_accent`): for themes without an
+  accent of their own; it follows when Windows' changes.
+- **Hidden closed island** (`[island] idle = "hidden"`).
+- **Drive cards** (`widgets/drives.rs`) open the drive in File Explorer.
+- **Smooth wheel and a thin scrollbar** in the island's lists.
+- **Tray icons on every screen** (`[taskbar] tray = "all"`), Jump Lists, and
+  previews through Windows' own handlers: see "The dock" above.
+- The island follows the pointer to another screen while a fullscreen app hides
+  it, and screens whose brightness can't be set are remembered, not asked again
+  at every start.
+
+Updates come about once a week. Open issues and pull requests are looked at
+every 7 days. A pull request does one thing and names its issue (`Fixes #123`).
+
+The setup and the portable copy on GitHub stay free. The Microsoft Store's copy
+is changing to a one-time 1.99 USD: the same app with the same features, so
+never build anything for only one of them.
+
+The wiki is a git repository of its own (`PixelPerch.wiki.git`, branch
+`master`); when the README or a decision changes, so does it.
 
 ## Not proven yet
 

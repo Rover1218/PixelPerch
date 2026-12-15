@@ -14,6 +14,19 @@
 
 ### [⬇ Download PixelPerch-Setup.exe](https://github.com/Rover1218/PixelPerch/releases/latest/download/PixelPerch-Setup.exe)
 
+> **PixelPerch 1.3.0 is the most stable version so far**, and the smallest in a
+> while: about 3 MB. If you have an older one, please update.
+>
+> **Free here on GitHub, forever.** The Microsoft Store version is changing to
+> a one-time price of **1.99 USD**. It is the same app with the same features
+> and the same updates. The price is for the convenience: Microsoft checks
+> and signs it, so Windows shows no warning, and the Store updates it for you.
+>
+> **Updates about once a week.** Open issues and pull requests are looked at
+> every 7 days, and if something needs fixing, a new version follows. The
+> [latest release](https://github.com/Rover1218/PixelPerch/releases/latest) is
+> always the main, stable one.
+
 ![The island opens with music, a reminder is typed, a file is dropped on the shelf, and the pointer goes along the dock](docs/pictures/film.webp)
 
 </div>
@@ -22,12 +35,13 @@ PixelPerch sits at the top of your screen as a small pill with the time. Point
 at it and it opens: music, search, clipboard history, notes, reminders, quick
 settings and more. If you like, it also replaces the taskbar with a glass dock.
 
-- **Light.** The download is about 5 MB. It usually takes 15 to 40 MB of memory
+- **Light.** The download is about 3 MB. It usually takes 15 to 40 MB of memory
   and next to no processor time.
 - **Private.** No account and no tracking. What it keeps stays in one folder on
   your PC.
 - **Out of the way.** It hides for games and fullscreen videos, and shrinks to
-  a thin line over maximised windows.
+  a thin line over maximised windows. It can also hide completely until you
+  point at it, which is good for OLED screens.
 
 ![The closed island](docs/pictures/closed.png)
 
@@ -36,20 +50,20 @@ settings and more. If you like, it also replaces the taskbar with a glass dock.
 [Install](#install) · [The island](#the-island) · [The dock](#the-dock) ·
 [File preview](#file-preview) · [Updates](#updates) · [Uninstall](#uninstall) ·
 [What goes online](#what-goes-online) · [Your data](#your-data) ·
-[Questions](#questions) · [Build it yourself](#build-it-yourself) · [Licence](#licence)
+[Questions](#questions) · [Build it yourself](#build-it-yourself) · [Contributing](#contributing) · [Licence](#licence)
 
 ## Install
 
-You need Windows 11. There are two ways, and both are free. Pick one, not both:
+You need Windows 11. There are two ways. Pick one, not both:
 only one copy runs at a time, and each has its own settings.
 
-### From the Microsoft Store
+### From the Microsoft Store (changing to 1.99 USD)
 
 Open [PixelPerch in the Microsoft Store](https://apps.microsoft.com/detail/9P2959VB9726)
 and click **Get** or **Install**. Windows shows no warning, and the Store keeps
 it up to date.
 
-### With the setup file
+### With the setup file (free)
 
 1. Download
    [PixelPerch-Setup.exe](https://github.com/Rover1218/PixelPerch/releases/latest/download/PixelPerch-Setup.exe)
@@ -114,7 +128,15 @@ network joined or left, and a Bluetooth device going away, can too: both are
 off at first, in **Settings, Popups**.
 
 **Colours**: in **Settings, Appearance** there are several sets. "Wallpaper"
-takes its colour from your desktop picture and changes with it.
+takes its colour from your desktop picture and changes with it. **Windows accent
+colour** uses the one you picked in Windows, and **Opacity** sets how much of
+what is behind shows through the island and the dock.
+
+**When nothing is playing**, the closed island can show a clock, a thin line, an
+empty pill, or nothing at all until you point at it (**Hidden**, good for OLED
+screens). That is in **Settings** too.
+
+**Drives** in Widgets open in File Explorer with a click.
 
 *The pictures are drawn by the app itself with made-up content.*
 
@@ -202,7 +224,8 @@ Off at first. Switch it on in **Settings, Taskbar**, and it takes the place of
 Windows' taskbar:
 
 - your pinned apps, running apps, and live previews of their windows
-- tray icons, battery, microphone, and a clock if you want one
+- tray icons (on the main screen or on every one), battery, microphone, and a
+  clock if you want one
 - unread notifications counted on the apps
 - at the bottom, top, left or right, on one screen or all
 - hanging from the edge like the island, or floating
@@ -222,9 +245,15 @@ ever stops unexpectedly, Windows' taskbar comes back by itself.
 ## File preview
 
 Select a file in Explorer or on the desktop and press **Space**. The arrow keys
-go on to the next file; Space or Esc closes it.
+go on to the next file; Space or Esc closes it. Pictures and text always work;
+other files, such as PDF and Office ones, work when Windows has a preview for
+them.
 
 ## Updates
+
+A new version comes about once a week, when there is something to fix or add.
+It is the same for both; the Store's can be a few days later, because
+Microsoft checks each one first.
 
 **From the Microsoft Store:** the Store updates it.
 
@@ -315,6 +344,19 @@ cargo build --release
 `target\release\pixelperch.exe` is the app. Renamed to `PixelPerch-Setup.exe`
 it is the setup. How the code is put together and how releases are made is in
 [CLAUDE.md](CLAUDE.md), for people as well as for coding agents.
+
+## Contributing
+
+Want to help? Thank you! Here is how it works:
+
+1. Pick an [open issue](https://github.com/Rover1218/PixelPerch/issues), or
+   open one first if yours isn't there.
+2. Open a pull request that names it (`Fixes #123`). It gets checked, tested
+   and merged if all is well.
+3. **Keep it small: one fix or one feature per pull request**, not 10 or 15
+   issues together. Small ones are checked and merged much sooner.
+4. Fill in the pull request template and follow
+   [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 

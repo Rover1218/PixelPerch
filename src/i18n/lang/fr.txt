@@ -232,6 +232,7 @@ Look for updates	Rechercher les mises à jour
 Looking outside…	Coup d'œil dehors…
 Looking…	Recherche…
 Looking… Windows may ask for your location first	Recherche… Windows peut d'abord demander votre position
+Lower shows more of what is behind the island and the dock	Plus bas, on voit mieux ce qui est derrière l'îlot et le dock
 Lyrics and colours while something plays	Paroles et couleurs pendant la lecture
 Magnifier	Loupe
 Main screen	Écran principal
@@ -330,6 +331,7 @@ One moment	Un instant
 Only icons on the buttons	Uniquement les icônes sur les boutons
 Only read: PixelPerch never changes your calendar.	Lecture seule : PixelPerch ne modifie jamais votre calendrier.
 Only that screen's	Celles de cet écran
+Opacity	Opacité
 Open	Ouvrir
 Open Google Calendar's settings with the button below.	Ouvrez les paramètres de Google Agenda avec le bouton ci-dessous.
 Open Outlook's shared calendar settings with the button below.	Ouvrez les paramètres des calendriers partagés d'Outlook avec le bouton ci-dessous.
@@ -486,6 +488,7 @@ The window couldn't be opened.	Impossible d'ouvrir la fenêtre.
 Theme	Thème
 Theme, shape and size of the island	Thème, forme et taille de l'îlot
 Themes	Thèmes
+Themes without an accent of their own use it, and follow when it changes	Les thèmes sans accent propre l'utilisent et la suivent quand elle change
 Then go to another folder or app and drag them out again	Puis allez dans un autre dossier ou une autre application et faites-les glisser à nouveau
 There is no room for the pictures	Pas assez de place pour les images
 There is no room to work in	Impossible de créer le dossier temporaire
@@ -563,6 +566,7 @@ Widgets	Widgets
 Windows	Windows
 Windows Security	Sécurité Windows
 Windows Update	Windows Update
+Windows accent colour	Couleur d'accentuation de Windows
 Windows asks for your permission once	Windows vous demande l'autorisation une seule fois
 Windows asks once; PixelPerch then restarts	Windows demande une fois ; PixelPerch redémarre ensuite
 Windows behind don't show through; music colours still do	Les fenêtres derrière ne transparaissent pas ; les couleurs de la musique, si
@@ -733,3 +737,4 @@ How often, while the switch above is on	À quelle fréquence, tant que l'interru
 Automatic categories	Catégories automatiques
 One of them at random each time	Une d'elles au hasard à chaque fois
 None picked: the section the tab's switch is on	Aucune choisie : la section où est l'interrupteur de l'onglet
+Hidden	Masqué

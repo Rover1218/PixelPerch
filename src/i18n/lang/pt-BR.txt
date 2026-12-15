@@ -232,6 +232,7 @@ Look for updates	Procurar atualizações
 Looking outside…	Olhando lá fora…
 Looking…	Procurando…
 Looking… Windows may ask for your location first	Procurando… O Windows pode pedir sua localização antes
+Lower shows more of what is behind the island and the dock	Mais baixa mostra mais do que está atrás da ilha e do dock
 Lyrics and colours while something plays	Letras e cores enquanto algo toca
 Magnifier	Lupa
 Main screen	Tela principal
@@ -330,6 +331,7 @@ One moment	Um momento
 Only icons on the buttons	Apenas ícones nos botões
 Only read: PixelPerch never changes your calendar.	Somente leitura: o PixelPerch nunca altera seu calendário.
 Only that screen's	Só os daquela tela
+Opacity	Opacidade
 Open	Abrir
 Open Google Calendar's settings with the button below.	Abra as configurações do Google Calendar com o botão abaixo.
 Open Outlook's shared calendar settings with the button below.	Abra as configurações de calendário compartilhado do Outlook com o botão abaixo.
@@ -486,6 +488,7 @@ The window couldn't be opened.	Não foi possível abrir a janela.
 Theme	Tema
 Theme, shape and size of the island	Tema, forma e tamanho da ilha
 Themes	Temas
+Themes without an accent of their own use it, and follow when it changes	Temas sem destaque próprio usam essa cor e a acompanham quando muda
 Then go to another folder or app and drag them out again	Depois vá a outra pasta ou aplicativo e arraste-os para fora
 There is no room for the pictures	Não há espaço para as imagens
 There is no room to work in	Não foi possível criar a pasta temporária
@@ -563,6 +566,7 @@ Widgets	Widgets
 Windows	Windows
 Windows Security	Segurança do Windows
 Windows Update	Windows Update
+Windows accent colour	Cor de destaque do Windows
 Windows asks for your permission once	O Windows pede sua permissão uma vez
 Windows asks once; PixelPerch then restarts	O Windows pergunta uma vez; depois o PixelPerch reinicia
 Windows behind don't show through; music colours still do	As janelas atrás não aparecem; as cores da música, sim
@@ -733,3 +737,4 @@ How often, while the switch above is on	Com que frequência, enquanto o interrup
 Automatic categories	Categorias automáticas
 One of them at random each time	Uma delas ao acaso a cada vez
 None picked: the section the tab's switch is on	Nenhuma escolhida: a seção em que o interruptor da guia estiver
+Hidden	Oculta

@@ -232,6 +232,7 @@ Look for updates	अपडेट देखें
 Looking outside…	बाहर का मौसम देखा जा रहा है…
 Looking…	खोजा जा रहा है…
 Looking… Windows may ask for your location first	खोजा जा रहा है… Windows पहले आपका स्थान पूछ सकता है
+Lower shows more of what is behind the island and the dock	कम करने पर आइलैंड और डॉक के पीछे का ज़्यादा दिखता है
 Lyrics and colours while something plays	कुछ चलने पर बोल और रंग
 Magnifier	आवर्धक
 Main screen	मुख्य स्क्रीन
@@ -330,6 +331,7 @@ One moment	एक क्षण
 Only icons on the buttons	बटनों पर केवल आइकन
 Only read: PixelPerch never changes your calendar.	केवल पढ़ता है: PixelPerch आपका कैलेंडर कभी नहीं बदलता।
 Only that screen's	केवल उस स्क्रीन के
+Opacity	अपारदर्शिता
 Open	खोलें
 Open Google Calendar's settings with the button below.	नीचे दिए बटन से Google Calendar की सेटिंग्स खोलें।
 Open Outlook's shared calendar settings with the button below.	नीचे दिए बटन से Outlook की साझा कैलेंडर सेटिंग्स खोलें।
@@ -486,6 +488,7 @@ The window couldn't be opened.	विंडो खोली नहीं जा 
 Theme	थीम
 Theme, shape and size of the island	आइलैंड की थीम, आकृति और आकार
 Themes	थीम
+Themes without an accent of their own use it, and follow when it changes	जिन थीम का अपना एक्सेंट नहीं है, वे इसे इस्तेमाल करती हैं और बदलने पर इसके साथ बदलती हैं
 Then go to another folder or app and drag them out again	फिर किसी दूसरे फ़ोल्डर या ऐप में जाकर उन्हें फिर से बाहर खींचें
 There is no room for the pictures	चित्रों के लिए जगह नहीं है
 There is no room to work in	अस्थायी फ़ोल्डर नहीं बनाया जा सका
@@ -563,6 +566,7 @@ Widgets	विजेट
 Windows	Windows
 Windows Security	Windows सुरक्षा
 Windows Update	Windows अपडेट
+Windows accent colour	Windows का एक्सेंट रंग
 Windows asks for your permission once	Windows एक बार आपकी अनुमति माँगता है
 Windows asks once; PixelPerch then restarts	Windows एक बार पूछता है; फिर PixelPerch पुनः प्रारंभ होता है
 Windows behind don't show through; music colours still do	पीछे की विंडो नहीं झलकतीं; संगीत के रंग फिर भी दिखते हैं
@@ -733,3 +737,4 @@ How often, while the switch above is on	कितनी बार, जब तक
 Automatic categories	अपने आप बदलने वाली श्रेणियाँ
 One of them at random each time	हर बार इनमें से कोई एक
 None picked: the section the tab's switch is on	कोई नहीं चुना: जिस अनुभाग पर टैब का स्विच है
+Hidden	छिपा हुआ

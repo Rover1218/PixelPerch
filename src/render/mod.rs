@@ -31,9 +31,10 @@ pub fn transparency_enabled() -> bool {
 }
 
 /// The glass tint to use. With Windows' transparency effects off there is no
-/// blur behind it, so the tint gets denser to keep text readable.
-pub fn glass_tint(tint: Rgba, blur: bool) -> Rgba {
-    if blur { tint } else { Rgba(tint.0, tint.1, tint.2, tint.3.max(GLASS_NO_BLUR_ALPHA)) }
+/// blur behind it, so the tint gets denser to keep text readable, unless the
+/// user chose how dense it is.
+pub fn glass_tint(tint: Rgba, as_is: bool) -> Rgba {
+    if as_is { tint } else { Rgba(tint.0, tint.1, tint.2, tint.3.max(GLASS_NO_BLUR_ALPHA)) }
 }
 
 /// How far the island's tint leans towards the music's colour.

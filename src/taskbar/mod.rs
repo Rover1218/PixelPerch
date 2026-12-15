@@ -112,6 +112,8 @@ const LANG_WATCH_MS: u32 = 300;
 const NET_MS: u32 = 1000;
 /// Each second, the network's speed that always shows.
 const TIMER_NET_LIVE: usize = 16;
+/// On the "^" flyout: looks whether an icon's menu is still open.
+const TIMER_TRAY_MENU: usize = 17;
 const LANG_MS: u32 = 300;
 const DEAD_MS: u32 = 1000;
 /// How many looks: a big app can take a few seconds to end.
@@ -298,6 +300,9 @@ struct Host {
     flyout: Option<buttons::OpenFlyout>,
     /// The last flyout to close, which bar it was on, and when (ms since boot).
     last_close: Option<(flyout::FlyoutKind, usize, u64)>,
+    /// When a right click went to an icon in the "^" flyout (ms since boot):
+    /// its menu is coming.
+    tray_menu: Option<u64>,
     /// Closed flyouts still fading out.
     fading: Vec<flyout::Flyout>,
     /// Receives apps' tray icons while ours replaces Windows' bar.
@@ -547,6 +552,7 @@ impl Host {
             icons: icons::IconCache::default(),
             flyout: None,
             last_close: None,
+            tray_menu: None,
             fading: Vec::new(),
             tray: None,
             tray_view: traybar::TrayView::default(),
@@ -1180,7 +1186,7 @@ impl Host {
     /// A flyout asked to close (while the host was busy).
     fn on_close(&mut self, w: isize) {
         if self.flyout.as_ref().is_some_and(|f| f.flyout.hwnd.0 as isize == w) {
-            self.close_flyout();
+            self.on_flyout_left();
         }
     }
 

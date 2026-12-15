@@ -232,6 +232,7 @@ Look for updates	更新を自動確認
 Looking outside…	天気を取得中…
 Looking…	検索中…
 Looking… Windows may ask for your location first	検索中… 先に Windows から位置情報を求められる場合があります
+Lower shows more of what is behind the island and the dock	下げるほど、アイランドとドックの後ろがよく見えます
 Lyrics and colours while something plays	再生中の歌詞と色
 Magnifier	拡大鏡
 Main screen	メイン画面
@@ -330,6 +331,7 @@ One moment	お待ちください
 Only icons on the buttons	ボタンにはアイコンのみ
 Only read: PixelPerch never changes your calendar.	読み取りのみ：PixelPerch がカレンダーを変更することはありません。
 Only that screen's	その画面のアプリのみ
+Opacity	不透明度
 Open	開く
 Open Google Calendar's settings with the button below.	下のボタンで Google カレンダーの設定を開きます。
 Open Outlook's shared calendar settings with the button below.	下のボタンで Outlook の共有カレンダーの設定を開きます。
@@ -486,6 +488,7 @@ The window couldn't be opened.	ウィンドウを開けませんでした。
 Theme	テーマ
 Theme, shape and size of the island	アイランドのテーマ、形状、サイズ
 Themes	テーマ
+Themes without an accent of their own use it, and follow when it changes	独自のアクセントを持たないテーマはこの色を使い、変更にも追従します
 Then go to another folder or app and drag them out again	その後、別のフォルダーやアプリにドラッグして取り出します
 There is no room for the pictures	画像を保存する空き容量がありません
 There is no room to work in	一時フォルダーを作成できませんでした
@@ -563,6 +566,7 @@ Widgets	ウィジェット
 Windows	Windows
 Windows Security	Windows セキュリティ
 Windows Update	Windows Update
+Windows accent colour	Windows のアクセントカラー
 Windows asks for your permission once	Windows から一度だけ許可を求められます
 Windows asks once; PixelPerch then restarts	Windows で一度確認された後、PixelPerch が再起動します
 Windows behind don't show through; music colours still do	背後のウィンドウは透けません。音楽の色は表示されます
@@ -733,3 +737,4 @@ How often, while the switch above is on	上のスイッチがオンの間の間�
 Automatic categories	自動変更のカテゴリ
 One of them at random each time	毎回その中からランダムに
 None picked: the section the tab's switch is on	未選択：タブのスイッチがあるカテゴリ
+Hidden	非表示

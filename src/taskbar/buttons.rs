@@ -8,7 +8,7 @@ use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 use windows::Win32::System::SystemInformation::GetTickCount64;
 use windows::Win32::UI::Input::KeyboardAndMouse::{TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent};
 use windows::Win32::UI::WindowsAndMessaging::{
-    KillTimer, SHELLHOOKINFO, SetTimer, WM_CAPTURECHANGED, WM_CLOSE, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_RBUTTONUP,
+    KillTimer, SHELLHOOKINFO, SetTimer, WM_CAPTURECHANGED, WM_CLOSE, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_RBUTTONUP, WM_TIMER,
 };
 
 use super::bar::{BarHit, ICON, TaskCell};
@@ -18,7 +18,7 @@ use super::jumplist::{self, JumpAction};
 use super::pins::{self, PinTarget};
 use super::tasks::{self, Group, TaskClick, TaskWindow, click_action};
 use super::tray::host::Icon;
-use super::{Host, LANG_MS, TIMER_FADE, TIMER_LANG, WM_MOUSELEAVE, badges, icons, lang, point, winwatch};
+use super::{Host, LANG_MS, TIMER_FADE, TIMER_LANG, TIMER_TRAY_MENU, WM_MOUSELEAVE, badges, icons, lang, point, winwatch};
 use crate::config::{BarApps, BarHide, Rgba};
 use crate::events::AppEvent;
 use crate::layout::{RectF, RectI};
@@ -351,7 +351,7 @@ impl OpenFlyout {
         matches!(self.flyout.kind, FlyoutKind::Menu(_))
     }
 
-    fn is_overflow(&self) -> bool {
+    pub(super) fn is_overflow(&self) -> bool {
         self.flyout.kind == FlyoutKind::TrayOverflow
     }
 
@@ -1071,7 +1071,8 @@ impl Host {
                     None => {}
                 }
             }
-            WM_CLOSE => self.close_flyout(),
+            WM_CLOSE => self.on_flyout_left(),
+            WM_TIMER if wp.0 == TIMER_TRAY_MENU => self.on_tray_menu_timer(),
             _ => return None,
         }
         Some(LRESULT(0))

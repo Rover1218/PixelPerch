@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 
 use windows::Win32::Foundation::{LPARAM, POINT, RECT};
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
-use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetWindowRect, WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_RBUTTONUP};
+use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetForegroundWindow, GetWindowRect, KillTimer, SetTimer, WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_RBUTTONUP};
 
 use super::bar::{BarHit, TRAY_ICON, centred};
 use super::buttons::OpenFlyout;
@@ -16,7 +16,8 @@ use super::tray::host::Icon;
 use super::tray::parse::TrayId;
 use super::tray::settings::{self, IconSetting};
 use super::tray::{in_order, is_mic_sign, order_key, sign_page, split_icons};
-use super::{Host, clock, icons};
+use super::tuck::{menu_against, rect_of};
+use super::{Host, TIMER_TRAY_MENU, clock, icons};
 use crate::config::BarMonitors;
 use crate::layout::RectI;
 use crate::log;
@@ -322,6 +323,40 @@ impl Host {
         }
     }
 
+    /// The open flyout lost the focus, or Esc was pressed: it closes. The "^"
+    /// flyout stays while the menu of an icon in it is open, as Windows'
+    /// does, and the dock with it (#142).
+    pub(super) fn on_flyout_left(&mut self) {
+        let Some(f) = self.flyout.as_ref() else { return };
+        let hwnd = f.flyout.hwnd;
+        if self.tray_menu_open() && unsafe { SetTimer(Some(hwnd), TIMER_TRAY_MENU, TRAY_MENU_MS, None) } != 0 {
+            return;
+        }
+        self.close_flyout();
+    }
+
+    /// Looks whether that menu has gone.
+    pub(super) fn on_tray_menu_timer(&mut self) {
+        let Some(hwnd) = self.flyout.as_ref().map(|f| f.flyout.hwnd) else { return };
+        // Clicked again, it has the focus and closes by losing it.
+        let focused = unsafe { GetForegroundWindow() } == hwnd;
+        if !focused && self.tray_menu_open() {
+            return;
+        }
+        unsafe {
+            let _ = KillTimer(Some(hwnd), TIMER_TRAY_MENU);
+        }
+        if !focused {
+            self.close_flyout();
+        }
+    }
+
+    fn tray_menu_open(&self) -> bool {
+        let Some(f) = self.flyout.as_ref().filter(|f| f.is_overflow()) else { return false };
+        let (Some(at), Some(b), Some(r)) = (self.tray_menu, self.bars.get(f.bar), rect_of(f.flyout.hwnd)) else { return false };
+        waits_for_menu(super::buttons::now_ms().saturating_sub(at), || menu_against(r, b.monitor.rect))
+    }
+
     /// A button message in the "^" flyout (client px).
     pub(super) fn overflow_click(&mut self, msg: u32, lp: windows::Win32::Foundation::LPARAM) {
         let Some(f) = self.flyout.as_ref() else { return };
@@ -330,6 +365,7 @@ impl Host {
         let (x, y) = f.flyout.to_dip(px, py);
         let cells = flyout::overflow_cells(f.tray.len());
         if let Some(icon) = flyout::menu_hit(&cells, x, y).and_then(|k| f.tray.get(k).cloned()) {
+            self.tray_menu = (msg == WM_RBUTTONUP).then(super::buttons::now_ms);
             self.tray_click(bar, &icon, msg);
         }
     }
@@ -411,6 +447,16 @@ fn sound_words(volume: Option<(f32, bool)>) -> String {
     }
 }
 
+/// How often an icon's open menu is looked for.
+const TRAY_MENU_MS: u32 = 150;
+/// How long an app may take to put up its menu.
+const MENU_COMES_MS: u64 = 700;
+
+/// Whether the "^" flyout stays, `since` ms after a right click in it.
+fn waits_for_menu(since: u64, open: impl FnOnce() -> bool) -> bool {
+    since < MENU_COMES_MS || open()
+}
+
 /// Whether dock `i` shows the tray icons and "^" button.
 pub(super) fn bar_shows_tray(mode: BarMonitors, main: Option<usize>, i: usize) -> bool {
     match mode {
@@ -445,6 +491,13 @@ mod tests {
         assert!(hides_windows_mic(true, true));
         // On, but this PC has no mic button: Windows' sign stays.
         assert!(!hides_windows_mic(true, false));
+    }
+
+    #[test]
+    fn the_flyout_stays_while_an_icons_menu_comes_and_is_open() {
+        assert!(waits_for_menu(50, || false), "the menu is on its way");
+        assert!(waits_for_menu(60_000, || true), "as long as it is open");
+        assert!(!waits_for_menu(MENU_COMES_MS, || false), "none came, or it has gone");
     }
 
     #[test]

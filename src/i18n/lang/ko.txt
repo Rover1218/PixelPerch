@@ -232,6 +232,7 @@ Look for updates	업데이트 찾기
 Looking outside…	바깥 날씨 확인 중…
 Looking…	찾는 중…
 Looking… Windows may ask for your location first	찾는 중… Windows에서 먼저 위치를 물을 수 있습니다
+Lower shows more of what is behind the island and the dock	낮출수록 아일랜드와 독 뒤가 더 잘 보입니다
 Lyrics and colours while something plays	재생 중 가사와 색상
 Magnifier	돋보기
 Main screen	기본 화면
@@ -330,6 +331,7 @@ One moment	잠시만 기다려 주세요
 Only icons on the buttons	버튼에는 아이콘만
 Only read: PixelPerch never changes your calendar.	읽기 전용: PixelPerch는 캘린더를 변경하지 않습니다.
 Only that screen's	해당 화면의 앱만
+Opacity	불투명도
 Open	열기
 Open Google Calendar's settings with the button below.	아래 단추로 Google Calendar 설정을 여세요.
 Open Outlook's shared calendar settings with the button below.	아래 단추로 Outlook의 공유 캘린더 설정을 여세요.
@@ -486,6 +488,7 @@ The window couldn't be opened.	창을 열 수 없습니다.
 Theme	테마
 Theme, shape and size of the island	아일랜드의 테마, 모양, 크기
 Themes	테마
+Themes without an accent of their own use it, and follow when it changes	자체 강조 색이 없는 테마는 이 색을 쓰고, 바뀌면 따라갑니다
 Then go to another folder or app and drag them out again	그런 다음 다른 폴더나 앱으로 가서 다시 끌어 놓으세요
 There is no room for the pictures	사진을 저장할 공간이 없습니다
 There is no room to work in	임시 폴더를 만들 수 없습니다
@@ -563,6 +566,7 @@ Widgets	위젯
 Windows	Windows
 Windows Security	Windows 보안
 Windows Update	Windows 업데이트
+Windows accent colour	Windows 강조 색
 Windows asks for your permission once	Windows에서 권한을 한 번 요청합니다
 Windows asks once; PixelPerch then restarts	Windows에서 한 번 물은 후 PixelPerch가 다시 시작됩니다
 Windows behind don't show through; music colours still do	뒤의 창은 비치지 않지만 음악 색상은 계속 표시됩니다
@@ -733,3 +737,4 @@ How often, while the switch above is on	위 스위치가 켜져 있는 동안의
 Automatic categories	자동 변경 카테고리
 One of them at random each time	매번 그중 하나가 무작위로
 None picked: the section the tab's switch is on	선택 없음: 탭의 스위치가 있는 섹션
+Hidden	숨김

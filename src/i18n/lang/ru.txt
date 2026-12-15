@@ -232,6 +232,7 @@ Look for updates	Искать обновления
 Looking outside…	Смотрим в окно…
 Looking…	Поиск…
 Looking… Windows may ask for your location first	Поиск… Windows может сначала запросить ваше расположение
+Lower shows more of what is behind the island and the dock	Чем ниже, тем лучше видно то, что за островом и доком
 Lyrics and colours while something plays	Текст песни и цвета во время воспроизведения
 Magnifier	Экранная лупа
 Main screen	Основной экран
@@ -330,6 +331,7 @@ One moment	Минутку
 Only icons on the buttons	Только значки на кнопках
 Only read: PixelPerch never changes your calendar.	Только чтение: PixelPerch никогда не изменяет ваш календарь.
 Only that screen's	Только этого экрана
+Opacity	Непрозрачность
 Open	Открыть
 Open Google Calendar's settings with the button below.	Откройте настройки Google Календаря кнопкой ниже.
 Open Outlook's shared calendar settings with the button below.	Откройте параметры общих календарей Outlook кнопкой ниже.
@@ -486,6 +488,7 @@ The window couldn't be opened.	Не удалось открыть окно.
 Theme	Тема
 Theme, shape and size of the island	Тема, форма и размер острова
 Themes	Темы
+Themes without an accent of their own use it, and follow when it changes	Темы без собственного акцента используют его и следуют за ним при смене
 Then go to another folder or app and drag them out again	Затем перейдите в другую папку или приложение и перетащите их туда
 There is no room for the pictures	Недостаточно места для изображений
 There is no room to work in	Не удалось создать временную папку
@@ -563,6 +566,7 @@ Widgets	Виджеты
 Windows	Windows
 Windows Security	Безопасность Windows
 Windows Update	Центр обновления Windows
+Windows accent colour	Акцентный цвет Windows
 Windows asks for your permission once	Windows запросит разрешение один раз
 Windows asks once; PixelPerch then restarts	Windows спросит один раз, затем PixelPerch перезапустится
 Windows behind don't show through; music colours still do	Окна позади не просвечивают, а цвета музыки — да
@@ -733,3 +737,4 @@ How often, while the switch above is on	Как часто, пока перекл
 Automatic categories	Категории для автоматической смены
 One of them at random each time	Каждый раз случайная из них
 None picked: the section the tab's switch is on	Ничего не выбрано: раздел, на котором переключатель во вкладке
+Hidden	Скрыт

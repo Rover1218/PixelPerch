@@ -244,6 +244,7 @@ Look for updates	Güncellemeleri ara
 Looking outside…	Hava durumu alınıyor…
 Looking…	Aranıyor…
 Looking… Windows may ask for your location first	Aranıyor… Windows önce konumunuzu sorabilir
+Lower shows more of what is behind the island and the dock	Düşürdükçe ada ve dock'un arkası daha çok görünür
 Lyrics and colours while something plays	Bir şey çalarken şarkı sözleri ve renkler
 Magnifier	Büyüteç
 Main screen	Ana ekran
@@ -348,6 +349,7 @@ One moment	Bir saniye
 Only icons on the buttons	Düğmelerde yalnızca simgeler
 Only read: PixelPerch never changes your calendar.	Salt okunur: PixelPerch takviminizi asla değiştirmez.
 Only that screen's	Yalnızca o ekrandakiler
+Opacity	Opaklık
 Open	Aç
 Open Google Calendar's settings with the button below.	Aşağıdaki düğmeyle Google Takvim ayarlarını açın.
 Open Outlook's shared calendar settings with the button below.	Aşağıdaki düğmeyle Outlook paylaşılan takvim ayarlarını açın.
@@ -498,6 +500,7 @@ That time is over	Bu saat geçti
 The Windows logo in your accent colour, or in Windows' blue	Vurgu renginizde veya Windows mavisinde Windows logosu
 The closed island stays a thin line; hover it to see the music	Kapalıyken ince bir çizgi görünür. Müzik bilgileri için işaretçiyi üzerine getirin
 Song title on the closed island	Kapalı adada şarkı adı
+Themes without an accent of their own use it, and follow when it changes	Kendi vurgusu olmayan temalar bunu kullanır ve değişince onu izler
 Wider while music plays, with the title and artist beside the cover	Müzik çalarken daha geniş; kapağın yanında şarkı adı ve sanatçı
 The dock sits in the middle of this edge	Dock bu kenarın ortasında durur
 The last ones show here	Son ekran görüntüleri burada görünür
@@ -598,6 +601,7 @@ Widgets	Pencere öğeleri
 Windows	Windows
 Windows Security	Windows Güvenliği
 Windows Update	Windows Update
+Windows accent colour	Windows vurgu rengi
 Windows asks for your permission once	Windows izninizi bir kez ister
 Windows asks once; PixelPerch then restarts	Windows bir kez sorar; ardından PixelPerch yeniden başlar
 Windows behind don't show through; music colours still do	Arkadaki pencereler görünmez; müzik renkleri yine görünür
@@ -733,3 +737,4 @@ How often, while the switch above is on	Üstteki anahtar açıkken ne sıklıkta
 Automatic categories	Otomatik değişim kategorileri
 One of them at random each time	Her seferinde bunlardan biri rastgele
 None picked: the section the tab's switch is on	Hiçbiri seçili değil: sekmedeki anahtarın olduğu bölüm
+Hidden	Gizli

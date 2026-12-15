@@ -4,6 +4,7 @@
 //! an empty file means "all defaults". Unknown keys are errors so typos are
 //! reported instead of silently ignored.
 
+pub mod accent;
 pub mod watch;
 
 use std::collections::BTreeMap;
@@ -74,6 +75,9 @@ pub enum Idle {
     Line,
     /// The empty pill.
     Pill,
+    /// Nothing at all, over maximised windows too: no part of the screen
+    /// stays lit (OLED, #136). The pointer at the top still opens it.
+    Hidden,
 }
 
 /// What the collapsed island does when a maximized window is under it.
@@ -118,11 +122,14 @@ pub struct General {
     /// `zh-CN`, `es`, `fr`, `de`, `hi`, `ja`, `ko`, `ru`, `vi`, `tr`. Anything else
     /// follows Windows too.
     pub language: String,
+    /// Themes that don't choose an accent of their own use Windows' accent
+    /// colour, and follow it when it changes. Off: the usual cyan.
+    pub windows_accent: bool,
 }
 
 impl Default for General {
     fn default() -> Self {
-        Self { start_with_windows: true, updates: true, show_tray_icon: true, follow: FollowMode::Follow, fixed_monitor: None, language: crate::i18n::SYSTEM.to_string() }
+        Self { start_with_windows: true, updates: true, show_tray_icon: true, follow: FollowMode::Follow, fixed_monitor: None, language: crate::i18n::SYSTEM.to_string(), windows_accent: false }
     }
 }
 
@@ -150,6 +157,9 @@ pub struct IslandCfg {
     /// The closed island in its theme's colour, solid: what is behind it
     /// doesn't show through (the music's colour still does).
     pub solid: bool,
+    /// How solid the island and the dock are, in percent, whatever the theme
+    /// says (#150). Not there: as the theme has it.
+    pub opacity: Option<f32>,
     /// The closed island stays a thin line while music plays too.
     pub music_line: bool,
     /// While music plays, the closed island is wider and shows the song's
@@ -179,6 +189,7 @@ impl Default for IslandCfg {
             slim_w: 120.0,
             slim_h: 6.0,
             solid: false,
+            opacity: None,
             music_line: false,
             music_title: false,
             reserve: false,
@@ -194,6 +205,9 @@ pub struct Theme {
     pub text: Rgba,
     pub subtext: Rgba,
     pub accent: Rgba,
+    /// The user chose how solid it is: used as it is, even without a blur.
+    #[serde(skip)]
+    pub chosen: bool,
 }
 
 const ACCENT: Rgba = Rgba(0x2B, 0xE4, 0xEA, 0xFF);
@@ -211,7 +225,26 @@ impl Default for Theme {
             text: WHITE,
             subtext: WHITE_DIM,
             accent: ACCENT,
+            chosen: false,
         }
+    }
+}
+
+/// The least of `[island] opacity`: below it words get hard to read.
+pub const OPACITY_MIN: f32 = 20.0;
+
+impl Theme {
+    /// How solid it is, in percent.
+    pub fn opacity(&self) -> f32 {
+        (f32::from(self.tint.3) / 2.55).round()
+    }
+
+    /// The same colours, `percent` solid: all of it is one plain colour, less
+    /// is glass, also for a theme that was plain.
+    fn with_opacity(&self, percent: f32) -> Theme {
+        let a = (percent.clamp(OPACITY_MIN, 100.0) * 2.55).round() as u8;
+        let backdrop = if a == 0xFF { Backdrop::Solid } else { Backdrop::Glass };
+        Theme { backdrop, tint: Rgba(self.tint.0, self.tint.1, self.tint.2, a), chosen: true, ..self.clone() }
     }
 }
 
@@ -273,6 +306,7 @@ fn builtin_themes() -> [(&'static str, Theme); 11] {
                 text: INK,
                 subtext: INK_DIM,
                 accent: ACCENT,
+                chosen: false,
             },
         ),
         ("ocean", glass((0x0B, 0x25, 0x3B), Rgba(0x66, 0xCC, 0xFF, 0xFF))),
@@ -914,6 +948,10 @@ pub fn parse(text: &str) -> Result<Config, ConfigError> {
         message: e.message().to_string(),
     })?;
     cfg.add_builtin_themes();
+    accent::apply(&mut cfg, text);
+    if let Some(percent) = cfg.island.opacity {
+        cfg.themes = cfg.themes.iter().map(|(name, t)| (name.clone(), t.with_opacity(percent))).collect();
+    }
     cfg.add_later_panels();
     Ok(cfg)
 }
@@ -950,6 +988,20 @@ impl ConfigHolder {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_chosen_opacity_goes_for_every_theme_and_keeps_its_colours() {
+        let plain = parse("theme = \"black\"").unwrap();
+        assert_eq!((plain.active_theme().opacity(), plain.active_theme().chosen), (100.0, false));
+        let c = parse("theme = \"black\"\n[island]\nopacity = 60").unwrap();
+        // A plain theme becomes see-through; its colour stays.
+        assert_eq!((c.active_theme().backdrop, c.active_theme().tint), (Backdrop::Glass, Rgba(0, 0, 0, 153)));
+        assert!(c.themes.values().all(|t| t.opacity() == 60.0 && t.chosen));
+        // All of it: one plain colour, with nothing to blur behind it.
+        assert_eq!(parse("[island]\nopacity = 100").unwrap().active_theme().backdrop, Backdrop::Solid);
+        // Never so little that the words can't be read.
+        assert_eq!(parse("[island]\nopacity = 0").unwrap().active_theme().opacity(), OPACITY_MIN);
+    }
 
     #[test]
     fn taskbar_defaults_off_48_all_monitors_not_imported() {

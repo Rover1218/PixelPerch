@@ -42,6 +42,10 @@ const PAD: f32 = 14.0;
 const RADIUS: f32 = 16.0;
 const TILE_ALPHA: u8 = 0x12;
 const BUTTON_ALPHA: u8 = 0x1C;
+/// A drive's card: its corners, and the room beside its words.
+const CARD_RADIUS: f32 = 9.0;
+const CARD_SIDE: f32 = 10.0;
+const CARD_SIDE_NARROW: f32 = 4.0;
 const DRIVES_HEAD: f32 = 22.0;
 const TICK_MS: u32 = 1000;
 const FRESH_MS: u64 = 30 * 60_000;
@@ -66,6 +70,8 @@ pub enum WidgetAction {
     Start(u32),
     PauseOrGoOn,
     Stop,
+    /// Show this drive in File Explorer.
+    OpenDrive(char),
 }
 
 #[derive(Default)]
@@ -246,7 +252,7 @@ impl WidgetsPanel {
         hits.push(HitRegion { rect: f, action: Action::Widget(WidgetAction::EditPlace), drag: false });
     }
 
-    fn draw_drives(&self, p: &mut Painter, r: RectF) {
+    fn draw_drives(&self, p: &mut Painter, r: RectF, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
         p.round_rect(r, RADIUS, faint(theme.text, TILE_ALPHA));
         let inner = r.inset(PAD);
@@ -260,14 +266,18 @@ impl WidgetsPanel {
             p.text(&trf("+{} more", &[&left_out]), head, &right);
         }
         for (d, cell) in self.drives.iter().zip(&cells) {
-            let top = cell.y + (cell.h - LINE_H) / 2.0;
-            let line = RectF { y: top, h: 16.0, ..*cell };
             let wide = cell.w == inner.w;
+            let card = drives::card(*cell);
+            p.round_rect(card, CARD_RADIUS, faint(theme.text, BUTTON_ALPHA));
+            hits.push(HitRegion { rect: card, action: Action::Widget(WidgetAction::OpenDrive(d.letter)), drag: false });
+            let side = if wide { CARD_SIDE } else { CARD_SIDE_NARROW };
+            let top = card.y + (card.h - LINE_H) / 2.0;
+            let line = RectF { x: card.x + side, y: top, w: card.w - 2.0 * side, h: 16.0 };
             let name = if wide { trf("Drive {}", &[&d.letter]) } else { d.letter.to_string() };
             let free = if wide { trf("{} free", &[&d.free]) } else { d.free.clone() };
             p.text(&name, line, &style(11.5, 400, theme.text));
             p.text(&free, line, &right);
-            p.progress(RectF { y: top + LINE_H - 5.0, h: 4.0, ..*cell }, d.value, theme.accent);
+            p.progress(RectF { y: top + LINE_H - 6.0, h: 4.0, ..line }, d.value, theme.accent);
         }
     }
 
@@ -365,7 +375,7 @@ impl Panel for WidgetsPanel {
     fn draw(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
         let (weather, drives, timer) = columns(area);
         self.draw_weather(p, weather, hits);
-        self.draw_drives(p, drives);
+        self.draw_drives(p, drives, hits);
         self.draw_timer(p, timer, hits);
     }
 
@@ -396,6 +406,10 @@ impl Panel for WidgetsPanel {
                 timer::wait(self.timer, ctx.tx.clone());
             }
             WidgetAction::Stop => self.timer = self.timer.stop(),
+            WidgetAction::OpenDrive(letter) => {
+                crate::controls::system::open(&drives::root(*letter));
+                ctx.tx.send(AppEvent::CloseIsland);
+            }
         }
         true
     }
@@ -460,6 +474,18 @@ impl Panel for WidgetsPanel {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_drive_shown_has_a_card_that_opens_it() {
+        for n in [1usize, 4, 8] {
+            let mut w = WidgetsPanel::new();
+            w.drives = (0..n).map(|i| Drive { letter: char::from(b'C' + i as u8), free: "812 GB".into(), value: 0.5 }).collect();
+            let mut hits = Vec::new();
+            crate::ui::painter::shot::take(&format!("drives-{n}"), 528, 202, |p| w.draw(p, RectF { x: 0.0, y: 0.0, w: 528.0, h: 202.0 }, &mut hits));
+            let opens: Vec<char> = hits.iter().filter_map(|h| if let Action::Widget(WidgetAction::OpenDrive(c)) = h.action { Some(c) } else { None }).collect();
+            assert_eq!(opens, w.drives.iter().map(|d| d.letter).collect::<Vec<_>>());
+        }
+    }
 
     #[test]
     fn the_widgets_share_the_tab_half_weather_a_third_drives_and_the_timer_the_rest() {

@@ -51,6 +51,8 @@ pub struct IslandVisual {
     /// The thin scrollbar over a scrolling tab.
     bar: SpriteVisual,
     bar_geo: CompositionRoundedRectangleGeometry,
+    /// Whether the island is drawn (see `set_seen`).
+    seen: bool,
     surface: CompositionDrawingSurface,
     /// Equaliser bars shown on the closed island while music plays; animated
     /// by the compositor so the app does no per-frame work.
@@ -82,6 +84,9 @@ fn color(c: Rgba) -> Color {
     Color { A: c.3, R: c.0, G: c.1, B: c.2 }
 }
 
+/// The closed island's fade when it is hidden, and back.
+const SEEN_IN_MS: i64 = 80;
+const SEEN_OUT_MS: i64 = 250;
 /// The hover highlight's fade in and out.
 const HIGHLIGHT_FADE_MS: i64 = 120;
 /// A popup's entrance: it grows from this scale while fading in, and leaves
@@ -237,6 +242,7 @@ impl IslandVisual {
             hl_on: false,
             bar,
             bar_geo,
+            seen: true,
             surface,
             bars,
             bar_sprites: Vec::new(),
@@ -286,7 +292,7 @@ impl IslandVisual {
             // Transparency effects off: Windows would paint the blur as a flat
             // colour, so show the desktop through a denser tint instead.
             Backdrop::Glass if !super::transparency_enabled() => {
-                let tint: CompositionBrush = c.CreateColorBrushWithColor(color(super::glass_tint(t.tint, false)))?.cast()?;
+                let tint: CompositionBrush = c.CreateColorBrushWithColor(color(super::glass_tint(t.tint, t.chosen)))?.cast()?;
                 self.backdrop.SetBrush(None::<&CompositionBrush>)?;
                 self.tint.SetBrush(&tint)?;
                 self.shoulders.set_brushes(&tint, None)?;
@@ -311,6 +317,22 @@ impl IslandVisual {
     /// Shows or hides the whole island (fullscreen apps, tray "Pause").
     pub fn set_visible(&self, visible: bool) -> Result<()> {
         self.root.SetIsVisible(visible)
+    }
+
+    pub fn is_seen(&self) -> bool {
+        self.seen
+    }
+
+    /// Fades the whole island out or in; its window stays, so the pointer can
+    /// still call it. Without `animate`, at once.
+    pub fn set_seen(&mut self, seen: bool, animate: bool) -> Result<()> {
+        if seen == self.seen {
+            return Ok(());
+        }
+        self.seen = seen;
+        // Coming back is quick: a popup or the open island is on its way.
+        let ms = if !animate { 1 } else if seen { SEEN_IN_MS } else { SEEN_OUT_MS };
+        self.root.StartAnimation(&HSTRING::from("Opacity"), &fade(&self.dev_compositor, self.pace, if seen { 1.0 } else { 0.0 }, ms)?)
     }
 
     /// Sets the island's size, its offset inside the window and its corner

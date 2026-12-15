@@ -232,6 +232,7 @@ Look for updates	Nach Updates suchen
 Looking outside…	Blick nach draußen…
 Looking…	Suche läuft…
 Looking… Windows may ask for your location first	Suche läuft… Windows fragt evtl. zuerst nach Ihrem Standort
+Lower shows more of what is behind the island and the dock	Niedriger zeigt mehr von dem, was hinter Insel und Dock liegt
 Lyrics and colours while something plays	Songtexte und Farben während der Wiedergabe
 Magnifier	Bildschirmlupe
 Main screen	Hauptbildschirm
@@ -330,6 +331,7 @@ One moment	Einen Moment
 Only icons on the buttons	Nur Symbole auf den Schaltflächen
 Only read: PixelPerch never changes your calendar.	Nur lesend: PixelPerch ändert Ihren Kalender nie.
 Only that screen's	Nur die dieses Bildschirms
+Opacity	Deckkraft
 Open	Öffnen
 Open Google Calendar's settings with the button below.	Öffnen Sie mit der Schaltfläche unten die Einstellungen von Google Kalender.
 Open Outlook's shared calendar settings with the button below.	Öffnen Sie mit der Schaltfläche unten die Einstellungen für freigegebene Kalender in Outlook.
@@ -486,6 +488,7 @@ The window couldn't be opened.	Das Fenster konnte nicht geöffnet werden.
 Theme	Design
 Theme, shape and size of the island	Design, Form und Größe der Insel
 Themes	Designs
+Themes without an accent of their own use it, and follow when it changes	Designs ohne eigene Akzentfarbe nutzen sie und folgen ihr bei Änderungen
 Then go to another folder or app and drag them out again	Dann in einen anderen Ordner oder eine App wechseln und sie wieder herausziehen
 There is no room for the pictures	Kein Platz für die Bilder
 There is no room to work in	Temporärer Ordner konnte nicht erstellt werden
@@ -563,6 +566,7 @@ Widgets	Widgets
 Windows	Windows
 Windows Security	Windows-Sicherheit
 Windows Update	Windows Update
+Windows accent colour	Windows-Akzentfarbe
 Windows asks for your permission once	Windows fragt einmal nach Ihrer Erlaubnis
 Windows asks once; PixelPerch then restarts	Windows fragt einmal; dann startet PixelPerch neu
 Windows behind don't show through; music colours still do	Fenster dahinter scheinen nicht durch, Musikfarben schon
@@ -733,3 +737,4 @@ How often, while the switch above is on	Wie oft, solange der Schalter oben an is
 Automatic categories	Automatische Kategorien
 One of them at random each time	Jedes Mal eine davon zufällig
 None picked: the section the tab's switch is on	Keine gewählt: der Bereich, in dem der Schalter im Tab steht
+Hidden	Ausgeblendet

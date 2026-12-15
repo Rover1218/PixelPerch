@@ -232,6 +232,7 @@ Look for updates	自动检查更新
 Looking outside…	正在获取天气…
 Looking…	正在查找…
 Looking… Windows may ask for your location first	正在查找… Windows 可能会先请求你的位置
+Lower shows more of what is behind the island and the dock	越低，越能看到灵动岛和程序坞后面的内容
 Lyrics and colours while something plays	播放时显示歌词和颜色
 Magnifier	放大镜
 Main screen	主屏幕
@@ -330,6 +331,7 @@ One moment	请稍候
 Only icons on the buttons	按钮上仅显示图标
 Only read: PixelPerch never changes your calendar.	只读：PixelPerch 绝不会更改你的日历。
 Only that screen's	仅该屏幕上的
+Opacity	不透明度
 Open	打开
 Open Google Calendar's settings with the button below.	使用下面的按钮打开 Google 日历的设置。
 Open Outlook's shared calendar settings with the button below.	使用下面的按钮打开 Outlook 的共享日历设置。
@@ -486,6 +488,7 @@ The window couldn't be opened.	无法打开窗口。
 Theme	主题
 Theme, shape and size of the island	灵动岛的主题、形状和大小
 Themes	主题
+Themes without an accent of their own use it, and follow when it changes	没有自己强调色的主题会使用它，并在它变化时跟随
 Then go to another folder or app and drag them out again	然后切换到其他文件夹或应用，再将其拖出
 There is no room for the pictures	没有空间存放图片
 There is no room to work in	无法创建临时文件夹
@@ -563,6 +566,7 @@ Widgets	小组件
 Windows	Windows
 Windows Security	Windows 安全中心
 Windows Update	Windows 更新
+Windows accent colour	Windows 强调色
 Windows asks for your permission once	Windows 会请求一次你的许可
 Windows asks once; PixelPerch then restarts	Windows 会询问一次，随后 PixelPerch 将重启
 Windows behind don't show through; music colours still do	后方窗口不会透出；音乐颜色仍会显示
@@ -733,3 +737,4 @@ How often, while the switch above is on	上方开关开启时的间隔
 Automatic categories	自动更换的分类
 One of them at random each time	每次从中随机一个
 None picked: the section the tab's switch is on	未选择：标签页开关所在分类
+Hidden	隐藏

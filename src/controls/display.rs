@@ -1,6 +1,7 @@
 //! Screen brightness: the built-in panel through WMI, external monitors
 //! through DDC/CI. Both are best-effort; a PC with neither gets Unsupported.
 
+use std::collections::{BTreeMap, HashSet};
 use std::sync::Mutex;
 
 use windows::Win32::Devices::Display::{
@@ -306,21 +307,93 @@ impl<K: Clone + PartialEq> DdcMemory<K> {
     }
 }
 
-static DDC_MEMORY: Mutex<DdcMemory<MonitorKey>> = Mutex::new(DdcMemory::new());
+#[derive(Default)]
+struct DdcFailures {
+    counts: BTreeMap<String, u8>,
+    seen: HashSet<String>,
+}
 
-fn probe_ddc_monitor(h: HMONITOR) -> Vec<Ddc> {
+fn parse_ddc_failures(text: &str, version: &str) -> Option<BTreeMap<String, u8>> {
+    let mut counts = BTreeMap::new();
+    let mut lines = text.lines().peekable();
+    // The first line is the app version; after an update every skipped monitor gets one more try.
+    let retry = lines.next_if(|line| !line.contains('\t')) != Some(version);
+    for line in lines {
+        let (count, device) = line.split_once('\t')?;
+        let count = match count {
+            "1" => 1,
+            "2" => 2,
+            _ => return None,
+        };
+        let count = if retry { 1 } else { count };
+        if device.is_empty() || device.contains(char::is_control) || counts.insert(device.to_owned(), count).is_some() {
+            return None;
+        }
+    }
+    Some(counts)
+}
+
+fn should_skip_ddc(failures: &DdcFailures, device: &str) -> bool {
+    // A second failure only changes what happens on the next start.
+    failures.counts.get(device) == Some(&2) && !failures.seen.contains(device)
+}
+
+fn remember_ddc_result(failures: &mut DdcFailures, device: &str, answered: bool) -> bool {
+    if device.is_empty() {
+        return false;
+    }
+    let first = failures.seen.insert(device.to_owned());
+    if answered {
+        return failures.counts.remove(device).is_some();
+    }
+    if first {
+        let count = failures.counts.entry(device.to_owned()).or_default();
+        *count = (*count + 1).min(2);
+    }
+    first
+}
+
+fn ddc_skip_path() -> std::path::PathBuf {
+    crate::config::data_dir().join("ddc-skip.txt")
+}
+
+fn read_ddc_failures() -> DdcFailures {
+    let counts = std::fs::read_to_string(ddc_skip_path()).ok().and_then(|text| parse_ddc_failures(&text, env!("CARGO_PKG_VERSION")));
+    DdcFailures { counts: counts.unwrap_or_default(), seen: HashSet::new() }
+}
+
+fn write_ddc_failures(failures: &DdcFailures) -> std::io::Result<()> {
+    use std::fmt::Write;
+
+    let path = ddc_skip_path();
+    let tmp = path.with_extension("tmp");
+    let mut text = String::new();
+    let _ = writeln!(text, "{}", env!("CARGO_PKG_VERSION"));
+    for (device, count) in &failures.counts {
+        let _ = writeln!(text, "{count}\t{device}");
+    }
+    std::fs::write(&tmp, text)?;
+    std::fs::rename(&tmp, &path)
+}
+
+static DDC_MEMORY: Mutex<Option<(DdcMemory<MonitorKey>, DdcFailures)>> = Mutex::new(None);
+
+fn probe_ddc_monitor(h: HMONITOR) -> (Vec<Ddc>, Option<bool>) {
     let mut n = 0u32;
     if unsafe { GetNumberOfPhysicalMonitorsFromHMONITOR(h, &mut n) }.is_err() || n == 0 {
-        return Vec::new();
+        return (Vec::new(), None);
     }
     let mut list = vec![PHYSICAL_MONITOR::default(); n as usize];
     if unsafe { GetPhysicalMonitorsFromHMONITOR(h, &mut list) }.is_err() {
-        return Vec::new();
+        return (Vec::new(), None);
     }
     let mut out = Vec::new();
+    let mut answered = false;
     for monitor in list {
         let (mut min, mut cur, mut max) = (0u32, 0u32, 0u32);
-        if unsafe { GetMonitorBrightness(monitor.hPhysicalMonitor, &mut min, &mut cur, &mut max) } != 0 && max > min {
+        let ok = unsafe { GetMonitorBrightness(monitor.hPhysicalMonitor, &mut min, &mut cur, &mut max) } != 0;
+        answered |= ok;
+        if ok && max > min {
             out.push(Ddc { monitor, min, max });
         } else {
             unsafe {
@@ -328,18 +401,31 @@ fn probe_ddc_monitor(h: HMONITOR) -> Vec<Ddc> {
             }
         }
     }
-    out
+    (out, Some(answered))
 }
 
 /// Every external monitor that answers a brightness question; the rest
 /// (the built-in panel and monitors without DDC/CI) are let go at once and
-/// remembered so they are not queried again until unplugged or replaced.
+/// remembered to avoid repeated queries, including across app starts.
 fn ddc_screens(connected: &[(HMONITOR, MonitorKey)]) -> Vec<Ddc> {
     let keys: Vec<MonitorKey> = connected.iter().map(|(_, k)| k.clone()).collect();
-    let mut mem = DDC_MEMORY.lock().unwrap_or_else(|e| e.into_inner());
-    mem.probe(&keys, |key| {
-        connected.iter().find(|(_, k)| k == key).map(|(h, _)| probe_ddc_monitor(*h)).unwrap_or_default()
-    })
+    let mut state = DDC_MEMORY.lock().unwrap_or_else(|e| e.into_inner());
+    let (mem, failures) = state.get_or_insert_with(|| (DdcMemory::new(), read_ddc_failures()));
+    let mut changed = false;
+    let found = mem.probe(&keys, |key| {
+        if should_skip_ddc(failures, &key.device) {
+            return Vec::new();
+        }
+        let (found, answered) = connected.iter().find(|(_, k)| k == key).map(|(h, _)| probe_ddc_monitor(*h)).unwrap_or_default();
+        if let Some(answered) = answered {
+            changed |= remember_ddc_result(failures, &key.device, answered);
+        }
+        found
+    });
+    if changed {
+        let _ = write_ddc_failures(failures);
+    }
+    found
 }
 
 #[cfg(test)]
@@ -422,6 +508,67 @@ mod screen_tests {
         });
         assert!(retried);
         assert_eq!(found, ["back"]);
+    }
+
+    #[test]
+    fn ddc_failure_file_requires_valid_unique_entries() {
+        let counts = parse_ddc_failures("1.0\r\n1\tMONITOR\\ONE\r\n2\tMONITOR\\TWO\n", "1.0").unwrap();
+        assert_eq!(counts, BTreeMap::from([("MONITOR\\ONE".into(), 1), ("MONITOR\\TWO".into(), 2)]));
+        assert_eq!(parse_ddc_failures("", "1.0"), Some(BTreeMap::new()));
+        for bad in ["1.0\ngarbled", "1.0\n2\t", "1.0\n3\tMONITOR\\ONE", "1.0\n1\tMONITOR\\ONE\tbad", "1.0\n2\tA\n1\tA"] {
+            assert_eq!(parse_ddc_failures(bad, "1.0"), None);
+        }
+    }
+
+    #[test]
+    fn ddc_update_gives_skipped_monitors_one_more_try() {
+        let text = "1.0\n2\tMONITOR\\ONE\n1\tMONITOR\\TWO\n";
+        let same = parse_ddc_failures(text, "1.0").unwrap();
+        assert_eq!(same, BTreeMap::from([("MONITOR\\ONE".into(), 2), ("MONITOR\\TWO".into(), 1)]));
+        let device = "MONITOR\\ONE";
+        assert!(should_skip_ddc(&DdcFailures { counts: same, seen: HashSet::new() }, device));
+
+        let newer = parse_ddc_failures(text, "1.1").unwrap();
+        assert_eq!(newer, BTreeMap::from([("MONITOR\\ONE".into(), 1), ("MONITOR\\TWO".into(), 1)]));
+        let mut run = DdcFailures { counts: newer, seen: HashSet::new() };
+        assert!(!should_skip_ddc(&run, device));
+        // One more failure after the update skips it again from the next start.
+        assert!(remember_ddc_result(&mut run, device, false));
+        assert!(should_skip_ddc(&DdcFailures { counts: run.counts, seen: HashSet::new() }, device));
+
+        // A file from before versions were saved counts as an older version.
+        assert_eq!(parse_ddc_failures("2\tMONITOR\\ONE\n", "1.0"), Some(BTreeMap::from([(device.into(), 1)])));
+    }
+
+    #[test]
+    fn ddc_skips_only_after_two_separate_failed_runs() {
+        let device = "MONITOR\\TEST";
+        let mut run = DdcFailures::default();
+        assert!(!should_skip_ddc(&run, device));
+        assert!(remember_ddc_result(&mut run, device, false));
+        assert!(!remember_ddc_result(&mut run, device, false));
+        assert_eq!(run.counts.get(device), Some(&1));
+
+        let mut run = DdcFailures { counts: run.counts, seen: HashSet::new() };
+        assert!(!should_skip_ddc(&run, device));
+        assert!(remember_ddc_result(&mut run, device, false));
+        assert!(!should_skip_ddc(&run, device));
+
+        let run = DdcFailures { counts: run.counts, seen: HashSet::new() };
+        assert!(should_skip_ddc(&run, device));
+        assert!(!should_skip_ddc(&run, "MONITOR\\OTHER"));
+        assert!(!should_skip_ddc(&run, ""));
+    }
+
+    #[test]
+    fn ddc_answers_clear_failures_and_empty_ids_are_ignored() {
+        let device = "MONITOR\\TEST";
+        let mut run = DdcFailures { counts: BTreeMap::from([(device.into(), 1)]), seen: HashSet::new() };
+        assert!(remember_ddc_result(&mut run, device, false));
+        assert!(remember_ddc_result(&mut run, device, true));
+        assert!(!remember_ddc_result(&mut run, device, false));
+        assert!(!remember_ddc_result(&mut run, "", false));
+        assert!(run.counts.is_empty());
     }
 
     #[test]

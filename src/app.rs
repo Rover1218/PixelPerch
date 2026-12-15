@@ -37,7 +37,7 @@ use crate::popups::volume_keys::{self, VolumeKeys};
 use crate::setup::identity::Outcome;
 use crate::popups::{self as popup, PopupKind, PopupQueue};
 use crate::preview::{Preview, Signal};
-use crate::presence::{HoverDwell, Presence, catch_zone, hover_zone, presence, rest_size};
+use crate::presence::{HoverDwell, Presence, catch_zone, hover_zone, presence, rest_size, unseen};
 use crate::render::device::RenderDevice;
 use crate::render::island::IslandVisual;
 use crate::search::panel::SearchAction;
@@ -89,6 +89,9 @@ const RECHECK_LOOKS: u32 = 6;
 const TIMER_KEYS: usize = 10;
 /// A second look at the work area: Windows can finish moving it a little later.
 const TIMER_AREA: usize = 13;
+/// Windows has changed its colours: a look at the accent once they have settled.
+const TIMER_ACCENT: usize = 15;
+const ACCENT_WAIT_MS: u32 = 300;
 /// A turn of the wheel is spread over frames, a frame every this long (ms).
 /// The timer runs only while a turn is still being given out.
 const TIMER_SCROLL: usize = 14;
@@ -861,17 +864,24 @@ impl App {
         self.tx.hwnd()
     }
 
-    /// The size the island takes while closed.
-    fn rest_size(&self) -> SizeClass {
-        let live = self.panels.iter().any(|p| p.live().is_some());
-        let island = &self.cfg.current.island;
-        rest_size(self.presence, live, island.idle, island.music_line, island.music_title)
+    /// Whether something (music) is going on.
+    fn is_live(&self) -> bool {
+        self.panels.iter().any(|p| p.live().is_some())
     }
 
-    /// Whether music started or ended while closed, for another size.
+    /// The size the island takes while closed.
+    fn rest_size(&self) -> SizeClass {
+        let island = &self.cfg.current.island;
+        rest_size(self.presence, self.is_live(), island.idle, island.music_line, island.music_title)
+    }
+
+    /// Whether music started or ended while closed, for another size, or to
+    /// be seen or not at the same one.
     fn rest_changed(&self) -> bool {
         let closed = self.size != SizeClass::Expanded && !self.size.is_popup();
-        closed && !self.paused && self.presence != Presence::Hidden && self.size != self.rest_size()
+        let rest = self.rest_size();
+        let seen = !unseen(rest, self.is_live(), self.cfg.current.island.idle);
+        closed && !self.paused && self.presence != Presence::Hidden && (self.size != rest || self.visual.is_seen() != seen)
     }
 
     /// The closed island takes its new size.
@@ -904,6 +914,7 @@ impl App {
         let area = self.island_area();
         let target = island_rect(area, scale, island, size);
         let (radius, hang, shoulder) = shape_of(island, size, scale);
+        let seen = !unseen(size, self.is_live(), island.idle);
         let tsize = Vector2 { x: target.width() as f32, y: target.height() as f32 };
         let frame = frame_rect(area, scale, island);
         let moved = self.window_rect != frame;
@@ -914,6 +925,7 @@ impl App {
         }
         let offset = Vector2 { x: (target.left - frame.left) as f32, y: (target.top - frame.top) as f32 };
         self.visual.set_shape(tsize, offset, radius, hang, shoulder, animate && !moved)?;
+        self.visual.set_seen(seen, animate && !moved)?;
         self.size = size;
         self.target_rect = target;
         self.area = area;
@@ -1552,6 +1564,19 @@ impl App {
         crate::settings::window::reread();
     }
 
+    /// Windows' accent colour may have changed: the themes that follow it get
+    /// the new one, with no restart.
+    fn follow_windows_accent(&mut self) {
+        if !self.cfg.current.general.windows_accent || !config::accent::set(config::accent::read()) {
+            return;
+        }
+        if self.cfg.reload(&self.config_text).is_ok() {
+            self.apply_config();
+            self.redraw();
+        }
+        crate::settings::window::reread();
+    }
+
     /// Looks whether the island's colours still are the desktop's.
     fn look_at_wallpaper(&self, changed: bool) {
         if self.cfg.current.theme == config::WALLPAPER_THEME {
@@ -1645,7 +1670,8 @@ impl App {
         unsafe {
             let _ = ShowWindow(self.hwnd(), if show { SW_SHOWNOACTIVATE } else { SW_HIDE });
         }
-        self.set_polling(show);
+        let follow = self.cfg.current.general.follow == FollowMode::Follow;
+        self.set_polling(polls(show, self.paused, self.presence, follow, self.monitor_count));
         for p in self.panels.iter_mut() {
             p.on_visibility(show);
         }
@@ -1730,6 +1756,11 @@ impl App {
         if unsafe { GetCursorPos(&mut pt) }.is_err() {
             return;
         }
+        if self.presence == Presence::Hidden {
+            // Hidden for a fullscreen app: only follow the cursor to a screen without one.
+            self.follow_cursor();
+            return;
+        }
         if self.dragging.is_some() || self.bar_drag.is_some() || self.tab_drag.is_some() || self.pressed_in || self.picker.is_some() {
             return;
         }
@@ -1756,8 +1787,15 @@ impl App {
         if !self.waiting.is_empty() {
             self.show_waiting();
         }
+        if !inside {
+            self.follow_cursor();
+        }
+    }
+
+    /// Moves the island to the cursor's monitor when it follows the cursor.
+    fn follow_cursor(&mut self) {
         let follow = self.cfg.current.general.follow == FollowMode::Follow;
-        if follow && self.monitor_count > 1 && !inside {
+        if follow && self.monitor_count > 1 {
             if let Some(m) = monitors::cursor_monitor() {
                 if m.id != self.monitor.id {
                     self.refresh_monitor();
@@ -1909,6 +1947,17 @@ impl App {
             WM_SETTINGCHANGE => {
                 // Transparency effects switched on/off: glass or dense tint.
                 self.set_island_theme();
+                // The colours changed (the accent too): look again in a moment.
+                if colours_changed(lparam) {
+                    if self.cfg.current.general.windows_accent {
+                        unsafe {
+                            SetTimer(Some(self.hwnd()), TIMER_ACCENT, ACCENT_WAIT_MS, None);
+                        }
+                    } else {
+                        // Forgotten, so switching the option on later reads the new one.
+                        config::accent::set(None);
+                    }
+                }
                 if wparam.0 == SPI_SETDESKWALLPAPER.0 as usize {
                     self.look_at_wallpaper(true);
                 }
@@ -2000,6 +2049,13 @@ impl App {
                 unsafe {
                     SetTimer(Some(self.hwnd()), TIMER_CLIP, CLIP_SETTLE_MS, None);
                 }
+                Some(LRESULT(0))
+            }
+            WM_TIMER if wparam.0 == TIMER_ACCENT => {
+                unsafe {
+                    let _ = KillTimer(Some(self.hwnd()), TIMER_ACCENT);
+                }
+                self.follow_windows_accent();
                 Some(LRESULT(0))
             }
             WM_TIMER if wparam.0 == TIMER_SCROLL => {
@@ -2466,6 +2522,14 @@ fn open_settings_file() {
     }
 }
 
+/// `WM_SETTINGCHANGE` says "ImmersiveColorSet" when Windows' colours change.
+fn colours_changed(lparam: LPARAM) -> bool {
+    if lparam.0 == 0 {
+        return false;
+    }
+    unsafe { windows::core::PCWSTR(lparam.0 as *const u16).to_string().is_ok_and(|s| s == "ImmersiveColorSet") }
+}
+
 /// Loads config at startup; on error returns defaults plus the error.
 pub fn load_startup_config() -> (Config, Option<config::ConfigError>) {
     match config::parse(&read_config_text()) {
@@ -2476,6 +2540,12 @@ pub fn load_startup_config() -> (Config, Option<config::ConfigError>) {
 
 /// How long the notch, opened from the dock, waits for the pointer.
 const DOCK_HOLD_MS: u64 = 5_000;
+
+/// Whether the cursor poll runs: while the island shows, and while a
+/// fullscreen app hides it on one screen, so it can follow the cursor to another.
+fn polls(shown: bool, paused: bool, presence: Presence, follow: bool, monitors: usize) -> bool {
+    shown || (!paused && presence == Presence::Hidden && follow && monitors > 1)
+}
 
 /// Whether an island opened from the dock is still waiting for the pointer.
 fn held_open(until: Option<u64>, now: u64) -> bool {
@@ -2532,6 +2602,17 @@ fn music_colour(live: Option<crate::config::Rgba>, on: bool, size: SizeClass) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_fullscreen_hidden_island_still_follows_the_cursor() {
+        // Shown: always polls; paused: never; hidden on one of two screens: polls to follow.
+        assert!(polls(true, false, Presence::Normal, false, 1));
+        assert!(polls(false, false, Presence::Hidden, true, 2));
+        assert!(!polls(false, true, Presence::Hidden, true, 2));
+        assert!(!polls(false, true, Presence::Normal, true, 2));
+        assert!(!polls(false, false, Presence::Hidden, false, 2));
+        assert!(!polls(false, false, Presence::Hidden, true, 1));
+    }
 
     #[test]
     fn a_composition_is_retyped_only_where_it_changed() {
