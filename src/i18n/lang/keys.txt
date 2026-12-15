@@ -51,6 +51,7 @@ Brightness can't be changed on this screen
 Built-in screen
 Busy
 CPU
+Calculator
 Calendar
 Calm
 Camera
@@ -98,6 +99,7 @@ Connected, secured
 Convert
 Convert files
 Converted
+Copied
 Copied, and kept in the Tools tab
 Copy
 Copy screenshots
@@ -440,6 +442,7 @@ Saved as {}
 Saved just now
 Saved {} ago
 Say Yes when Windows asks
+Scientific
 Screen
 Screen time
 Screen {}
@@ -579,6 +582,7 @@ Turn auto-hide on
 Turn off an app's banners in Windows to see it only here
 Turn on location for desktop apps to see networks
 Turn on the color filter shortcut in Settings once
+Type or tap a sum
 Type your town to see it here
 Typing
 Under the record: the apps' icons, without their names

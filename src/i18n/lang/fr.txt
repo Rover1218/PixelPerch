@@ -710,3 +710,7 @@ On the closed island, between the cover and the bars	Sur l'île fermée, entre l
 Disconnected	Déconnecté
 When a network connects or disconnects	Quand un réseau se connecte ou se déconnecte
 Bluetooth devices disconnecting	Appareils Bluetooth qui se déconnectent
+Calculator	Calculatrice
+Copied	Copié
+Scientific	Scientifique
+Type or tap a sum	Tapez ou touchez un calcul

@@ -710,3 +710,7 @@ On the closed island, between the cover and the bars	닫힌 아일랜드에서 �
 Disconnected	연결 끊김
 When a network connects or disconnects	네트워크가 연결되거나 끊길 때
 Bluetooth devices disconnecting	Bluetooth 장치 연결 끊김
+Calculator	계산기
+Copied	복사됨
+Scientific	공학용
+Type or tap a sum	계산식을 입력하거나 누르세요

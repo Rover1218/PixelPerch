@@ -710,3 +710,7 @@ On the closed island, between the cover and the bars	Trên đảo khi đóng, gi
 Disconnected	Đã ngắt kết nối
 When a network connects or disconnects	Khi mạng được kết nối hoặc ngắt kết nối
 Bluetooth devices disconnecting	Thiết bị Bluetooth ngắt kết nối
+Calculator	Máy tính
+Copied	Đã sao chép
+Scientific	Khoa học
+Type or tap a sum	Nhập hoặc bấm phép tính
