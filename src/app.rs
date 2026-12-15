@@ -24,7 +24,7 @@ use windows::core::{HSTRING, Result, w};
 use crate::i18n::{tr, trf};
 use crate::config::{self, Config, ConfigHolder, Dodge, FollowMode};
 use crate::events::{
-    AppEvent, EventSender, WM_APP_ANIM_DONE, WM_APP_EVENT, WM_APP_FOREGROUND, WM_APP_PICKER, WM_APP_PREVIEW, WM_APP_QUIT, WM_APP_SHOW, WM_APP_TRAY,
+    AppEvent, EventSender, WM_APP_ANIM_DONE, WM_APP_EVENT, WM_APP_FOREGROUND, WM_APP_FRAME, WM_APP_PICKER, WM_APP_PREVIEW, WM_APP_QUIT, WM_APP_SHOW, WM_APP_TRAY,
 };
 use crate::layout::{RectF, RectI, SizeClass, corner_radius, frame_rect, island_rect, island_size_dip};
 use crate::log;
@@ -92,16 +92,8 @@ const TIMER_AREA: usize = 13;
 /// Windows has changed its colours: a look at the accent once they have settled.
 const TIMER_ACCENT: usize = 15;
 const ACCENT_WAIT_MS: u32 = 300;
-/// A turn of the wheel is spread over frames, a frame every this long (ms).
-/// The timer runs only while a turn is still being given out.
-const TIMER_SCROLL: usize = 14;
-const SCROLL_FRAME_MS: u32 = 16;
 /// The pointer moving over a scrolling tab wakes its bar this often at most (ms).
 const BAR_WAKE_MS: u64 = 500;
-/// How much of what is left of a wheel turn each frame takes.
-const SCROLL_EASE: f32 = 0.3;
-/// Below this much of a notch (of 120) left, the rest goes at once.
-const SCROLL_REST: f32 = 6.0;
 const AREA_AGAIN_MS: u32 = 400;
 /// Room between a bar along the top and the island below it (DIP): more
 /// than a dock grows under the pointer.
@@ -172,10 +164,11 @@ pub struct App {
     hits: Vec<HitRegion>,
     /// What the pointer is over in the open island, lit by the compositor.
     hover: crate::ui::hover::Hover,
-    /// Wheel turns not yet given to the tab, and what was left of the last
-    /// whole step: a turn is spread over some frames.
-    wheel_pending: f32,
-    wheel_carry: f32,
+    /// Where the wheel is taking the open tab's scroll, and the display's beat
+    /// that moves it (only while it moves).
+    glide: crate::ui::glide::Glide,
+    frames: Option<crate::ui::glide::Frames>,
+    last_frame: Option<std::time::Instant>,
     /// How the open tab scrolls, from its last drawing, and where its bar is.
     scroll: Option<crate::ui::scroll::ScrollInfo>,
     /// The bar being dragged: how far into the thumb it was taken.
@@ -490,8 +483,9 @@ impl App {
             active: 0,
             hits: Vec::new(),
             hover: Default::default(),
-            wheel_pending: 0.0,
-            wheel_carry: 0.0,
+            glide: Default::default(),
+            frames: None,
+            last_frame: None,
             scroll: None,
             bar_drag: None,
             bar_shown: None,
@@ -1066,6 +1060,12 @@ impl App {
         // What is under a pointer that stands still may have changed.
         self.apply_hover();
         self.sync_scrollbar(seen, false);
+        if let Some(i) = seen {
+            self.glide.limit(i.max());
+            if !self.glide.moving() {
+                self.glide.jump(i.offset);
+            }
+        }
         self.update_tick();
     }
 
@@ -1094,21 +1094,35 @@ impl App {
         }
     }
 
-    /// Gives the tab a turn of the wheel a bit at a time, easing out.
-    fn scroll_step(&mut self) {
-        let part = if self.wheel_pending.abs() < SCROLL_REST { self.wheel_pending } else { self.wheel_pending * SCROLL_EASE };
-        self.wheel_pending -= part;
-        let total = part + self.wheel_carry;
-        let n = total.trunc();
-        self.wheel_carry = total - n;
-        if self.wheel_pending == 0.0 {
-            self.wheel_carry = 0.0;
-            unsafe {
-                let _ = KillTimer(Some(self.hwnd()), TIMER_SCROLL);
-            }
+    /// The display's beat starts, if it isn't running: the glide moves on each frame.
+    fn start_glide(&mut self) {
+        if self.frames.is_none() {
+            self.last_frame = Some(std::time::Instant::now());
+            self.frames = Some(crate::ui::glide::Frames::start(self.hwnd().0 as isize, WM_APP_FRAME));
         }
-        if n != 0.0 && self.size == SizeClass::Expanded && self.panels[self.active].on_wheel(n as i32) {
-            self.redraw();
+    }
+
+    /// Nothing glides any more (or the tab changed): the beat ends.
+    fn stop_glide(&mut self) {
+        self.frames = None;
+        self.last_frame = None;
+    }
+
+    /// One frame of the glide: the tab is scrolled to where it has got.
+    fn glide_frame(&mut self) {
+        let now = std::time::Instant::now();
+        let dt = self.last_frame.map_or(0.016, |t| now.duration_since(t).as_secs_f32());
+        self.last_frame = Some(now);
+        if self.size != SizeClass::Expanded || !self.glide.moving() {
+            self.glide = Default::default();
+            return self.stop_glide();
+        }
+        let at = self.glide.step(dt);
+        self.panels[self.active].set_scroll(at);
+        self.redraw();
+        match &self.frames {
+            Some(f) if self.glide.moving() => f.done(),
+            _ => self.stop_glide(),
         }
     }
 
@@ -1128,7 +1142,9 @@ impl App {
     /// The thumb follows the pointer, and so does the tab.
     fn drag_bar(&mut self, x: f32, y: f32) {
         let (Some(info), Some(into)) = (self.scroll, self.bar_drag) else { return };
-        self.panels[self.active].set_scroll(info.offset_for(info.along(x, y) - into));
+        let to = info.offset_for(info.along(x, y) - into);
+        self.panels[self.active].set_scroll(to);
+        self.glide.jump(to);
         self.redraw();
     }
 
@@ -1259,7 +1275,8 @@ impl App {
         self.end_tab_drag();
         self.dragging = None;
         self.bar_drag = None;
-        self.wheel_pending = 0.0;
+        self.glide = Default::default();
+        self.stop_glide();
         self.press = None;
         self.pressed_in = false;
         unsafe {
@@ -1324,8 +1341,8 @@ impl App {
             return;
         }
         self.with_active(|p, ctx| p.on_close(ctx));
-        self.wheel_pending = 0.0;
-        self.wheel_carry = 0.0;
+        self.glide = Default::default();
+        self.stop_glide();
         if !matches!(self.tab_drag, Some((_, _, true))) {
             self.tab_slide.start(self.active, idx, Self::now_ms());
         }
@@ -2045,8 +2062,8 @@ impl App {
                 self.follow_windows_accent();
                 Some(LRESULT(0))
             }
-            WM_TIMER if wparam.0 == TIMER_SCROLL => {
-                self.scroll_step();
+            WM_APP_FRAME => {
+                self.glide_frame();
                 Some(LRESULT(0))
             }
             WM_TIMER if wparam.0 == TIMER_AREA => {
@@ -2196,16 +2213,14 @@ impl App {
                     return Some(LRESULT(0));
                 }
                 self.panels[self.active].on_hover(x, y);
-                if self.panels[self.active].smooth_wheel() && crate::ui::hover::animations_on() {
-                    // Turning back drops what was left of the other way.
-                    if (delta as f32).signum() != self.wheel_pending.signum() {
-                        self.wheel_pending = 0.0;
-                        self.wheel_carry = 0.0;
+                if let Some(info) = self.scroll.filter(|i| i.over(x, y)).filter(|_| self.panels[self.active].smooth_wheel() && crate::ui::hover::animations_on()) {
+                    // The tab glides to where the turn takes it; a turn in the
+                    // middle of a glide carries on from the speed it has.
+                    if !self.glide.moving() {
+                        self.glide.jump(info.offset);
                     }
-                    self.wheel_pending += delta as f32;
-                    unsafe {
-                        SetTimer(Some(self.hwnd()), TIMER_SCROLL, SCROLL_FRAME_MS, None);
-                    }
+                    self.glide.wheel(delta, info.step, info.max());
+                    self.start_glide();
                     return Some(LRESULT(0));
                 }
                 if self.panels[self.active].on_wheel(delta) {

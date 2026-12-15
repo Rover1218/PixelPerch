@@ -25,6 +25,8 @@ pub struct ScrollInfo {
     pub content: f32,
     /// Scrolls sideways (a strip of cards), not up and down.
     pub horizontal: bool,
+    /// How far a notch of the wheel goes.
+    pub step: f32,
 }
 
 thread_local! {
@@ -32,8 +34,8 @@ thread_local! {
 }
 
 /// A tab says how it is scrolled (called while drawing).
-pub fn report(view: RectF, offset: f32, content: f32, horizontal: bool) {
-    LAST.with(|c| c.set(Some(ScrollInfo { view, offset, content, horizontal })));
+pub fn report(view: RectF, offset: f32, content: f32, horizontal: bool, step: f32) {
+    LAST.with(|c| c.set(Some(ScrollInfo { view, offset, content, horizontal, step })));
 }
 
 /// What the last drawing reported; forgets it, so a tab that does not scroll
@@ -113,7 +115,7 @@ mod tests {
     use super::*;
 
     fn info(offset: f32) -> ScrollInfo {
-        ScrollInfo { view: RectF { x: 10.0, y: 50.0, w: 300.0, h: 100.0 }, offset, content: 400.0, horizontal: false }
+        ScrollInfo { view: RectF { x: 10.0, y: 50.0, w: 300.0, h: 100.0 }, offset, content: 400.0, horizontal: false, step: 48.0 }
     }
 
     #[test]
@@ -155,7 +157,7 @@ mod tests {
 
     #[test]
     fn a_report_is_taken_once() {
-        report(RectF::default(), 1.0, 2.0, false);
+        report(RectF::default(), 1.0, 2.0, false, 48.0);
         assert!(take().is_some());
         assert!(take().is_none());
     }

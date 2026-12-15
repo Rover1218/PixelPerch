@@ -1,0 +1,247 @@
+//! How a scroll moves: a position that glides to where the wheel wants it, and
+//! a beat that follows the display while it does.
+//!
+//! The glide is a critically damped spring. It starts gently, never passes its
+//! target (so it lands softly on the first and last row instead of stopping
+//! dead), and keeps its speed when another notch arrives in the middle of a
+//! move. Time, not the number of frames, decides how far it goes, so it moves
+//! the same at 60 and at 144 Hz.
+//!
+//! The beat (`Frames`) is a thread that waits for the display's next frame
+//! (`DwmFlush`) and tells the UI thread. It exists only while something glides.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// How stiff the spring is (per second). The glide is over in about 6.6 / this
+/// many seconds: 0.28 s here, quick enough not to feel slow.
+const OMEGA: f32 = 24.0;
+/// Closer than this (DIP) with less speed than `REST_SPEED` (DIP/s), it stops.
+const REST_DIST: f32 = 0.05;
+const REST_SPEED: f32 = 4.0;
+/// A frame that took longer than this (s) counts as this long: after a stall the
+/// glide goes on from where it was, it doesn't jump.
+const MAX_DT: f32 = 0.05;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Glide {
+    /// Where it is going, and where it is now (DIP along the scroll axis).
+    target: f32,
+    pos: f32,
+    speed: f32,
+}
+
+impl Glide {
+    pub fn pos(&self) -> f32 {
+        self.pos
+    }
+
+    /// Still on its way.
+    pub fn moving(&self) -> bool {
+        (self.pos - self.target).abs() > REST_DIST || self.speed.abs() > REST_SPEED
+    }
+
+    /// Sits at `at`, going nowhere (the tab put it there, or the bar was dragged).
+    pub fn jump(&mut self, at: f32) {
+        *self = Self { target: at, pos: at, speed: 0.0 };
+    }
+
+    /// A turn of the wheel: `delta` is 120 for a notch away from the user (back
+    /// towards the start), `step` how far a notch goes, `max` how far there is.
+    pub fn wheel(&mut self, delta: i32, step: f32, max: f32) {
+        // Turning back: what was still ahead in the other way is dropped.
+        if (self.target - self.pos) * -(delta as f32) < 0.0 {
+            self.target = self.pos;
+        }
+        self.target = (self.target - delta as f32 / 120.0 * step).clamp(0.0, max.max(0.0));
+    }
+
+    /// The scrolled thing got shorter (or longer): the target stays inside it.
+    pub fn limit(&mut self, max: f32) {
+        self.target = self.target.clamp(0.0, max.max(0.0));
+        self.pos = self.pos.clamp(0.0, max.max(0.0));
+    }
+
+    /// Moves on by `dt` seconds; the new position.
+    pub fn step(&mut self, dt: f32) -> f32 {
+        let dt = dt.clamp(0.0, MAX_DT);
+        let e = (-OMEGA * dt).exp();
+        let from = self.pos - self.target;
+        let carry = (self.speed + OMEGA * from) * dt;
+        self.pos = self.target + (from + carry) * e;
+        self.speed = (self.speed - OMEGA * carry) * e;
+        if !self.moving() {
+            self.pos = self.target;
+            self.speed = 0.0;
+        }
+        self.pos
+    }
+}
+
+/// A beat, one message per display frame, for as long as it lives.
+pub struct Frames {
+    stop: Arc<AtomicBool>,
+    /// The UI thread has dealt with the last message: the next may come. A slow
+    /// frame is never followed by a pile of them.
+    ready: Arc<AtomicBool>,
+}
+
+impl Frames {
+    /// Posts `msg` to `hwnd` each frame.
+    pub fn start(hwnd: isize, msg: u32) -> Self {
+        let stop = Arc::new(AtomicBool::new(false));
+        let ready = Arc::new(AtomicBool::new(true));
+        let (s, r) = (stop.clone(), ready.clone());
+        let _ = std::thread::Builder::new().name("frames".into()).spawn(move || {
+            use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+            use windows::Win32::Graphics::Dwm::DwmFlush;
+            use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
+            while !s.load(Ordering::Relaxed) {
+                // Waits for the next frame; where Windows can't say, a 60 Hz guess.
+                if unsafe { DwmFlush() }.is_err() {
+                    std::thread::sleep(std::time::Duration::from_millis(16));
+                }
+                if s.load(Ordering::Relaxed) {
+                    break;
+                }
+                if r.swap(false, Ordering::AcqRel) {
+                    let _ = unsafe { PostMessageW(Some(HWND(hwnd as *mut _)), msg, WPARAM(0), LPARAM(0)) };
+                }
+            }
+        });
+        Self { stop, ready }
+    }
+
+    /// The frame was dealt with: the next one may be posted.
+    pub fn done(&self) {
+        self.ready.store(true, Ordering::Release);
+    }
+}
+
+impl Drop for Frames {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Runs it for `secs` at `fps`; the positions it passes.
+    fn run(g: &mut Glide, secs: f32, fps: f32) -> Vec<f32> {
+        (0..(secs * fps) as usize).map(|_| g.step(1.0 / fps)).collect()
+    }
+
+    #[test]
+    fn a_notch_moves_a_step_and_stops_there() {
+        let mut g = Glide::default();
+        g.wheel(-120, 48.0, 500.0);
+        run(&mut g, 1.0, 60.0);
+        assert!(!g.moving());
+        assert_eq!(g.pos(), 48.0);
+    }
+
+    #[test]
+    fn it_never_passes_where_it_is_going() {
+        let mut g = Glide::default();
+        g.wheel(-360, 48.0, 500.0);
+        let path = run(&mut g, 1.0, 60.0);
+        assert!(path.iter().all(|p| *p <= 144.0 + 0.001), "{path:?}");
+        assert!(path.windows(2).all(|w| w[1] >= w[0]), "it only moves one way");
+    }
+
+    #[test]
+    fn it_starts_gently_and_lands_softly() {
+        let mut g = Glide::default();
+        g.wheel(-120, 100.0, 500.0);
+        let path = run(&mut g, 0.6, 120.0);
+        let moves: Vec<f32> = std::iter::once(path[0]).chain(path.windows(2).map(|w| w[1] - w[0])).collect();
+        // Slow at first, quickest early on, slow again at the end.
+        let peak = moves.iter().cloned().fold(0.0, f32::max);
+        assert!(moves[0] < peak * 0.5, "starts at {} of {peak}", moves[0]);
+        assert!(*moves.last().unwrap() < peak * 0.1);
+    }
+
+    #[test]
+    fn it_lands_at_the_end_and_not_past_it() {
+        let mut g = Glide::default();
+        g.wheel(-1200, 48.0, 100.0);
+        assert_eq!(g.target, 100.0);
+        let path = run(&mut g, 1.0, 60.0);
+        assert!(path.iter().all(|p| *p <= 100.0));
+        assert_eq!(g.pos(), 100.0);
+        // Wheeling further changes nothing.
+        g.wheel(-120, 48.0, 100.0);
+        assert!(!g.moving());
+        // And back from the end towards the start.
+        g.wheel(120, 48.0, 100.0);
+        run(&mut g, 1.0, 60.0);
+        assert_eq!(g.pos(), 52.0);
+    }
+
+    #[test]
+    fn another_notch_in_the_middle_keeps_the_speed() {
+        let mut g = Glide::default();
+        g.wheel(-120, 100.0, 1000.0);
+        run(&mut g, 0.1, 60.0);
+        let (at, speed) = (g.pos(), g.speed);
+        g.wheel(-120, 100.0, 1000.0);
+        assert_eq!((g.pos(), g.speed), (at, speed), "nothing jumps");
+        run(&mut g, 1.0, 60.0);
+        assert_eq!(g.pos(), 200.0);
+    }
+
+    #[test]
+    fn turning_back_does_not_finish_the_way_it_was_going() {
+        let mut g = Glide::default();
+        g.wheel(-600, 50.0, 1000.0);
+        run(&mut g, 0.08, 60.0);
+        let at = g.pos();
+        g.wheel(120, 50.0, 1000.0);
+        assert_eq!(g.target, at - 50.0);
+        let path = run(&mut g, 1.0, 60.0);
+        // It slows, turns, and settles one step before where it was.
+        assert!(path.iter().cloned().fold(0.0, f32::max) < at + 40.0);
+        assert!((g.pos() - (at - 50.0)).abs() < 0.1);
+    }
+
+    #[test]
+    fn the_frame_rate_does_not_change_where_it_goes() {
+        let end = |fps: f32| {
+            let mut g = Glide::default();
+            g.wheel(-120, 100.0, 1000.0);
+            run(&mut g, 0.2, fps);
+            g.pos()
+        };
+        assert!((end(60.0) - end(120.0)).abs() < 0.01, "{} {}", end(60.0), end(120.0));
+    }
+
+    #[test]
+    fn a_long_stall_does_not_throw_it_forward() {
+        let mut g = Glide::default();
+        g.wheel(-120, 100.0, 1000.0);
+        let at = g.step(2.0);
+        assert!(at <= 100.0 && at > 0.0);
+    }
+
+    #[test]
+    fn a_shorter_list_pulls_it_back_inside() {
+        let mut g = Glide::default();
+        g.jump(300.0);
+        g.limit(120.0);
+        assert_eq!(g.pos(), 120.0);
+        g.wheel(-120, 50.0, 120.0);
+        assert_eq!(g.target, 120.0);
+    }
+
+    #[test]
+    fn jumping_stops_it_dead() {
+        let mut g = Glide::default();
+        g.wheel(-120, 100.0, 1000.0);
+        run(&mut g, 0.05, 60.0);
+        g.jump(40.0);
+        assert!(!g.moving());
+        assert_eq!(g.pos(), 40.0);
+    }
+}
