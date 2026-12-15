@@ -2238,8 +2238,12 @@ impl App {
                     if !self.glide.moving() {
                         self.glide.jump(info.offset);
                     }
-                    let step = if info.bar { info.step * crate::ui::glide::BOOST } else { info.step };
-                    self.glide.wheel(delta, step, info.max());
+                    if info.bar {
+                        self.glide.wheel(delta, info.step * crate::ui::glide::BOOST, info.max());
+                    } else {
+                        // Pages (months, Quick Controls' tiles) snap one by one.
+                        self.glide.wheel_pages(delta, info.step, info.max());
+                    }
                     self.start_glide();
                     return Some(LRESULT(0));
                 }

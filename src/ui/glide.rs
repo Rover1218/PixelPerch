@@ -41,6 +41,8 @@ pub struct Glide {
     target: f32,
     pos: f32,
     speed: f32,
+    /// Wheel turned but not yet a whole page (a touchpad sends small pieces).
+    part: f32,
 }
 
 impl Glide {
@@ -55,7 +57,7 @@ impl Glide {
 
     /// Sits at `at`, going nowhere (the tab put it there, or the bar was dragged).
     pub fn jump(&mut self, at: f32) {
-        *self = Self { target: at, pos: at, speed: 0.0 };
+        *self = Self { target: at, pos: at, speed: 0.0, part: 0.0 };
     }
 
     /// A turn of the wheel: `delta` is 120 for a notch away from the user (back
@@ -66,6 +68,25 @@ impl Glide {
             self.target = self.pos;
         }
         self.target = (self.target - delta as f32 / 120.0 * step).clamp(0.0, max.max(0.0));
+    }
+
+    /// A turn of the wheel over pages of `page` each: the glide always ends on
+    /// a page, a whole notch at a time.
+    pub fn wheel_pages(&mut self, delta: i32, page: f32, max: f32) {
+        if page <= 0.0 {
+            return;
+        }
+        let turn = -(delta as f32) / 120.0;
+        if turn * self.part < 0.0 {
+            self.part = 0.0;
+        }
+        self.part += turn;
+        let pages = self.part.trunc();
+        self.part -= pages;
+        if pages != 0.0 {
+            let from = (self.target / page).round() * page;
+            self.target = (from + pages * page).clamp(0.0, max.max(0.0));
+        }
     }
 
     /// Takes the target `by` further (a button, not the wheel).
@@ -263,6 +284,31 @@ mod tests {
         g.shift(-900.0, 1000.0);
         run(&mut g, 1.0, 60.0);
         assert_eq!(g.pos(), 0.0);
+    }
+
+    #[test]
+    fn pages_come_one_notch_at_a_time_and_it_ends_on_a_page() {
+        let mut g = Glide::default();
+        g.jump(300.0);
+        // A touchpad: pieces of a notch add up to a page.
+        for _ in 0..3 {
+            g.wheel_pages(-40, 100.0, 1000.0);
+        }
+        assert_eq!(g.target, 400.0);
+        g.wheel_pages(-60, 100.0, 1000.0);
+        assert_eq!(g.target, 400.0);
+        g.wheel_pages(-60, 100.0, 1000.0);
+        assert_eq!(g.target, 500.0);
+        // Two notches at once; and not past the last page.
+        g.wheel_pages(-240, 100.0, 1000.0);
+        assert_eq!(g.target, 700.0);
+        g.wheel_pages(-1200, 100.0, 1000.0);
+        assert_eq!(g.target, 1000.0);
+        run(&mut g, 1.0, 60.0);
+        assert_eq!(g.pos(), 1000.0);
+        g.wheel_pages(120, 100.0, 1000.0);
+        run(&mut g, 1.0, 60.0);
+        assert_eq!(g.pos(), 900.0);
     }
 
     #[test]
