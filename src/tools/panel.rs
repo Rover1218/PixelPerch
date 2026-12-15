@@ -79,7 +79,8 @@ enum TidyView {
     Off,
     /// Waiting for the desktop to be read, or for files to move.
     Busy,
-    Planned(Vec<Move>),
+    /// What would move, and the last tidy while it can be undone.
+    Planned(Vec<Move>, Option<Moved>),
     Moved(Moved),
     Undone { back: usize, skipped: usize },
 }
@@ -230,7 +231,7 @@ impl ToolsPanel {
             return false;
         }
         self.tidy = match n {
-            tidy::News::Planned(moves) => TidyView::Planned(moves.clone()),
+            tidy::News::Planned(moves, last) => TidyView::Planned(moves.clone(), last.clone()),
             tidy::News::Moved(moved) => TidyView::Moved(moved.clone()),
             tidy::News::Undone { back, skipped } => TidyView::Undone { back: *back, skipped: *skipped },
         };
@@ -256,11 +257,13 @@ impl ToolsPanel {
         match &self.tidy {
             TidyView::Off => {}
             TidyView::Busy => p.text("…", line(0.0), &soft),
-            TidyView::Planned(moves) if moves.is_empty() => {
+            TidyView::Planned(moves, last) if moves.is_empty() => {
                 p.text(tr("The desktop is tidy"), line(0.0), &name);
-                button(p, RectF { w: fit(p, tr("Close"), 86.0).min(foot.w), ..foot }, None, tr("Close"), ToolAction::TidyClose, hits);
+                // The last tidy, kept across restarts, can still be undone.
+                let (label, act) = if last.is_some() { (tr("Undo"), ToolAction::TidyUndo) } else { (tr("Close"), ToolAction::TidyClose) };
+                button(p, RectF { w: fit(p, label, 86.0).min(foot.w), ..foot }, None, label, act, hits);
             }
-            TidyView::Planned(moves) => {
+            TidyView::Planned(moves, last) => {
                 let kinds = tidy::summary(moves);
                 for (i, (folder, n)) in kinds.iter().take(TIDY_LINES).enumerate() {
                     p.text(&format!("{n}  →  {folder}"), line(i as f32 * 20.0), &soft);
@@ -270,7 +273,11 @@ impl ToolsPanel {
                     p.text(&trf("+{} more", &[&rest]), line(TIDY_LINES as f32 * 20.0), &soft);
                 }
                 button(p, left, Some(GLYPH_TIDY), &trf("Move {} files", &[&moves.len()]), ToolAction::TidyGo, hits);
-                button(p, right, None, tr("Cancel"), ToolAction::TidyClose, hits);
+                // Cancel stays in the corner's ✕ while the last tidy can be undone.
+                match last {
+                    Some(_) => button(p, right, None, tr("Undo"), ToolAction::TidyUndo, hits),
+                    None => button(p, right, None, tr("Cancel"), ToolAction::TidyClose, hits),
+                }
             }
             TidyView::Moved(m) => {
                 p.text(&trf("Moved {} files", &[&m.done.len()]), line(0.0), &name);
@@ -494,13 +501,13 @@ impl Panel for ToolsPanel {
                 tidy::look(ctx.tx.clone());
             }
             ToolAction::TidyGo => {
-                if let TidyView::Planned(moves) = &self.tidy {
+                if let TidyView::Planned(moves, _) = &self.tidy {
                     tidy::go(ctx.tx.clone(), moves.clone());
                     self.tidy = TidyView::Busy;
                 }
             }
             ToolAction::TidyUndo => {
-                if let TidyView::Moved(moved) = &self.tidy {
+                if let TidyView::Moved(moved) | TidyView::Planned(_, Some(moved)) = &self.tidy {
                     tidy::back(ctx.tx.clone(), moved.clone());
                     self.tidy = TidyView::Busy;
                 }
@@ -598,8 +605,12 @@ mod tests {
     #[test]
     fn the_tidy_view_follows_what_was_found_and_moved() {
         let mut t = ToolsPanel { tidy: TidyView::Busy, ..ToolsPanel::new() };
-        assert!(t.on_tidy(&tidy::News::Planned(tidy_moves(&["a.png"]))));
-        assert_eq!(t.tidy, TidyView::Planned(tidy_moves(&["a.png"])));
+        assert!(t.on_tidy(&tidy::News::Planned(tidy_moves(&["a.png"]), None)));
+        assert_eq!(t.tidy, TidyView::Planned(tidy_moves(&["a.png"]), None));
+        t.tidy = TidyView::Busy;
+        let last = Moved { done: tidy_moves(&["b.png"]), skipped: 0, made: Vec::new() };
+        assert!(t.on_tidy(&tidy::News::Planned(Vec::new(), Some(last.clone()))));
+        assert_eq!(t.tidy, TidyView::Planned(Vec::new(), Some(last)));
         t.tidy = TidyView::Busy;
         let moved = Moved { done: tidy_moves(&["a.png"]), skipped: 0, made: Vec::new() };
         assert!(t.on_tidy(&tidy::News::Moved(moved.clone())));
@@ -624,7 +635,7 @@ mod tests {
     #[test]
     fn a_late_answer_after_closing_the_tidy_view_shows_nothing() {
         let mut t = ToolsPanel::new();
-        assert!(!t.on_tidy(&tidy::News::Planned(tidy_moves(&["a.png"]))));
+        assert!(!t.on_tidy(&tidy::News::Planned(tidy_moves(&["a.png"]), None)));
         assert_eq!(t.tidy, TidyView::Off);
     }
 
@@ -634,7 +645,7 @@ mod tests {
         let mut t = ToolsPanel { key: "Ctrl+Print Screen".into(), ..ToolsPanel::new() };
         let mut moves = tidy_moves(&["a.png", "b.png", "c.jpg"]);
         moves.push(Move { from: "D:\\Desk\\r.pdf".into(), to: "D:\\Desk\\Documents\\r.pdf".into() });
-        t.tidy = TidyView::Planned(moves);
+        t.tidy = TidyView::Planned(moves, None);
         use crate::ui::painter::shot;
         shot::tab_as("tab-tools-tidy", PanelId::Tools, |p, area, hits| t.draw(p, area, hits));
         t.tidy = TidyView::Off;

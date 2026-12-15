@@ -1,25 +1,27 @@
 //! "Tidy desktop": loose files on the desktop into a folder for their kind
 //! (Images, Documents…), shown first and moved only when asked. Nothing is
-//! deleted or written over, and one Undo puts everything back.
+//! deleted or written over, and one Undo puts everything back, after a
+//! restart too: the last tidy is kept in `data\tidy-undo.json`.
 
 use std::io;
 use std::path::{Path, PathBuf};
 
+use serde::{Deserialize, Serialize};
 use windows::Win32::Storage::FileSystem::{MOVE_FILE_FLAGS, MoveFileExW};
 use windows::core::HSTRING;
 
+use crate::config::data_dir;
 use crate::events::{AppEvent, EventSender};
-use crate::log;
-use crate::net;
+use crate::{kept, log, net};
 
-/// The folders, and the endings of the files that go in each.
-const KINDS: [(&str, &[&str]); 6] = [
+/// The folders, and the endings of the files that go in each. Programs
+/// (.exe, .msi) stay: portable ones are run from where they are.
+const KINDS: [(&str, &[&str]); 5] = [
     ("Images", &["png", "jpg", "jpeg", "gif", "bmp", "webp", "heic", "svg", "tif", "tiff", "ico"]),
     ("Documents", &["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "rtf", "odt", "ods", "odp", "csv", "md", "epub"]),
     ("Videos", &["mp4", "mkv", "mov", "avi", "wmv", "webm", "m4v"]),
     ("Music", &["mp3", "wav", "flac", "aac", "m4a", "ogg", "wma"]),
     ("Archives", &["zip", "rar", "7z", "tar", "gz", "bz2", "xz"]),
-    ("Installers", &["exe", "msi", "msix"]),
 ];
 
 /// A thing on the desktop.
@@ -30,7 +32,7 @@ pub struct Entry {
     pub hidden: bool,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Move {
     pub from: PathBuf,
     pub to: PathBuf,
@@ -38,16 +40,18 @@ pub struct Move {
 
 /// What moving did: what can be undone, what was left, and the folders
 /// that were made for it.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Moved {
     pub done: Vec<Move>,
+    #[serde(skip)]
     pub skipped: usize,
     pub made: Vec<PathBuf>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum News {
-    Planned(Vec<Move>),
+    /// What would move, and the last tidy if it can still be undone.
+    Planned(Vec<Move>, Option<Moved>),
     Moved(Moved),
     /// Put back, and left where they were because their place was taken.
     Undone { back: usize, skipped: usize },
@@ -137,23 +141,47 @@ pub fn apply(moves: &[Move]) -> Moved {
 }
 
 /// Puts back what `apply` moved; a file whose old place is taken stays.
-/// Returns (back, skipped).
-pub fn undo(moved: &Moved) -> (usize, usize) {
-    let (mut back, mut skipped) = (0, 0);
+/// Returns how many went back, and what is left to undo: the files that
+/// stayed and are still there, and the folders that aren't empty yet.
+pub fn undo(moved: &Moved) -> (usize, Moved) {
+    let mut back = 0;
+    let mut left = Moved::default();
     for m in moved.done.iter().rev() {
         match move_file(&m.to, &m.from) {
             Ok(()) => back += 1,
             Err(e) => {
                 log::debug(&format!("a tidied file stayed in its folder: {e}"));
-                skipped += 1;
+                left.skipped += 1;
+                if m.to.exists() {
+                    left.done.insert(0, m.clone());
+                }
             }
         }
     }
     // Only folders made for this, and only once empty again.
-    for d in &moved.made {
-        let _ = std::fs::remove_dir(d);
+    left.made = moved.made.iter().filter(|d| std::fs::remove_dir(d).is_err() && d.exists()).cloned().collect();
+    (back, left)
+}
+
+fn undo_file() -> PathBuf {
+    data_dir().join("tidy-undo.json")
+}
+
+/// The last tidy, while some of it can still be undone.
+pub fn last(file: &Path) -> Option<Moved> {
+    Some(kept::load::<Moved>(file)).filter(|m| !m.done.is_empty())
+}
+
+/// Keeps what Undo can still put back, or forgets it once there is none.
+pub fn remember(file: &Path, moved: &Moved) {
+    let kept = if moved.done.is_empty() {
+        std::fs::remove_file(file).or_else(|e| if e.kind() == io::ErrorKind::NotFound { Ok(()) } else { Err(e) })
+    } else {
+        kept::save(file, moved)
+    };
+    if let Err(e) = kept {
+        log::debug(&format!("keeping the tidy's Undo failed: {e}"));
     }
-    (back, skipped)
 }
 
 pub fn desktop() -> Option<PathBuf> {
@@ -166,17 +194,25 @@ fn tell(tx: &EventSender, n: News) {
 
 /// Looks at the desktop on a thread of its own; answers `Planned`.
 pub fn look(tx: EventSender) {
-    net::spawn("tidy look", move || tell(&tx, News::Planned(desktop().map(|d| plan(&d)).unwrap_or_default())));
+    net::spawn("tidy look", move || tell(&tx, News::Planned(desktop().map(|d| plan(&d)).unwrap_or_default(), last(&undo_file()))));
 }
 
+/// Moves the files; a tidy that moved something replaces the kept Undo.
 pub fn go(tx: EventSender, moves: Vec<Move>) {
-    net::spawn("tidy move", move || tell(&tx, News::Moved(apply(&moves))));
+    net::spawn("tidy move", move || {
+        let moved = apply(&moves);
+        if !moved.done.is_empty() {
+            remember(&undo_file(), &moved);
+        }
+        tell(&tx, News::Moved(moved));
+    });
 }
 
 pub fn back(tx: EventSender, moved: Moved) {
     net::spawn("tidy undo", move || {
-        let (back, skipped) = undo(&moved);
-        tell(&tx, News::Undone { back, skipped });
+        let (back, left) = undo(&moved);
+        remember(&undo_file(), &left);
+        tell(&tx, News::Undone { back, skipped: left.skipped });
     });
 }
 
@@ -201,7 +237,8 @@ mod tests {
     fn files_go_to_a_folder_for_their_kind() {
         assert_eq!(bucket("Holiday.JPG"), Some("Images"));
         assert_eq!(bucket("report.pdf"), Some("Documents"));
-        assert_eq!(bucket("setup.exe"), Some("Installers"));
+        assert_eq!(bucket("setup.exe"), None);
+        assert_eq!(bucket("tool.MSI"), None);
         let moves = plan_with(&desk(), &[file("a.png"), file("b.docx"), file("c.mp3")], &|_| false);
         assert_eq!(targets(&moves), [r"Images\a.png", r"Documents\b.docx", r"Music\c.mp3"]);
         assert_eq!(moves[0].from, desk().join("a.png"));
@@ -215,6 +252,8 @@ mod tests {
             file("Site.url"),
             file("notes"),
             file("project.blend"),
+            file("PortableApp.exe"),
+            file("setup.msi"),
             Entry { name: "Images.png".into(), dir: true, hidden: false },
             Entry { name: "desktop.ini".into(), dir: false, hidden: true },
             Entry { name: "secret.png".into(), dir: false, hidden: true },
@@ -248,7 +287,7 @@ mod tests {
         assert_eq!((moved.done.len(), moved.skipped), (2, 0));
         assert_eq!(std::fs::read(d.join(r"Images\a.png")).unwrap(), b"a.png");
         assert!(!d.join("a.png").exists() && d.join("c.lnk").exists());
-        assert_eq!(undo(&moved), (2, 0));
+        assert_eq!(undo(&moved), (2, Moved::default()));
         assert_eq!(std::fs::read(d.join("a.png")).unwrap(), b"a.png");
         // The folders it made, now empty, are gone again.
         assert!(!d.join("Images").exists() && !d.join("Documents").exists());
@@ -260,10 +299,38 @@ mod tests {
         let d = real_desk("taken", &["a.png"]);
         let moved = apply(&plan_with(&d, &[file("a.png")], &|p| p.exists()));
         std::fs::write(d.join("a.png"), b"new").unwrap();
-        assert_eq!(undo(&moved), (0, 1));
+        let (back, left) = undo(&moved);
+        assert_eq!((back, left.skipped), (0, 1));
+        // What stayed can still be undone later, in its folder that isn't empty.
+        assert_eq!((left.done, left.made), (moved.done.clone(), vec![d.join("Images")]));
         assert_eq!(std::fs::read(d.join("a.png")).unwrap(), b"new");
         assert_eq!(std::fs::read(d.join(r"Images\a.png")).unwrap(), b"a.png");
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn undo_forgets_a_file_that_is_gone_from_its_folder() {
+        let d = real_desk("gone", &["a.png", "b.png"]);
+        let moved = apply(&plan_with(&d, &[file("a.png"), file("b.png")], &|p| p.exists()));
+        std::fs::remove_file(d.join(r"Images\b.png")).unwrap();
+        let (back, left) = undo(&moved);
+        assert_eq!((back, left.skipped, left.done.len()), (1, 1, 0));
+        assert!(d.join("a.png").exists() && !d.join("Images").exists());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn the_last_tidy_is_kept_until_nothing_is_left_to_undo() {
+        let file = kept::test_file("tidy-undo");
+        let _ = std::fs::remove_file(&file);
+        assert_eq!(last(&file), None);
+        let moved = Moved { done: vec![Move { from: desk().join("a.png"), to: desk().join(r"Images\a.png") }], skipped: 2, made: vec![desk().join("Images")] };
+        remember(&file, &moved);
+        // Read back as after a restart; how many stayed is not kept.
+        assert_eq!(last(&file), Some(Moved { skipped: 0, ..moved }));
+        remember(&file, &Moved::default());
+        assert_eq!(last(&file), None);
+        assert!(!file.exists());
     }
 
     #[test]
