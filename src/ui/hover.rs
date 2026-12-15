@@ -80,6 +80,11 @@ pub struct Hover {
 }
 
 impl Hover {
+    /// Where the pointer is on the island, if it is there.
+    pub fn pointer(&self) -> Option<(f32, f32)> {
+        self.pointer
+    }
+
     pub fn set_pointer(&mut self, p: Option<(f32, f32)>) {
         self.pointer = p;
     }
