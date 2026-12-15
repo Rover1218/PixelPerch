@@ -205,11 +205,11 @@ Into another format	別の形式に
 Island	アイランド
 Island in the music's colour	アイランドを音楽の色に
 It couldn't be put in that folder: {}	そのフォルダーに配置できませんでした：{}
-It couldn't be saved	保存できませんでした
+It couldn't be saved	スクリーンショットを保存できませんでした
 It couldn't be started: {}	起動できませんでした：{}
 It is in {}	場所：{}
 It starts with Windows, for this account only.	このアカウントでのみ、Windows と一緒に起動します。
-It stays on your PC. Off in Settings, Tabs.	データは PC 内にのみ保存されます。[設定] の [タブ] でオフにできます。
+It stays on your PC. Off in Settings, Tabs.	データはこの PC にのみ保存されます。記録は [設定] › [タブ] でオフにできます。
 Items to keep	保持する項目数
 Its settings and history are gone too.	設定と履歴も削除されました。
 Its settings are kept for the next time.	設定は次回のために残してあります。
@@ -289,7 +289,7 @@ No networks found	ネットワークが見つかりません
 No output device	出力デバイスがありません
 No paired devices	ペアリングされたデバイスはありません
 No place by that name	その名前の場所は見つかりません
-No screenshot	スクリーンショットはありません
+No screenshot	スクリーンショットの撮影に失敗
 No sound device	サウンド デバイスがありません
 No wireless displays found	ワイヤレス ディスプレイが見つかりません
 None. Use the bell-off button on a notification to mute its app.	ありません。通知のベル オフ ボタンで、そのアプリをミュートできます。
@@ -306,9 +306,9 @@ Not supported on this Windows build	この Windows ビルドではサポート�
 Not there now	元の場所にありません
 Notch	ノッチ
 Notes	メモ
-Nothing came out of that file	そのファイルからは何も出力されませんでした
+Nothing came out of that file	変換後のファイルが生成されませんでした
 Nothing copied yet	まだ何もコピーしていません
-Nothing counted here yet	まだ何も記録されていません
+Nothing counted here yet	スクリーン タイムはまだ記録されていません
 Nothing on this day	この日の予定はありません
 Nothing playing	再生していません
 Notification access is off	通知へのアクセスはオフです
@@ -322,7 +322,7 @@ Notifications: set up	通知：設定済み
 Ocean	オーシャン
 Of the words in the island, the dock and Settings	アイランド、ドック、設定の表示言語
 Off	オフ
-Off: nothing is counted. It never leaves your PC.	オフ：何も記録しません。データが PC の外に出ることはありません。
+Off: nothing is counted. It never leaves your PC.	オフにするとスクリーン タイムの記録が停止します。データは PC 内にのみ保存されます。
 Office couldn't be started	Office を起動できませんでした
 Office couldn't convert that file	Office でそのファイルを変換できませんでした
 Office took too long	Office の処理に時間がかかりすぎました
@@ -430,7 +430,7 @@ Show notch	ノッチを表示
 Show notifications	通知を表示
 Show tray icon	トレイアイコンを表示
 Showers	にわか雨
-Shows when it's muted or in use; a click opens its settings	ミュート中や使用中に表示。クリックで設定を開きます
+Shows when it's muted or in use; a click opens its settings	マイクのミュート中や使用中に表示し、クリックでマイクの設定を開きます
 Shrink to a thin line so it never covers tabs	細い線に縮めて、タブを隠さないようにします
 Side	位置
 Sign-in options	サインイン オプション
@@ -478,7 +478,7 @@ That link gives a web page, not a calendar: copy the secret (iCal) address.	そ�
 That picture couldn't be written	その画像を書き込めませんでした
 That time is over	その時刻は過ぎています
 The dock sits in the middle of this edge	ドックはこの端の中央に配置されます
-The last ones show here	最近の項目がここに表示されます
+The last ones show here	最近のスクリーンショットがここに表示されます
 The link didn't answer: check the internet connection, or copy it again.	リンクから応答がありません。インターネット接続を確認するか、もう一度コピーしてください。
 The notch already shows the time when nothing is playing	何も再生していないときは、ノッチに時刻が表示されます
 The picture service didn't answer	画像サービスから応答がありません
@@ -492,10 +492,10 @@ Theme, shape and size of the island	アイランドのテーマ、形状、サ�
 Themes	テーマ
 Then go to another folder or app and drag them out again	その後、別のフォルダーやアプリにドラッグして取り出します
 There is no room for the pictures	画像を保存する空き容量がありません
-There is no room to work in	作業用の空き容量がありません
+There is no room to work in	一時フォルダーを作成できませんでした
 There is no update	更新はありません
 There is no wallpaper of your own to go back to	戻せる元の壁紙がありません
-These never pop up	これらの通知はポップアップしません
+These never pop up	これらのアプリの通知はアイランドにポップアップしません
 Thin line	細い線
 Thin line thickness	細い線の太さ
 This file can't be made into that format	このファイルはその形式に変換できません
@@ -647,7 +647,7 @@ Volume with the wheel	ホイールで音量調節
 Scroll over the dock to turn the volume	ドックの上でスクロールして音量を変えます
 End task	タスクの終了
 Keyboard language	キーボードの言語
-Shown when you have more than one; a click switches	複数あるときに表示。クリックで切り替え
+Shown when you have more than one; a click switches	キーボードの言語が複数あるときに表示し、クリックで言語を切り替えます
 Start button	スタート ボタン
 The Windows logo in your accent colour, or in Windows' blue	Windows ロゴをアクセントカラーまたは Windows の青で表示
 Windows blue	Windows の青
@@ -661,7 +661,7 @@ Fit	合わせる
 Full width	全幅
 Full over maximised windows	最大化ウィンドウ上で全幅
 Network on the dock	ドックにネットワーク
-Wi-Fi or cable; a click shows how fast it is	Wi-Fi または有線。クリックで速度を表示します
+Wi-Fi or cable; a click shows how fast it is	Wi-Fi または有線の接続を表示し、クリックで通信速度を表示します
 Network speed always shown	ネットワーク速度を常に表示
 Down and up beside the icon, every second	アイコンの横に下りと上りを毎秒表示
 Sound on the dock	ドックのサウンド
@@ -677,9 +677,9 @@ Volume, Wi-Fi and more in one click	音量、Wi-Fi などをワンクリック�
 Desktop PCs only	デスクトップ PC のみ
 Find an app	アプリを検索
 No app matches	一致するアプリはありません
-Apps not kept	保存しないアプリ
-Their copies stay out of the history	そのコピーは履歴に残りません
-None. Use the button on a clipboard item to skip its app.	なし。クリップボード項目のボタンでそのアプリを除外できます。
+Apps not kept	除外するアプリ
+Their copies stay out of the history	これらのアプリからコピーした内容は履歴に残りません。
+None. Use the button on a clipboard item to skip its app.	なし。クリップボードの項目にあるボタンで、コピー元のアプリを除外できます。
 Ready to paste; each one is saved in your Screenshots folder too	すぐに貼り付け可能。スクリーンショット フォルダーにも保存されます
 Without it, right-click the island for Settings and Quit	オフのときは、アイランドを右クリックして設定と終了
 AI apps on this PC, a website, or any program	この PC の AI アプリ、Web サイト、または任意のプログラム
@@ -688,22 +688,22 @@ Add your own	自分で追加
 Apps show up here once they play something.	何かを再生するとアプリがここに表示されます。
 Assistants	アシスタント
 Automatic	自動
-Click one to show or hide it in the AI tab	クリックで AI タブに表示・非表示
+Click one to show or hide it in the AI tab	アシスタントをクリックすると AI タブでの表示と非表示が切り替わります
 Click to add	クリックして追加
-It is in the AI tab already.	すでに AI タブにあります。
+It is in the AI tab already.	このアシスタントはすでに AI タブにあります。
 Looking for apps on this PC…	この PC のアプリを探しています…
 No AI apps found on this PC.	この PC に AI アプリは見つかりませんでした。
 Nothing to do	やることはありません
 Or copy a website's link or a program's path, then press Paste link.	または Web サイトのリンクかプログラムのパスをコピーして「リンクを貼り付け」を押してください。
-Player to follow	追従するプレーヤー
-The AI tab is full: hide one to add another.	AI タブがいっぱいです。追加するには 1 つを非表示にしてください。
+Player to follow	優先するプレーヤー
+The AI tab is full: hide one to add another.	AI タブがいっぱいです。追加するには、別のアシスタントを非表示にしてください。
 The clipboard has no link or program path.	クリップボードにリンクやプログラムのパスがありません。
-The one playing	再生中のもの
+The one playing	再生中のアプリ
 Website	Web サイト
-When several apps have music, the island shows this one	複数のアプリで音楽があるとき、アイランドはこれを表示します
+When several apps have music, the island shows this one	複数のアプリで音楽を再生しているときに、アイランドに表示するプレーヤーを選びます
 Which assistants the AI tab shows	AI タブに表示するアシスタント
-Pop up when Windows' banners are off	Windows のバナーがオフでもポップアップ
-Turn off an app's banners in Windows to see it only here	アプリのバナーを Windows でオフにすると、ここだけに表示されます
+Pop up when Windows' banners are off	Windows の通知バナーがオフでもポップアップを表示
+Turn off an app's banners in Windows to see it only here	通知をアイランドだけに表示するには、Windows でそのアプリの通知バナーをオフにします
 Support PixelPerch	PixelPerch を支援
 Start on the dock	ドックにスタート
 Off: the Windows key still opens Start	オフ: Windows キーでスタートは引き続き開きます
@@ -713,3 +713,8 @@ theHUB on the dock	ドックに theHUB
 While theHUB runs in its mini layout, its bar sits at the dock's end	theHUB がミニレイアウトのとき、そのバーをドックの端に置きます
 Hide button	非表示ボタン
 A small tab above the dock's end: one click hides the dock or brings it back	ドックの端の上にある小さなタブ: クリックするとドックを隠す、または戻します
+Clock while music plays	音楽再生中も時計を表示
+On the closed island, between the cover and the bars	閉じたアイランドのジャケットとバーの間に表示
+Disconnected	切断されました
+When a network connects or disconnects	ネットワークの接続時と切断時
+Bluetooth devices disconnecting	Bluetooth デバイスの切断

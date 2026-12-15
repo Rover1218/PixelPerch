@@ -1,7 +1,7 @@
 # PixelPerch: notes for coding agents and contributors
 
 A Dynamic-Island-style notch and a taskbar replacement ("the dock") for
-Windows 11. One Rust program of about 2 MB, no framework, no web view. The
+Windows 11. One Rust program of about 5 MB, no framework, no web view. The
 [README](README.md) says what it does for people; this file says how it works
 and what to watch out for. Keep it true: when you change something described
 here, change it here too.
@@ -143,6 +143,10 @@ Every file starts with a `//!` comment saying what it is for. Read that first.
   on the screen's edge above the strip, so it can still be clicked.
 - `[taskbar] preview = true` draws the dock over Windows' taskbar without
   hiding it. Use that to look at changes.
+- **Icons on hover**: some apps ship another drawing for large sizes
+  (DBeaver). The zoom takes the largest size with the dock icon's outline,
+  else that icon made larger (`icons::zoom_pixels`); `audit_icon_sizes_match`
+  checks every pin and window.
 
 The island and dock must survive "minimise all" and "show desktop": while that
 happens, the desktop briefly looks like a fullscreen window, so both look again
@@ -274,6 +278,23 @@ it.
   (`support.rs`).
 - Don't take code or layouts from other notch apps; several have licences that
   forbid it.
+- **Also declined:** progress bars on dock icons (#13), an app drawer, our own
+  Start or Search, one switch to hide all Windows banners (#24), and anything
+  built on undocumented Windows parts that break with updates.
+- **New popups start off** (Wi-Fi, a Bluetooth device going away): sleep and
+  wake would otherwise show them every time.
+- **Contributors' PRs are run locally and tried by the owner before merging.**
+  A Calculator tab (#77) and Tidy desktop (#52) stay open until users ask:
+  the tab row is full enough, and Windows and Search already cover sums.
+- **Declined in December 2026:** hover previews on the real desktop (Aero Peek,
+  #75), more dock shortcuts and a default tab (#105: they make it messy), a
+  Fences-style organiser (#106), Windows 10 (#111), and starting before
+  Windows' own startup list (#109: it needs administrator rights). Files in
+  `package\` that sign or pack never come from a pull request.
+- **Welcome as pull requests:** jump lists (discussion #101: the documented
+  `IApplicationDocumentLists` where it goes, the files read only on a
+  right-click, and no section at all when one can't be read) and previews
+  through Windows' own preview handlers, out of process (#117).
 
 ## Style
 
@@ -360,6 +381,14 @@ is never logged or shown. Settings' page is `settings/calendars.rs`.
 
 The owner's list of features is complete as of 1.1.3. They asked for no further
 suggestions: fix what is reported, and build something new only when asked.
+Since then, work follows GitHub issues: each fix is its own commit naming the
+issue, the issue is closed with "coming in the next update", and releases
+gather several days of fixes.
+
+Latest release: 1.2.10 (2026-12-15). Next, first of all: a reported crash when
+the dock goes from the top back to the bottom, then the Show desktop strip,
+which is small and hard to hit (both #108). The wiki is a git repository of its
+own (`PixelPerch.wiki.git`); when the README or a decision changes, so does it.
 
 ## Not proven yet
 

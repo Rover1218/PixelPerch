@@ -319,13 +319,19 @@ pub struct PopupsCfg {
     pub caps_lock: bool,
     pub brightness: bool,
     pub bluetooth: bool,
+    /// A Bluetooth device went away (#74). Off at first: devices leave on
+    /// every sleep.
+    pub bluetooth_gone: bool,
     pub notifications: bool,
+    /// A Wi-Fi network joined or left (#74). Off at first: waking from sleep
+    /// leaves and joins it again.
+    pub wifi: bool,
     pub duration_ms: u32,
 }
 
 impl Default for PopupsCfg {
     fn default() -> Self {
-        Self { volume: true, mic: true, caps_lock: true, brightness: true, bluetooth: true, notifications: true, duration_ms: 1500 }
+        Self { volume: true, mic: true, caps_lock: true, brightness: true, bluetooth: true, bluetooth_gone: false, notifications: true, wifi: false, duration_ms: 1500 }
     }
 }
 
@@ -342,6 +348,8 @@ pub struct MusicCfg {
     pub player: String,
     /// The buttons under the record show only the app icons, no names.
     pub icons_only: bool,
+    /// The time between the cover and the bars on the closed island (#57).
+    pub clock: bool,
 }
 
 /// The AI tab (#27): which of the well-known assistants it shows, and the
@@ -996,6 +1004,23 @@ mod tests {
         let c = parse("[taskbar]\nlanguage = false\nstart_logo = \"windows\"\n").unwrap();
         assert!(!c.taskbar.language);
         assert_eq!(c.taskbar.start_logo, StartLogo::Windows);
+    }
+
+    #[test]
+    fn wifi_popups_are_off_until_chosen() {
+        // Waking from sleep drops and finds the network again: two popups.
+        assert!(!PopupsCfg::default().wifi);
+        assert!(PopupsCfg::default().bluetooth);
+        // A device going away is new (#74): asked for, not given to everyone.
+        assert!(!PopupsCfg::default().bluetooth_gone);
+    }
+
+    #[test]
+    fn the_clock_beside_the_music_is_off_until_chosen() {
+        assert!(!MusicCfg::default().clock);
+        assert!(parse("[music]
+clock = true
+").unwrap().music.clock);
     }
 
     #[test]

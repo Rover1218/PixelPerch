@@ -205,11 +205,11 @@ Into another format	In ein anderes Format
 Island	Insel
 Island in the music's colour	Insel in der Farbe der Musik
 It couldn't be put in that folder: {}	Konnte nicht in diesen Ordner gelegt werden: {}
-It couldn't be saved	Konnte nicht gespeichert werden
+It couldn't be saved	Der Screenshot konnte nicht gespeichert werden
 It couldn't be started: {}	Konnte nicht gestartet werden: {}
 It is in {}	Befindet sich in {}
 It starts with Windows, for this account only.	Startet mit Windows, nur für dieses Konto.
-It stays on your PC. Off in Settings, Tabs.	Bleibt auf Ihrem PC. Abschaltbar unter Einstellungen, Tabs.
+It stays on your PC. Off in Settings, Tabs.	Daten bleiben auf Ihrem PC. Abschalten unter Einstellungen › Tabs.
 Items to keep	Elemente behalten
 Its settings and history are gone too.	Einstellungen und Verlauf wurden ebenfalls entfernt.
 Its settings are kept for the next time.	Die Einstellungen bleiben für das nächste Mal erhalten.
@@ -289,7 +289,7 @@ No networks found	Keine Netzwerke gefunden
 No output device	Kein Ausgabegerät
 No paired devices	Keine gekoppelten Geräte
 No place by that name	Kein Ort mit diesem Namen
-No screenshot	Kein Screenshot
+No screenshot	Screenshot fehlgeschlagen
 No sound device	Kein Audiogerät
 No wireless displays found	Keine Drahtlosanzeigen gefunden
 None. Use the bell-off button on a notification to mute its app.	Keine. Klicken Sie bei einer Benachrichtigung auf die durchgestrichene Glocke, um die App stummzuschalten.
@@ -306,9 +306,9 @@ Not supported on this Windows build	In diesem Windows-Build nicht unterstützt
 Not there now	Nicht mehr da
 Notch	Notch
 Notes	Notizen
-Nothing came out of that file	Aus dieser Datei kam nichts heraus
+Nothing came out of that file	Die Konvertierung hat keine Datei erzeugt
 Nothing copied yet	Noch nichts kopiert
-Nothing counted here yet	Hier wurde noch nichts gezählt
+Nothing counted here yet	Noch keine Bildschirmzeit erfasst
 Nothing on this day	Nichts an diesem Tag
 Nothing playing	Keine Wiedergabe
 Notification access is off	Benachrichtigungszugriff ist aus
@@ -322,7 +322,7 @@ Notifications: set up	Benachrichtigungen: eingerichtet
 Ocean	Ozean
 Of the words in the island, the dock and Settings	Der Texte in Insel, Dock und Einstellungen
 Off	Aus
-Off: nothing is counted. It never leaves your PC.	Aus: Es wird nichts gezählt. Nichts verlässt Ihren PC.
+Off: nothing is counted. It never leaves your PC.	Bei ausgeschaltetem Tab wird keine Bildschirmzeit erfasst. Die Daten bleiben auf Ihrem PC.
 Office couldn't be started	Office konnte nicht gestartet werden
 Office couldn't convert that file	Office konnte die Datei nicht konvertieren
 Office took too long	Office hat zu lange gebraucht
@@ -430,7 +430,7 @@ Show notch	Notch anzeigen
 Show notifications	Benachrichtigungen anzeigen
 Show tray icon	Tray-Symbol anzeigen
 Showers	Schauer
-Shows when it's muted or in use; a click opens its settings	Zeigt an, ob es stumm oder aktiv ist; ein Klick öffnet die Einstellungen
+Shows when it's muted or in use; a click opens its settings	Bei Stummschaltung oder Nutzung sichtbar. Ein Klick öffnet die Mikrofoneinstellungen
 Shrink to a thin line so it never covers tabs	Schrumpft zu einer dünnen Linie, damit sie keine Tabs verdeckt
 Side	Seite
 Sign-in options	Anmeldeoptionen
@@ -478,7 +478,7 @@ That link gives a web page, not a calendar: copy the secret (iCal) address.	Dies
 That picture couldn't be written	Das Bild konnte nicht geschrieben werden
 That time is over	Diese Zeit ist vorbei
 The dock sits in the middle of this edge	Das Dock sitzt mittig an diesem Rand
-The last ones show here	Die letzten erscheinen hier
+The last ones show here	Hier erscheinen Ihre letzten Screenshots
 The link didn't answer: check the internet connection, or copy it again.	Der Link antwortet nicht: Prüfen Sie die Internetverbindung oder kopieren Sie ihn erneut.
 The notch already shows the time when nothing is playing	Die Notch zeigt bereits die Uhrzeit, wenn nichts läuft
 The picture service didn't answer	Der Bilderdienst antwortet nicht
@@ -492,10 +492,10 @@ Theme, shape and size of the island	Design, Form und Größe der Insel
 Themes	Designs
 Then go to another folder or app and drag them out again	Dann in einen anderen Ordner oder eine App wechseln und sie wieder herausziehen
 There is no room for the pictures	Kein Platz für die Bilder
-There is no room to work in	Kein Platz zum Arbeiten
+There is no room to work in	Temporärer Ordner konnte nicht erstellt werden
 There is no update	Kein Update vorhanden
 There is no wallpaper of your own to go back to	Kein eigener Hintergrund zum Wiederherstellen
-These never pop up	Diese erscheinen nie
+These never pop up	Für diese Apps erscheinen keine Pop-ups in der Insel
 Thin line	Dünne Linie
 Thin line thickness	Dicke der Linie
 This file can't be made into that format	Diese Datei kann nicht in dieses Format umgewandelt werden
@@ -647,7 +647,7 @@ Volume with the wheel	Lautstärke mit dem Mausrad
 Scroll over the dock to turn the volume	Über dem Dock scrollen, um die Lautstärke zu ändern
 End task	Task beenden
 Keyboard language	Tastatursprache
-Shown when you have more than one; a click switches	Wird bei mehr als einer angezeigt; ein Klick wechselt
+Shown when you have more than one; a click switches	Bei mehreren Tastatursprachen sichtbar. Zum Wechseln klicken
 Start button	Start-Schaltfläche
 The Windows logo in your accent colour, or in Windows' blue	Das Windows-Logo in Ihrer Akzentfarbe oder in Windows-Blau
 Windows blue	Windows-Blau
@@ -661,7 +661,7 @@ Fit	Anpassen
 Full width	Volle Breite
 Full over maximised windows	Voll über maximierten Fenstern
 Network on the dock	Netzwerk im Dock
-Wi-Fi or cable; a click shows how fast it is	WLAN oder Kabel; ein Klick zeigt, wie schnell es ist
+Wi-Fi or cable; a click shows how fast it is	WLAN oder LAN. Klicken Sie für die Übertragungsrate
 Network speed always shown	Netzwerkgeschwindigkeit immer anzeigen
 Down and up beside the icon, every second	Download und Upload neben dem Symbol, jede Sekunde
 Sound on the dock	Lautsprecher im Dock
@@ -677,9 +677,9 @@ Volume, Wi-Fi and more in one click	Lautstärke, WLAN und mehr mit einem Klick
 Desktop PCs only	Nur Desktop-PCs
 Find an app	Eine App finden
 No app matches	Keine App passt
-Apps not kept	Nicht gespeicherte Apps
-Their copies stay out of the history	Ihre Kopien bleiben aus dem Verlauf
-None. Use the button on a clipboard item to skip its app.	Keine. Mit der Taste an einem Eintrag der Zwischenablage wird seine App übersprungen.
+Apps not kept	Ausgeschlossene Apps
+Their copies stay out of the history	Kopiertes aus diesen Apps erscheint nicht im Verlauf.
+None. Use the button on a clipboard item to skip its app.	Keine. Klicken Sie zum Ausschließen einer App auf die Schaltfläche am jeweiligen Zwischenablageeintrag.
 Ready to paste; each one is saved in your Screenshots folder too	Bereit zum Einfügen; jeder wird auch in deinem Screenshots-Ordner gespeichert
 Without it, right-click the island for Settings and Quit	Ohne es: Rechtsklick auf die Insel für Einstellungen und Beenden
 AI apps on this PC, a website, or any program	KI-Apps auf diesem PC, eine Website oder ein beliebiges Programm
@@ -688,22 +688,22 @@ Add your own	Eigene hinzufügen
 Apps show up here once they play something.	Apps erscheinen hier, sobald sie etwas abspielen.
 Assistants	Assistenten
 Automatic	Automatisch
-Click one to show or hide it in the AI tab	Klicken Sie auf einen, um ihn im KI-Tab ein- oder auszublenden
+Click one to show or hide it in the AI tab	Klicken Sie auf einen Assistenten, um ihn im KI-Tab ein- oder auszublenden
 Click to add	Zum Hinzufügen klicken
-It is in the AI tab already.	Er ist schon im KI-Tab.
+It is in the AI tab already.	Dieser Assistent ist schon im KI-Tab.
 Looking for apps on this PC…	Suche Apps auf diesem PC…
 No AI apps found on this PC.	Keine KI-Apps auf diesem PC gefunden.
 Nothing to do	Nichts zu tun
 Or copy a website's link or a program's path, then press Paste link.	Oder kopieren Sie den Link einer Website oder den Pfad eines Programms und klicken Sie dann auf „Link einfügen“.
-Player to follow	Player, dem gefolgt wird
-The AI tab is full: hide one to add another.	Der KI-Tab ist voll: Blenden Sie einen aus, um einen weiteren hinzuzufügen.
+Player to follow	Bevorzugter Player
+The AI tab is full: hide one to add another.	Der KI-Tab ist voll. Blenden Sie zuerst einen Assistenten aus.
 The clipboard has no link or program path.	Die Zwischenablage enthält keinen Link und keinen Programmpfad.
-The one playing	Der gerade spielt
+The one playing	Aktiver Player
 Website	Website
-When several apps have music, the island shows this one	Wenn mehrere Apps Musik haben, zeigt die Insel diese
+When several apps have music, the island shows this one	Wenn mehrere Apps Musik abspielen, zeigt die Insel diesen Player an
 Which assistants the AI tab shows	Welche Assistenten der KI-Tab zeigt
-Pop up when Windows' banners are off	Auch bei ausgeschalteten Windows-Bannern einblenden
-Turn off an app's banners in Windows to see it only here	Schalten Sie die Banner einer App in Windows aus, um sie nur hier zu sehen
+Pop up when Windows' banners are off	Pop-ups auch ohne Windows-Banner
+Turn off an app's banners in Windows to see it only here	Deaktivieren Sie die Banner der App in Windows, um ihre Hinweise nur in der Insel zu sehen
 Support PixelPerch	PixelPerch unterstützen
 Start on the dock	Start auf dem Dock
 Off: the Windows key still opens Start	Aus: Die Windows-Taste öffnet Start weiterhin
@@ -713,3 +713,8 @@ theHUB on the dock	theHUB im Dock
 While theHUB runs in its mini layout, its bar sits at the dock's end	Während theHUB im Mini-Layout läuft, sitzt seine Leiste am Ende des Docks
 Hide button	Ausblende-Taste
 A small tab above the dock's end: one click hides the dock or brings it back	Ein kleiner Reiter über dem Ende des Docks: ein Klick blendet das Dock aus oder holt es zurück
+Clock while music plays	Uhr während der Musik
+On the closed island, between the cover and the bars	Auf der geschlossenen Insel, zwischen Cover und Balken
+Disconnected	Getrennt
+When a network connects or disconnects	Wenn ein Netzwerk verbunden oder getrennt wird
+Bluetooth devices disconnecting	Bluetooth-Geräte werden getrennt

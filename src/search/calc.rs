@@ -6,7 +6,7 @@ pub fn eval(text: &str) -> Option<f64> {
     if is_date(text) {
         return None;
     }
-    let mut s = Sum { chars: text.chars().collect(), at: 0, worked: false };
+    let mut s = Sum { chars: text.chars().map(|c| if c == '−' { '-' } else { c }).collect(), at: 0, depth: 0, worked: false };
     let v = s.expr()?;
     s.skip_spaces();
     (s.at == s.chars.len() && s.worked && v.is_finite()).then_some(v)
@@ -37,8 +37,10 @@ fn is_date(text: &str) -> bool {
 
 /// The answer as written in the result row: no needless zeros.
 pub fn shown(v: f64) -> String {
-    // Big numbers have no digits after the point to round, and would overflow.
-    let v = if v.abs() < 1e15 { (v * 1e10).round() / 1e10 } else { v };
+    if v != 0.0 && v.abs() < 1e-10 {
+        return format!("{v:e}");
+    }
+    // Scaling first can add a fractional part to an exact integer.
     let text = format!("{v:.10}");
     let text = text.trim_end_matches('0').trim_end_matches('.');
     if text == "-0" { "0".into() } else { text.into() }
@@ -48,11 +50,27 @@ pub fn shown(v: f64) -> String {
 struct Sum {
     chars: Vec<char>,
     at: usize,
+    depth: u8,
     /// There was something to work out: a bare number is no sum.
     worked: bool,
 }
 
+fn finite(v: f64) -> Option<f64> {
+    v.is_finite().then_some(v)
+}
+
 impl Sum {
+    // Each nested expression uses the UI thread's stack.
+    fn nested(&mut self, read: fn(&mut Self) -> Option<f64>) -> Option<f64> {
+        if self.depth >= 32 {
+            return None;
+        }
+        self.depth += 1;
+        let result = read(self);
+        self.depth -= 1;
+        result
+    }
+
     fn skip_spaces(&mut self) {
         while self.chars.get(self.at).is_some_and(|c| c.is_whitespace()) {
             self.at += 1;
@@ -79,7 +97,7 @@ impl Sum {
         let mut v = self.term()?;
         while let Some(op) = self.eat(&['+', '-']) {
             let r = self.term()?;
-            v = if op == '+' { v + r } else { v - r };
+            v = finite(if op == '+' { v + r } else { v - r })?;
             self.worked = true;
         }
         Some(v)
@@ -89,7 +107,14 @@ impl Sum {
         let mut v = self.unary()?;
         while let Some(op) = self.eat(&['*', 'x', 'X', '×', '/', '÷']) {
             let r = self.unary()?;
-            v = if matches!(op, '/' | '÷') { v / r } else { v * r };
+            v = finite(if matches!(op, '/' | '÷') {
+                if r == 0.0 {
+                    return None;
+                }
+                v / r
+            } else {
+                v * r
+            })?;
             self.worked = true;
         }
         Some(v)
@@ -98,7 +123,10 @@ impl Sum {
     /// A minus in front is taken after the power, as calculators do: -2^2 is -4.
     fn unary(&mut self) -> Option<f64> {
         if self.eat(&['-']).is_some() {
-            return Some(-self.unary()?);
+            return Some(-self.nested(Self::unary)?);
+        }
+        if self.eat(&['+']).is_some() {
+            return self.nested(Self::unary);
         }
         self.power()
     }
@@ -110,7 +138,7 @@ impl Sum {
             return Some(base);
         }
         self.worked = true;
-        Some(base.powf(self.unary()?))
+        finite(base.powf(self.nested(Self::unary)?))
     }
 
     fn percent(&mut self) -> Option<f64> {
@@ -124,7 +152,7 @@ impl Sum {
 
     fn atom(&mut self) -> Option<f64> {
         if self.eat(&['(']).is_some() {
-            let v = self.expr()?;
+            let v = self.nested(Self::expr)?;
             self.eat(&[')'])?;
             return Some(v);
         }
@@ -133,7 +161,16 @@ impl Sum {
         while self.peek().is_some_and(|c| c.is_ascii_digit() || c == '.') {
             self.at += 1;
         }
-        self.chars[start..self.at].iter().collect::<String>().parse().ok()
+        if matches!(self.peek(), Some('e' | 'E')) {
+            self.at += 1;
+            if matches!(self.peek(), Some('+' | '-')) {
+                self.at += 1;
+            }
+            while self.peek().is_some_and(|c| c.is_ascii_digit()) {
+                self.at += 1;
+            }
+        }
+        finite(self.chars[start..self.at].iter().collect::<String>().parse().ok()?)
     }
 }
 
@@ -198,11 +235,81 @@ mod tests {
     }
 
     #[test]
+    fn a_large_integer_keeps_its_digits_in_the_result_row() {
+        assert_eq!(shown(eval("1000000000000+1").unwrap()), "1000000000001");
+    }
+
+    #[test]
     fn answers_are_written_short() {
         assert_eq!(shown(87.0), "87");
         assert_eq!(shown(-1.5), "-1.5");
         assert_eq!(shown(1.0 / 3.0), "0.3333333333");
         assert_eq!(shown(1e20), "100000000000000000000");
         assert_eq!(shown(-0.0), "0");
+    }
+
+    #[test]
+    fn a_power_cannot_turn_division_by_zero_into_an_answer() {
+        for input in ["(1/0)^0", "1/(2÷0)", "1/(-0)", "(0/0)^0"] {
+            assert_eq!(eval(input), None, "{input}");
+        }
+    }
+
+    #[test]
+    fn invalid_powers_and_overflow_do_not_disappear_in_later_steps() {
+        for input in ["((-1)^0.5)^0", "1/(10^999)", "1/(10^200 * 10^200)", "1/(10^308 + 10^308)"] {
+            assert_eq!(eval(input), None, "{input}");
+        }
+        assert_eq!(eval(&format!("1/{}", "9".repeat(400))), None);
+    }
+
+    #[test]
+    fn deeply_nested_input_stops_but_long_flat_sums_still_work() {
+        assert_eq!(eval(&format!("{}1+1{}", "(".repeat(500), ")".repeat(500))), None);
+        assert_eq!(eval(&"1^".repeat(500)), None);
+        assert_eq!(eval(&format!("{}1", "-".repeat(500))), None);
+        assert_eq!(eval(&format!("{}1", "1+".repeat(500))), Some(501.0));
+    }
+
+    #[test]
+    fn exponents_are_part_of_the_number_and_still_need_a_sum() {
+        assert_eq!(eval("2.5e-3 * 1000"), Some(2.5));
+        assert_eq!(eval("1E+3/4"), Some(250.0));
+        for s in ["2e3", "3e + 2", "2e- + 1", "1e999+2", "2e3e4+1"] {
+            assert_eq!(eval(s), None, "{s}");
+        }
+    }
+
+    #[test]
+    fn tiny_results_can_be_copied_back_into_a_sum() {
+        assert_eq!(shown(1e-12), "1e-12");
+        assert_eq!(shown(-1e-12), "-1e-12");
+        assert_eq!(eval(&format!("{}*1e12", shown(1e-12))), Some(1.0));
+        assert_eq!(shown(1e-10), "0.0000000001");
+    }
+
+    #[test]
+    fn a_typeset_minus_works_as_a_sign_or_an_operator() {
+        assert_eq!(eval("−2×3−4"), Some(-10.0));
+        assert_eq!(eval("2^−3"), Some(0.125));
+        assert_eq!(eval("1e−3*1000"), Some(1.0));
+        assert_eq!(eval("a–b"), None);
+    }
+
+    #[test]
+    fn positive_signs_work_in_sums_but_do_not_turn_phone_numbers_into_sums() {
+        assert_eq!(eval("(+4)×(-3)"), Some(-12.0));
+        assert_eq!(eval("2^+3"), Some(8.0));
+        assert_eq!(eval("+12345"), None);
+        assert_eq!(eval("2+"), None);
+    }
+
+    #[test]
+    fn parentheses_disambiguate_calendar_dates_and_chained_division() {
+        assert_eq!(eval("12/03/24"), None);
+        assert_eq!(eval("(12/03)/24"), Some(4.0 / 24.0));
+        assert_eq!(eval("-(50%)^2"), Some(-0.25));
+        assert_eq!(eval("(-50%)^2"), Some(0.25));
+        assert_eq!(eval("2^-2^2"), Some(0.0625));
     }
 }

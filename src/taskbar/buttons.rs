@@ -51,6 +51,9 @@ const GLYPH_TASKBAR: char = '\u{E75B}';
 const GLYPH_PAUSE: char = '\u{E769}';
 const GLYPH_PLAY: char = '\u{E768}';
 const GLYPH_REFRESH: char = '\u{E72C}';
+/// The pulse the island's own Task Manager tab wears too.
+const GLYPH_TASK_MANAGER: char = '\u{E9D9}';
+const TASK_MANAGER_EXE: &str = "taskmgr.exe";
 
 /// A line of an app's right-click menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -105,6 +108,8 @@ fn task_lines(pinned: bool, windows: usize, end_task: bool) -> Vec<TaskLine> {
 enum DockLine {
     /// Install the update that is ready.
     Update,
+    /// Windows' Task Manager, as on Windows' own taskbar menu.
+    TaskManager,
     Settings,
     /// Pause the notch, or show it again while paused.
     Pause(bool),
@@ -119,6 +124,7 @@ impl DockLine {
     fn label(self) -> &'static str {
         match self {
             DockLine::Update => k!("Install update"),
+            DockLine::TaskManager => k!("Task Manager"),
             DockLine::Settings => k!("Settings"),
             DockLine::Pause(paused) => if paused { k!("Show notch") } else { k!("Pause notch") },
             DockLine::Autohide(on) => if on { k!("Turn auto-hide on") } else { k!("Turn auto-hide off") },
@@ -131,6 +137,7 @@ impl DockLine {
     fn glyph(self) -> Option<char> {
         match self {
             DockLine::Update => None,
+            DockLine::TaskManager => Some(GLYPH_TASK_MANAGER),
             DockLine::Settings => Some(GLYPH_SETTINGS),
             DockLine::Pause(paused) => Some(if paused { GLYPH_PLAY } else { GLYPH_PAUSE }),
             DockLine::Autohide(on) => Some(if on { GLYPH_UNPIN } else { GLYPH_PIN }),
@@ -143,6 +150,7 @@ impl DockLine {
     fn cmd(self) -> MenuCmd {
         match self {
             DockLine::Update => MenuCmd::Run(TrayCommand::Update),
+            DockLine::TaskManager => MenuCmd::Start(TASK_MANAGER_EXE.into()),
             DockLine::Settings => MenuCmd::Run(TrayCommand::OpenSettings),
             DockLine::Pause(_) => MenuCmd::Run(TrayCommand::TogglePause),
             DockLine::Autohide(on) => MenuCmd::SetAutohide(on),
@@ -153,14 +161,15 @@ impl DockLine {
     }
 }
 
-/// The dock menu's lines, top to bottom: a ready update first, then
-/// Settings and Pause, auto-hide, Windows' taskbar back while ours replaces
+/// The dock menu's lines, top to bottom: a ready update first, Task Manager,
+/// then Settings and Pause, auto-hide, Windows' taskbar back while ours replaces
 /// it, and Restart and Quit last.
 fn dock_lines(paused: bool, hides: bool, windows_taskbar: bool, update: bool) -> Vec<DockLine> {
     let mut v = Vec::new();
     if update {
         v.push(DockLine::Update);
     }
+    v.push(DockLine::TaskManager);
     v.push(DockLine::Settings);
     v.push(DockLine::Pause(paused));
     v.push(DockLine::Autohide(!hides));
@@ -217,20 +226,32 @@ fn end_program(pid: u32) {
 /// Where to look for an app's icon, best first: its pin, its app id, its
 /// program. For our own windows the program comes first: its embedded icon
 /// is always current, unlike the package's logo.
-fn icon_order(pin: Option<String>, entry: Option<String>, exe: &str, own_exe: &str, window: Option<String>) -> Vec<String> {
+fn icon_order(pin: Option<String>, entry: Option<String>, exe: &str, own_exe: &str, window: Option<String>, custom: Option<String>) -> Vec<String> {
     let ours = !exe.is_empty() && exe.eq_ignore_ascii_case(own_exe);
-    let mut v: Vec<String> = Vec::with_capacity(4);
+    let mut v: Vec<String> = Vec::with_capacity(5);
     if ours {
         v.push(exe.to_string());
     }
     // A program with no icon inside: its window's own comes first (#49).
     v.extend(window.filter(|_| !ours));
     v.extend(pin);
+    // An icon the app set on its window: after the pin, as Windows' taskbar
+    // keeps a pinned app's icon (#63).
+    v.extend(custom.filter(|_| !ours));
     v.extend(entry);
     if !ours {
         v.push(exe.to_string());
     }
     v
+}
+
+/// Whether an app's button shows its window's own icon: when its program
+/// has none inside (#49), or when the app set another one on its window
+/// (picked in its settings, or a web app's, #63). An app that names itself
+/// with an app id (a packaged app, a browser) keeps the icon Windows shows
+/// for that id, as Windows' taskbar does.
+fn uses_window_icon(program_has_icon: bool, named: bool, custom: bool) -> bool {
+    !program_has_icon || (custom && !named)
 }
 
 /// What opens a running window's app: a packaged app or a browser's web app
@@ -333,7 +354,7 @@ impl Host {
         for g in &groups {
             let sources = self.icon_sources(g);
             let icon = self.icons.get(&self.dev, &g.key, &sources, px);
-            let large = if self.cfg.zoom { self.icons.get(&self.dev, &g.key, &sources, large_px) } else { None };
+            let large = if self.cfg.zoom { self.icons.get_zoom(&self.dev, &g.key, &sources, px, large_px) } else { None };
             let unread = if self.cfg.badges { self.badges.count(&self.app_ids(g)) } else { 0 };
             out.push(TaskCell {
                 icon,
@@ -408,8 +429,12 @@ impl Host {
         let own = std::env::current_exe().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
         match self.first_window(g) {
             Some(w) => {
-                let window = (!icons::has_icon(&w.exe)).then(|| icons::window_source(w.hwnd));
-                icon_order(self.pin_entry(g), Some(pins::entry_for_window(w)), &w.exe, &own, window)
+                let has_icon = icons::has_icon(&w.exe);
+                let named = w.aumid.as_deref().is_some_and(|id| !tasks::is_web_app(id));
+                let custom = if has_icon && !named { icons::custom_window_icon(w.hwnd, &w.exe) } else { None };
+                let window = (!has_icon).then(|| icons::window_source(w.hwnd));
+                let custom = custom.filter(|_| uses_window_icon(has_icon, named, true)).map(|icon| icons::custom_source(w.hwnd, icon));
+                icon_order(self.pin_entry(g), Some(pins::entry_for_window(w)), &w.exe, &own, window, custom)
             }
             None => self.pin_entry(g).into_iter().collect(),
         }
@@ -444,7 +469,7 @@ impl Host {
     /// windows flyout).
     pub(super) fn click_task(&mut self, i: usize, g: usize, anchor: Option<RectI>) {
         let Some(group) = self.bar_groups(i).get(g).cloned() else { return };
-        match click_action(&group, self.tasks.active()) {
+        match click_action(&group, self.tasks.active(), winwatch::is_minimised) {
             TaskClick::Launch => self.launch_group(&group),
             TaskClick::Activate(h) => winwatch::activate(h),
             TaskClick::Minimize(h) => winwatch::minimize(h),
@@ -970,18 +995,37 @@ mod tests {
         let pkg = r"shell:AppsFolder\PixelPerch!App".to_string();
         // Someone else's app: pin, then its app id, then its program.
         assert_eq!(
-            icon_order(Some("pin".into()), Some(pkg.clone()), r"C:\x.exe", own, None),
+            icon_order(Some("pin".into()), Some(pkg.clone()), r"C:\x.exe", own, None, None),
             ["pin".to_string(), pkg.clone(), r"C:\x.exe".to_string()]
         );
         // Ours (any letter case): the program first.
-        assert_eq!(icon_order(None, Some(pkg), r"e:\APP\PixelPerch.exe", own, None)[0], r"e:\APP\PixelPerch.exe");
+        assert_eq!(icon_order(None, Some(pkg), r"e:\APP\PixelPerch.exe", own, None, None)[0], r"e:\APP\PixelPerch.exe");
+    }
+
+    #[test]
+    fn a_window_icon_is_used_when_the_program_has_none_or_the_app_picked_its_own() {
+        // (program has an icon, app names itself with an id, window's icon differs)
+        assert!(uses_window_icon(false, false, false), "Avalonia apps (#49)");
+        assert!(uses_window_icon(true, false, true), "a custom or web app icon (#63)");
+        assert!(!uses_window_icon(true, false, false), "the program's own is sharper");
+        assert!(!uses_window_icon(true, true, true), "packaged apps and browsers keep their id's icon");
+    }
+
+    #[test]
+    fn a_custom_window_icon_comes_after_the_pin_and_before_the_program() {
+        // As Windows' taskbar: a pinned app keeps its pin's icon (#63).
+        let own = r"E:\app\pixelperch.exe";
+        let v = icon_order(Some("pin".into()), Some("entry".into()), r"C:\files.exe", own, None, Some("window:7:9".into()));
+        assert_eq!(v, ["pin", "window:7:9", "entry", r"C:\files.exe"]);
+        let v = icon_order(None, Some("entry".into()), r"C:\files.exe", own, None, Some("window:7:9".into()));
+        assert_eq!(v[0], "window:7:9");
     }
 
     #[test]
     fn an_app_whose_program_has_no_icon_shows_its_windows_own() {
         // Avalonia apps set their icon on the window only (#49).
         let own = r"E:\app\pixelperch.exe";
-        let v = icon_order(Some("pin".into()), Some("entry".into()), r"C:\game.exe", own, Some("window:7".into()));
+        let v = icon_order(Some("pin".into()), Some("entry".into()), r"C:\game.exe", own, Some("window:7".into()), None);
         assert_eq!(v, ["window:7", "pin", "entry", r"C:\game.exe"]);
     }
 
@@ -1001,11 +1045,22 @@ mod tests {
     }
 
     #[test]
+    fn the_dock_menu_opens_windows_task_manager_like_windows_taskbar_does() {
+        let lines = dock_lines(false, true, true, false);
+        assert_eq!(lines[0], DockLine::TaskManager);
+        assert_eq!(DockLine::TaskManager.label(), "Task Manager");
+        assert!(matches!(DockLine::TaskManager.cmd(), MenuCmd::Start(ref e) if e == "taskmgr.exe"));
+        // A ready update still comes first.
+        assert_eq!(dock_lines(false, true, true, true)[..2], [DockLine::Update, DockLine::TaskManager]);
+    }
+
+    #[test]
     fn the_dock_menu_keeps_pixelperchs_commands_for_a_hidden_tray_icon() {
         // No update ready, notch showing, auto-hide on, our bar replacing Windows'.
         assert_eq!(
             dock_lines(false, true, true, false),
             [
+                DockLine::TaskManager,
                 DockLine::Settings,
                 DockLine::Pause(false),
                 DockLine::Autohide(false),

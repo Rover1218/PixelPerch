@@ -45,6 +45,7 @@ Black
 Bluetooth
 Bluetooth and devices
 Bluetooth devices
+Bluetooth devices disconnecting
 Bluetooth is off
 Bottom
 Brightness
@@ -80,6 +81,7 @@ Clipboard history, screenshots and wallpapers
 Clipboard settings
 Clock
 Clock on the dock
+Clock while music plays
 Close
 Close after leaving
 Close all windows
@@ -125,6 +127,7 @@ Delete it?
 Delete settings and history too
 Desktop PCs only
 Disconnect
+Disconnected
 Display
 Down and up beside the icon, every second
 Drag all
@@ -359,6 +362,7 @@ Office couldn't convert that file
 Office took too long
 On
 On GitHub, every 10 minutes; they are installed when you say so
+On the closed island, between the cover and the bars
 On the island, 10 minutes before each one starts
 On the left, under “Settings for my calendars”, pick a calendar.
 One moment
@@ -615,6 +619,7 @@ What drops down from the island
 What the closed island shows
 What you copy, kept for later
 Whatever you start shows up here
+When a network connects or disconnects
 When nothing is playing
 When several apps have music, the island shows this one
 Where PixelPerch goes

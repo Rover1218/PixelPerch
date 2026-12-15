@@ -22,7 +22,7 @@ PixelPerch sits at the top of your screen as a small pill with the time. Point
 at it and it opens: music, search, clipboard history, notes, reminders, quick
 settings and more. If you like, it also replaces the taskbar with a glass dock.
 
-- **Light.** The download is about 2 MB. It usually takes 15 to 40 MB of memory
+- **Light.** The download is about 5 MB. It usually takes 15 to 40 MB of memory
   and next to no processor time.
 - **Private.** No account and no tracking. What it keeps stays in one folder on
   your PC.
@@ -81,25 +81,37 @@ nothing else can be signed with it. Uninstalling takes both away again.
 On PCs with **Smart App Control** switched on, Windows may block the setup
 altogether, as it does with most small unsigned apps.
 
+### Portable, without installing
+
+Download
+[PixelPerch-portable-x64.zip](https://github.com/Rover1218/PixelPerch/releases/latest/download/PixelPerch-portable-x64.zip),
+unzip it anywhere and open `pixelperch.exe` inside. It is the same app: its
+settings stay in a `data` folder beside it, and updates replace it where it is.
+
 ## The island
 
 Point at the pill to open it. Right-click PixelPerch's icon near the clock for
-Settings. Every tab can be switched on or off there.
+Settings. Every tab can be switched on or off there. PixelPerch speaks 11
+languages: English, Deutsch, Español, Français, हिन्दी, 日本語, 한국어, Português
+(Brasil), Русский, Türkçe, Tiếng Việt and 简体中文. It follows Windows, or pick one
+in **Settings, General**.
 
 | | |
 |---|---|
-| **Music**: whatever plays on your PC, with a seek bar, volume and, if you like, synced lyrics.<br>![Music](docs/pictures/music.png) | **Search** (Alt+Space): apps, settings and files. With nothing typed, the last 10 things you opened.<br>![Search](docs/pictures/search.png) |
+| **Music**: whatever plays on your PC, with a seek bar, volume and, if you like, synced lyrics. The closed island can show the time beside the music.<br>![Music](docs/pictures/music.png) | **Search** (Alt+Space): apps, settings and files. With nothing typed, the last 10 things you opened.<br>![Search](docs/pictures/search.png) |
 | **AI**: ChatGPT, Claude, Gemini and others, one click away in your browser.<br>![AI](docs/pictures/ai.png) | **Calendar**: the month, and reminders. Write "call mum 6pm", and the island tells you then.<br>![Calendar](docs/pictures/calendar.png) |
 | **Notes**: write something down. It is saved by itself.<br>![Notes](docs/pictures/notes.png) | **File shelf**: drop files on the island, go to another folder or app, and drag them out again.<br>![File shelf](docs/pictures/shelf.png) |
 | **Widgets**: weather, your drives and a timer.<br>![Widgets](docs/pictures/widgets.png) | **Wallpapers**: sections such as Calm, Nature and Space, cut to your screen. "Daily" brings a new one every day.<br>![Wallpapers](docs/pictures/wallpapers.png) |
 | **Tools**: screenshots, and files into other formats.<br>![Tools](docs/pictures/tools.png) | **Task Manager**: what your PC is doing, and an ✕ to end an app.<br>![Task Manager](docs/pictures/taskmgr.png) |
 | **Screen time**: how long you used each app, today and in the last 7 days.<br>![Screen time](docs/pictures/screentime.png) | **Clipboard**: what you copied, to paste, pin, search or drag out.<br>![Clipboard](docs/pictures/clipboard.png) |
-| **Notifications**: the same ones as in Windows' notification centre.<br>![Notifications](docs/pictures/notifications.png) | **Quick Controls**: volume, brightness, Wi-Fi, Bluetooth, night light and more.<br>![Quick Controls](docs/pictures/controls.png) |
+| **Notifications**: the same ones as in Windows' notification centre. A small count on the closed island says how many are new; click one to open its app, or swipe it aside.<br>![Notifications](docs/pictures/notifications.png) | **Quick Controls**: volume, brightness, Wi-Fi, Bluetooth, night light and more.<br>![Quick Controls](docs/pictures/controls.png) |
 
 **Todo**: tasks to tick off. Write "pay rent friday" and it gets that day; overdue ones turn red, and done ones fold away under "3 done".
 
 **Popups**: volume, brightness, microphone, Caps Lock, Bluetooth devices,
-reminders and new notifications show in the island for a moment.
+reminders and new notifications show in the island for a moment. A Wi-Fi
+network joined or left, and a Bluetooth device going away, can too: both are
+off at first, in **Settings, Popups**.
 
 **Colours**: in **Settings, Appearance** there are several sets. "Wallpaper"
 takes its colour from your desktop picture and changes with it.
@@ -197,9 +209,12 @@ Windows' taskbar:
 - hidden while a window is maximised, always, or never
 
 Drag apps, tray icons, and the network, sound, battery or clock buttons to
-reorder them; the new order is kept. Drop a file on an app to open it there. To get
+reorder them; the new order is kept. Drop a file on an app to open it there.
+Right-click the Start button for Windows' quick links menu (as Win+X), and an
+app for **End task** when it is on in Windows' settings. To get
 Windows' own taskbar back, right-click the dock or PixelPerch's tray icon.
-Right-clicking the dock also gives Settings, Pause notch, Restart and Quit,
+Right-clicking the dock also gives Windows' Task Manager, Settings, Pause
+notch, Restart and Quit,
 so the tray icon can be switched off in **Settings, General** while the dock
 is on; with the dock off the icon stays, since it is then the way to Settings
 and Quit. If PixelPerch

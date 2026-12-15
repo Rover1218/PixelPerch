@@ -10,13 +10,14 @@ use std::sync::mpsc::Receiver;
 use windows::Foundation::Numerics::Vector2;
 use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::System::SystemInformation::GetTickCount64;
-use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VIRTUAL_KEY, VK_LWIN};
+use windows::Win32::UI::Input::Ime::{GCS_COMPSTR, GCS_RESULTSTR, IME_COMPOSITION_STRING, ISC_SHOWUICOMPOSITIONWINDOW, ImmGetCompositionStringW, ImmGetContext, ImmReleaseContext};
+use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VIRTUAL_KEY, VK_BACK, VK_LWIN};
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     GetCursorPos, HWND_TOPMOST, KillTimer, PostMessageW, RegisterWindowMessageW, SW_HIDE, SW_SHOWNOACTIVATE,
-    SPI_SETDESKWALLPAPER, SW_SHOWNORMAL, SWP_NOACTIVATE, SetTimer, SetWindowPos, ShowWindow, WM_CAPTURECHANGED, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_SETTINGCHANGE, WM_LBUTTONDOWN,
+    SPI_SETDESKWALLPAPER, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetTimer, SetWindowPos, ShowWindow, WM_CAPTURECHANGED, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_SETTINGCHANGE, WM_LBUTTONDOWN,
     WM_LBUTTONUP,
-    WM_CHAR, WM_CLIPBOARDUPDATE, WM_CLOSE, WM_HOTKEY, WM_KEYDOWN, WM_MOUSEMOVE, WM_SYSCHAR, WM_SYSKEYUP, WM_MOUSEWHEEL, WM_MOUSEHWHEEL, WM_RBUTTONUP, WM_TIMER,
+    DefWindowProcW, WM_CHAR, WM_CLIPBOARDUPDATE, WM_IME_COMPOSITION, WM_IME_ENDCOMPOSITION, WM_IME_SETCONTEXT, WM_IME_STARTCOMPOSITION, WM_CLOSE, WM_HOTKEY, WM_KEYDOWN, WM_MOUSEMOVE, WM_SYSCHAR, WM_SYSKEYUP, WM_MOUSEWHEEL, WM_MOUSEHWHEEL, WM_RBUTTONUP, WM_TIMER,
 };
 use windows::core::{HSTRING, Result, w};
 
@@ -31,7 +32,7 @@ use crate::monitors::{self, MonitorInfo};
 
 use crate::music::panel::MusicPanel;
 use crate::panels::{Ctx, Panel, PanelId, panel_order};
-use crate::popups::sources::{self, AudioWatch, BluetoothWatch};
+use crate::popups::sources::{self, AudioWatch, BluetoothWatch, WifiWatch};
 use crate::popups::volume_keys::{self, VolumeKeys};
 use crate::setup::identity::Outcome;
 use crate::popups::{self as popup, PopupKind, PopupQueue};
@@ -43,7 +44,7 @@ use crate::search::panel::SearchAction;
 use crate::taskbar::{self, clock};
 use crate::tools::{self, News, capture, picker::{self, Picked, Picker}};
 use crate::ui::hit::{Action, HitRegion, drag_action, drag_out, hit_test};
-use crate::ui::painter::{Painter, TextCache, TextStyle, draw_on};
+use crate::ui::painter::{Align, Painter, TextCache, TextStyle, draw_on};
 use crate::ui::tabs::{TAB_ROW_HEIGHT, TabSlide, TabWheel, draw_tabs, draw_update, step_tab};
 use crate::ui::touch::{self, Lift, TouchDrag};
 use crate::update::{self, Finished, Status};
@@ -172,11 +173,16 @@ pub struct App {
     pressed_in: bool,
     /// The first half of a character that comes in two.
     half_char: Option<u16>,
+    /// What a keyboard that composes (Vietnamese Telex, Chinese, Japanese) is
+    /// still putting together, as typed into the field so far.
+    ime_typed: String,
     popups: PopupQueue,
     /// Popups that wait until the island can show them.
     waiting: Vec<PopupKind>,
     audio: Option<AudioWatch>,
     bluetooth: Option<BluetoothWatch>,
+    /// Wi-Fi networks joined and left, while their popup is on (#74).
+    wifi: Option<WifiWatch>,
     /// Holds the volume keys so only the notch shows the volume popup.
     volume_keys: Option<VolumeKeys>,
     /// Opened from the dock: stays open until this tick (ms) or until the
@@ -216,6 +222,31 @@ fn shape_of(island: &crate::config::IslandCfg, size: SizeClass, scale: f32) -> (
     (corner_radius(island, size, scale), edge, crate::layout::shoulder_dip(island, size) * scale)
 }
 
+/// Whether the island brings its window in front of other topmost windows
+/// at `size`: open or with a popup, a top bar shown since (a dock sliding
+/// out, Windows' taskbar) would cover it, but never over a game (#37).
+fn comes_to_front(size: SizeClass, game_holds_screen: bool) -> bool {
+    !game_holds_screen && (size == SizeClass::Expanded || size.is_popup())
+}
+
+/// What fills the closed island between the cover and the bars while
+/// something plays.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LiveMiddle {
+    Title,
+    Clock,
+    Empty,
+}
+
+/// The wider island shows the song; the narrow one the time, if chosen (#57).
+fn live_middle(size: SizeClass, clock: bool) -> LiveMiddle {
+    match (size, clock) {
+        (SizeClass::Music, _) => LiveMiddle::Title,
+        (_, true) => LiveMiddle::Clock,
+        (_, false) => LiveMiddle::Empty,
+    }
+}
+
 /// Between the cover and the moving bars: where the song's title goes.
 fn live_title_area(full: RectF) -> RectF {
     const GAP: f32 = 9.0;
@@ -237,6 +268,43 @@ fn draw_live_title(p: &mut Painter, area: RectF, l: &crate::panels::Live, theme:
     p.text(&l.artist, RectF { y: mid, h: 14.0, ..area }, &artist);
 }
 
+/// The unread count on the closed island (#73): small, in the accent colour.
+const STRIP_BADGE_H: f32 = 13.0;
+const STRIP_BADGE_TEXT: f32 = 8.5;
+/// Dark text on the accent, as on the island's accent buttons.
+const STRIP_BADGE_INK: crate::config::Rgba = crate::config::Rgba(0x10, 0x10, 0x12, 0xFF);
+
+/// A badge whose text is `text_w` wide, from `x`, centred on the line at `mid`.
+fn strip_badge_rect(x: f32, mid: f32, text_w: f32) -> RectF {
+    let w = (text_w + 6.0).max(STRIP_BADGE_H);
+    RectF { x, y: mid - STRIP_BADGE_H / 2.0, w, h: STRIP_BADGE_H }
+}
+
+fn strip_badge_style() -> TextStyle {
+    TextStyle { size: STRIP_BADGE_TEXT, weight: 700, color: STRIP_BADGE_INK, align: Align::Center, ..TextStyle::default() }
+}
+
+/// How wide an indicator is drawn: `glyph_w` for a glyph, else its badge.
+fn indicator_width(p: &mut Painter, ind: &crate::panels::StripIndicator, glyph_w: f32) -> f32 {
+    match &ind.badge {
+        Some(n) => strip_badge_rect(0.0, 0.0, p.text_width(n, &strip_badge_style()).ceil()).w,
+        None => glyph_w,
+    }
+}
+
+/// An indicator in `slot`: its glyph at `size`, or its count as a badge.
+fn draw_indicator(p: &mut Painter, ind: &crate::panels::StripIndicator, slot: RectF, size: f32, accent: crate::config::Rgba) {
+    match &ind.badge {
+        Some(n) => {
+            let st = strip_badge_style();
+            let r = strip_badge_rect(slot.x, slot.y + slot.h / 2.0, p.text_width(n, &st).ceil());
+            p.round_rect(r, STRIP_BADGE_H / 2.0, accent);
+            p.text(n, r, &st);
+        }
+        None => p.icon(ind.glyph, slot, size, ind.color),
+    }
+}
+
 /// The closed island with nothing going on: the time, the day (or what is
 /// left of a running timer), and a dot for unread notifications.
 fn draw_idle(p: &mut Painter, area: RectF, theme: &crate::config::Theme, dot: Option<crate::panels::StripIndicator>, countdown: Option<String>) {
@@ -245,7 +313,10 @@ fn draw_idle(p: &mut Painter, area: RectF, theme: &crate::config::Theme, dot: Op
     let day = countdown.unwrap_or_else(clock::day_text);
     let bold = TextStyle { size: IDLE_TEXT, weight: 600, color: theme.text, ..TextStyle::default() };
     let soft = TextStyle { size: IDLE_TEXT, color: soft_color, ..TextStyle::default() };
-    let mark = if dot.is_some() { 14.0 } else { 0.0 };
+    let mark = match &dot {
+        Some(d) => indicator_width(p, d, 12.0) + 2.0,
+        None => 0.0,
+    };
     let width = |p: &mut Painter, s: &str, st: &TextStyle| p.text_width(s, st).ceil() + 1.0;
     let (tw, dw) = (width(p, &time, &bold), width(p, &day, &soft));
     // Longer words in some languages: smaller, then without the day (#47).
@@ -259,7 +330,7 @@ fn draw_idle(p: &mut Painter, area: RectF, theme: &crate::config::Theme, dot: Op
         p.text(&day, RectF { x: x + tw + gap, y: area.y, w: dw, h: area.h }, &soft);
     }
     if let Some(d) = dot {
-        p.icon(d.glyph, RectF { x: x + tw + gap + dw + 2.0, y: area.y, w: 12.0, h: area.h }, 9.0, d.color);
+        draw_indicator(p, &d, RectF { x: x + tw + gap + dw + 2.0, y: area.y, w: mark - 2.0, h: area.h }, 9.0, theme.accent);
     }
 }
 
@@ -399,10 +470,12 @@ impl App {
             touch: None,
             pressed_in: false,
             half_char: None,
+            ime_typed: String::new(),
             popups: PopupQueue::default(),
             waiting: Vec::new(),
             audio: None,
             bluetooth: None,
+            wifi: None,
             volume_keys: None,
             held_until: None,
             brightness: None,
@@ -474,7 +547,7 @@ impl App {
                 sources::unregister_brightness(h);
             }
         }
-        if p.bluetooth {
+        if p.bluetooth || p.bluetooth_gone {
             if self.bluetooth.is_none() {
                 self.bluetooth = BluetoothWatch::new(self.tx.clone())
                     .inspect_err(|e| log::debug(&format!("bluetooth watch failed: {e}")))
@@ -482,6 +555,13 @@ impl App {
             }
         } else {
             self.bluetooth = None;
+        }
+        if p.wifi {
+            if self.wifi.is_none() {
+                self.wifi = WifiWatch::new(self.tx.clone()).inspect_err(|e| log::debug(&format!("wifi watch failed: {e}"))).ok();
+            }
+        } else {
+            self.wifi = None;
         }
         if p.volume {
             if self.volume_keys.is_none() {
@@ -793,6 +873,8 @@ impl App {
         let moved = self.window_rect != frame;
         if moved {
             self.move_window(frame)?;
+        } else if comes_to_front(size, crate::monitors::game_holds_screen()) {
+            self.come_to_front();
         }
         let offset = Vector2 { x: (target.left - frame.left) as f32, y: (target.top - frame.top) as f32 };
         self.visual.set_shape(tsize, offset, radius, hang, shoulder, animate && !moved)?;
@@ -828,6 +910,13 @@ impl App {
             && let Err(e) = self.place(self.size, false)
         {
             log::debug(&format!("place after work area change failed: {e}"));
+        }
+    }
+
+    /// In front of other topmost windows, where it is.
+    fn come_to_front(&self) {
+        unsafe {
+            let _ = SetWindowPos(self.hwnd(), Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         }
     }
 
@@ -873,6 +962,7 @@ impl App {
         let glow = slim_glow(live.as_ref().map(|l| l.color), self.cfg.current.music.tint);
         // Without a picture there is no colour of its own to take.
         self.follow_music_colour(live.as_ref().filter(|l| l.art.is_some()).map(|l| l.color));
+        let clock_on = self.cfg.current.music.clock;
         let panels = &mut self.panels;
         let mut hits = Vec::new();
         let res = draw_on(self.visual.content_surface(), &self.dev.dwrite, &self.text, &theme, self.monitor.scale, |p| {
@@ -906,8 +996,13 @@ impl App {
                             Some(bmp) => p.image(bmp, r, 7.0),
                             None => p.icon('\u{E8D6}', r, 13.0, l.color),
                         }
-                        if size == SizeClass::Music {
-                            draw_live_title(p, live_title_area(full), l, &theme);
+                        match live_middle(size, clock_on) {
+                            LiveMiddle::Title => draw_live_title(p, live_title_area(full), l, &theme),
+                            LiveMiddle::Clock => {
+                                let dot = panels.iter().find_map(|p| p.strip_indicator());
+                                draw_idle(p, live_title_area(full), &theme, dot, panels.iter().find_map(|p| p.countdown()));
+                            }
+                            LiveMiddle::Empty => {}
                         }
                     }
                 }
@@ -915,10 +1010,11 @@ impl App {
                 SizeClass::Level | SizeClass::Popup => {}
                 SizeClass::Collapsed | SizeClass::Music => {
                     let indicators: Vec<_> = panels.iter().filter_map(|p| p.strip_indicator()).collect();
-                    let mut x = full.x + full.w - 14.0 - 16.0 * indicators.len() as f32;
-                    for ind in indicators {
-                        p.icon(ind.glyph, RectF { x, y: 0.0, w: 16.0, h: full.h }, 11.0, ind.color);
-                        x += 16.0;
+                    let widths: Vec<f32> = indicators.iter().map(|i| indicator_width(p, i, 16.0).max(16.0)).collect();
+                    let mut x = full.x + full.w - 14.0 - widths.iter().sum::<f32>();
+                    for (ind, w) in indicators.iter().zip(widths) {
+                        draw_indicator(p, ind, RectF { x, y: 0.0, w, h: full.h }, 11.0, theme.accent);
+                        x += w;
                     }
                 }
             }
@@ -928,6 +1024,14 @@ impl App {
         }
         self.hits = hits;
         self.update_tick();
+    }
+
+    /// Whether the closed island shows the time, which then moves on each
+    /// minute: when idle, or beside the music (#57).
+    fn shows_clock(&self) -> bool {
+        let live = self.panels.iter().any(|p| p.live().is_some());
+        self.size == SizeClass::Idle
+            || (matches!(self.size, SizeClass::Collapsed | SizeClass::Music) && live && live_middle(self.size, self.cfg.current.music.clock) == LiveMiddle::Clock)
     }
 
     /// Use the panel rate again as soon as the tab marker settles.
@@ -944,7 +1048,7 @@ impl App {
             } else {
                 let _ = KillTimer(Some(self.hwnd()), TIMER_TICK);
             }
-            if self.size == SizeClass::Idle {
+            if self.shows_clock() {
                 let counting = self.panels.iter().any(|p| p.countdown().is_some());
                 SetTimer(Some(self.hwnd()), TIMER_IDLE, if counting { COUNTDOWN_MS } else { clock::delay_now() }, None);
             } else {
@@ -1261,6 +1365,12 @@ impl App {
             AppEvent::BluetoothConnected { name, battery } if self.cfg.current.popups.bluetooth => {
                 self.push_popup(PopupKind::Bluetooth { name, battery });
             }
+            AppEvent::BluetoothDisconnected { name } if self.cfg.current.popups.bluetooth_gone => {
+                self.push_popup(PopupKind::BluetoothGone { name });
+            }
+            AppEvent::WifiChanged { name, connected } if self.cfg.current.popups.wifi => {
+                self.push_popup(PopupKind::Wifi { name, connected });
+            }
             AppEvent::Media(_)
             | AppEvent::Lyrics { .. }
             | AppEvent::Weather { .. }
@@ -1281,6 +1391,8 @@ impl App {
             | AppEvent::CapsLock(_)
             | AppEvent::Brightness(_)
             | AppEvent::BluetoothConnected { .. }
+            | AppEvent::BluetoothDisconnected { .. }
+            | AppEvent::WifiChanged { .. }
             | AppEvent::TrayChanged => {}
         }
     }
@@ -1638,6 +1750,24 @@ impl App {
     }
 
     /// Returns `Some` when the message was fully handled.
+    /// Makes the field show `want` where the composition was: Backspace
+    /// over the part that changed, then the rest typed, as keys would.
+    fn ime_retype(&mut self, want: &str) {
+        let (back, add) = ime_steps(&self.ime_typed, want);
+        let mut changed = false;
+        for _ in 0..back {
+            changed |= self.with_active(|p, ctx| p.on_key(VK_BACK, ctx));
+            changed |= self.with_active(|p, ctx| p.on_char('\u{8}', ctx));
+        }
+        for c in add.chars() {
+            changed |= self.with_active(|p, ctx| p.on_char(c, ctx));
+        }
+        self.ime_typed = want.to_string();
+        if changed {
+            self.redraw();
+        }
+    }
+
     pub fn handle_message(&mut self, msg: u32, wparam: WPARAM, lparam: LPARAM) -> Option<LRESULT> {
         match msg {
             WM_APP_EVENT => {
@@ -1774,6 +1904,36 @@ impl App {
                 }
                 Some(LRESULT(0))
             }
+            // A keyboard that composes shows what it puts together in a box of
+            // its own, away from our drawn field. The box is turned off and
+            // the composition is typed into the field as it changes.
+            WM_IME_SETCONTEXT => {
+                let lp = LPARAM(lparam.0 & !(ISC_SHOWUICOMPOSITIONWINDOW as isize));
+                Some(unsafe { DefWindowProcW(self.hwnd(), msg, wparam, lp) })
+            }
+            WM_IME_STARTCOMPOSITION if self.size == SizeClass::Expanded => {
+                self.ime_typed.clear();
+                Some(LRESULT(0))
+            }
+            WM_IME_COMPOSITION if self.size == SizeClass::Expanded => {
+                let flags = lparam.0 as u32;
+                if flags & GCS_RESULTSTR.0 != 0 {
+                    let done = ime_string(self.hwnd(), GCS_RESULTSTR);
+                    self.ime_retype(&done);
+                    self.ime_typed.clear();
+                }
+                if flags & GCS_COMPSTR.0 != 0 || flags & GCS_RESULTSTR.0 == 0 {
+                    // Nothing named: the composition was taken back.
+                    let now = if flags & GCS_COMPSTR.0 != 0 { ime_string(self.hwnd(), GCS_COMPSTR) } else { String::new() };
+                    self.ime_retype(&now);
+                }
+                Some(LRESULT(0))
+            }
+            WM_IME_ENDCOMPOSITION if self.size == SizeClass::Expanded => {
+                // Ended with nothing given: what was shown goes.
+                self.ime_retype("");
+                Some(LRESULT(0))
+            }
             WM_APP_PREVIEW => {
                 if let (Some(p), Some(s)) = (&mut self.preview, Signal::from_id(wparam.0)) {
                     p.on_signal(s, lparam, &self.dev, self.cfg.current.active_theme());
@@ -1874,7 +2034,9 @@ impl App {
             // Taken away (another window came up): no button-up follows.
             WM_CAPTURECHANGED => {
                 self.end_tab_drag();
-                self.pressed_in = false;
+                if std::mem::take(&mut self.pressed_in) && self.with_active(|p, ctx| p.on_press_end(false, ctx)) {
+                    self.redraw();
+                }
                 self.dragging = None;
                 self.press = None;
                 // A finger kept the island open; with it gone, close as a
@@ -2013,8 +2175,12 @@ impl App {
                 }
                 self.press = None;
                 if std::mem::take(&mut self.pressed_in) {
+                    let redraw = self.with_active(|p, ctx| p.on_press_end(true, ctx));
                     unsafe {
                         let _ = ReleaseCapture();
+                    }
+                    if redraw {
+                        self.redraw();
                     }
                     return Some(LRESULT(0));
                 }
@@ -2072,6 +2238,31 @@ impl Drop for App {
             }
         }
     }
+}
+
+/// The composing keyboard's string of this kind (what it is putting
+/// together, or what it gives).
+fn ime_string(hwnd: HWND, kind: IME_COMPOSITION_STRING) -> String {
+    unsafe {
+        let ctx = ImmGetContext(hwnd);
+        if ctx.is_invalid() {
+            return String::new();
+        }
+        let bytes = ImmGetCompositionStringW(ctx, kind, None, 0);
+        let mut buf = vec![0u16; (bytes.max(0) as usize).div_ceil(2)];
+        if !buf.is_empty() {
+            ImmGetCompositionStringW(ctx, kind, Some(buf.as_mut_ptr().cast()), bytes as u32);
+        }
+        let _ = ImmReleaseContext(hwnd, ctx);
+        String::from_utf16_lossy(&buf)
+    }
+}
+
+/// How to get from what is typed (`shown`) to `want`: how many characters
+/// to take back, then what to type. Only the part that differs is redone.
+fn ime_steps(shown: &str, want: &str) -> (usize, String) {
+    let same = shown.chars().zip(want.chars()).take_while(|(a, b)| a == b).count();
+    (shown.chars().count() - same, want.chars().skip(same).collect())
 }
 
 /// The character a `WM_CHAR` completes: some (emoji) come as two.
@@ -2167,6 +2358,57 @@ fn music_colour(live: Option<crate::config::Rgba>, on: bool, size: SizeClass) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_composition_is_retyped_only_where_it_changed() {
+        // Telex: "vie" then "viee" shows "viê", then "vieet" gives "viêt".
+        assert_eq!(ime_steps("", "vie"), (0, "vie".into()));
+        assert_eq!(ime_steps("vie", "viê"), (1, "ê".into()));
+        assert_eq!(ime_steps("viê", "viêt"), (0, "t".into()));
+        assert_eq!(ime_steps("viêt", "việt"), (2, "ệt".into()));
+        assert_eq!(ime_steps("việt", ""), (4, String::new()));
+        assert_eq!(ime_steps("abc", "abc"), (0, String::new()));
+    }
+
+    #[test]
+    fn the_unread_badge_is_a_small_pill_centred_on_its_line() {
+        // #73: smaller than the old 11 pt dot's line, round for one digit.
+        let one = strip_badge_rect(10.0, 17.0, 5.0);
+        assert_eq!((one.w, one.h), (STRIP_BADGE_H, STRIP_BADGE_H));
+        assert!((one.y + one.h / 2.0 - 17.0).abs() < 0.01);
+        let two = strip_badge_rect(10.0, 17.0, 11.0);
+        assert!(two.w > two.h, "\"9+\" is a pill");
+        assert_eq!(two.x, 10.0);
+    }
+
+    #[test]
+    fn the_island_comes_to_the_front_when_it_opens_or_shows_a_popup() {
+        // A top dock that slid out (or Windows' taskbar) may be in front of
+        // it by now; Store review: it opened behind a taskbar on top.
+        assert!(comes_to_front(SizeClass::Expanded, false));
+        assert!(comes_to_front(SizeClass::Popup, false));
+        assert!(comes_to_front(SizeClass::Level, false));
+        assert!(!comes_to_front(SizeClass::Collapsed, false), "closed, it stays put");
+        assert!(!comes_to_front(SizeClass::Idle, false));
+        assert!(!comes_to_front(SizeClass::Expanded, true), "never over a game holding the screen (#37)");
+    }
+
+    #[test]
+    fn the_middle_of_the_music_island_shows_the_title_the_clock_or_nothing() {
+        // #57: with the title off, the clock may fill the empty middle.
+        assert_eq!(live_middle(SizeClass::Music, true), LiveMiddle::Title);
+        assert_eq!(live_middle(SizeClass::Music, false), LiveMiddle::Title);
+        assert_eq!(live_middle(SizeClass::Collapsed, true), LiveMiddle::Clock);
+        assert_eq!(live_middle(SizeClass::Collapsed, false), LiveMiddle::Empty);
+    }
+
+    #[test]
+    fn the_clock_fits_between_the_cover_and_the_bars_of_the_closed_island() {
+        let full = RectF { x: 0.0, y: 0.0, w: crate::config::IslandCfg::default().collapsed_w, h: 34.0 };
+        let mid = live_title_area(full);
+        let (k, _) = idle_fit(mid.w, 40.0, 30.0, 0.0);
+        assert!(k >= IDLE_MIN_SCALE, "the time stays readable");
+    }
 
     #[test]
     fn the_song_title_goes_between_the_cover_and_the_bars() {

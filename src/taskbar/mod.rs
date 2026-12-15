@@ -109,7 +109,7 @@ const TIMER_NET: usize = 14;
 /// A look at the keyboard language each second: Win+Space changes it
 /// without a reliable word from Windows (#37).
 const TIMER_LANG_WATCH: usize = 15;
-const LANG_WATCH_MS: u32 = 1000;
+const LANG_WATCH_MS: u32 = 300;
 const NET_MS: u32 = 1000;
 /// Each second, the network's speed that always shows.
 const TIMER_NET_LIVE: usize = 16;
@@ -892,6 +892,7 @@ impl Host {
 
     /// Redraws only when the speaker's glyph would change.
     fn refresh_sound(&mut self, now: Option<(f32, bool)>) {
+        self.update_sound_tip(now);
         let now = match now {
             Some((level, muted)) => Some(Sound::of(level, muted)),
             None => speaker(),
@@ -1483,8 +1484,9 @@ mod tests {
         let ids = [TIMER_CLOCK, TIMER_FADE, TIMER_EXPLORER, TIMER_LENS, TIMER_LOOK, TIMER_SPACE, TIMER_DEAD, TIMER_LANG, TIMER_NET, TIMER_LANG_WATCH, TIMER_NET_LIVE];
         let mut seen = std::collections::HashSet::new();
         assert!(ids.iter().all(|i| seen.insert(*i)), "{ids:?}");
-        // Win+Space changes it without a reliable word from Windows (#37).
-        assert!(LANG_WATCH_MS <= 1000);
+        // Win+Space changes it without a reliable word from Windows (#37),
+        // and it should show at once (#60).
+        assert!(LANG_WATCH_MS <= 300);
     }
 
     #[test]

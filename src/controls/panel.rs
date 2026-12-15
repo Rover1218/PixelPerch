@@ -299,6 +299,11 @@ const BRIGHTNESS_BODY_H: f32 = CARD_ICON + ROW_GAP + BAR_H;
 const CARD_RADIUS: f32 = 14.0;
 const TILE_RADIUS: f32 = 10.0;
 const LABEL_H: f32 = 20.0;
+/// A quick tile's button is never taller than this, so a big island keeps
+/// short, wide buttons like Windows' quick settings (#57).
+const TILE_BTN_MAX_H: f32 = 48.0;
+/// Between the two rows of tiles (the label sits under each button).
+const TILE_ROW_GAP: f32 = 6.0;
 const FOOT_H: f32 = 22.0;
 /// The button under an empty page's text.
 const HELP_W: f32 = 120.0;
@@ -818,11 +823,8 @@ impl ControlsPanel {
         let all = present_first(tiles(st));
         let n_pages = pages(all.len());
         let page = self.page.min(n_pages - 1);
-        let grid = RectF { w: r.w - DOTS_W, ..r };
-        let w = (grid.w - 2.0 * GAP) / 3.0;
-        let h = (grid.h - GAP) / 2.0;
-        for (i, t) in all.iter().skip(page * TILES_PER_PAGE).take(TILES_PER_PAGE).enumerate() {
-            let cell = RectF { x: grid.x + (i % 3) as f32 * (w + GAP), y: grid.y + (i / 3) as f32 * (h + GAP), w, h };
+        let cells = tile_cells(r);
+        for (t, cell) in all.iter().skip(page * TILES_PER_PAGE).take(TILES_PER_PAGE).zip(cells) {
             draw_tile(p, cell, t, hits);
         }
         if n_pages > 1 {
@@ -932,6 +934,19 @@ fn screen_name(s: crate::controls::display::Screen) -> String {
 
 /// The volume card as tall as what is on it, brightness under it with the
 /// rest (#36: its slider ran into its bottom edge).
+/// Where a page's six tiles go in `r`: three across, two down, centred top
+/// to bottom, each a button with its label under it.
+fn tile_cells(r: RectF) -> Vec<RectF> {
+    let gw = r.w - DOTS_W;
+    let w = (gw - 2.0 * GAP) / 3.0;
+    let btn = ((r.h - TILE_ROW_GAP) / 2.0 - LABEL_H).min(TILE_BTN_MAX_H);
+    let h = btn + LABEL_H;
+    let top = r.y + (r.h - 2.0 * h - TILE_ROW_GAP) / 2.0;
+    (0..TILES_PER_PAGE)
+        .map(|i| RectF { x: r.x + (i % 3) as f32 * (w + GAP), y: top + (i / 3) as f32 * (h + TILE_ROW_GAP), w, h })
+        .collect()
+}
+
 fn left_cards(left: RectF) -> (RectF, RectF) {
     let vol_h = VOLUME_CARD_H.min((left.h * 0.6).floor());
     (RectF { h: vol_h, ..left }, RectF { y: left.y + vol_h + GAP, h: left.h - vol_h - GAP, ..left })
@@ -1173,6 +1188,29 @@ impl Panel for ControlsPanel {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn quick_tiles_stay_compact_however_tall_the_island_is() {
+        // #57: short, wide buttons like Windows' quick settings, centred.
+        let tall = super::RectF { x: 300.0, y: 40.0, w: 330.0, h: 260.0 };
+        let cells = super::tile_cells(tall);
+        assert_eq!(cells.len(), super::TILES_PER_PAGE);
+        for c in &cells {
+            assert!(c.h - super::LABEL_H <= super::TILE_BTN_MAX_H, "button {} tall", c.h - super::LABEL_H);
+            assert!(c.x >= tall.x && c.x + c.w <= tall.x + tall.w - super::DOTS_W + 0.01);
+            assert!(c.y >= tall.y && c.y + c.h <= tall.y + tall.h + 0.01);
+        }
+        let (top, bottom) = (cells[0].y - tall.y, tall.y + tall.h - (cells[5].y + cells[5].h));
+        assert!((top - bottom).abs() < 1.0, "centred: {top} above, {bottom} below");
+    }
+
+    #[test]
+    fn quick_tiles_shrink_to_fit_a_short_island() {
+        let short = super::RectF { x: 0.0, y: 0.0, w: 300.0, h: 120.0 };
+        let cells = super::tile_cells(short);
+        assert!(cells.iter().all(|c| c.y >= 0.0 && c.y + c.h <= 120.0 + 0.01));
+        assert!(cells[0].h - super::LABEL_H > 20.0, "still a button");
+    }
+
     use super::*;
 
     #[test]

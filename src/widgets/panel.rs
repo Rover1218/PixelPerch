@@ -23,8 +23,21 @@ use crate::ui::hit::{Action, HitRegion};
 use crate::ui::painter::{Align, Painter, TextStyle};
 
 const GAP: f32 = 8.0;
-const DRIVES_W: f32 = 148.0;
-const TIMER_W: f32 = 132.0;
+/// The tab's width, as asked in #55: half for the weather, about a third for
+/// the drives, and the rest for the timer's compact list.
+const WEATHER_SHARE: f32 = 0.50;
+const DRIVES_SHARE: f32 = 0.31;
+/// Never narrower than this, so its list and ring still fit.
+const TIMER_MIN_W: f32 = 96.0;
+/// The timer's name above its list of minutes.
+const TIMER_HEAD: f32 = 28.0;
+/// A minute button is never shorter than this to click; a short island
+/// gets them two by two instead of in a list.
+const MINUTE_MIN_H: f32 = 22.0;
+const MINUTE_GAP: f32 = 4.0;
+/// The pause and stop buttons under the ring, and their distance from its middle.
+const TIMER_BUTTON: f32 = 32.0;
+const BUTTON_SPREAD: f32 = 19.0;
 const PAD: f32 = 14.0;
 const RADIUS: f32 = 16.0;
 const TILE_ALPHA: u8 = 0x12;
@@ -34,6 +47,7 @@ const TICK_MS: u32 = 1000;
 const FRESH_MS: u64 = 30 * 60_000;
 /// After a failure, opening the tab again tries once more.
 const RETRY_MS: u64 = 20_000;
+/// The countdown ring at most; a narrow tile gets a smaller one.
 const RING: f32 = 104.0;
 const RING_W: f32 = 6.0;
 const MINUTES: [u32; 4] = [5, 15, 25, 60];
@@ -95,6 +109,41 @@ fn arc(cx: f32, cy: f32, r: f32, part: f32) -> Vec<Vector2> {
             Vector2 { x: cx + r * sin, y: cy - r * cos }
         })
         .collect()
+}
+
+/// The weather, drives and timer side by side across `area` (#55).
+fn columns(area: RectF) -> (RectF, RectF, RectF) {
+    let room = area.w - 2.0 * GAP;
+    let timer_w = (room * (1.0 - WEATHER_SHARE - DRIVES_SHARE)).max(TIMER_MIN_W);
+    let drives_w = room * DRIVES_SHARE;
+    let weather = RectF { w: room - drives_w - timer_w, ..area };
+    let drives = RectF { x: weather.x + weather.w + GAP, w: drives_w, ..area };
+    let timer = RectF { x: drives.x + drives_w + GAP, w: timer_w, ..area };
+    (weather, drives, timer)
+}
+
+/// One column of minutes when each is tall enough to click, else two.
+fn minute_columns(inner: RectF) -> usize {
+    let n = MINUTES.len() as f32;
+    let one = (inner.h - TIMER_HEAD - (n - 1.0) * MINUTE_GAP) / n;
+    if one >= MINUTE_MIN_H { 1 } else { 2 }
+}
+
+/// The timer's minutes below its name: a list, or two by two on a short island.
+fn minute_rows(inner: RectF) -> Vec<RectF> {
+    let cols = minute_columns(inner);
+    let rows = MINUTES.len().div_ceil(cols) as f32;
+    let top = inner.y + TIMER_HEAD;
+    let w = (inner.w - (cols - 1) as f32 * MINUTE_GAP) / cols as f32;
+    let h = ((inner.h - TIMER_HEAD - (rows - 1.0) * MINUTE_GAP) / rows).max(0.0);
+    (0..MINUTES.len())
+        .map(|i| RectF { x: inner.x + (i % cols) as f32 * (w + MINUTE_GAP), y: top + (i / cols) as f32 * (h + MINUTE_GAP), w, h })
+        .collect()
+}
+
+/// The countdown ring: as big as it may be, with room below for its buttons.
+fn ring_size(inner: RectF) -> f32 {
+    RING.min(inner.w).min(inner.h - TIMER_BUTTON - GAP).max(0.0)
 }
 
 /// Whether to ask for the weather again on opening the tab.
@@ -223,49 +272,64 @@ impl WidgetsPanel {
     }
 
     fn draw_timer(&self, p: &mut Painter, r: RectF, hits: &mut Vec<HitRegion>) {
+        if self.timer.state == State::Idle {
+            return self.draw_minutes(p, r, hits);
+        }
         let theme = p.theme.clone();
         p.round_rect(r, RADIUS, faint(theme.text, TILE_ALPHA));
         let inner = r.inset(PAD);
         let mid = |size, weight, color| TextStyle { align: Align::Center, ..style(size, weight, color) };
-        if self.timer.state == State::Idle {
-            p.text(tr("Timer"), RectF { h: 18.0, ..inner }, &mid(13.0, 600, theme.text));
-            let (w, h) = ((inner.w - GAP) / 2.0, (inner.h - 28.0 - GAP) / 2.0);
-            for (i, m) in MINUTES.into_iter().enumerate() {
-                let (col, row) = ((i % 2) as f32, (i / 2) as f32);
-                let b = RectF { x: inner.x + col * (w + GAP), y: inner.y + 28.0 + row * (h + GAP), w, h };
-                p.round_rect(b, 14.0, faint(theme.text, BUTTON_ALPHA));
-                p.text(&m.to_string(), RectF { y: b.y + b.h / 2.0 - 20.0, h: 24.0, ..b }, &mid(18.0, 600, theme.text));
-                p.text(tr("min"), RectF { y: b.y + b.h / 2.0 + 3.0, h: 14.0, ..b }, &mid(10.5, 400, theme.subtext));
-                hits.push(HitRegion { rect: b, action: Action::Widget(WidgetAction::Start(m)), drag: false });
-            }
-            return;
-        }
         let now = now_ms();
         let done = self.timer.state == State::Done;
-        let (cx, cy) = (inner.x + inner.w / 2.0, inner.y + RING / 2.0 + 2.0);
-        let radius = (RING - RING_W) / 2.0;
+        let ring = ring_size(inner);
+        let (cx, cy) = (inner.x + inner.w / 2.0, inner.y + ring / 2.0 + 2.0);
+        let radius = (ring - RING_W) / 2.0;
         p.stroke(&arc(cx, cy, radius, 1.0), RING_W, faint(theme.accent, if done { 0xFF } else { 0x30 }));
         if !done && self.timer.fraction(now) > 0.0 {
             p.stroke(&arc(cx, cy, radius, self.timer.fraction(now)), RING_W, theme.accent);
         }
-        let face = RectF { x: cx - RING / 2.0, y: cy - 16.0, w: RING, h: 32.0 };
+        let face = RectF { x: cx - ring / 2.0, y: cy - 16.0, w: ring, h: 32.0 };
+        // A smaller ring takes smaller numbers.
+        let k = ring / RING;
         if done {
-            p.text(tr("Time's up"), face, &mid(14.0, 600, theme.text));
+            p.text(tr("Time's up"), face, &mid(14.0 * k.max(0.85), 600, theme.text));
         } else {
             let left = self.timer.left(now).unwrap_or(0);
-            p.text(&left_text(left), face, &TextStyle { mono: true, ..mid(if left > 3_600_000 { 16.0 } else { 20.0 }, 600, theme.text) });
+            let size = if left > 3_600_000 { 16.0 } else { 20.0 } * k.max(0.75);
+            p.text(&left_text(left), face, &TextStyle { mono: true, ..mid(size, 600, theme.text) });
         }
-        let y = inner.y + inner.h - 32.0;
-        let b = |x: f32| RectF { x: x - 16.0, y, w: 32.0, h: 32.0 };
+        let y = inner.y + inner.h - TIMER_BUTTON;
+        let b = |x: f32| RectF { x: x - TIMER_BUTTON / 2.0, y, w: TIMER_BUTTON, h: TIMER_BUTTON };
         if done {
             button(p, b(cx), WidgetAction::Stop, hits);
             p.icon(GLYPH_DONE, b(cx), 13.0, theme.text);
         } else {
             let running = matches!(self.timer.state, State::Running { .. });
-            button(p, b(cx - 22.0), WidgetAction::PauseOrGoOn, hits);
-            p.icon(if running { GLYPH_PAUSE } else { GLYPH_PLAY }, b(cx - 22.0), 13.0, theme.text);
-            button(p, b(cx + 22.0), WidgetAction::Stop, hits);
-            p.icon(GLYPH_STOP, b(cx + 22.0), 12.0, theme.text);
+            button(p, b(cx - BUTTON_SPREAD), WidgetAction::PauseOrGoOn, hits);
+            p.icon(if running { GLYPH_PAUSE } else { GLYPH_PLAY }, b(cx - BUTTON_SPREAD), 13.0, theme.text);
+            button(p, b(cx + BUTTON_SPREAD), WidgetAction::Stop, hits);
+            p.icon(GLYPH_STOP, b(cx + BUTTON_SPREAD), 12.0, theme.text);
+        }
+    }
+
+    /// No timer running: its name, and the minutes to start one, in a list.
+    fn draw_minutes(&self, p: &mut Painter, r: RectF, hits: &mut Vec<HitRegion>) {
+        let theme = p.theme.clone();
+        p.round_rect(r, RADIUS, faint(theme.text, TILE_ALPHA));
+        let inner = r.inset(PAD);
+        let mid = |size, weight, color| TextStyle { align: Align::Center, ..style(size, weight, color) };
+        p.text(tr("Timer"), RectF { h: 18.0, ..inner }, &mid(13.0, 600, theme.text));
+        let list = minute_columns(inner) == 1;
+        for (m, b) in MINUTES.into_iter().zip(minute_rows(inner)) {
+            p.round_rect(b, (b.h / 2.0).min(14.0), faint(theme.text, BUTTON_ALPHA));
+            if list {
+                p.text(&format!("{m} {}", tr("min")), b, &mid(13.0, 600, theme.text));
+            } else {
+                // Too narrow for "5 min" on one line: the number over the word.
+                p.text(&m.to_string(), RectF { y: b.y + b.h / 2.0 - 17.0, h: 20.0, ..b }, &mid(15.0, 600, theme.text));
+                p.text(tr("min"), RectF { y: b.y + b.h / 2.0 + 2.0, h: 14.0, ..b }, &mid(10.0, 400, theme.subtext));
+            }
+            hits.push(HitRegion { rect: b, action: Action::Widget(WidgetAction::Start(m)), drag: false });
         }
     }
 
@@ -299,9 +363,7 @@ impl Panel for WidgetsPanel {
     }
 
     fn draw(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
-        let weather = RectF { w: area.w - DRIVES_W - TIMER_W - 2.0 * GAP, ..area };
-        let drives = RectF { x: weather.x + weather.w + GAP, w: DRIVES_W, ..area };
-        let timer = RectF { x: drives.x + DRIVES_W + GAP, w: TIMER_W, ..area };
+        let (weather, drives, timer) = columns(area);
         self.draw_weather(p, weather, hits);
         self.draw_drives(p, drives);
         self.draw_timer(p, timer, hits);
@@ -398,6 +460,59 @@ impl Panel for WidgetsPanel {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_widgets_share_the_tab_half_weather_a_third_drives_and_the_timer_the_rest() {
+        // #55: weather ~50%, drives 30-35%, timers 15-20%.
+        let area = RectF { x: 10.0, y: 0.0, w: 528.0, h: 200.0 };
+        let (w, d, t) = super::columns(area);
+        let share = |r: RectF| r.w / (area.w - 2.0 * super::GAP);
+        assert!((share(w) - 0.50).abs() < 0.01, "weather {}", share(w));
+        assert!((0.30..=0.35).contains(&share(d)), "drives {}", share(d));
+        assert!((0.15..=0.20 + 0.001).contains(&share(t)), "timer {}", share(t));
+        assert!((w.x - area.x).abs() < 0.01 && (d.x - (w.x + w.w + super::GAP)).abs() < 0.01 && (t.x - (d.x + d.w + super::GAP)).abs() < 0.01);
+        assert!((t.x + t.w - (area.x + area.w)).abs() < 0.01, "fills the tab");
+    }
+
+    #[test]
+    fn the_timer_keeps_room_for_its_list_on_a_narrow_island() {
+        let (_, _, t) = super::columns(RectF { x: 0.0, y: 0.0, w: 420.0, h: 200.0 });
+        assert!(t.w >= super::TIMER_MIN_W);
+    }
+
+    #[test]
+    fn the_timer_minutes_are_a_compact_list_under_its_name() {
+        let inner = RectF { x: 0.0, y: 0.0, w: 80.0, h: 180.0 };
+        assert_eq!(super::minute_columns(inner), 1);
+        let rows = super::minute_rows(inner);
+        assert_eq!(rows.len(), super::MINUTES.len());
+        assert!(rows.iter().all(|r| r.w == inner.w && r.y >= inner.y + super::TIMER_HEAD));
+        assert!(rows.windows(2).all(|p| p[1].y > p[0].y + p[0].h - 0.01), "one under another");
+        assert!(rows.last().map(|r| r.y + r.h <= inner.y + inner.h + 0.01).unwrap());
+    }
+
+    #[test]
+    fn a_short_island_gets_the_minutes_two_by_two_big_enough_to_click() {
+        // The shortest open island (200 DIP) leaves the timer about 110 DIP.
+        let inner = RectF { x: 0.0, y: 0.0, w: 70.0, h: 110.0 };
+        assert_eq!(super::minute_columns(inner), 2);
+        let rows = super::minute_rows(inner);
+        assert_eq!(rows.len(), super::MINUTES.len());
+        assert!(rows.iter().all(|r| r.h >= super::MINUTE_MIN_H && r.w > 0.0), "{rows:?}");
+        assert!(rows.iter().all(|r| r.y + r.h <= inner.y + inner.h + 0.01 && r.x + r.w <= inner.x + inner.w + 0.01));
+        // Nothing goes below zero however little room there is.
+        let tiny = RectF { h: 20.0, ..inner };
+        assert!(super::minute_rows(tiny).iter().all(|r| r.h >= 0.0));
+        assert!(super::ring_size(tiny) >= 0.0);
+    }
+
+    #[test]
+    fn the_running_timer_ring_fits_its_narrower_tile() {
+        let inner = RectF { x: 0.0, y: 0.0, w: 80.0, h: 180.0 };
+        let ring = super::ring_size(inner);
+        assert!(ring <= inner.w && ring <= super::RING);
+        assert!(ring + super::TIMER_BUTTON + super::GAP <= inner.h, "room for its buttons");
+    }
 
     #[test]
     fn weather_is_asked_again_after_half_an_hour_or_sooner_after_a_failure() {

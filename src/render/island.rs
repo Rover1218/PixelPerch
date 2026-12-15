@@ -355,6 +355,16 @@ impl IslandVisual {
     /// gliding there with the island's spring if it is already showing;
     /// `None` fades it out.
     pub fn set_highlight(&mut self, r: Option<crate::layout::RectF>, radius: f32, col: Rgba) -> Result<()> {
+        self.highlight(r, radius, col, true)
+    }
+
+    /// As `set_highlight`, but it jumps to its new place at once instead of
+    /// gliding: a menu's row keeps up with a pointer run down its lines.
+    pub fn set_highlight_now(&mut self, r: Option<crate::layout::RectF>, radius: f32, col: Rgba) -> Result<()> {
+        self.highlight(r, radius, col, false)
+    }
+
+    fn highlight(&mut self, r: Option<crate::layout::RectF>, radius: f32, col: Rgba, glide: bool) -> Result<()> {
         let c = &self.dev_compositor;
         let Some(r) = r else {
             if self.hl_on {
@@ -367,7 +377,7 @@ impl IslandVisual {
         self.hl_geo.SetCornerRadius(Vector2 { x: radius, y: radius })?;
         let off = Vector3 { x: r.x, y: r.y, z: 0.0 };
         let size = Vector2 { x: r.w, y: r.h };
-        if self.hl_on {
+        if self.hl_on && glide {
             self.hl.StartAnimation(&HSTRING::from("Offset"), &spring3(c, self.pace, off)?)?;
             self.hl.StartAnimation(&HSTRING::from("Size"), &spring2(c, self.pace, size)?)?;
         } else {
@@ -375,7 +385,9 @@ impl IslandVisual {
             self.hl.SetSize(size)?;
             self.hl.StartAnimation(&HSTRING::from("Offset"), &at_once3(c, off)?)?;
             self.hl.StartAnimation(&HSTRING::from("Size"), &at_once2(c, size)?)?;
-            self.hl.StartAnimation(&HSTRING::from("Opacity"), &fade(c, self.pace, 1.0, HIGHLIGHT_FADE_MS)?)?;
+            if !self.hl_on {
+                self.hl.StartAnimation(&HSTRING::from("Opacity"), &fade(c, self.pace, 1.0, HIGHLIGHT_FADE_MS)?)?;
+            }
             self.hl_on = true;
         }
         Ok(())

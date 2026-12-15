@@ -77,6 +77,10 @@ impl Tip {
     pub fn hide(&mut self) {
         self.shown = None;
     }
+
+    pub fn is_shown(&self) -> bool {
+        self.shown.is_some()
+    }
 }
 
 /// Draws `lines` on a tip's surface; the widest line's width (DIP).
