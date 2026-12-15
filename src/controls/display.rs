@@ -313,15 +313,19 @@ struct DdcFailures {
     seen: HashSet<String>,
 }
 
-fn parse_ddc_failures(text: &str) -> Option<BTreeMap<String, u8>> {
+fn parse_ddc_failures(text: &str, version: &str) -> Option<BTreeMap<String, u8>> {
     let mut counts = BTreeMap::new();
-    for line in text.lines() {
+    let mut lines = text.lines().peekable();
+    // The first line is the app version; after an update every skipped monitor gets one more try.
+    let retry = lines.next_if(|line| !line.contains('\t')) != Some(version);
+    for line in lines {
         let (count, device) = line.split_once('\t')?;
         let count = match count {
             "1" => 1,
             "2" => 2,
             _ => return None,
         };
+        let count = if retry { 1 } else { count };
         if device.is_empty() || device.contains(char::is_control) || counts.insert(device.to_owned(), count).is_some() {
             return None;
         }
@@ -354,7 +358,7 @@ fn ddc_skip_path() -> std::path::PathBuf {
 }
 
 fn read_ddc_failures() -> DdcFailures {
-    let counts = std::fs::read_to_string(ddc_skip_path()).ok().and_then(|text| parse_ddc_failures(&text));
+    let counts = std::fs::read_to_string(ddc_skip_path()).ok().and_then(|text| parse_ddc_failures(&text, env!("CARGO_PKG_VERSION")));
     DdcFailures { counts: counts.unwrap_or_default(), seen: HashSet::new() }
 }
 
@@ -364,6 +368,7 @@ fn write_ddc_failures(failures: &DdcFailures) -> std::io::Result<()> {
     let path = ddc_skip_path();
     let tmp = path.with_extension("tmp");
     let mut text = String::new();
+    let _ = writeln!(text, "{}", env!("CARGO_PKG_VERSION"));
     for (device, count) in &failures.counts {
         let _ = writeln!(text, "{count}\t{device}");
     }
@@ -507,12 +512,32 @@ mod screen_tests {
 
     #[test]
     fn ddc_failure_file_requires_valid_unique_entries() {
-        let counts = parse_ddc_failures("1\tMONITOR\\ONE\r\n2\tMONITOR\\TWO\n").unwrap();
+        let counts = parse_ddc_failures("1.0\r\n1\tMONITOR\\ONE\r\n2\tMONITOR\\TWO\n", "1.0").unwrap();
         assert_eq!(counts, BTreeMap::from([("MONITOR\\ONE".into(), 1), ("MONITOR\\TWO".into(), 2)]));
-        assert_eq!(parse_ddc_failures(""), Some(BTreeMap::new()));
-        for bad in ["garbled", "2\t", "3\tMONITOR\\ONE", "1\tMONITOR\\ONE\tbad", "2\tA\n1\tA"] {
-            assert_eq!(parse_ddc_failures(bad), None);
+        assert_eq!(parse_ddc_failures("", "1.0"), Some(BTreeMap::new()));
+        for bad in ["1.0\ngarbled", "1.0\n2\t", "1.0\n3\tMONITOR\\ONE", "1.0\n1\tMONITOR\\ONE\tbad", "1.0\n2\tA\n1\tA"] {
+            assert_eq!(parse_ddc_failures(bad, "1.0"), None);
         }
+    }
+
+    #[test]
+    fn ddc_update_gives_skipped_monitors_one_more_try() {
+        let text = "1.0\n2\tMONITOR\\ONE\n1\tMONITOR\\TWO\n";
+        let same = parse_ddc_failures(text, "1.0").unwrap();
+        assert_eq!(same, BTreeMap::from([("MONITOR\\ONE".into(), 2), ("MONITOR\\TWO".into(), 1)]));
+        let device = "MONITOR\\ONE";
+        assert!(should_skip_ddc(&DdcFailures { counts: same, seen: HashSet::new() }, device));
+
+        let newer = parse_ddc_failures(text, "1.1").unwrap();
+        assert_eq!(newer, BTreeMap::from([("MONITOR\\ONE".into(), 1), ("MONITOR\\TWO".into(), 1)]));
+        let mut run = DdcFailures { counts: newer, seen: HashSet::new() };
+        assert!(!should_skip_ddc(&run, device));
+        // One more failure after the update skips it again from the next start.
+        assert!(remember_ddc_result(&mut run, device, false));
+        assert!(should_skip_ddc(&DdcFailures { counts: run.counts, seen: HashSet::new() }, device));
+
+        // A file from before versions were saved counts as an older version.
+        assert_eq!(parse_ddc_failures("2\tMONITOR\\ONE\n", "1.0"), Some(BTreeMap::from([(device.into(), 1)])));
     }
 
     #[test]
