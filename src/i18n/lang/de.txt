@@ -486,6 +486,7 @@ The window couldn't be opened.	Das Fenster konnte nicht geöffnet werden.
 Theme	Design
 Theme, shape and size of the island	Design, Form und Größe der Insel
 Themes	Designs
+Themes without an accent of their own use it, and follow when it changes	Designs ohne eigene Akzentfarbe nutzen sie und folgen ihr bei Änderungen
 Then go to another folder or app and drag them out again	Dann in einen anderen Ordner oder eine App wechseln und sie wieder herausziehen
 There is no room for the pictures	Kein Platz für die Bilder
 There is no room to work in	Temporärer Ordner konnte nicht erstellt werden
@@ -563,6 +564,7 @@ Widgets	Widgets
 Windows	Windows
 Windows Security	Windows-Sicherheit
 Windows Update	Windows Update
+Windows accent colour	Windows-Akzentfarbe
 Windows asks for your permission once	Windows fragt einmal nach Ihrer Erlaubnis
 Windows asks once; PixelPerch then restarts	Windows fragt einmal; dann startet PixelPerch neu
 Windows behind don't show through; music colours still do	Fenster dahinter scheinen nicht durch, Musikfarben schon

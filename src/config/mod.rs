@@ -4,6 +4,7 @@
 //! an empty file means "all defaults". Unknown keys are errors so typos are
 //! reported instead of silently ignored.
 
+pub mod accent;
 pub mod watch;
 
 use std::collections::BTreeMap;
@@ -117,11 +118,14 @@ pub struct General {
     /// `zh-CN`, `es`, `fr`, `de`, `hi`, `ja`, `ko`, `ru`, `vi`, `tr`. Anything else
     /// follows Windows too.
     pub language: String,
+    /// Themes that don't choose an accent of their own use Windows' accent
+    /// colour, and follow it when it changes. Off: the usual cyan.
+    pub windows_accent: bool,
 }
 
 impl Default for General {
     fn default() -> Self {
-        Self { start_with_windows: true, updates: true, show_tray_icon: true, follow: FollowMode::Follow, fixed_monitor: None, language: crate::i18n::SYSTEM.to_string() }
+        Self { start_with_windows: true, updates: true, show_tray_icon: true, follow: FollowMode::Follow, fixed_monitor: None, language: crate::i18n::SYSTEM.to_string(), windows_accent: false }
     }
 }
 
@@ -878,6 +882,7 @@ pub fn parse(text: &str) -> Result<Config, ConfigError> {
         message: e.message().to_string(),
     })?;
     cfg.add_builtin_themes();
+    accent::apply(&mut cfg, text);
     cfg.add_later_panels();
     Ok(cfg)
 }

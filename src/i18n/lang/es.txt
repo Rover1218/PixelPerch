@@ -486,6 +486,7 @@ The window couldn't be opened.	No se pudo abrir la ventana.
 Theme	Tema
 Theme, shape and size of the island	Tema, forma y tamaño de la isla
 Themes	Temas
+Themes without an accent of their own use it, and follow when it changes	Los temas sin acento propio lo usan y lo siguen cuando cambia
 Then go to another folder or app and drag them out again	Luego ve a otra carpeta o aplicación y arrástralos fuera
 There is no room for the pictures	No hay espacio para las imágenes
 There is no room to work in	No se pudo crear la carpeta temporal
@@ -563,6 +564,7 @@ Widgets	Widgets
 Windows	Windows
 Windows Security	Seguridad de Windows
 Windows Update	Windows Update
+Windows accent colour	Color de énfasis de Windows
 Windows asks for your permission once	Windows te pide permiso una vez
 Windows asks once; PixelPerch then restarts	Windows pregunta una vez; luego PixelPerch se reinicia
 Windows behind don't show through; music colours still do	Las ventanas de detrás no se transparentan; los colores de la música sí

@@ -486,6 +486,7 @@ The window couldn't be opened.	ウィンドウを開けませんでした。
 Theme	テーマ
 Theme, shape and size of the island	アイランドのテーマ、形状、サイズ
 Themes	テーマ
+Themes without an accent of their own use it, and follow when it changes	独自のアクセントを持たないテーマはこの色を使い、変更にも追従します
 Then go to another folder or app and drag them out again	その後、別のフォルダーやアプリにドラッグして取り出します
 There is no room for the pictures	画像を保存する空き容量がありません
 There is no room to work in	一時フォルダーを作成できませんでした
@@ -563,6 +564,7 @@ Widgets	ウィジェット
 Windows	Windows
 Windows Security	Windows セキュリティ
 Windows Update	Windows Update
+Windows accent colour	Windows のアクセントカラー
 Windows asks for your permission once	Windows から一度だけ許可を求められます
 Windows asks once; PixelPerch then restarts	Windows で一度確認された後、PixelPerch が再起動します
 Windows behind don't show through; music colours still do	背後のウィンドウは透けません。音楽の色は表示されます

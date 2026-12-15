@@ -543,6 +543,7 @@ Their copies stay out of the history
 Theme
 Theme, shape and size of the island
 Themes
+Themes without an accent of their own use it, and follow when it changes
 Then go to another folder or app and drag them out again
 There is no room for the pictures
 There is no room to work in
@@ -633,6 +634,7 @@ Widgets
 Windows
 Windows Security
 Windows Update
+Windows accent colour
 Windows asks for your permission once
 Windows asks once; PixelPerch then restarts
 Windows behind don't show through; music colours still do

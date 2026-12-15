@@ -208,6 +208,11 @@ pub fn pages() -> Vec<Page> {
             colour: Rgba(0xC9, 0x4F, 0xE0, 0xFF),
             rows: vec![
                 row(k!("Theme"), k!("Colours of the island"), Control::Themes),
+                row(
+                    k!("Windows accent colour"),
+                    k!("Themes without an accent of their own use it, and follow when it changes"),
+                    toggle("general", "windows_accent", |c| c.general.windows_accent),
+                ),
                 row(k!("Solid when closed"), k!("Windows behind don't show through; music colours still do"), toggle("island", "solid", |c| c.island.solid)),
                 row(
                     k!("Shape"),
@@ -664,7 +669,7 @@ mod tests {
     fn rows_are_grouped_into_cards() {
         assert_eq!(cards_of("General"), [0..3, 3..8, 8..11, 11..12]);
         // The theme cards stand alone; sizes and corners each have their own card.
-        assert_eq!(cards_of("Appearance"), [0..1, 1..3, 3..7, 7..10]);
+        assert_eq!(cards_of("Appearance"), [0..1, 1..4, 4..8, 8..11]);
         let behaviour = cards_of("Behaviour");
         assert_eq!((behaviour.len(), behaviour[0].clone()), (1, 0..3));
         assert_eq!(cards_of("Data & about"), [0..1, 1..2]);

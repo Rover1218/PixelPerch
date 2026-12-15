@@ -486,6 +486,7 @@ The window couldn't be opened.	无法打开窗口。
 Theme	主题
 Theme, shape and size of the island	灵动岛的主题、形状和大小
 Themes	主题
+Themes without an accent of their own use it, and follow when it changes	没有自己强调色的主题会使用它，并在它变化时跟随
 Then go to another folder or app and drag them out again	然后切换到其他文件夹或应用，再将其拖出
 There is no room for the pictures	没有空间存放图片
 There is no room to work in	无法创建临时文件夹
@@ -563,6 +564,7 @@ Widgets	小组件
 Windows	Windows
 Windows Security	Windows 安全中心
 Windows Update	Windows 更新
+Windows accent colour	Windows 强调色
 Windows asks for your permission once	Windows 会请求一次你的许可
 Windows asks once; PixelPerch then restarts	Windows 会询问一次，随后 PixelPerch 将重启
 Windows behind don't show through; music colours still do	后方窗口不会透出；音乐颜色仍会显示
