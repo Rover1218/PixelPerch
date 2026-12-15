@@ -184,6 +184,7 @@ impl TodoPanel {
         let rows: Vec<Option<usize>> = (0..open).map(Some).chain((done > 0).then_some(None)).chain((open..self.items.len()).filter(|_| self.show_done).map(Some)).collect();
         let all = rows.len() as f32 * (ROW_H + ROW_GAP) - ROW_GAP;
         self.scroll = self.scroll.min(all - list.h).max(0.0);
+        crate::ui::scroll::report(list, self.scroll, all, false);
         p.push_clip(list);
         for (k, what) in rows.iter().enumerate() {
             let row = RectF { y: list.y + k as f32 * (ROW_H + ROW_GAP) - self.scroll, h: ROW_H, ..list };
@@ -263,6 +264,14 @@ impl Panel for TodoPanel {
 
     fn holds_open(&self) -> bool {
         self.field.has_keyboard()
+    }
+
+    fn smooth_wheel(&self) -> bool {
+        true
+    }
+
+    fn set_scroll(&mut self, v: f32) {
+        self.scroll = v;
     }
 
     fn on_wheel(&mut self, delta: i32) -> bool {

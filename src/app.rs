@@ -90,8 +90,18 @@ const TIMER_KEYS: usize = 10;
 /// A second look at the work area: Windows can finish moving it a little later.
 const TIMER_AREA: usize = 13;
 /// Windows has changed its colours: a look at the accent once they have settled.
-const TIMER_ACCENT: usize = 14;
+const TIMER_ACCENT: usize = 15;
 const ACCENT_WAIT_MS: u32 = 300;
+/// A turn of the wheel is spread over frames, a frame every this long (ms).
+/// The timer runs only while a turn is still being given out.
+const TIMER_SCROLL: usize = 14;
+const SCROLL_FRAME_MS: u32 = 16;
+/// The pointer moving over a scrolling tab wakes its bar this often at most (ms).
+const BAR_WAKE_MS: u64 = 500;
+/// How much of what is left of a wheel turn each frame takes.
+const SCROLL_EASE: f32 = 0.3;
+/// Below this much of a notch (of 120) left, the rest goes at once.
+const SCROLL_REST: f32 = 6.0;
 const AREA_AGAIN_MS: u32 = 400;
 /// Room between a bar along the top and the island below it (DIP): more
 /// than a dock grows under the pointer.
@@ -162,6 +172,17 @@ pub struct App {
     hits: Vec<HitRegion>,
     /// What the pointer is over in the open island, lit by the compositor.
     hover: crate::ui::hover::Hover,
+    /// Wheel turns not yet given to the tab, and what was left of the last
+    /// whole step: a turn is spread over some frames.
+    wheel_pending: f32,
+    wheel_carry: f32,
+    /// How the open tab scrolls, from its last drawing, and where its bar is.
+    scroll: Option<crate::ui::scroll::ScrollInfo>,
+    /// The bar being dragged: how far into the thumb it was taken.
+    bar_drag: Option<f32>,
+    bar_shown: Option<RectF>,
+    /// When the bar last woke (ms): moving over the tab wakes it at most this often.
+    bar_woke: u64,
     /// The seek bar being dragged (DIP rect), while the button is down.
     /// A slider or seek bar being dragged: its rect and its action.
     dragging: Option<(RectF, Action)>,
@@ -469,6 +490,12 @@ impl App {
             active: 0,
             hits: Vec::new(),
             hover: Default::default(),
+            wheel_pending: 0.0,
+            wheel_carry: 0.0,
+            scroll: None,
+            bar_drag: None,
+            bar_shown: None,
+            bar_woke: 0,
             dragging: None,
             recheck_looks: 0,
             tab_drag: None,
@@ -1033,11 +1060,76 @@ impl App {
         if let Err(e) = res {
             log::debug(&format!("redraw failed: {e}"));
         }
+        let seen = crate::ui::scroll::take();
         self.hits = hits;
         self.hover.set_shapes(shapes);
         // What is under a pointer that stands still may have changed.
         self.apply_hover();
+        self.sync_scrollbar(seen, false);
         self.update_tick();
+    }
+
+    /// Moves the scrollbar to the tab's thumb. It shows when the tab has been
+    /// scrolled (by anything), or the pointer is over the part that scrolls.
+    fn sync_scrollbar(&mut self, now: Option<crate::ui::scroll::ScrollInfo>, hovered: bool) {
+        let before = self.scroll;
+        self.scroll = now;
+        let thumb = now.and_then(|i| i.thumb());
+        let moved = before.zip(now).is_some_and(|(a, b)| a.offset != b.offset || a.view != b.view);
+        let near = now.zip(self.hover.pointer()).is_some_and(|(i, (x, y))| i.over(x, y));
+        let wake = thumb.is_some() && (moved || hovered || near || self.bar_drag.is_some());
+        if thumb == self.bar_shown && !wake {
+            return;
+        }
+        if wake {
+            self.bar_woke = Self::now_ms();
+        }
+        self.bar_shown = thumb;
+        let s = self.monitor.scale;
+        let px = thumb.map(|t| RectF { x: t.x * s, y: t.y * s, w: t.w * s, h: t.h * s });
+        let text = self.cfg.current.active_theme().text;
+        let col = crate::config::Rgba(text.0, text.1, text.2, 0x8C);
+        if let Err(e) = self.visual.set_scrollbar(px, crate::ui::scroll::THICK / 2.0 * s, col, wake, crate::ui::hover::animations_on()) {
+            log::debug(&format!("scrollbar failed: {e}"));
+        }
+    }
+
+    /// Gives the tab a turn of the wheel a bit at a time, easing out.
+    fn scroll_step(&mut self) {
+        let part = if self.wheel_pending.abs() < SCROLL_REST { self.wheel_pending } else { self.wheel_pending * SCROLL_EASE };
+        self.wheel_pending -= part;
+        let total = part + self.wheel_carry;
+        let n = total.trunc();
+        self.wheel_carry = total - n;
+        if self.wheel_pending == 0.0 {
+            self.wheel_carry = 0.0;
+            unsafe {
+                let _ = KillTimer(Some(self.hwnd()), TIMER_SCROLL);
+            }
+        }
+        if n != 0.0 && self.size == SizeClass::Expanded && self.panels[self.active].on_wheel(n as i32) {
+            self.redraw();
+        }
+    }
+
+    /// A press on the scrollbar's thumb starts dragging it.
+    fn grab_bar(&mut self, lparam: LPARAM) -> bool {
+        let (x, y) = self.dip_from_lparam(lparam);
+        let Some(info) = self.scroll.filter(|i| i.grabs(x, y)) else { return false };
+        self.bar_drag = Some(info.along(x, y) - info.thumb_start());
+        self.press = None;
+        self.touch = None;
+        unsafe {
+            SetCapture(self.hwnd());
+        }
+        true
+    }
+
+    /// The thumb follows the pointer, and so does the tab.
+    fn drag_bar(&mut self, x: f32, y: f32) {
+        let (Some(info), Some(into)) = (self.scroll, self.bar_drag) else { return };
+        self.panels[self.active].set_scroll(info.offset_for(info.along(x, y) - into));
+        self.redraw();
     }
 
     /// Lights what the pointer is over (or puts the light out), from the hit
@@ -1166,6 +1258,8 @@ impl App {
         self.dwell.block_until_leave();
         self.end_tab_drag();
         self.dragging = None;
+        self.bar_drag = None;
+        self.wheel_pending = 0.0;
         self.press = None;
         self.pressed_in = false;
         unsafe {
@@ -1230,6 +1324,8 @@ impl App {
             return;
         }
         self.with_active(|p, ctx| p.on_close(ctx));
+        self.wheel_pending = 0.0;
+        self.wheel_carry = 0.0;
         if !matches!(self.tab_drag, Some((_, _, true))) {
             self.tab_slide.start(self.active, idx, Self::now_ms());
         }
@@ -1646,7 +1742,7 @@ impl App {
         if unsafe { GetCursorPos(&mut pt) }.is_err() {
             return;
         }
-        if self.dragging.is_some() || self.tab_drag.is_some() || self.pressed_in || self.picker.is_some() {
+        if self.dragging.is_some() || self.bar_drag.is_some() || self.tab_drag.is_some() || self.pressed_in || self.picker.is_some() {
             return;
         }
         let inside = self.hot_zone().contains(pt.x, pt.y);
@@ -1826,9 +1922,14 @@ impl App {
                 // Transparency effects switched on/off: glass or dense tint.
                 self.set_island_theme();
                 // The colours changed (the accent too): look again in a moment.
-                if self.cfg.current.general.windows_accent && colours_changed(lparam) {
-                    unsafe {
-                        SetTimer(Some(self.hwnd()), TIMER_ACCENT, ACCENT_WAIT_MS, None);
+                if colours_changed(lparam) {
+                    if self.cfg.current.general.windows_accent {
+                        unsafe {
+                            SetTimer(Some(self.hwnd()), TIMER_ACCENT, ACCENT_WAIT_MS, None);
+                        }
+                    } else {
+                        // Forgotten, so switching the option on later reads the new one.
+                        config::accent::set(None);
                     }
                 }
                 if wparam.0 == SPI_SETDESKWALLPAPER.0 as usize {
@@ -1860,6 +1961,22 @@ impl App {
                 }
                 self.on_foreground();
                 taskbar::on_foreground();
+                Some(LRESULT(0))
+            }
+            WM_LBUTTONDOWN if self.size == SizeClass::Expanded && self.grab_bar(lparam) => Some(LRESULT(0)),
+            WM_MOUSEMOVE if self.bar_drag.is_some() => {
+                let (x, y) = self.dip_from_lparam(lparam);
+                self.drag_bar(x, y);
+                Some(LRESULT(0))
+            }
+            WM_LBUTTONUP if self.bar_drag.is_some() => {
+                self.bar_drag = None;
+                unsafe {
+                    let _ = ReleaseCapture();
+                }
+                if !self.cursor_inside() {
+                    self.schedule_collapse();
+                }
                 Some(LRESULT(0))
             }
             WM_LBUTTONDOWN => {
@@ -1913,6 +2030,10 @@ impl App {
                     let _ = KillTimer(Some(self.hwnd()), TIMER_ACCENT);
                 }
                 self.follow_windows_accent();
+                Some(LRESULT(0))
+            }
+            WM_TIMER if wparam.0 == TIMER_SCROLL => {
+                self.scroll_step();
                 Some(LRESULT(0))
             }
             WM_TIMER if wparam.0 == TIMER_AREA => {
@@ -2062,6 +2183,18 @@ impl App {
                     return Some(LRESULT(0));
                 }
                 self.panels[self.active].on_hover(x, y);
+                if self.panels[self.active].smooth_wheel() && crate::ui::hover::animations_on() {
+                    // Turning back drops what was left of the other way.
+                    if (delta as f32).signum() != self.wheel_pending.signum() {
+                        self.wheel_pending = 0.0;
+                        self.wheel_carry = 0.0;
+                    }
+                    self.wheel_pending += delta as f32;
+                    unsafe {
+                        SetTimer(Some(self.hwnd()), TIMER_SCROLL, SCROLL_FRAME_MS, None);
+                    }
+                    return Some(LRESULT(0));
+                }
                 if self.panels[self.active].on_wheel(delta) {
                     self.redraw();
                 }
@@ -2097,6 +2230,7 @@ impl App {
                     self.redraw();
                 }
                 self.dragging = None;
+                self.bar_drag = None;
                 self.press = None;
                 // A finger kept the island open; with it gone, close as a
                 // pointer that left would.
@@ -2131,6 +2265,10 @@ impl App {
                     let (x, y) = self.dip_from_lparam(lparam);
                     self.hover.set_pointer(Some((x, y)));
                     self.apply_hover();
+                    // The pointer over a scrolling tab shows its bar.
+                    if self.scroll.is_some_and(|i| i.over(x, y)) && Self::now_ms().saturating_sub(self.bar_woke) > BAR_WAKE_MS {
+                        self.sync_scrollbar(self.scroll, true);
+                    }
                 }
                 Some(LRESULT(0))
             }
@@ -2146,7 +2284,7 @@ impl App {
                     let _ = KillTimer(Some(self.hwnd()), TIMER_COLLAPSE);
                 }
                 self.collapse_pending = false;
-                if self.tab_drag.is_none() && !self.cursor_inside() && !self.panels[self.active].holds_open() {
+                if self.tab_drag.is_none() && self.bar_drag.is_none() && !self.cursor_inside() && !self.panels[self.active].holds_open() {
                     self.collapse();
                 }
                 Some(LRESULT(0))
