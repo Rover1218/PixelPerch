@@ -678,7 +678,7 @@ impl App {
                 log::debug(&format!("screenshot not kept: {e}"));
                 self.note(tools::panel::GLYPH_TROUBLE, tr("No screenshot"), tr("It couldn't be saved"));
             }
-            News::Shots(_) | News::Progress { .. } | News::Converted { .. } => {}
+            News::Shots(_) | News::Progress { .. } | News::Converted { .. } | News::Tidy(_) => {}
         }
     }
 

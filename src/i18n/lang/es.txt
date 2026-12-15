@@ -710,3 +710,10 @@ On the closed island, between the cover and the bars	En la isla cerrada, entre l
 Disconnected	Desconectado
 When a network connects or disconnects	Cuando una red se conecta o se desconecta
 Bluetooth devices disconnecting	Dispositivos Bluetooth que se desconectan
+Move {} files	Mover {} archivos
+Moved {} files	{} archivos movidos
+The desktop is tidy	El escritorio ya está ordenado
+Tidy desktop	Ordenar escritorio
+Undo	Deshacer
+{} left where they were	{} se quedaron donde estaban
+{} put back	{} devueltos a su sitio

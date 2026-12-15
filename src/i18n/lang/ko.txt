@@ -710,3 +710,10 @@ On the closed island, between the cover and the bars	닫힌 아일랜드에서 �
 Disconnected	연결 끊김
 When a network connects or disconnects	네트워크가 연결되거나 끊길 때
 Bluetooth devices disconnecting	Bluetooth 장치 연결 끊김
+Move {} files	파일 {}개 이동
+Moved {} files	파일 {}개를 이동했습니다
+The desktop is tidy	바탕 화면이 정리되어 있습니다
+Tidy desktop	바탕 화면 정리
+Undo	실행 취소
+{} left where they were	{}개는 원래 위치에 남았습니다
+{} put back	{}개를 되돌렸습니다

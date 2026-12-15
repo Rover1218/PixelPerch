@@ -710,3 +710,10 @@ On the closed island, between the cover and the bars	Kapalı adada, kapak ile ç
 Disconnected	Bağlantı kesildi
 When a network connects or disconnects	Bir ağa bağlanıldığında veya bağlantı kesildiğinde
 Bluetooth devices disconnecting	Bluetooth cihazlarının bağlantısı kesildiğinde
+Move {} files	{} dosyayı taşı
+Moved {} files	{} dosya taşındı
+The desktop is tidy	Masaüstü düzenli
+Tidy desktop	Masaüstünü düzenle
+Undo	Geri al
+{} left where they were	{} tanesi yerinde kaldı
+{} put back	{} tanesi geri konuldu

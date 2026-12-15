@@ -281,6 +281,8 @@ More files
 Mostly clear
 Mouse
 Move
+Move {} files
+Moved {} files
 Multitasking
 Music
 Muted
@@ -526,6 +528,7 @@ The AI tab is full: hide one to add another.
 The Windows logo in your accent colour, or in Windows' blue
 The clipboard has no link or program path.
 The closed island stays a thin line; hover it to see the music
+The desktop is tidy
 The dock sits in the middle of this edge
 The last ones show here
 The link didn't answer: check the internet connection, or copy it again.
@@ -558,6 +561,7 @@ This is PixelPerch {}
 This is the newest
 This needs Microsoft Office or LibreOffice
 Thunderstorm
+Tidy desktop
 Time's up
 Timer
 To drag out again anywhere
@@ -583,6 +587,7 @@ Type your town to see it here
 Typing
 Under the record: the apps' icons, without their names
 Under “Publish a calendar”, pick a calendar and “Can view all details”, then Publish.
+Undo
 Unknown title
 Unpin from taskbar
 Unread badges
@@ -689,11 +694,13 @@ under 1 min
 {} is out of range
 {} is ready
 {} is taken by another app. Pick other keys in Settings, Tabs.
+{} left where they were
 {} min
 {} more, scroll here
 {} on the shelf
 {} pictures
 {} presentations
+{} put back
 {} sound files
 {} spreadsheets
 {} videos
