@@ -169,6 +169,8 @@ pub struct App {
     glide: crate::ui::glide::Glide,
     frames: Option<crate::ui::glide::Frames>,
     last_frame: Option<std::time::Instant>,
+    /// Where the glide was when the tab was last drawn.
+    glide_drawn: f32,
     /// How the open tab scrolls, from its last drawing, and where its bar is.
     scroll: Option<crate::ui::scroll::ScrollInfo>,
     /// The bar being dragged: how far into the thumb it was taken.
@@ -486,6 +488,7 @@ impl App {
             glide: Default::default(),
             frames: None,
             last_frame: None,
+            glide_drawn: 0.0,
             scroll: None,
             bar_drag: None,
             bar_shown: None,
@@ -1097,6 +1100,7 @@ impl App {
     /// The display's beat starts, if it isn't running: the glide moves on each frame.
     fn start_glide(&mut self) {
         if self.frames.is_none() {
+            self.glide_drawn = self.glide.pos();
             self.last_frame = Some(std::time::Instant::now());
             self.frames = Some(crate::ui::glide::Frames::start(self.hwnd().0 as isize, WM_APP_FRAME));
         }
@@ -1118,6 +1122,15 @@ impl App {
             return self.stop_glide();
         }
         let at = self.glide.step(dt);
+        // Text sits at whole pixels: a move of less than half of one shows
+        // nothing, so the tab isn't drawn again for it.
+        if self.glide.moving() && (at - self.glide_drawn).abs() * self.monitor.scale < 0.5 {
+            if let Some(f) = &self.frames {
+                f.done();
+            }
+            return;
+        }
+        self.glide_drawn = at;
         self.panels[self.active].set_scroll(at);
         self.redraw();
         match &self.frames {
