@@ -1641,7 +1641,8 @@ impl App {
         unsafe {
             let _ = ShowWindow(self.hwnd(), if show { SW_SHOWNOACTIVATE } else { SW_HIDE });
         }
-        self.set_polling(show);
+        let follow = self.cfg.current.general.follow == FollowMode::Follow;
+        self.set_polling(polls(show, self.paused, self.presence, follow, self.monitor_count));
         for p in self.panels.iter_mut() {
             p.on_visibility(show);
         }
@@ -1726,6 +1727,11 @@ impl App {
         if unsafe { GetCursorPos(&mut pt) }.is_err() {
             return;
         }
+        if self.presence == Presence::Hidden {
+            // Hidden for a fullscreen app: only follow the cursor to a screen without one.
+            self.follow_cursor();
+            return;
+        }
         if self.dragging.is_some() || self.bar_drag.is_some() || self.tab_drag.is_some() || self.pressed_in || self.picker.is_some() {
             return;
         }
@@ -1752,8 +1758,15 @@ impl App {
         if !self.waiting.is_empty() {
             self.show_waiting();
         }
+        if !inside {
+            self.follow_cursor();
+        }
+    }
+
+    /// Moves the island to the cursor's monitor when it follows the cursor.
+    fn follow_cursor(&mut self) {
         let follow = self.cfg.current.general.follow == FollowMode::Follow;
-        if follow && self.monitor_count > 1 && !inside {
+        if follow && self.monitor_count > 1 {
             if let Some(m) = monitors::cursor_monitor() {
                 if m.id != self.monitor.id {
                     self.refresh_monitor();
@@ -2473,6 +2486,12 @@ pub fn load_startup_config() -> (Config, Option<config::ConfigError>) {
 /// How long the notch, opened from the dock, waits for the pointer.
 const DOCK_HOLD_MS: u64 = 5_000;
 
+/// Whether the cursor poll runs: while the island shows, and while a
+/// fullscreen app hides it on one screen, so it can follow the cursor to another.
+fn polls(shown: bool, paused: bool, presence: Presence, follow: bool, monitors: usize) -> bool {
+    shown || (!paused && presence == Presence::Hidden && follow && monitors > 1)
+}
+
 /// Whether an island opened from the dock is still waiting for the pointer.
 fn held_open(until: Option<u64>, now: u64) -> bool {
     until.is_some_and(|t| now < t)
@@ -2528,6 +2547,17 @@ fn music_colour(live: Option<crate::config::Rgba>, on: bool, size: SizeClass) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_fullscreen_hidden_island_still_follows_the_cursor() {
+        // Shown: always polls; paused: never; hidden on one of two screens: polls to follow.
+        assert!(polls(true, false, Presence::Normal, false, 1));
+        assert!(polls(false, false, Presence::Hidden, true, 2));
+        assert!(!polls(false, true, Presence::Hidden, true, 2));
+        assert!(!polls(false, true, Presence::Normal, true, 2));
+        assert!(!polls(false, false, Presence::Hidden, false, 2));
+        assert!(!polls(false, false, Presence::Hidden, true, 1));
+    }
 
     #[test]
     fn a_composition_is_retyped_only_where_it_changed() {
