@@ -99,8 +99,19 @@ fn lines(src: RectI, button: RectI, lines: usize, vertical: bool, t: f32) -> Vec
 }
 
 /// Warps the `w` x `h` snapshot from `src` into `target` at progress `q`
-/// (0: the window as it is, 1: folded into the button).
+/// (0: the window as it is, 1: folded into the button), with the glow that
+/// blooms on the button at the end.
 pub fn warp(src: RectI, target: RectI, w: usize, h: usize, px: &[u8], q: f32) -> Frame {
+    pour(src, target, w, h, px, q, true)
+}
+
+/// The same warp played out of the button (a window coming back): no glow,
+/// which would flash on the button as it starts.
+pub fn unfold(src: RectI, target: RectI, w: usize, h: usize, px: &[u8], q: f32) -> Frame {
+    pour(src, target, w, h, px, q, false)
+}
+
+fn pour(src: RectI, target: RectI, w: usize, h: usize, px: &[u8], q: f32, with_glow: bool) -> Frame {
     if w == 0 || h == 0 || px.len() < w * h * 4 {
         return Frame { rect: src, px: Vec::new() };
     }
@@ -109,7 +120,7 @@ pub fn warp(src: RectI, target: RectI, w: usize, h: usize, px: &[u8], q: f32) ->
         <= ((target.top + target.bottom) as f32 - (src.top + src.bottom) as f32).abs();
     let count = if vertical { h } else { w };
     let sheet = lines(src, target, count, vertical, t);
-    let glow = ease_out((t - GLOW_FROM) / (1.0 - GLOW_FROM)) * GLOW_ALPHA;
+    let glow = if with_glow { ease_out((t - GLOW_FROM) / (1.0 - GLOW_FROM)) * GLOW_ALPHA } else { 0.0 };
     let (gx, gy) = (
         (target.left + target.right) as f32 / 2.0,
         (target.top + target.bottom) as f32 / 2.0,
@@ -144,25 +155,36 @@ pub fn warp(src: RectI, target: RectI, w: usize, h: usize, px: &[u8], q: f32) ->
     let rect = RectI { left: lo.floor() as i32, top: top.floor() as i32, right: hi.ceil() as i32, bottom: bottom.ceil() as i32 };
     let (fw, fh) = (rect.width().max(0) as usize, rect.height().max(0) as usize);
     let mut out = vec![0u8; fw * fh * 4];
-    // Lines paint in window order: where they pile up the nearer one wins.
+    // Lines paint in window order: where they pile up the nearer one wins,
+    // and where they spread out each covers the way to the next one, so the
+    // sheet never breaks into lines.
+    let limit = if vertical { fh } else { fw };
     for (i, line) in sheet.iter().enumerate() {
         let span = line.to - line.from;
         if span < THIN {
             continue;
         }
-        let at = (line.at.round() as i32).clamp(if vertical { rect.top } else { rect.left }, if vertical { rect.bottom } else { rect.right } - 1);
-        let fixed = (at - if vertical { rect.top } else { rect.left }) as usize;
+        let next = sheet.get(i + 1).map_or(line.at + 1.0, |n| n.at);
+        let (here, there) = (line.at.round() as i32, next.round() as i32);
+        let (first, last) = (here.min(there), here.max(there));
         let origin = if vertical { rect.left } else { rect.top };
+        let fixed_origin = if vertical { rect.top } else { rect.left };
         let x0 = (line.from.floor() as i32 - origin).max(0) as usize;
         let x1 = ((line.to.ceil() as i32 - origin) as usize).min(if vertical { fw } else { fh });
-        for o in x0..x1 {
-            let c = origin as f32 + o as f32 + 0.5;
-            let u = ((c - line.from) / span).clamp(0.0, 1.0);
-            let j = ((u * if vertical { w } else { h } as f32) as usize).min(if vertical { w } else { h } - 1);
-            let s = if vertical { (i * w + j) * 4 } else { (j * w + i) * 4 };
-            let (ox, oy) = if vertical { (o, fixed) } else { (fixed, o) };
-            let d = (oy * fw + ox) * 4;
-            out[d..d + 4].copy_from_slice(&px[s..s + 4]);
+        for at in first..=last {
+            let fixed = (at - fixed_origin) as usize;
+            if fixed >= limit {
+                break;
+            }
+            for o in x0..x1 {
+                let c = origin as f32 + o as f32 + 0.5;
+                let u = ((c - line.from) / span).clamp(0.0, 1.0);
+                let j = ((u * if vertical { w } else { h } as f32) as usize).min(if vertical { w } else { h } - 1);
+                let s = if vertical { (i * w + j) * 4 } else { (j * w + i) * 4 };
+                let (ox, oy) = if vertical { (o, fixed) } else { (fixed, o) };
+                let d = (oy * fw + ox) * 4;
+                out[d..d + 4].copy_from_slice(&px[s..s + 4]);
+            }
         }
     }
     if glow > 0.0 {

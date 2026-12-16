@@ -189,6 +189,7 @@ pub fn activate(h: isize) {
         let parked = is_parked(hwnd);
         if IsIconic(hwnd).as_bool() || parked {
             let maximised = parked && IsZoomed(hwnd).as_bool();
+            crate::animations::window_close::restoring(h);
             let _ = ShowWindow(hwnd, SW_RESTORE);
             if maximised {
                 let _ = ShowWindow(hwnd, SW_MAXIMIZE);

@@ -59,7 +59,7 @@ enum Msg {
     /// The window is going: bend it into its button.
     Show { hwnd: isize, snapshot: Snapshot, kind: Kind },
     /// The window is coming back: pour it out of its button.
-    Restore { snapshot: Snapshot },
+    Restore { hwnd: isize },
     Stop,
 }
 
@@ -85,6 +85,8 @@ struct Pre {
 }
 /// How long a picture is kept for its window to go.
 const PRE_KEEP: Duration = Duration::from_secs(3);
+/// How long a restored window is left to settle before it is pictured.
+const RESTORE_SETTLE_MS: u64 = 140;
 /// The window whose system minimize animation was turned off, until ours
 /// has played (then it is turned back on).
 static MUTED: Mutex<Option<(isize, Instant)>> = Mutex::new(None);
@@ -195,7 +197,7 @@ fn take_pre(h: isize) -> Option<Snapshot> {
 }
 
 /// Sends a window's snapshot to be poured back out of its button.
-fn send_restore(hwnd: isize, snapshot: Snapshot) {
+fn send_restore(hwnd: isize) {
     let now = Instant::now();
     {
         let mut last = LAST_RESTORE.lock().unwrap_or_else(|e| e.into_inner());
@@ -209,7 +211,7 @@ fn send_restore(hwnd: isize, snapshot: Snapshot) {
     }
     let sender = SENDER.lock().unwrap_or_else(|e| e.into_inner()).clone();
     if let Some(tx) = sender {
-        let _ = tx.send(Msg::Restore { snapshot });
+        let _ = tx.send(Msg::Restore { hwnd });
     }
 }
 
@@ -252,6 +254,15 @@ pub fn closing(h: isize) {
         }
         None => give_back(h),
     }
+}
+
+/// Before bringing `h` (raw handle) back from minimized: turns the system's
+/// own restore animation off, so only the genie shows.
+pub fn restoring(h: isize) {
+    if !ACTIVE.load(Ordering::Acquire) {
+        return;
+    }
+    mute(h);
 }
 
 /// Before minimizing `h` (raw handle), pictures it and queues the animation,
@@ -328,11 +339,22 @@ fn render_loop(rx: mpsc::Receiver<Msg>, stop: Arc<AtomicBool>, name: &str) {
                 let Some(win) = overlay_for(&mut overlay) else { continue };
                 play(win, &snapshot, target, &stop, Pour::In, effect, kind);
             }
-            Msg::Restore { snapshot } => {
+            Msg::Restore { hwnd } => {
                 let Some(effect) = registry::find(Kind::Restore, name) else { continue };
-                let target = target_for(&snapshot);
-                let Some(win) = overlay_for(&mut overlay) else { continue };
-                play(win, &snapshot, target, &stop, Pour::Out, effect, Kind::Restore);
+                // Let Windows finish its own restore animation before
+                // picturing the window, or the picture is of a window in
+                // motion.
+                std::thread::sleep(Duration::from_millis(RESTORE_SETTLE_MS));
+                let window = HWND(hwnd as *mut _);
+                if unsafe { is_app_window(window) }
+                    && let Some(snapshot) = capture_window(window)
+                {
+                    let target = target_for(&snapshot);
+                    if let Some(win) = overlay_for(&mut overlay) {
+                        play(win, &snapshot, target, &stop, Pour::Out, effect, Kind::Restore);
+                    }
+                }
+                give_back(hwnd);
             }
         }
     }
@@ -391,7 +413,7 @@ fn play(
             Pour::In => spring.value(),
             Pour::Out => 1.0 - spring.value(),
         };
-        let frame = effect.frame(snap.rect, target, snap.w, snap.h, &snap.px, q);
+        let frame = effect.frame(kind, snap.rect, target, snap.w, snap.h, &snap.px, q);
         if frame.rect.width() <= 0 || frame.rect.height() <= 0 {
             break;
         }
@@ -640,13 +662,9 @@ fn restore_seen(h: isize) {
     if !ACTIVE.load(Ordering::Acquire) || recently_restored(h) {
         return;
     }
-    let hwnd = HWND(h as *mut _);
-    if unsafe { !is_app_window(hwnd) } {
-        return;
-    }
-    if let Some(snapshot) = capture_window(hwnd) {
-        send_restore(h, snapshot);
-    }
+    // The picture is taken once the system's own restore animation is over
+    // (see the animation thread), or it catches the window half way.
+    send_restore(h);
 }
 
 /// Pictures the foreground app window before a taskbar click can minimize it.

@@ -35,8 +35,9 @@ pub trait Effect: Sync {
     fn name(&self) -> &'static str;
     /// The kinds of move it animates.
     fn kinds(&self) -> &'static [Kind];
-    /// One frame at `q`: 0 is the window's own picture, 1 is on its button.
-    fn frame(&self, window: RectI, button: RectI, w: usize, h: usize, px: &[u8], q: f32) -> Frame;
+    /// One frame at `q` for `kind`: 0 is the window's own picture, 1 is on
+    /// its button.
+    fn frame(&self, kind: Kind, window: RectI, button: RectI, w: usize, h: usize, px: &[u8], q: f32) -> Frame;
     /// The spring it moves with.
     fn spring(&self, kind: Kind) -> Spring {
         match kind {
@@ -60,8 +61,14 @@ impl Effect for Aladdin {
     fn kinds(&self) -> &'static [Kind] {
         &[Kind::Close, Kind::Minimize, Kind::Restore]
     }
-    fn frame(&self, window: RectI, button: RectI, w: usize, h: usize, px: &[u8], q: f32) -> Frame {
-        genie::warp(window, button, w, h, px, q)
+    fn frame(&self, kind: Kind, window: RectI, button: RectI, w: usize, h: usize, px: &[u8], q: f32) -> Frame {
+        // Coming back, the sheet unfolds out of the button: no glow, or it
+        // would flash there as the window starts to show.
+        if kind == Kind::Restore {
+            genie::unfold(window, button, w, h, px, q)
+        } else {
+            genie::warp(window, button, w, h, px, q)
+        }
     }
 }
 
@@ -106,10 +113,10 @@ mod tests {
         let window = RectI { left: 10, top: 20, right: 210, bottom: 140 };
         let button = RectI { left: 500, top: 1000, right: 526, bottom: 1026 };
         let px = vec![255u8; 200 * 120 * 4];
-        assert_eq!(e.frame(window, button, 200, 120, &px, 0.0).rect, window);
+        assert_eq!(e.frame(Kind::Close, window, button, 200, 120, &px, 0.0).rect, window);
         // At the end the sheet has folded into the button: only its glow is
         // left, centred on it.
-        let end = e.frame(window, button, 200, 120, &px, 1.0).rect;
+        let end = e.frame(Kind::Close, window, button, 200, 120, &px, 1.0).rect;
         assert!(end.width() <= 111 && end.height() <= 111, "{end:?}");
         assert_eq!((end.left + end.right) / 2, (button.left + button.right) / 2);
         assert_eq!((end.top + end.bottom) / 2, (button.top + button.bottom) / 2);
