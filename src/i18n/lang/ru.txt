@@ -718,3 +718,7 @@ Frequent	Частые
 Pinned	Закреплённые
 Tray icons	Значки в трее
 Hidden	Скрыт
+Centred	По центру
+From the top	Сверху
+Icons on a side dock	Значки на боковой панели
+Start at the top and add below, or centred along the side	Начинать сверху и добавлять ниже, или выравнивать по центру вдоль края

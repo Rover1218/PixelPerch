@@ -718,3 +718,7 @@ Frequent	Thường dùng
 Pinned	Đã ghim
 Tray icons	Biểu tượng khay hệ thống
 Hidden	Ẩn
+Centred	Căn giữa
+From the top	Từ trên xuống
+Icons on a side dock	Biểu tượng trên dock cạnh
+Start at the top and add below, or centred along the side	Bắt đầu từ trên và thêm xuống dưới, hoặc căn giữa dọc theo cạnh

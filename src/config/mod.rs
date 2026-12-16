@@ -424,6 +424,17 @@ impl Default for NotificationsCfg {
     }
 }
 
+/// Where a dock down a side starts its icons (its length is the same).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum VerticalAlign {
+    /// Centred along the side, as a floating dock is.
+    #[default]
+    Centre,
+    /// From the top: new apps are added below the last one.
+    Top,
+}
+
 /// Which monitors get a taskbar (or its tray icons).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
@@ -585,6 +596,8 @@ pub struct TaskbarCfg {
     pub zoom: bool,
     /// How fast it moves.
     pub speed: BarSpeed,
+    /// On a dock down a side: start its icons at the top or centre them.
+    pub vertical_align: VerticalAlign,
     /// A thin strip at the end that shows the desktop.
     pub desktop: bool,
     /// The short line on that strip; it lights up under the pointer either way.
@@ -647,6 +660,7 @@ impl Default for TaskbarCfg {
             badges: true,
             zoom: true,
             speed: BarSpeed::Normal,
+            vertical_align: VerticalAlign::Centre,
             desktop: false,
             desktop_line: true,
             search: true,
@@ -1109,6 +1123,12 @@ speed = \"quick\"
     fn the_tray_icon_shows_until_it_is_turned_off() {
         assert!(parse("").unwrap().general.show_tray_icon);
         assert!(!parse("[general]\nshow_tray_icon = false\n").unwrap().general.show_tray_icon);
+    }
+
+    #[test]
+    fn taskbar_vertical_align_defaults_to_centre_and_parses_top() {
+        assert_eq!(parse("").unwrap().taskbar.vertical_align, VerticalAlign::Centre);
+        assert_eq!(parse("[taskbar]\nvertical_align = \"top\"\n").unwrap().taskbar.vertical_align, VerticalAlign::Top);
     }
 
     #[test]

@@ -718,3 +718,7 @@ Frequent	बार-बार
 Pinned	पिन किए गए
 Tray icons	ट्रे आइकन
 Hidden	छिपा हुआ
+Centred	केंद्रित
+From the top	ऊपर से
+Icons on a side dock	किनारे के डॉक पर आइकन
+Start at the top and add below, or centred along the side	ऊपर से शुरू करें और नीचे जोड़ें, या किनारे के साथ केंद्र में रखें

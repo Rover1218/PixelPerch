@@ -718,3 +718,7 @@ Frequent	Fréquents
 Pinned	Épinglés
 Tray icons	Icônes de notification
 Hidden	Masqué
+Centred	Centré
+From the top	En haut
+Icons on a side dock	Icônes sur un dock latéral
+Start at the top and add below, or centred along the side	Commencer en haut et ajouter en dessous, ou centrer le long du côté
