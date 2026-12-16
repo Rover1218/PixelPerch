@@ -719,4 +719,8 @@ Pinned	Đã ghim
 Tray icons	Biểu tượng khay hệ thống
 Hidden	Ẩn
 Animations	Hoạt ảnh
-Nothing here yet	Chưa có gì ở đây
+App windows	Cửa sổ
+From Windows	Từ Windows
+Does nothing: leaves windows as Windows draws them	Không làm gì: để cửa sổ như Windows vẽ
+Closing windows	Đóng cửa sổ
+Aladdin effect: the window bends as it closes	Hiệu ứng Aladdin: cửa sổ cong đi khi đóng

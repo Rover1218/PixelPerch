@@ -16,6 +16,7 @@ Add a task, e.g. Pay rent friday
 Add a time, like 6pm or tomorrow
 Add your own
 Airplane mode
+Aladdin effect: the window bends as it closes
 All
 All apps
 All day
@@ -26,6 +27,7 @@ Animation speed
 Animations
 Anime
 App
+App windows
 Appearance
 Apps listed in the Task Manager tab
 Apps not kept
@@ -88,6 +90,7 @@ Close window
 Closed corners
 Closed height
 Closed width
+Closing windows
 Closing…
 Cloudy
 Color filters
@@ -127,6 +130,7 @@ Desktop PCs only
 Disconnect
 Disconnected
 Display
+Does nothing: leaves windows as Windows draws them
 Down and up beside the icon, every second
 Drag all
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc
@@ -167,6 +171,7 @@ Forest
 Found 1 event in {} ✓
 Found {} events in {} ✓
 Frequent
+From Windows
 From the section you switch "Daily" on for in the Wallpapers tab
 Full over maximised windows
 Full width
@@ -340,7 +345,6 @@ Notes
 Nothing came out of that file
 Nothing copied yet
 Nothing counted here yet
-Nothing here yet
 Nothing on this day
 Nothing playing
 Nothing to do

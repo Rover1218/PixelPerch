@@ -719,4 +719,8 @@ Pinned	पिन किए गए
 Tray icons	ट्रे आइकन
 Hidden	छिपा हुआ
 Animations	एनिमेशन
-Nothing here yet	अभी यहाँ कुछ नहीं
+App windows	विंडो
+From Windows	Windows से
+Does nothing: leaves windows as Windows draws them	कुछ नहीं करता: विंडो को वैसा ही छोड़ता है जैसा Windows उसे बनाता है
+Closing windows	विंडो बंद करना
+Aladdin effect: the window bends as it closes	अलाद्दीन प्रभाव: बंद होते समय विंडो मुड़ जाती है

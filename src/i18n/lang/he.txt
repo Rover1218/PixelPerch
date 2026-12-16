@@ -720,4 +720,8 @@ under 1 min	פחות מדקה
 {}h	{} שע'
 {}m	{} דק'
 Animations	אנימציות
-Nothing here yet	אין כאן עדיין כלום
+App windows	חלונות
+From Windows	מ-Windows
+Does nothing: leaves windows as Windows draws them	לא עושה כלום: משאיר חלונות כפי ש-Windows מצייר אותם
+Closing windows	סגירת חלונות
+Aladdin effect: the window bends as it closes	אפקט אלדין: החלון מתעוות בעת הסגירה

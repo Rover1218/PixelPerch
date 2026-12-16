@@ -719,4 +719,8 @@ Pinned	Fixados
 Tray icons	Ícones da bandeja
 Hidden	Oculta
 Animations	Animações
-Nothing here yet	Ainda não há nada aqui
+App windows	Janelas
+From Windows	Do Windows
+Does nothing: leaves windows as Windows draws them	Não faz nada: deixa as janelas como o Windows as desenha
+Closing windows	Fechamento de janelas
+Aladdin effect: the window bends as it closes	Efeito Aladim: a janela se curva ao fechar

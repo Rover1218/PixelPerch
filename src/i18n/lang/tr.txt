@@ -719,4 +719,8 @@ Pinned	Sabitlenenler
 Tray icons	Tepsi simgeleri
 Hidden	Gizli
 Animations	Animasyonlar
-Nothing here yet	Burada henüz bir şey yok
+App windows	Pencereler
+From Windows	Windows'tan
+Does nothing: leaves windows as Windows draws them	Hiçbir şey yapmaz: pencereleri Windows'un çizdiği gibi bırakır
+Closing windows	Pencere kapatma
+Aladdin effect: the window bends as it closes	Aladdin efekti: pencere kapanırken bükülür

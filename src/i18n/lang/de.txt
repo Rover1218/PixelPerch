@@ -719,4 +719,8 @@ Pinned	Angeheftet
 Tray icons	Tray-Symbole
 Hidden	Ausgeblendet
 Animations	Animationen
-Nothing here yet	Hier ist noch nichts
+App windows	Fenster
+From Windows	Von Windows
+Does nothing: leaves windows as Windows draws them	Tut nichts: lässt Fenster so, wie Windows sie zeichnet
+Closing windows	Fenster schließen
+Aladdin effect: the window bends as it closes	Aladdin-Effekt: das Fenster biegt sich beim Schließen
