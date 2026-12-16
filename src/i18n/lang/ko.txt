@@ -714,6 +714,8 @@ theHUB on the dock	독에 theHUB 표시
 While theHUB runs in its mini layout, its bar sits at the dock's end	theHUB가 미니 레이아웃일 때 막대가 독 끝에 놓입니다
 Hide button	숨기기 버튼
 A small tab above the dock's end: one click hides the dock or brings it back	독 끝 위의 작은 탭: 한 번 클릭하면 독을 숨기거나 다시 보여 줍니다
+Keep room for the dock	독 공간 확보
+Maximised windows stop above it; fullscreen apps still get the whole screen	최대화된 창은 독 위에서 멈춥니다. 전체 화면 앱은 여전히 화면 전체를 씁니다
 Clock while music plays	음악 재생 중에도 시계 표시
 On the closed island, between the cover and the bars	닫힌 아일랜드에서 커버와 막대 사이에 표시
 Disconnected	연결 끊김

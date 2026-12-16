@@ -714,6 +714,8 @@ theHUB on the dock	डॉक पर theHUB
 While theHUB runs in its mini layout, its bar sits at the dock's end	जब theHUB मिनी लेआउट में चलता है, उसकी पट्टी डॉक के सिरे पर रहती है
 Hide button	छिपाने का बटन
 A small tab above the dock's end: one click hides the dock or brings it back	डॉक के सिरे के ऊपर एक छोटा टैब: एक क्लिक से डॉक छिपता है या वापस आता है
+Keep room for the dock	डॉक के लिए जगह रखें
+Maximised windows stop above it; fullscreen apps still get the whole screen	बड़ी की गई विंडो उसके ऊपर रुकती हैं; फ़ुलस्क्रीन ऐप को फिर भी पूरी स्क्रीन मिलती है
 Clock while music plays	संगीत चलते समय घड़ी
 On the closed island, between the cover and the bars	बंद आइलैंड पर, कवर और बार के बीच
 Disconnected	डिस्कनेक्ट हुआ

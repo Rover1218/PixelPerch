@@ -714,6 +714,8 @@ theHUB on the dock	theHUB no dock
 While theHUB runs in its mini layout, its bar sits at the dock's end	Com o theHUB no layout mini, a barra dele fica no fim do dock
 Hide button	Botão de ocultar
 A small tab above the dock's end: one click hides the dock or brings it back	Uma pequena aba acima do fim do dock: um clique oculta o dock ou o traz de volta
+Keep room for the dock	Reservar espaço para o dock
+Maximised windows stop above it; fullscreen apps still get the whole screen	Janelas maximizadas param acima dele; apps em tela cheia ainda usam a tela inteira
 Clock while music plays	Relógio enquanto toca música
 On the closed island, between the cover and the bars	Na ilha fechada, entre a capa e as barras
 Disconnected	Desconectado

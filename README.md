@@ -207,6 +207,8 @@ Windows' taskbar:
 - at the bottom, top, left or right, on one screen or all
 - hanging from the edge like the island, or floating
 - hidden while a window is maximised, always, or never
+- room kept for it, so maximised windows stop above it (**Keep room for the
+  dock**, on at first); fullscreen apps and games still get the whole screen
 
 Drag apps, tray icons, and the network, sound, battery or clock buttons to
 reorder them; the new order is kept. Drop a file on an app to open it there.

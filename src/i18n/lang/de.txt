@@ -714,6 +714,8 @@ theHUB on the dock	theHUB im Dock
 While theHUB runs in its mini layout, its bar sits at the dock's end	Während theHUB im Mini-Layout läuft, sitzt seine Leiste am Ende des Docks
 Hide button	Ausblende-Taste
 A small tab above the dock's end: one click hides the dock or brings it back	Ein kleiner Reiter über dem Ende des Docks: ein Klick blendet das Dock aus oder holt es zurück
+Keep room for the dock	Platz für das Dock freihalten
+Maximised windows stop above it; fullscreen apps still get the whole screen	Maximierte Fenster enden darüber; Vollbild-Apps bekommen weiter den ganzen Bildschirm
 Clock while music plays	Uhr während der Musik
 On the closed island, between the cover and the bars	Auf der geschlossenen Insel, zwischen Cover und Balken
 Disconnected	Getrennt

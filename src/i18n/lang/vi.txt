@@ -714,6 +714,8 @@ theHUB on the dock	theHUB trên dock
 While theHUB runs in its mini layout, its bar sits at the dock's end	Khi theHUB chạy ở bố cục mini, thanh của nó nằm ở cuối dock
 Hide button	Nút ẩn
 A small tab above the dock's end: one click hides the dock or brings it back	Một thẻ nhỏ phía trên cuối dock: một cú nhấp sẽ ẩn dock hoặc đưa nó trở lại
+Keep room for the dock	Chừa chỗ cho dock
+Maximised windows stop above it; fullscreen apps still get the whole screen	Cửa sổ phóng to dừng phía trên dock; ứng dụng toàn màn hình vẫn dùng cả màn hình
 Clock while music plays	Đồng hồ khi đang phát nhạc
 On the closed island, between the cover and the bars	Trên đảo khi đóng, giữa ảnh bìa và các thanh nhạc
 Disconnected	Đã ngắt kết nối
