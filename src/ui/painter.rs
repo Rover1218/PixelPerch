@@ -5,6 +5,7 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::sync::OnceLock;
 
 use windows::Foundation::Numerics::{Matrix3x2, Vector2};
 use windows::UI::Composition::CompositionDrawingSurface;
@@ -128,6 +129,37 @@ pub fn draw_on<F: FnOnce(&mut Painter)>(
     }
 }
 
+fn has_font(dwrite: &IDWriteFactory, name: windows::core::PCWSTR) -> bool {
+    unsafe {
+        let mut coll = None;
+        if dwrite.GetSystemFontCollection(&mut coll, false).is_err() {
+            return false;
+        }
+        let Some(coll) = coll else { return false };
+        let mut idx = 0u32;
+        let mut exists = windows::core::BOOL(0);
+        coll.FindFamilyName(name, &mut idx, &mut exists).is_ok() && exists.as_bool()
+    }
+}
+
+fn text_font(dwrite: &IDWriteFactory) -> windows::core::PCWSTR {
+    static HAS_VAR: OnceLock<bool> = OnceLock::new();
+    if *HAS_VAR.get_or_init(|| has_font(dwrite, w!("Segoe UI Variable Text"))) {
+        w!("Segoe UI Variable Text")
+    } else {
+        w!("Segoe UI")
+    }
+}
+
+fn icon_font(dwrite: &IDWriteFactory) -> windows::core::PCWSTR {
+    static HAS_FLUENT: OnceLock<bool> = OnceLock::new();
+    if *HAS_FLUENT.get_or_init(|| has_font(dwrite, w!("Segoe Fluent Icons"))) {
+        w!("Segoe Fluent Icons")
+    } else {
+        w!("Segoe MDL2 Assets")
+    }
+}
+
 impl Painter<'_> {
     /// From here on, keeps the shapes that are drawn (see `take_shapes`).
     pub fn keep_shapes(&mut self) {
@@ -162,8 +194,8 @@ impl Painter<'_> {
             return Some(f.clone());
         }
         let family = match fam {
-            Family::Text => w!("Segoe UI Variable Text"),
-            Family::Icon => w!("Segoe Fluent Icons"),
+            Family::Text => text_font(self.dwrite),
+            Family::Icon => icon_font(self.dwrite),
             Family::Mono => w!("Consolas"),
         };
         unsafe {

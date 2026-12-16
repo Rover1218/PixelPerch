@@ -137,6 +137,8 @@ struct Win {
     /// Windows will say when the mouse leaves.
     tracking: bool,
     scale: f32,
+    /// True when Windows 11 Mica backdrop succeeded; false on Windows 10.
+    mica: bool,
 }
 
 /// What the window shows, and everything needed to draw it.
@@ -227,8 +229,8 @@ fn create(dev: &RenderDevice) -> Result<()> {
         )?;
         let scale = GetDpiForWindow(hwnd) as f32 / 96.0;
         let _ = SetWindowPos(hwnd, None, 0, 0, (START_W * scale) as i32, (START_H * scale) as i32, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOMOVE);
-        glass(hwnd);
-        let win = Win::new(hwnd, dev.clone(), scale)?;
+        let mica = glass(hwnd);
+        let win = Win::new(hwnd, dev.clone(), scale, mica)?;
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(Box::new(win)) as isize);
         OPEN.with(|o| o.set(hwnd.0 as isize));
         let _ = ShowWindow(hwnd, SW_SHOWNORMAL);
@@ -259,18 +261,22 @@ const CAPTION_TEXT: u32 = 0xFFFF_FFFF;
 const SOLID: Rgba = Rgba(0x20, 0x20, 0x20, 0xFF);
 
 /// Dark title bar and Windows 11's Mica behind the whole window.
-pub fn glass(hwnd: HWND) {
+/// Returns true when Mica was applied (false on Windows 10 and older builds).
+pub fn glass(hwnd: HWND) -> bool {
     unsafe {
         let dark = BOOL(1);
         let _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, (&dark as *const BOOL).cast(), size_of::<BOOL>() as u32);
-        // Older Windows 11 builds ignore these and keep the dark title bar.
+        // Older Windows 11 builds and Windows 10 ignore these and keep the dark title bar.
         for (attr, color) in [(DWMWA_CAPTION_COLOR, CAPTION), (DWMWA_TEXT_COLOR, CAPTION_TEXT)] {
             let _ = DwmSetWindowAttribute(hwnd, attr, (&color as *const u32).cast(), size_of::<u32>() as u32);
         }
         let kind = DWMSBT_MAINWINDOW;
-        let _ = DwmSetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, &kind as *const _ as *const std::ffi::c_void, size_of_val(&kind) as u32);
-        let m = MARGINS { cxLeftWidth: -1, cxRightWidth: -1, cyTopHeight: -1, cyBottomHeight: -1 };
-        let _ = DwmExtendFrameIntoClientArea(hwnd, &m);
+        let mica = DwmSetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, &kind as *const _ as *const std::ffi::c_void, size_of_val(&kind) as u32).is_ok();
+        if mica {
+            let m = MARGINS { cxLeftWidth: -1, cxRightWidth: -1, cyTopHeight: -1, cyBottomHeight: -1 };
+            let _ = DwmExtendFrameIntoClientArea(hwnd, &m);
+        }
+        mica
     }
 }
 
@@ -304,7 +310,7 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
 }
 
 impl Win {
-    fn new(hwnd: HWND, dev: RenderDevice, scale: f32) -> Result<Win> {
+    fn new(hwnd: HWND, dev: RenderDevice, scale: f32, mica: bool) -> Result<Win> {
         let c = &dev.compositor;
         let interop: ICompositorDesktopInterop = c.cast()?;
         let target = unsafe { interop.CreateDesktopWindowTarget(hwnd, false)? };
@@ -326,6 +332,7 @@ impl Win {
             finger: None,
             tracking: false,
             scale,
+            mica,
         })
     }
 
@@ -523,7 +530,7 @@ impl Win {
         let surface = self.surface.clone();
         let dwrite = self.dev.dwrite.clone();
         self.view.clamp_scroll();
-        let blur = crate::render::transparency_enabled();
+        let blur = self.mica && crate::render::transparency_enabled();
         let view = &self.view;
         let res = draw_on(&surface, &dwrite, &self.text, &theme, self.scale, |p| view.draw(p, !blur, &mut hits));
         if let Err(e) = res {

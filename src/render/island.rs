@@ -297,13 +297,21 @@ impl IslandVisual {
                 self.tint.SetBrush(&tint)?;
                 self.shoulders.set_brushes(&tint, None)?;
             }
-            Backdrop::Glass => {
-                let back: CompositionBrush = c.CreateHostBackdropBrush()?.cast()?;
-                let tint: CompositionBrush = c.CreateColorBrushWithColor(color(t.tint))?.cast()?;
-                self.backdrop.SetBrush(&back)?;
-                self.tint.SetBrush(&tint)?;
-                self.shoulders.set_brushes(&back, Some(&tint))?;
-            }
+            Backdrop::Glass => match c.CreateHostBackdropBrush() {
+                Ok(host) => {
+                    let back: CompositionBrush = host.cast()?;
+                    let tint: CompositionBrush = c.CreateColorBrushWithColor(color(t.tint))?.cast()?;
+                    self.backdrop.SetBrush(&back)?;
+                    self.tint.SetBrush(&tint)?;
+                    self.shoulders.set_brushes(&back, Some(&tint))?;
+                }
+                Err(_) => {
+                    let tint: CompositionBrush = c.CreateColorBrushWithColor(color(super::glass_tint(t.tint, t.chosen)))?.cast()?;
+                    self.backdrop.SetBrush(None::<&CompositionBrush>)?;
+                    self.tint.SetBrush(&tint)?;
+                    self.shoulders.set_brushes(&tint, None)?;
+                }
+            },
             Backdrop::Solid => {
                 let back: CompositionBrush = c.CreateColorBrushWithColor(color(t.tint))?.cast()?;
                 self.backdrop.SetBrush(&back)?;

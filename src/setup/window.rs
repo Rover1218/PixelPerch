@@ -43,7 +43,8 @@ const STYLE: WINDOW_STYLE = WINDOW_STYLE(WS_OVERLAPPED.0 | WS_CAPTION.0 | WS_SYS
 const WM_DONE: u32 = WM_APP + 1;
 /// Close the window (once nothing of it is running any more).
 const WM_LEAVE: u32 = WM_APP + 2;
-/// The first Windows 11.
+/// Minimum supported Windows 10 build (2004 / 20H1) and first Windows 11 build.
+const WINDOWS_10_MIN: u32 = 19041;
 const WINDOWS_11: u32 = 22000;
 const WHITE: Rgba = Rgba(0xFF, 0xFF, 0xFF, 0xFF);
 const INK: Rgba = Rgba(0x10, 0x10, 0x12, 0xFF);
@@ -65,10 +66,13 @@ pub enum Page {
 
 impl Page {
     pub fn install() -> Page {
-        if build() < WINDOWS_11 {
+        let b = build();
+        if b < WINDOWS_10_MIN {
             return Page::Trouble(tr("PixelPerch needs Windows 11.").into());
         }
-        Page::Install { dir: install::default_dir(), notifications: true }
+        // The pre-signed sparse MSIX targets Windows 11 (22000+); leave
+        // notifications off by default on Windows 10 so setup completes cleanly.
+        Page::Install { dir: install::default_dir(), notifications: b >= WINDOWS_11 }
     }
 
     pub fn remove(dir: PathBuf) -> Page {
@@ -131,6 +135,7 @@ struct Win {
     page: Page,
     hits: Vec<(RectF, Hit)>,
     scale: f32,
+    mica: bool,
     done: (Sender<Page>, Receiver<Page>),
 }
 
@@ -176,8 +181,8 @@ fn create(page: Page) -> Result<HWND> {
         let hwnd = CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP, CLASS, &title, STYLE, CW_USEDEFAULT, CW_USEDEFAULT, W as i32, H as i32, None, None, Some(instance.into()), None)?;
         let dpi = GetDpiForWindow(hwnd);
         centre(hwnd, dpi);
-        glass(hwnd);
-        let win = Win::new(hwnd, page, dpi as f32 / 96.0)?;
+        let mica = glass(hwnd);
+        let win = Win::new(hwnd, page, dpi as f32 / 96.0, mica)?;
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(Box::new(win)) as isize);
         let _ = ShowWindow(hwnd, SW_SHOWNORMAL);
         if let Some(w) = state(hwnd) {
@@ -253,7 +258,7 @@ fn pick_folder(owner: HWND) -> Result<PathBuf> {
 }
 
 impl Win {
-    fn new(hwnd: HWND, page: Page, scale: f32) -> Result<Win> {
+    fn new(hwnd: HWND, page: Page, scale: f32, mica: bool) -> Result<Win> {
         let dev = RenderDevice::new()?;
         let c = &dev.compositor;
         let interop: ICompositorDesktopInterop = c.cast()?;
@@ -261,7 +266,7 @@ impl Win {
         let content = c.CreateSpriteVisual()?;
         target.SetRoot(&content)?;
         let surface = dev.create_surface(1.0, 1.0)?;
-        Ok(Win { hwnd, _target: target, content, surface, dev, text: TextCache::default(), page, hits: Vec::new(), scale, done: channel() })
+        Ok(Win { hwnd, _target: target, content, surface, dev, text: TextCache::default(), page, hits: Vec::new(), scale, mica, done: channel() })
     }
 
     fn handle(&mut self, msg: u32, wparam: WPARAM, lparam: LPARAM) -> Option<LRESULT> {
@@ -377,7 +382,7 @@ impl Win {
 
     fn redraw(&mut self) {
         let mut hits = Vec::new();
-        let blur = crate::render::transparency_enabled();
+        let blur = self.mica && crate::render::transparency_enabled();
         let res = draw_on(&self.surface, &self.dev.dwrite, &self.text, &theme(), self.scale, |p| {
             if !blur {
                 aurora(p, W, H);
