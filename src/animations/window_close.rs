@@ -7,7 +7,8 @@
 //! system's minimize event (Windows' taskbar, Win+M...). The window is
 //! pictured just before it goes; once it has really gone (closed, hidden or
 //! minimized), a click-through layered window plays the snapshot bending into
-//! the bottom of its monitor's work area (see `genie`).
+//! the app's button on the dock or on Windows' taskbar (see `genie`), with
+//! the system's own shrinking animation turned off meanwhile.
 //!
 //! The dock's own Close and Minimize commands call `closing` and `minimizing`
 //! before posting, so they get the same effect. Everything is off while the
@@ -20,7 +21,9 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM};
-use windows::Win32::Graphics::Dwm::{DwmFlush, DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS};
+use windows::Win32::Graphics::Dwm::{
+    DwmFlush, DwmGetWindowAttribute, DwmSetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, DWMWA_TRANSITIONS_FORCEDISABLED,
+};
 use windows::Win32::Graphics::Gdi::{
     AC_SRC_ALPHA, AC_SRC_OVER, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BLENDFUNCTION, CreateCompatibleDC, CreateDIBSection,
     DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC, ReleaseDC, SelectObject,
@@ -42,7 +45,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{PCWSTR, w};
 
-use super::genie;
+use super::{genie, spots};
 use crate::layout::RectI;
 use crate::log;
 
@@ -58,7 +61,10 @@ const SAME_WINDOW_MS: u64 = 600;
 
 struct Snapshot {
     rect: RectI,
-    target: RectI,
+    /// Where the sheet lands, when the dock already knows: its app's button.
+    spot: Option<RectI>,
+    /// What the app is, to find its button on Windows' taskbar later.
+    app: spots::AppKey,
     w: usize,
     h: usize,
     /// Opaque BGRA, top-down.
@@ -80,6 +86,9 @@ static HOOK_TID: AtomicU32 = AtomicU32::new(0);
 static LAST: Mutex<Option<(isize, Instant)>> = Mutex::new(None);
 /// A window pictured when a taskbar was pressed, before the system minimized it.
 static PRE: Mutex<Option<(isize, Snapshot, Instant)>> = Mutex::new(None);
+/// The window whose system minimize animation was turned off, until ours
+/// has played (then it is turned back on).
+static MUTED: Mutex<Option<(isize, Instant)>> = Mutex::new(None);
 
 /// The Aladdin window effect and its two threads; dropping it turns the
 /// effect off and gives the mouse and keyboard back untouched.
@@ -162,8 +171,9 @@ fn recently_sent(h: isize) -> bool {
 }
 
 /// Sends one window's snapshot to the animation thread, unless the same
-/// window is already on its way from another notice.
-fn send(hwnd: isize, snapshot: Snapshot) {
+/// window is already on its way from another notice. False when it was not
+/// sent.
+fn send(hwnd: isize, snapshot: Snapshot) -> bool {
     let now = Instant::now();
     {
         let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
@@ -171,13 +181,14 @@ fn send(hwnd: isize, snapshot: Snapshot) {
             && w == hwnd
             && now.duration_since(at) < Duration::from_millis(SAME_WINDOW_MS)
         {
-            return;
+            return false;
         }
         *last = Some((hwnd, now));
     }
     let sender = SENDER.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    if let Some(tx) = sender {
-        let _ = tx.send(Msg::Show { hwnd, snapshot });
+    match sender {
+        Some(tx) => tx.send(Msg::Show { hwnd, snapshot }).is_ok(),
+        None => false,
     }
 }
 
@@ -188,8 +199,16 @@ pub fn closing(h: isize) {
         return;
     }
     let hwnd = HWND(h as *mut _);
-    let Some(snapshot) = capture_window(hwnd) else { return };
-    send(h, snapshot);
+    // Windows would draw its own shrinking window under ours.
+    mute(h);
+    match capture_window(hwnd) {
+        Some(snapshot) => {
+            if !send(h, snapshot) {
+                give_back(h);
+            }
+        }
+        None => give_back(h),
+    }
 }
 
 /// Before minimizing `h` (raw handle), pictures it and queues the animation,
@@ -199,8 +218,15 @@ pub fn minimizing(h: isize) {
         return;
     }
     let hwnd = HWND(h as *mut _);
-    let Some(snapshot) = capture_window(hwnd) else { return };
-    send(h, snapshot);
+    mute(h);
+    match capture_window(hwnd) {
+        Some(snapshot) => {
+            if !send(h, snapshot) {
+                give_back(h);
+            }
+        }
+        None => give_back(h),
+    }
 }
 
 /// Whether the window has gone, hidden or been minimized since it was
@@ -275,7 +301,17 @@ fn render_loop(rx: mpsc::Receiver<Msg>, stop: Arc<AtomicBool>) {
         match msg {
             Msg::Stop => break,
             Msg::Show { hwnd, snapshot } => {
-                if !wait_gone(hwnd, &stop) {
+                // The sheet goes to the app's button: the dock knows where it
+                // is, Windows' taskbar is asked, and the bottom of the screen
+                // is the last resort.
+                let target = snapshot
+                    .spot
+                    .or_else(|| spots::taskbar_of(snapshot.rect, &snapshot.app))
+                    .map(spots::icon_rect)
+                    .unwrap_or_else(|| slit_rect(snapshot.rect));
+                let gone = wait_gone(hwnd, &stop);
+                give_back(hwnd);
+                if !gone {
                     continue;
                 }
                 if overlay.is_none() {
@@ -288,7 +324,7 @@ fn render_loop(rx: mpsc::Receiver<Msg>, stop: Arc<AtomicBool>) {
                     }
                 }
                 let Some(win) = overlay else { continue };
-                play(win, &snapshot, &stop);
+                play(win, &snapshot, target, &stop);
             }
         }
     }
@@ -299,7 +335,7 @@ fn render_loop(rx: mpsc::Receiver<Msg>, stop: Arc<AtomicBool>) {
     }
 }
 
-fn play(hwnd: HWND, snap: &Snapshot, stop: &AtomicBool) {
+fn play(hwnd: HWND, snap: &Snapshot, target: RectI, stop: &AtomicBool) {
     let start = Instant::now();
     let mut shown = false;
     loop {
@@ -310,7 +346,7 @@ fn play(hwnd: HWND, snap: &Snapshot, stop: &AtomicBool) {
         if q >= 1.0 {
             break;
         }
-        let frame = genie::warp(snap.rect, snap.target, snap.w, snap.h, &snap.px, q);
+        let frame = genie::warp(snap.rect, target, snap.w, snap.h, &snap.px, q);
         if frame.rect.width() <= 0 || frame.rect.height() <= 0 {
             break;
         }
@@ -457,8 +493,10 @@ fn hook_loop(_tx: Sender<Msg>, ready: &Sender<Result<u32, String>>, stop: Arc<At
                 let y = ((packed >> 16) & 0xFFFF) as u16 as i16 as i32;
                 if event == WM_LBUTTONDOWN {
                     pending = None;
+                    give_back_stale();
                     if let Some(hwnd) = button_target_at(x, y) {
                         if let Some(snapshot) = capture_window(hwnd) {
+                            mute(hwnd.0 as isize);
                             pending = Some((hwnd.0 as isize, snapshot));
                         }
                     } else if over_taskbar(x, y) {
@@ -475,6 +513,8 @@ fn hook_loop(_tx: Sender<Msg>, ready: &Sender<Result<u32, String>>, stop: Arc<At
                         let gone = window_gone(h);
                         if (on_button || gone) && !stop.load(Ordering::Relaxed) {
                             send(h, snapshot);
+                        } else {
+                            give_back(h);
                         }
                     }
                 }
@@ -487,8 +527,14 @@ fn hook_loop(_tx: Sender<Msg>, ready: &Sender<Result<u32, String>>, stop: Arc<At
                     if !front.is_invalid() && is_app_window(front) {
                         let h = front.0 as isize;
                         if !recently_sent(h) {
-                            if let Some(snapshot) = capture_window(front) {
-                                send(h, snapshot);
+                            mute(h);
+                            match capture_window(front) {
+                                Some(snapshot) => {
+                                    if !send(h, snapshot) {
+                                        give_back(h);
+                                    }
+                                }
+                                None => give_back(h),
                             }
                         }
                     }
@@ -599,9 +645,64 @@ fn remember_foreground() {
         if !front.is_invalid() && is_app_window(front) {
             let h = front.0 as isize;
             if let Some(snapshot) = capture_window(front) {
+                // The system's own shrink into the taskbar would show under
+                // the genie; ours is the only one until it has played.
+                mute(h);
                 *PRE.lock().unwrap_or_else(|e| e.into_inner()) = Some((h, snapshot, Instant::now()));
             }
         }
+    }
+}
+
+/// Turns the system's own minimize and restore animation for window `h`
+/// off (or back on), so the genie is the only one.
+fn set_transitions(h: isize, disabled: bool) {
+    let hwnd = HWND(h as *mut _);
+    if hwnd.is_invalid() {
+        return;
+    }
+    let value: i32 = i32::from(disabled);
+    unsafe {
+        let _ = DwmSetWindowAttribute(hwnd, DWMWA_TRANSITIONS_FORCEDISABLED, (&raw const value).cast(), size_of::<i32>() as u32);
+    }
+}
+
+/// Turns the system animation for `h` off and remembers it, until
+/// `give_back`.
+fn mute(h: isize) {
+    if h == 0 {
+        return;
+    }
+    set_transitions(h, true);
+    *MUTED.lock().unwrap_or_else(|e| e.into_inner()) = Some((h, Instant::now()));
+}
+
+/// Turns the system animation for `h` back on.
+fn give_back(h: isize) {
+    {
+        let mut muted = MUTED.lock().unwrap_or_else(|e| e.into_inner());
+        if muted.is_some_and(|(w, _)| w == h) {
+            *muted = None;
+        }
+    }
+    set_transitions(h, false);
+}
+
+/// Gives back a window muted long ago whose animation never came (a click
+/// that closed or minimized nothing).
+fn give_back_stale() {
+    let old = {
+        let mut muted = MUTED.lock().unwrap_or_else(|e| e.into_inner());
+        match *muted {
+            Some((h, at)) if at.elapsed() > Duration::from_secs(4) => {
+                *muted = None;
+                Some(h)
+            }
+            _ => None,
+        }
+    };
+    if let Some(h) = old {
+        set_transitions(h, false);
     }
 }
 
@@ -712,13 +813,15 @@ fn capture_window(hwnd: HWND) -> Option<Snapshot> {
     if shot.px.len() != w * h * 4 {
         return None;
     }
-    let target = target_rect(rect);
-    Some(Snapshot { rect, target, w, h, px: shot.px })
+    let hwnd = hwnd.0 as isize;
+    let spot = spots::dock_of(hwnd);
+    let app = if spot.is_some() { spots::AppKey::default() } else { spots::AppKey::of(hwnd) };
+    Some(Snapshot { rect, spot, app, w, h, px: shot.px })
 }
 
-/// Where the sheet goes: the middle of the bottom of the window's monitor
-/// work area, a small slit like a taskbar spot.
-fn target_rect(src: RectI) -> RectI {
+/// Where the sheet goes when no button is known: the middle of the bottom
+/// of the window's monitor work area, a small slit like a taskbar spot.
+fn slit_rect(src: RectI) -> RectI {
     let monitors = crate::monitors::enumerate();
     let cx = (src.left + src.right) / 2;
     let cy = (src.top + src.bottom) / 2;
@@ -744,9 +847,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_target_is_a_small_slit_at_the_bottom_of_the_monitor() {
+    fn the_fallback_target_is_a_small_slit_at_the_bottom_of_the_monitor() {
         let src = RectI { left: 200, top: 100, right: 900, bottom: 700 };
-        let t = target_rect(src);
+        let t = slit_rect(src);
         assert!(t.width() > 0 && t.height() > 0);
         assert!(t.width() < src.width() && t.height() < src.height());
     }
