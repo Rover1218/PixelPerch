@@ -101,12 +101,14 @@ fn is_profile(aumid: &str) -> bool {
 
 /// `<root>\app-<version>\<name>`, lowercased: an app that updates itself
 /// into version folders, with its updater in `<root>` (Discord, Slack...).
+/// Some name the folders after their program: `Zalo-<version>\Zalo.exe`.
 /// Its windows name no app id of their own, so the program is all there is.
 fn versioned(exe: &str) -> Option<(String, String)> {
     let lower = exe.to_lowercase();
     let mut parts = lower.rsplitn(3, '\\');
     let (name, dir, root) = (parts.next()?, parts.next()?, parts.next()?);
-    let version = dir.strip_prefix("app-")?;
+    let own = || dir.strip_prefix(name.strip_suffix(".exe")?)?.strip_prefix('-');
+    let version = dir.strip_prefix("app-").or_else(own)?;
     (version.starts_with(|c: char| c.is_ascii_digit()) && !root.is_empty()).then(|| (root.to_string(), name.to_string()))
 }
 
@@ -121,8 +123,9 @@ fn is_web_helper(pin: &str, win: &str) -> bool {
 }
 
 /// Whether a pin's program `pin` is the window's program `win`: the same
-/// file, or the one that draws its windows, or the same self-updating app in another version folder, or its
-/// updater (what its shortcuts start).
+/// file, or the one that draws its windows, or the same self-updating app in
+/// another version folder, or what its shortcuts start beside those folders:
+/// its updater, or a launcher with the program's own name.
 fn same_program(pin: &str, win: &str) -> bool {
     if same(pin, win) || is_web_helper(pin, win) {
         return true;
@@ -130,7 +133,7 @@ fn same_program(pin: &str, win: &str) -> bool {
     let Some((root, name)) = versioned(win) else { return false };
     match versioned(pin) {
         Some((r, n)) => r == root && n == name,
-        None => pin.to_lowercase().rsplit_once('\\').is_some_and(|(r, file)| file == "update.exe" && r == root),
+        None => pin.to_lowercase().rsplit_once('\\').is_some_and(|(r, file)| (file == "update.exe" || file == name) && r == root),
     }
 }
 
@@ -550,6 +553,22 @@ mod tests {
         assert!(!matches_pin(&win(discord), &pin_exe(r"C:\Users\u\AppData\Local\Slack\Update.exe")));
         // A folder merely named like that elsewhere doesn't join apps.
         assert!(!matches_pin(&win(r"C:\Tools\app-1\Discord.exe"), &pin_exe(r"C:\Other\app-2\Discord.exe")));
+    }
+
+    #[test]
+    fn version_folders_named_after_the_program_join_its_launcher() {
+        let win = |exe: &str| w(1, exe, None);
+        let zalo = r"C:\Users\u\AppData\Local\Programs\Zalo\Zalo-26.12.10\Zalo.exe";
+        // Its shortcut starts a launcher beside the version folders.
+        assert!(matches_pin(&win(zalo), &pin_exe(r"C:\Users\u\AppData\Local\Programs\Zalo\Zalo.exe")));
+        // A pin made from an older version's window.
+        assert!(matches_pin(&win(zalo), &pin_exe(r"C:\Users\u\AppData\Local\Programs\Zalo\Zalo-26.9.10\Zalo.exe")));
+        // Another program there, or one of the same name elsewhere, is not it.
+        assert!(!matches_pin(&win(zalo), &pin_exe(r"C:\Users\u\AppData\Local\Programs\Zalo\sl.exe")));
+        assert!(!matches_pin(&win(zalo), &pin_exe(r"C:\Other\Zalo.exe")));
+        // A folder that isn't a version, or is named after something else.
+        assert!(!matches_pin(&win(r"C:\Tools\Zalo-old\Zalo.exe"), &pin_exe(r"C:\Tools\Zalo.exe")));
+        assert!(!matches_pin(&win(r"C:\Tools\Other-2.0\Zalo.exe"), &pin_exe(r"C:\Tools\Zalo.exe")));
     }
 
     #[test]
