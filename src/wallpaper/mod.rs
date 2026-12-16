@@ -472,8 +472,12 @@ pub fn daily(tx: EventSender, section: Section, size: (u32, u32), every: Every) 
     });
 }
 
-/// The picture after the last one: the list goes round.
-fn next_picture(pictures: &[Picture], last: &str) -> Option<String> {
+/// The picture to show next: 1 day always takes the newest (first), while
+/// shorter times go round the list.
+fn next_picture(pictures: &[Picture], last: &str, every: Every) -> Option<String> {
+    if every == Every::Day1 {
+        return pictures.first().map(|p| p.id.clone());
+    }
     match pictures.iter().position(|p| p.id == last) {
         Some(i) => Some(pictures[(i + 1) % pictures.len()].id.clone()),
         None => pictures.first().map(|p| p.id.clone()),
@@ -492,7 +496,7 @@ fn put_up_todays(section: Section, size: (u32, u32), every: Every) -> Result<boo
     }
     let net = Net::new().map_err(|_| OFFLINE)?;
     let listed = todays(&net, section, size)?;
-    let Some(id) = next_picture(&listed.pictures, &kept.daily) else {
+    let Some(id) = next_picture(&listed.pictures, &kept.daily, every) else {
         return Err(OFFLINE.into());
     };
     if id == kept.daily && !other {
@@ -594,11 +598,15 @@ mod tests {
     #[test]
     fn the_next_picture_goes_round_the_list() {
         let pics: Vec<Picture> = ["a", "b", "c"].iter().map(|id| Picture { id: (*id).into(), title: String::new() }).collect();
-        assert_eq!(next_picture(&pics, "a"), Some("b".into()));
-        assert_eq!(next_picture(&pics, "c"), Some("a".into()));
+        assert_eq!(next_picture(&pics, "a", Every::Hour1), Some("b".into()));
+        assert_eq!(next_picture(&pics, "c", Every::Hour1), Some("a".into()));
         // Gone from the list (a new day's list): start over.
-        assert_eq!(next_picture(&pics, "z"), Some("a".into()));
-        assert_eq!(next_picture(&[], "a"), None);
+        assert_eq!(next_picture(&pics, "z", Every::Hour1), Some("a".into()));
+        assert_eq!(next_picture(&[], "a", Every::Hour1), None);
+        // 1 day always keeps taking the first (newest) picture.
+        assert_eq!(next_picture(&pics, "a", Every::Day1), Some("a".into()));
+        assert_eq!(next_picture(&pics, "b", Every::Day1), Some("a".into()));
+        assert_eq!(next_picture(&[], "a", Every::Day1), None);
     }
 
     #[test]

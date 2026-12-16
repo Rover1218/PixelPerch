@@ -94,6 +94,8 @@ const TIMER_ACCENT: usize = 15;
 const ACCENT_WAIT_MS: u32 = 300;
 /// The pointer moving over a scrolling tab wakes its bar this often at most (ms).
 const BAR_WAKE_MS: u64 = 500;
+/// Look for a new wallpaper at least every 30 minutes so sleep or restarts don't delay it.
+const DAILY_MAX_MS: u64 = 30 * 60_000;
 const AREA_AGAIN_MS: u32 = 400;
 /// Room between a bar along the top and the island below it (DIP): more
 /// than a dock grows under the pointer.
@@ -753,8 +755,9 @@ impl App {
         unsafe {
             match from {
                 Some(every) => {
-                    // The job itself knows whether its time has come.
-                    SetTimer(Some(self.hwnd()), TIMER_DAILY, every.millis().min(u64::from(u32::MAX)) as u32, None);
+                    // The job itself checks kept.last, so waking every 30 min (or less) is enough.
+                    let ms = every.millis().min(DAILY_MAX_MS) as u32;
+                    SetTimer(Some(self.hwnd()), TIMER_DAILY, ms, None);
                     self.tx.send(AppEvent::DailyWallpaper);
                 }
                 None => {
