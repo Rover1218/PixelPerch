@@ -1,7 +1,13 @@
 +{} background
 +{} more
 0 min
+1 day
 1 event
+1 hour
+1 min
+10 min
+30 min
+6 hours
 7 days
 A note before events
 A thin strip at the end of the dock
@@ -59,6 +65,7 @@ Cancel
 Caps Lock
 Cast
 Change
+Change it by itself
 Changing…
 Check for updates
 Checking the link…
@@ -197,6 +204,7 @@ How fast the dock moves
 How large the app icons are
 How long the pointer rests before it opens
 How long volume, caps lock… popups stay
+How often, while the switch above is on
 How quickly the island opens and closes
 How thick the dock is
 How thick the line is over maximised windows

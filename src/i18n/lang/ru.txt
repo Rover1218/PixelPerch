@@ -718,3 +718,11 @@ Frequent	Частые
 Pinned	Закреплённые
 Tray icons	Значки в трее
 Hidden	Скрыт
+1 day	1 день
+1 hour	1 час
+1 min	1 мин
+10 min	10 мин
+30 min	30 мин
+6 hours	6 часов
+Change it by itself	Менять сами
+How often, while the switch above is on	Как часто, пока переключатель выше включён

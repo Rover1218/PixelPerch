@@ -718,3 +718,11 @@ Frequent	常用
 Pinned	已固定
 Tray icons	托盘图标
 Hidden	隐藏
+1 day	1 天
+1 hour	1 小时
+1 min	1 分钟
+10 min	10 分钟
+30 min	30 分钟
+6 hours	6 小时
+Change it by itself	自动更换
+How often, while the switch above is on	上方开关开启时的间隔

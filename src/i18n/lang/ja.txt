@@ -718,3 +718,11 @@ Frequent	よく使う
 Pinned	ピン留め済み
 Tray icons	トレイアイコン
 Hidden	非表示
+1 day	1日
+1 hour	1時間
+1 min	1分
+10 min	10分
+30 min	30分
+6 hours	6時間
+Change it by itself	自動で変える
+How often, while the switch above is on	上のスイッチがオンの間の間隔

@@ -718,3 +718,11 @@ Frequent	Frequentes
 Pinned	Fixados
 Tray icons	Ícones da bandeja
 Hidden	Oculta
+1 day	1 dia
+1 hour	1 hora
+1 min	1 min
+10 min	10 min
+30 min	30 min
+6 hours	6 horas
+Change it by itself	Troque sozinho
+How often, while the switch above is on	Com que frequência, enquanto o interruptor acima estiver ligado

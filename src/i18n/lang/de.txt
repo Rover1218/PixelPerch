@@ -718,3 +718,11 @@ Frequent	Häufig
 Pinned	Angeheftet
 Tray icons	Tray-Symbole
 Hidden	Ausgeblendet
+1 day	1 Tag
+1 hour	1 Stunde
+1 min	1 Min
+10 min	10 Min
+30 min	30 Min
+6 hours	6 Stunden
+Change it by itself	Ändert sich von selbst
+How often, while the switch above is on	Wie oft, solange der Schalter oben an ist

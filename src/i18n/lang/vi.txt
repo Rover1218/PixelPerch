@@ -718,3 +718,11 @@ Frequent	Thường dùng
 Pinned	Đã ghim
 Tray icons	Biểu tượng khay hệ thống
 Hidden	Ẩn
+1 day	1 ngày
+1 hour	1 giờ
+1 min	1 phút
+10 min	10 phút
+30 min	30 phút
+6 hours	6 giờ
+Change it by itself	Tự đổi
+How often, while the switch above is on	Bao lâu một lần, khi công tắc ở trên đang bật

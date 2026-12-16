@@ -718,3 +718,11 @@ Frequent	Sık kullanılanlar
 Pinned	Sabitlenenler
 Tray icons	Tepsi simgeleri
 Hidden	Gizli
+1 day	1 gün
+1 hour	1 saat
+1 min	1 dk
+10 min	10 dk
+30 min	30 dk
+6 hours	6 saat
+Change it by itself	Kendi kendine değişsin
+How often, while the switch above is on	Üstteki anahtar açıkken ne sıklıkta

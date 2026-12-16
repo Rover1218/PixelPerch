@@ -718,3 +718,11 @@ Frequent	बार-बार
 Pinned	पिन किए गए
 Tray icons	ट्रे आइकन
 Hidden	छिपा हुआ
+1 day	1 दिन
+1 hour	1 घंटा
+1 min	1 मिनट
+10 min	10 मिनट
+30 min	30 मिनट
+6 hours	6 घंटे
+Change it by itself	अपने आप बदले
+How often, while the switch above is on	कितनी बार, जब तक ऊपर वाला स्विच चालू है

@@ -719,3 +719,11 @@ under 1 min	פחות מדקה
 {}d	{} ימ'
 {}h	{} שע'
 {}m	{} דק'
+1 day	יום אחד
+1 hour	שעה אחת
+1 min	דקה
+10 min	10 דק'
+30 min	30 דק'
+6 hours	6 שעות
+Change it by itself	החלפה אוטומטית
+How often, while the switch above is on	כל כמה זמן, כשהמתג שלמעלה פועל

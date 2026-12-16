@@ -6,12 +6,13 @@ use std::collections::HashMap;
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 use windows::Win32::System::SystemInformation::GetTickCount64;
 
+use super::every::Every;
 use super::sources::{Picture, SECTIONS, Section};
 use crate::i18n::tr;
 use super::{News, Pick, choose, daily, look, screen_size};
 use crate::calendar::dates::Day;
 use crate::config::{Rgba, Theme};
-use crate::events::AppEvent;
+use crate::events::{AppEvent, EventSender};
 use crate::layout::RectF;
 use crate::log;
 use crate::panels::{Ctx, Panel, PanelId};
@@ -106,10 +107,8 @@ pub struct WallPanel {
     current: Option<Pick>,
     changes: Changes,
     trouble: Option<String>,
-    /// The picture of the day: when it was last seen to, and for what.
-    daily_at: Option<(u64, i64, Section)>,
     daily_running: bool,
-    /// The section a new picture comes from every day, if that is on.
+    /// The section a new picture comes from by itself, if that is on.
     daily: Option<Section>,
     size: (u32, u32),
     open: bool,
@@ -121,10 +120,6 @@ fn now_ms() -> u64 {
 
 fn stale(last: Option<(u64, i64, bool)>, now: u64, today: i64) -> bool {
     last.is_none_or(|(at, day, ok)| day != today || now.saturating_sub(at) >= if ok { FRESH_MS } else { RETRY_MS })
-}
-
-fn daily_due(last: Option<(u64, i64, Section)>, now: u64, today: i64, section: Section) -> bool {
-    last.is_none_or(|(at, day, s)| day != today || s != section || now.saturating_sub(at) >= FRESH_MS)
 }
 
 /// The cards in order: today's picture, the user's own under it, the rest.
@@ -296,20 +291,18 @@ impl WallPanel {
 
     fn see_to_daily(&mut self, ctx: &Ctx) {
         let Some(section) = ctx.cfg.wallpapers.section() else { return };
-        self.start_daily(ctx, section);
+        self.start_daily(ctx.tx.clone(), section, ctx.cfg.wallpapers.every);
     }
 
-    fn start_daily(&mut self, ctx: &Ctx, section: Section) {
-        let today = Day::today().number();
-        if self.daily_running || !daily_due(self.daily_at, now_ms(), today, section) {
+    fn start_daily(&mut self, tx: EventSender, section: Section, every: Every) {
+        if self.daily_running {
             return;
         }
         self.daily_running = true;
-        self.daily_at = Some((now_ms(), today, section));
-        daily(ctx.tx.clone(), section, screen_size());
+        daily(tx, section, screen_size(), every);
     }
 
-    /// The switch: this section gives a new picture every day, or none does.
+    /// The switch: this section gives a new picture by itself, or none does.
     fn toggle_daily(&mut self, ctx: &Ctx) {
         let on = self.daily != Some(self.section);
         let saved = save_key("wallpapers", "from", &format!("\"{}\"", self.section.name()))
@@ -318,8 +311,7 @@ impl WallPanel {
             Ok(c) => {
                 self.daily = c.wallpapers.section();
                 if let Some(s) = self.daily {
-                    self.daily_at = None;
-                    self.start_daily(ctx, s);
+                    self.start_daily(ctx.tx.clone(), s, c.wallpapers.every);
                 }
             }
             Err(e) => self.trouble = Some(e),
@@ -354,8 +346,6 @@ impl WallPanel {
             News::Daily(r) => {
                 self.daily_running = false;
                 if let Err(e) = r {
-                    // Looked for again with the next tick.
-                    self.daily_at = None;
                     self.trouble = Some(e.clone());
                 }
             }
@@ -531,13 +521,6 @@ mod tests {
         assert!(!stale(Some((0, 7, true)), FRESH_MS - 1, 7) && stale(Some((0, 7, true)), FRESH_MS, 7));
         assert!(!stale(Some((0, 7, false)), RETRY_MS - 1, 7) && stale(Some((0, 7, false)), RETRY_MS, 7));
         assert!(stale(Some((0, 7, true)), 1, 8));
-    }
-
-    #[test]
-    fn the_daily_picture_is_due_once_a_day_and_when_its_section_changes() {
-        let last = Some((0, 7, Section::Calm));
-        assert!(daily_due(None, 0, 7, Section::Calm) && !daily_due(last, 1, 7, Section::Calm));
-        assert!(daily_due(last, 1, 8, Section::Calm) && daily_due(last, 1, 7, Section::Space));
     }
 
     #[test]

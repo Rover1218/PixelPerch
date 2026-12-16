@@ -14,6 +14,7 @@ use std::sync::Mutex;
 
 use serde::{Deserialize, Deserializer};
 
+use crate::wallpaper::every::Every;
 use crate::wallpaper::sources::Section;
 use crate::window::hotkeys::Hotkey;
 
@@ -745,16 +746,24 @@ pub struct WidgetsCfg {
 #[derive(Clone, Debug, PartialEq, Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 pub struct WallpapersCfg {
-    /// Put a new picture on the desktop every day by itself.
+    /// Put a new picture on the desktop by itself.
     pub daily: bool,
+    /// How often it changes while that is on.
+    pub every: Every,
     /// The section of the Wallpapers tab it comes from.
     pub from: Section,
 }
 
 impl WallpapersCfg {
-    /// Where a new picture comes from every day, if that is on.
+    /// Where a new picture comes from by itself, if the tab's switch is on.
     pub fn section(&self) -> Option<Section> {
-        self.daily.then_some(self.from)
+        (self.daily && self.every != Every::Never).then_some(self.from)
+    }
+
+    /// Whether pictures change by themselves: the switch on and a time
+    /// that isn't "never".
+    pub fn auto(&self) -> bool {
+        self.section().is_some()
     }
 }
 
@@ -1201,5 +1210,19 @@ dodge = \"off\"").unwrap().island.dodge, Dodge::Off);
     fn unknown_theme_name_falls_back_to_glass() {
         let c = parse("theme=\"nope\"").unwrap();
         assert_eq!(c.active_theme().backdrop, Backdrop::Glass);
+    }
+
+    #[test]
+    fn a_config_with_the_old_wallpaper_keys_still_reads() {
+        let c = parse("[wallpapers]\ndaily = true\nfrom = \"space\"").unwrap();
+        assert!(c.wallpapers.daily && c.wallpapers.from == Section::Space);
+        assert_eq!(c.wallpapers.every, Every::Day1);
+        assert!(c.wallpapers.auto());
+    }
+
+    #[test]
+    fn a_time_of_never_turns_the_automatic_change_off() {
+        let c = parse("[wallpapers]\ndaily = true\nevery = \"never\"").unwrap();
+        assert!(c.wallpapers.section().is_none() && !c.wallpapers.auto());
     }
 }

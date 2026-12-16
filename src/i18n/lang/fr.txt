@@ -718,3 +718,11 @@ Frequent	Fréquents
 Pinned	Épinglés
 Tray icons	Icônes de notification
 Hidden	Masqué
+1 day	1 jour
+1 hour	1 heure
+1 min	1 min
+10 min	10 min
+30 min	30 min
+6 hours	6 heures
+Change it by itself	Change tout seul
+How often, while the switch above is on	À quelle fréquence, tant que l'interrupteur ci-dessus est activé

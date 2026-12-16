@@ -5,6 +5,7 @@
 
 pub mod colours;
 pub mod desk;
+pub mod every;
 pub mod panel;
 pub mod sources;
 
@@ -21,6 +22,7 @@ use crate::monitors;
 use crate::net::{self, Net};
 use crate::render::image::{decode_pixels, save_cut};
 use desk::Slot;
+use every::Every;
 use sources::{Picture, SECTIONS, Section, THUMB};
 
 /// One job at a time changes the desktop or deletes files.
@@ -81,6 +83,10 @@ struct Kept {
     yours: Vec<(String, String)>,
     /// The last picture put up by itself.
     daily: String,
+    /// The section `daily` came from.
+    daily_from: String,
+    /// When it was put up, in seconds since 1970.
+    last: u64,
 }
 
 /// A section's pictures as last fetched.
@@ -138,6 +144,11 @@ fn write_json<T: Serialize>(name: &str, v: &T) -> std::io::Result<()> {
 pub fn screen_size() -> (u32, u32) {
     let sizes = monitors::enumerate().into_iter().map(|m| (m.rect.width().max(1) as u32, m.rect.height().max(1) as u32));
     sizes.max_by_key(|(w, h)| u64::from(*w) * u64::from(*h)).unwrap_or((1920, 1080))
+}
+
+/// Now, in seconds since 1970, as `kept.json` remembers it.
+fn now_secs() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 
 fn same_path(a: &Path, b: &Path) -> bool {
@@ -449,11 +460,11 @@ pub fn choose(tx: EventSender, pick: Pick, size: (u32, u32)) {
     });
 }
 
-/// Puts the section's picture of the day up if it hasn't been yet.
-pub fn daily(tx: EventSender, section: Section, size: (u32, u32)) {
+/// Puts the section's next picture up when its time has come.
+pub fn daily(tx: EventSender, section: Section, size: (u32, u32), every: Every) {
     net::spawn("wallpaper", move || {
         let _one = JOB.lock().unwrap_or_else(|e| e.into_inner());
-        let done = put_up_todays(section, size).inspect_err(|e| log::debug(e));
+        let done = put_up_todays(section, size, every).inspect_err(|e| log::debug(e));
         if done == Ok(true) {
             after_change(&tx);
         }
@@ -461,15 +472,36 @@ pub fn daily(tx: EventSender, section: Section, size: (u32, u32)) {
     });
 }
 
-fn put_up_todays(section: Section, size: (u32, u32)) -> Result<bool, String> {
-    let net = Net::new().map_err(|_| OFFLINE)?;
-    let listed = todays(&net, section, size)?;
-    let first = listed.pictures.first().ok_or(OFFLINE)?;
-    if read_kept()?.daily == first.id {
+/// The picture after the last one: the list goes round.
+fn next_picture(pictures: &[Picture], last: &str) -> Option<String> {
+    match pictures.iter().position(|p| p.id == last) {
+        Some(i) => Some(pictures[(i + 1) % pictures.len()].id.clone()),
+        None => pictures.first().map(|p| p.id.clone()),
+    }
+}
+
+fn put_up_todays(section: Section, size: (u32, u32), every: Every) -> Result<bool, String> {
+    if every == Every::Never {
         return Ok(false);
     }
-    let kept = put_up(&net, &first.id, size)?;
-    write_json("kept.json", &Kept { daily: first.id.clone(), ..kept }).map_err(|e| e.to_string())?;
+    let kept = read_kept()?;
+    // Another section was picked: that one shows at once.
+    let other = kept.daily_from != section.name();
+    if !other && now_secs().saturating_sub(kept.last) < every.secs() {
+        return Ok(false);
+    }
+    let net = Net::new().map_err(|_| OFFLINE)?;
+    let listed = todays(&net, section, size)?;
+    let Some(id) = next_picture(&listed.pictures, &kept.daily) else {
+        return Err(OFFLINE.into());
+    };
+    if id == kept.daily && !other {
+        // The only picture: nothing to change, but its time starts again.
+        write_json("kept.json", &Kept { last: now_secs(), ..kept }).map_err(|e| e.to_string())?;
+        return Ok(false);
+    }
+    let kept = put_up(&net, &id, size)?;
+    write_json("kept.json", &Kept { daily: id, daily_from: section.name().into(), last: now_secs(), ..kept }).map_err(|e| e.to_string())?;
     Ok(true)
 }
 
@@ -504,7 +536,7 @@ mod tests {
 
     #[test]
     fn kept_state_reads_back_and_an_old_file_still_reads() {
-        let k = Kept { yours: vec![("A".into(), "yours-1-0.jpg".into())], daily: "OHR.X_1".into() };
+        let k = Kept { yours: vec![("A".into(), "yours-1-0.jpg".into())], daily: "OHR.X_1".into(), ..Kept::default() };
         assert_eq!(serde_json::from_str::<Kept>(&serde_json::to_string(&k).unwrap()).unwrap(), k);
         assert_eq!(serde_json::from_str::<Kept>("{}").unwrap(), Kept::default());
     }
@@ -534,7 +566,7 @@ mod tests {
     #[test]
     fn an_empty_desktop_never_replaces_the_picture_kept() {
         let folder = Path::new(FOLDER);
-        let kept = Kept { yours: vec![("A".into(), "yours-1-0.jpg".into())], daily: String::new() };
+        let kept = Kept { yours: vec![("A".into(), "yours-1-0.jpg".into())], daily: String::new(), ..Kept::default() };
         assert!(!is_new_own(&slot(""), &kept, folder));
         // A plain-colour desktop is remembered when nothing was kept yet.
         assert!(is_new_own(&slot(""), &Kept::default(), folder));
@@ -548,15 +580,25 @@ mod tests {
     #[test]
     fn each_screen_keeps_its_own_picture() {
         let folder = Path::new(FOLDER);
-        let kept = Kept { yours: vec![("A".into(), "yours-1-0.jpg".into()), ("B".into(), "yours-1-1.jpg".into())], daily: "d".into() };
+        let kept = Kept { yours: vec![("A".into(), "yours-1-0.jpg".into()), ("B".into(), "yours-1-1.jpg".into())], daily: "d".into(), ..Kept::default() };
         // The other screen's copy stays when one gets a new picture.
         let next = with_own(&kept, "B", "yours-2-0.png".into());
-        assert_eq!(next, Kept { yours: vec![("A".into(), "yours-1-0.jpg".into()), ("B".into(), "yours-2-0.png".into())], daily: "d".into() });
+        assert_eq!(next, Kept { yours: vec![("A".into(), "yours-1-0.jpg".into()), ("B".into(), "yours-2-0.png".into())], daily: "d".into(), ..Kept::default() });
         // Going back: A its own, B gone, C (new) the first there is.
         let on = |screen: &str| Slot { screen: screen.into(), path: "x".into() };
         let back = own_slots(&next, &[on("A"), on("C")], folder);
         assert_eq!(back.iter().map(|s| s.screen.as_str()).collect::<Vec<_>>(), ["A", "C"]);
         assert!(back.iter().all(|s| s.path.ends_with("yours-1-0.jpg")));
+    }
+
+    #[test]
+    fn the_next_picture_goes_round_the_list() {
+        let pics: Vec<Picture> = ["a", "b", "c"].iter().map(|id| Picture { id: (*id).into(), title: String::new() }).collect();
+        assert_eq!(next_picture(&pics, "a"), Some("b".into()));
+        assert_eq!(next_picture(&pics, "c"), Some("a".into()));
+        // Gone from the list (a new day's list): start over.
+        assert_eq!(next_picture(&pics, "z"), Some("a".into()));
+        assert_eq!(next_picture(&[], "a"), None);
     }
 
     #[test]

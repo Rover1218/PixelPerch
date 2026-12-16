@@ -718,3 +718,11 @@ Frequent	자주 사용
 Pinned	고정됨
 Tray icons	트레이 아이콘
 Hidden	숨김
+1 day	1일
+1 hour	1시간
+1 min	1분
+10 min	10분
+30 min	30분
+6 hours	6시간
+Change it by itself	자동으로 바꾸기
+How often, while the switch above is on	위 스위치가 켜져 있는 동안의 간격
