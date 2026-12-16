@@ -247,7 +247,8 @@ ever stops unexpectedly, Windows' taskbar comes back by itself.
 Select a file in Explorer or on the desktop and press **Space**. The arrow keys
 go on to the next file; Space or Esc closes it. Pictures and text always work;
 other files, such as PDF and Office ones, work when Windows has a preview for
-them.
+them. A folder lists what it holds: click an item to look at it, double-click to
+open it.
 
 ## Updates
 

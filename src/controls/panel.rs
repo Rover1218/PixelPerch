@@ -488,6 +488,9 @@ pub struct ControlsPanel {
     over_left: bool,
     left_end_x: f32,
     page: usize,
+    /// Where the pages are scrolled to while the wheel glides between them
+    /// (DIP); none when the page is simply the one chosen.
+    page_scroll: Option<f32>,
     detail: Option<DetailKind>,
     detail_scroll: f32,
     /// A network or device being connected (cleared by the next state).
@@ -508,6 +511,7 @@ impl ControlsPanel {
             over_left: false,
             left_end_x: 0.0,
             page: 0,
+            page_scroll: None,
             detail: None,
             detail_scroll: 0.0,
             pending: None,
@@ -641,7 +645,7 @@ impl ControlsPanel {
         let step = OUTPUT_ROW_H + OUTPUT_GAP;
         let total = if st.outputs.is_empty() { 0.0 } else { st.outputs.len() as f32 * step - OUTPUT_GAP };
         self.outputs_scroll = self.outputs_scroll.clamp(0.0, (total - list.h).max(0.0));
-        crate::ui::scroll::report(list, self.outputs_scroll, total, false);
+        crate::ui::scroll::report(list, self.outputs_scroll, total, false, WHEEL_STEP);
         let first_hit = hits.len();
         p.push_clip(list);
         let mut y = list.y - self.outputs_scroll;
@@ -680,7 +684,7 @@ impl ControlsPanel {
         }
         let total = st.apps.len() as f32 * APP_ROW_H;
         self.apps_scroll = self.apps_scroll.clamp(0.0, (total - body.h).max(0.0));
-        crate::ui::scroll::report(RectF { x: r.x + 4.0, w: r.w - 8.0, ..body }, self.apps_scroll, total, false);
+        crate::ui::scroll::report(RectF { x: r.x + 4.0, w: r.w - 8.0, ..body }, self.apps_scroll, total, false, WHEEL_STEP);
         let name = TextStyle { size: 11.5, color: theme.text, ..TextStyle::default() };
         let first_hit = hits.len();
         p.push_clip(RectF { x: r.x + 4.0, w: r.w - 8.0, ..body });
@@ -828,6 +832,7 @@ impl ControlsPanel {
         }
         let total = rows.len() as f32 * (DETAIL_ROW_H + 4.0);
         self.detail_scroll = self.detail_scroll.clamp(0.0, (total - list.h).max(0.0));
+        crate::ui::scroll::report(list, self.detail_scroll, total, false, WHEEL_STEP);
         let first_hit = hits.len();
         p.push_clip(list);
         let mut y = list.y - self.detail_scroll;
@@ -844,14 +849,36 @@ impl ControlsPanel {
         hits.extend(tail.into_iter().filter(|h| h.rect.y + h.rect.h > list.y && h.rect.y < list.y + list.h));
     }
 
-    fn draw_tiles(&self, p: &mut Painter, r: RectF, st: &ControlsState, hits: &mut Vec<HitRegion>) {
+    fn draw_tiles(&mut self, p: &mut Painter, r: RectF, st: &ControlsState, hits: &mut Vec<HitRegion>) {
         let all = present_first(tiles(st));
         let n_pages = pages(all.len());
-        let page = self.page.min(n_pages - 1);
-        let cells = tile_cells(r);
-        for (t, cell) in all.iter().skip(page * TILES_PER_PAGE).take(TILES_PER_PAGE).zip(cells) {
-            draw_tile(p, cell, t, hits);
+        // The pages lie one under the other. The wheel glides between them;
+        // the page lit in the dots is the one that is nearest.
+        let grid = RectF { w: r.w - DOTS_W, ..r };
+        let pos = self.page_scroll.unwrap_or(self.page.min(n_pages - 1) as f32 * r.h).clamp(0.0, (n_pages - 1) as f32 * r.h);
+        let page = ((pos / r.h).round() as usize).min(n_pages - 1);
+        self.page = page;
+        // Only one thing scrolls at a time: over an open list, the list does.
+        let list_scrolls = (self.outputs_open || self.apps_open) && self.over_left;
+        if n_pages > 1 && !list_scrolls {
+            crate::ui::scroll::report_paged(grid, pos, n_pages as f32 * r.h, r.h);
         }
+        let cells = tile_cells(r);
+        let first_hit = hits.len();
+        p.push_clip(grid);
+        for k in 0..n_pages {
+            let dy = k as f32 * r.h - pos;
+            if dy.abs() >= r.h {
+                continue;
+            }
+            for (t, cell) in all.iter().skip(k * TILES_PER_PAGE).take(TILES_PER_PAGE).zip(cells.iter()) {
+                draw_tile(p, RectF { y: cell.y + dy, ..*cell }, t, hits);
+            }
+        }
+        p.pop_clip();
+        // Tiles scrolled out of view must not take clicks.
+        let tail: Vec<HitRegion> = hits.split_off(first_hit);
+        hits.extend(tail.into_iter().filter(|h| h.rect.y + h.rect.h > grid.y && h.rect.y < grid.y + grid.h));
         if n_pages > 1 {
             let theme = p.theme.clone();
             let cx = r.x + r.w - DOTS_W / 2.0 + 2.0;
@@ -1181,6 +1208,7 @@ impl Panel for ControlsPanel {
             }
             CtlAction::Page(i) => {
                 self.page = *i;
+                self.page_scroll = None;
                 true
             }
             CtlAction::Settings => {
@@ -1195,16 +1223,18 @@ impl Panel for ControlsPanel {
     }
 
     fn smooth_wheel(&self) -> bool {
-        self.detail.is_some() || ((self.outputs_open || self.apps_open) && self.over_left)
+        true
     }
 
     fn set_scroll(&mut self, offset: f32) {
         if self.detail.is_some() {
             self.detail_scroll = offset;
-        } else if self.apps_open {
+        } else if self.apps_open && self.over_left {
             self.apps_scroll = offset;
-        } else if self.outputs_open {
+        } else if self.outputs_open && self.over_left {
             self.outputs_scroll = offset;
+        } else {
+            self.page_scroll = Some(offset);
         }
     }
 
@@ -1226,6 +1256,7 @@ impl Panel for ControlsPanel {
         let page = if delta < 0 { (self.page + 1).min(n - 1) } else { self.page.saturating_sub(1) };
         let changed = page != self.page;
         self.page = page;
+        self.page_scroll = None;
         changed
     }
 
