@@ -20,11 +20,6 @@ impl Spring {
         Spring::new(60.0, 15.5)
     }
 
-    /// The spring a restore uses: eager to pull the window back out.
-    pub fn restore() -> Spring {
-        Spring::new(85.0, 18.5)
-    }
-
     /// Moves the spring one frame of `dt` seconds (long frames are split
     /// into sub-steps so it stays stable).
     pub fn step(&mut self, dt: f32) {
@@ -73,7 +68,7 @@ fn the_spring_starts_at_once_and_lands_firmly() {
     assert!(s.done(), "still moving at {}", s.value());
     assert!((s.value() - 1.0).abs() < 0.02, "ended at {}", s.value());
     // Long frames are split into sub-steps, not allowed to explode.
-    let mut jumpy = Spring::restore();
+    let mut jumpy = Spring::minimize();
     jumpy.step(0.5);
     assert!(jumpy.value() >= 0.0 && jumpy.value() <= 1.5, "jumped to {}", jumpy.value());
 }

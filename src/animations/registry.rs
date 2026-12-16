@@ -38,12 +38,10 @@ pub trait Effect: Sync {
     /// One frame at `q` for `kind`: 0 is the window's own picture, 1 is on
     /// its button.
     fn frame(&self, kind: Kind, window: RectI, button: RectI, w: usize, h: usize, px: &[u8], q: f32) -> Frame;
-    /// The spring it moves with.
-    fn spring(&self, kind: Kind) -> Spring {
-        match kind {
-            Kind::Restore => Spring::restore(),
-            _ => Spring::minimize(),
-        }
+    /// The spring it moves with. The same both ways: a restore is a
+    /// minimize played backwards.
+    fn spring(&self, _kind: Kind) -> Spring {
+        Spring::minimize()
     }
     /// Whether the sheet is drawn under the window (a restore).
     fn behind(&self, kind: Kind) -> bool {
