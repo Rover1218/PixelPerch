@@ -742,6 +742,33 @@ pub struct WidgetsCfg {
     pub units: TempUnit,
 }
 
+/// How closing an app window looks.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum WindowClose {
+    /// Windows' own way: nothing extra.
+    #[default]
+    Windows,
+    /// Aladdin's genie: the window bends into the taskbar as it closes.
+    Aladdin,
+}
+
+impl WindowClose {
+    pub fn name(self) -> &'static str {
+        match self {
+            WindowClose::Windows => "windows",
+            WindowClose::Aladdin => "aladdin",
+        }
+    }
+}
+
+/// The Animations tab's choices.
+#[derive(Clone, Debug, PartialEq, Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+pub struct AnimationsCfg {
+    pub window_close: WindowClose,
+}
+
 #[derive(Clone, Debug, PartialEq, Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 pub struct WallpapersCfg {
@@ -819,6 +846,7 @@ pub struct Config {
     pub taskbar: TaskbarCfg,
     pub widgets: WidgetsCfg,
     pub wallpapers: WallpapersCfg,
+    pub animations: AnimationsCfg,
     pub search: SearchCfg,
     pub preview: PreviewCfg,
     pub screenshots: ScreenshotsCfg,
@@ -843,6 +871,7 @@ impl Default for Config {
             taskbar: TaskbarCfg::default(),
             widgets: WidgetsCfg::default(),
             wallpapers: WallpapersCfg::default(),
+            animations: AnimationsCfg::default(),
             search: SearchCfg::default(),
             preview: PreviewCfg::default(),
             screenshots: ScreenshotsCfg::default(),
@@ -965,6 +994,16 @@ mod tests {
         assert_eq!(parse("[island]\nopacity = 100").unwrap().active_theme().backdrop, Backdrop::Solid);
         // Never so little that the words can't be read.
         assert_eq!(parse("[island]\nopacity = 0").unwrap().active_theme().opacity(), OPACITY_MIN);
+    }
+
+    #[test]
+    fn closing_windows_is_windows_own_way_until_chosen() {
+        let d = parse("").unwrap();
+        assert_eq!(d.animations.window_close, WindowClose::Windows);
+        let c = parse("[animations]\nwindow_close = \"aladdin\"\n").unwrap();
+        assert_eq!(c.animations.window_close, WindowClose::Aladdin);
+        assert_eq!(c.animations.window_close.name(), "aladdin");
+        assert!(parse("[animations]\nunknown = true\n").is_err());
     }
 
     #[test]

@@ -302,6 +302,7 @@ pub fn minimize(h: isize) {
 
 /// Asks a window to close, as its own close button would.
 pub fn close(h: isize) {
+    crate::animations::window_close::closing(h);
     unsafe {
         let _ = PostMessageW(Some(HWND(h as *mut _)), WM_CLOSE, WPARAM(0), LPARAM(0));
     }
