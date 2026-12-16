@@ -721,6 +721,6 @@ Hidden	非表示
 Animations	アニメーション
 App windows	ウィンドウ
 From Windows	Windows のまま
-Does nothing: leaves windows as Windows draws them	何もしません: ウィンドウを Windows の描画のままにします
 Closing windows	ウィンドウを閉じる
-Aladdin effect: the window bends as it closes	アラジン効果: 閉じるときにウィンドウが曲がります
+Aladdin	アラジン
+Aladdin effect: the window bends into the dock when it closes or minimizes	アラジン効果: 閉じるまたは最小化するときにウィンドウがドックへ曲がります

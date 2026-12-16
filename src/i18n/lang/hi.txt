@@ -721,6 +721,6 @@ Hidden	छिपा हुआ
 Animations	एनिमेशन
 App windows	विंडो
 From Windows	Windows से
-Does nothing: leaves windows as Windows draws them	कुछ नहीं करता: विंडो को वैसा ही छोड़ता है जैसा Windows उसे बनाता है
 Closing windows	विंडो बंद करना
-Aladdin effect: the window bends as it closes	अलाद्दीन प्रभाव: बंद होते समय विंडो मुड़ जाती है
+Aladdin	अलाद्दीन
+Aladdin effect: the window bends into the dock when it closes or minimizes	अलाद्दीन प्रभाव: बंद या छोटा करते समय विंडो डॉक की ओर मुड़ जाती है

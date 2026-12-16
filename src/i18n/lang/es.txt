@@ -721,6 +721,6 @@ Hidden	Oculta
 Animations	Animaciones
 App windows	Ventanas
 From Windows	De Windows
-Does nothing: leaves windows as Windows draws them	No hace nada: deja las ventanas como las dibuja Windows
 Closing windows	Cierre de ventanas
-Aladdin effect: the window bends as it closes	Efecto Aladino: la ventana se deforma al cerrarse
+Aladdin	Aladino
+Aladdin effect: the window bends into the dock when it closes or minimizes	Efecto Aladino: la ventana se deforma hacia el dock al cerrarse o minimizarse

@@ -1,13 +1,17 @@
-//! The Aladdin close effect for app windows.
+//! The Aladdin (genie) effect for app windows: closing or minimizing bends
+//! the window into the dock.
 //!
 //! While the choice is on, a low-level mouse and keyboard hook on its own
-//! thread notices a click on a window's close button (WM_NCHITTEST = HTCLOSE)
-//! or Alt+F4. The window is pictured just before it goes; once it has really
-//! closed, a click-through layered window plays the snapshot bending into
+//! thread notices a click on a window's close or minimize button
+//! (WM_NCHITTEST = HTCLOSE or HTMINBUTTON), Alt+F4, Win+Down, and the
+//! system's minimize event (Windows' taskbar, Win+M...). The window is
+//! pictured just before it goes; once it has really gone (closed, hidden or
+//! minimized), a click-through layered window plays the snapshot bending into
 //! the bottom of its monitor's work area (see `genie`).
 //!
-//! The dock's own Close commands call `closing` before posting WM_CLOSE so
-//! they get the same effect. Everything is off while the choice is Windows.
+//! The dock's own Close and Minimize commands call `closing` and `minimizing`
+//! before posting, so they get the same effect. Everything is off while the
+//! choice is Windows.
 
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{self, Sender};
@@ -23,15 +27,18 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::GetCurrentThreadId;
-use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_F4, VK_MENU};
+use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_DOWN, VK_F4, VK_LWIN, VK_MENU, VK_RWIN};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, CreateWindowExW, DefWindowProcW, DestroyWindow, GetAncestor, GetClassNameW, GetForegroundWindow,
-    GetMessageW, GetWindowRect, HTCLOSE, HWND_TOPMOST, IsIconic, IsWindow, IsWindowVisible, KBDLLHOOKSTRUCT, MSG,
-    MSLLHOOKSTRUCT, PM_NOREMOVE, PeekMessageW, PostThreadMessageW, RegisterClassExW, SMTO_ABORTIFHUNG, SWP_NOACTIVATE,
-    SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SendMessageTimeoutW, SetWindowPos, SetWindowsHookExW, ShowWindow, SW_HIDE,
-    SW_SHOWNOACTIVATE, ULW_ALPHA, UnhookWindowsHookEx, UpdateLayeredWindow, WH_KEYBOARD_LL, WH_MOUSE_LL, WNDCLASSEXW,
-    WM_APP, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_NCHITTEST, WM_QUIT, WM_SYSKEYDOWN, WindowFromPoint,
-    WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP, GA_ROOT,
+    CallNextHookEx, CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, EVENT_SYSTEM_MINIMIZESTART,
+    GA_ROOT, GetAncestor, GetClassNameW, GetForegroundWindow, GetMessageW, GetWindowRect, HTCLOSE, HTMINBUTTON,
+    HWND_TOPMOST, IsIconic, IsWindow, IsWindowVisible, KBDLLHOOKSTRUCT, MSG, MSLLHOOKSTRUCT, PM_NOREMOVE, PeekMessageW,
+    PostThreadMessageW, RegisterClassExW, SMTO_ABORTIFHUNG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW,
+    SendMessageTimeoutW, SetWindowPos, SetWindowsHookExW, ShowWindow, SW_HIDE, SW_SHOWNOACTIVATE, TranslateMessage,
+    ULW_ALPHA, UnhookWindowsHookEx, UpdateLayeredWindow, WH_KEYBOARD_LL, WH_MOUSE_LL, WINEVENT_OUTOFCONTEXT,
+    WINEVENT_SKIPOWNPROCESS, WNDCLASSEXW, WM_APP, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_NCHITTEST, WM_QUIT,
+    WM_SYSKEYDOWN, WindowFromPoint, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
+    WS_POPUP,
 };
 use windows::core::{PCWSTR, w};
 
@@ -42,9 +49,12 @@ use crate::log;
 const OVERLAY_CLASS: PCWSTR = w!("PixelPerchAladdin");
 const WM_MOUSE_ACT: u32 = WM_APP + 1;
 const WM_KEY_ACT: u32 = WM_APP + 2;
-/// How long the window is given to disappear after a close is asked for;
-/// an editor showing "Save changes?" stays open and gets no animation.
+/// How long the window is given to go after a close or minimize is asked
+/// for; an editor showing "Save changes?" stays open and gets no animation.
 const GONE_WAIT_MS: u64 = 90;
+/// One close or minimize noticed twice (a click and the system's event)
+/// plays only once.
+const SAME_WINDOW_MS: u64 = 600;
 
 struct Snapshot {
     rect: RectI,
@@ -60,14 +70,18 @@ enum Msg {
     Stop,
 }
 
-/// Where the close job goes, for `closing` on the dock's threads.
+/// Where the effect jobs go, for `closing` and `minimizing` on other threads.
 static SENDER: Mutex<Option<Sender<Msg>>> = Mutex::new(None);
 /// Whether the effect is running (so `closing` costs nothing while off).
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 /// The hook thread's id, for posting it mouse and key notices.
 static HOOK_TID: AtomicU32 = AtomicU32::new(0);
+/// The last window sent for an effect, with when.
+static LAST: Mutex<Option<(isize, Instant)>> = Mutex::new(None);
+/// A window pictured when a taskbar was pressed, before the system minimized it.
+static PRE: Mutex<Option<(isize, Snapshot, Instant)>> = Mutex::new(None);
 
-/// The Aladdin close effect and its two threads; dropping it turns the
+/// The Aladdin window effect and its two threads; dropping it turns the
 /// effect off and gives the mouse and keyboard back untouched.
 pub struct AladdinClose {
     thread_id: u32,
@@ -141,21 +155,56 @@ impl Drop for AladdinClose {
     }
 }
 
+/// Whether this window was sent for an effect a moment ago.
+fn recently_sent(h: isize) -> bool {
+    let last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    last.is_some_and(|(w, at)| w == h && at.elapsed() < Duration::from_millis(SAME_WINDOW_MS))
+}
+
+/// Sends one window's snapshot to the animation thread, unless the same
+/// window is already on its way from another notice.
+fn send(hwnd: isize, snapshot: Snapshot) {
+    let now = Instant::now();
+    {
+        let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((w, at)) = *last
+            && w == hwnd
+            && now.duration_since(at) < Duration::from_millis(SAME_WINDOW_MS)
+        {
+            return;
+        }
+        *last = Some((hwnd, now));
+    }
+    let sender = SENDER.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    if let Some(tx) = sender {
+        let _ = tx.send(Msg::Show { hwnd, snapshot });
+    }
+}
+
 /// Before posting WM_CLOSE to `h` (raw handle), pictures it and queues the
 /// close animation, when the effect is on.
 pub fn closing(h: isize) {
-    if !ACTIVE.load(Ordering::Acquire) {
+    if !ACTIVE.load(Ordering::Acquire) || recently_sent(h) {
         return;
     }
     let hwnd = HWND(h as *mut _);
     let Some(snapshot) = capture_window(hwnd) else { return };
-    let sender = SENDER.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    if let Some(tx) = sender {
-        let _ = tx.send(Msg::Show { hwnd: h, snapshot });
-    }
+    send(h, snapshot);
 }
 
-/// Whether the window has gone, hidden or minimized since it was pictured.
+/// Before minimizing `h` (raw handle), pictures it and queues the animation,
+/// when the effect is on.
+pub fn minimizing(h: isize) {
+    if !ACTIVE.load(Ordering::Acquire) || recently_sent(h) {
+        return;
+    }
+    let hwnd = HWND(h as *mut _);
+    let Some(snapshot) = capture_window(hwnd) else { return };
+    send(h, snapshot);
+}
+
+/// Whether the window has gone, hidden or been minimized since it was
+/// pictured.
 fn window_gone(h: isize) -> bool {
     let hwnd = HWND(h as *mut _);
     unsafe {
@@ -349,7 +398,7 @@ fn draw_layered(hwnd: HWND, frame: &genie::Frame) {
 
 // --- The hook thread ------------------------------------------------------
 
-fn hook_loop(tx: Sender<Msg>, ready: &Sender<Result<u32, String>>, stop: Arc<AtomicBool>) {
+fn hook_loop(_tx: Sender<Msg>, ready: &Sender<Result<u32, String>>, stop: Arc<AtomicBool>) {
     let mut msg = MSG::default();
     let id = unsafe {
         // Give the thread its message queue before anyone posts to it.
@@ -380,6 +429,18 @@ fn hook_loop(tx: Sender<Msg>, ready: &Sender<Result<u32, String>>, stop: Arc<Ato
             return;
         }
     };
+    // Minimizing from Windows' taskbar or Win+M: caught as a backstop.
+    let win_event = unsafe {
+        SetWinEventHook(
+            EVENT_SYSTEM_MINIMIZESTART,
+            EVENT_SYSTEM_MINIMIZESTART,
+            None,
+            Some(on_minimize),
+            0,
+            0,
+            WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
+        )
+    };
     HOOK_TID.store(id, Ordering::Relaxed);
     let _ = ready.send(Ok(id));
 
@@ -396,40 +457,55 @@ fn hook_loop(tx: Sender<Msg>, ready: &Sender<Result<u32, String>>, stop: Arc<Ato
                 let y = ((packed >> 16) & 0xFFFF) as u16 as i16 as i32;
                 if event == WM_LBUTTONDOWN {
                     pending = None;
-                    if let Some(hwnd) = close_target_at(x, y) {
+                    if let Some(hwnd) = button_target_at(x, y) {
                         if let Some(snapshot) = capture_window(hwnd) {
                             pending = Some((hwnd.0 as isize, snapshot));
                         }
+                    } else if over_taskbar(x, y) {
+                        // Windows' taskbar minimizes the foreground window on
+                        // release; picture it now, before it becomes iconic.
+                        remember_foreground();
                     }
                 } else if event == WM_LBUTTONUP {
                     if let Some((h, snapshot)) = pending.take() {
-                        // The click may already have closed the window by now;
-                        // if it is still on the button, or already gone, play.
-                        let on_close = close_target_at(x, y).is_some_and(|w| w.0 as isize == h);
+                        // The click may already have closed or minimized the
+                        // window; if it is still on the button, or already
+                        // gone, play.
+                        let on_button = button_target_at(x, y).is_some_and(|w| w.0 as isize == h);
                         let gone = window_gone(h);
-                        if (on_close || gone) && !stop.load(Ordering::Relaxed) {
-                            let _ = tx.send(Msg::Show { hwnd: h, snapshot });
+                        if (on_button || gone) && !stop.load(Ordering::Relaxed) {
+                            send(h, snapshot);
                         }
                     }
                 }
             }
             WM_KEY_ACT => {
-                // Alt+F4: picture the foreground window; the animation
-                // thread checks that it really goes before playing.
+                // Alt+F4 closes and Win+Down minimizes the window in front:
+                // picture it; the animation thread checks that it really goes.
                 unsafe {
                     let front = GetForegroundWindow();
                     if !front.is_invalid() && is_app_window(front) {
-                        if let Some(snapshot) = capture_window(front) {
-                            let _ = tx.send(Msg::Show { hwnd: front.0 as isize, snapshot });
+                        let h = front.0 as isize;
+                        if !recently_sent(h) {
+                            if let Some(snapshot) = capture_window(front) {
+                                send(h, snapshot);
+                            }
                         }
                     }
                 }
             }
-            _ => {}
+            // The WinEvent hook is delivered through the thread's messages.
+            _ => unsafe {
+                let _ = TranslateMessage(&msg);
+                let _ = DispatchMessageW(&msg);
+            },
         }
     }
     HOOK_TID.store(0, Ordering::Relaxed);
     unsafe {
+        if !win_event.0.is_null() {
+            let _ = UnhookWinEvent(win_event);
+        }
         let _ = UnhookWindowsHookEx(mouse);
         let _ = UnhookWindowsHookEx(key);
     }
@@ -459,9 +535,13 @@ unsafe extern "system" fn key_hook(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT
         if event == WM_KEYDOWN || event == WM_SYSKEYDOWN {
             // SAFETY: for HC_ACTION, lParam is the key event's KBDLLHOOKSTRUCT.
             let k = unsafe { &*(lp.0 as *const KBDLLHOOKSTRUCT) };
-            if k.vkCode == u32::from(VK_F4.0) && unsafe { GetAsyncKeyState(VK_MENU.0 as i32) } < 0 {
-                let tid = HOOK_TID.load(Ordering::Relaxed);
-                if tid != 0 {
+            let tid = HOOK_TID.load(Ordering::Relaxed);
+            if tid != 0 {
+                let alt = unsafe { GetAsyncKeyState(VK_MENU.0 as i32) } < 0;
+                let win = unsafe { GetAsyncKeyState(VK_LWIN.0 as i32) } < 0
+                    || unsafe { GetAsyncKeyState(VK_RWIN.0 as i32) } < 0;
+                let hot = (k.vkCode == u32::from(VK_F4.0) && alt) || (k.vkCode == u32::from(VK_DOWN.0) && win);
+                if hot {
                     unsafe {
                         let _ = PostThreadMessageW(tid, WM_KEY_ACT, WPARAM(0), LPARAM(0));
                     }
@@ -472,10 +552,82 @@ unsafe extern "system" fn key_hook(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT
     unsafe { CallNextHookEx(None, code, wp, lp) }
 }
 
+/// The system is minimizing a window (Windows' taskbar, Win+M...).
+unsafe extern "system" fn on_minimize(
+    _hook: HWINEVENTHOOK,
+    event: u32,
+    hwnd: HWND,
+    _object: i32,
+    _child: i32,
+    _thread: u32,
+    _time: u32,
+) {
+    if event == EVENT_SYSTEM_MINIMIZESTART && !hwnd.is_invalid() {
+        minimize_seen(hwnd.0 as isize);
+    }
+}
+
+fn minimize_seen(h: isize) {
+    if !ACTIVE.load(Ordering::Acquire) || recently_sent(h) {
+        return;
+    }
+    let hwnd = HWND(h as *mut _);
+    if unsafe { is_app_window(hwnd) } {
+        if let Some(snapshot) = capture_window(hwnd) {
+            send(h, snapshot);
+        }
+        return;
+    }
+    // By the time the system says a window is minimizing it is often already
+    // iconic; use the picture taken when its taskbar spot was pressed.
+    let pre = {
+        let mut pre = PRE.lock().unwrap_or_else(|e| e.into_inner());
+        match pre.take() {
+            Some((w, snapshot, at)) if w == h && at.elapsed() < Duration::from_secs(3) => Some(snapshot),
+            _ => None,
+        }
+    };
+    if let Some(snapshot) = pre {
+        send(h, snapshot);
+    }
+}
+
+/// Pictures the foreground app window before a taskbar click can minimize it.
+fn remember_foreground() {
+    unsafe {
+        let front = GetForegroundWindow();
+        if !front.is_invalid() && is_app_window(front) {
+            let h = front.0 as isize;
+            if let Some(snapshot) = capture_window(front) {
+                *PRE.lock().unwrap_or_else(|e| e.into_inner()) = Some((h, snapshot, Instant::now()));
+            }
+        }
+    }
+}
+
+/// Whether `(x, y)` is over Windows' taskbar or the dock's bar.
+fn over_taskbar(x: i32, y: i32) -> bool {
+    unsafe {
+        let under = WindowFromPoint(POINT { x, y });
+        if under.is_invalid() {
+            return false;
+        }
+        let root = GetAncestor(under, GA_ROOT);
+        if root.is_invalid() {
+            return false;
+        }
+        let mut name = [0u16; 64];
+        let n = GetClassNameW(root, &mut name).max(0) as usize;
+        let class = String::from_utf16_lossy(&name[..n]);
+        matches!(class.as_str(), "Shell_TrayWnd" | "Shell_SecondaryTrayWnd" | "PixelPerchBar")
+    }
+}
+
 // --- Finding and picturing a window --------------------------------------
 
-/// The top-level app window whose close button is under `(x, y)`, if any.
-fn close_target_at(x: i32, y: i32) -> Option<HWND> {
+/// The top-level app window whose close or minimize button is under
+/// `(x, y)`, if any.
+fn button_target_at(x: i32, y: i32) -> Option<HWND> {
     unsafe {
         let under = WindowFromPoint(POINT { x, y });
         if under.is_invalid() {
@@ -485,7 +637,7 @@ fn close_target_at(x: i32, y: i32) -> Option<HWND> {
         if root.is_invalid() || !is_app_window(root) {
             return None;
         }
-        // Shift into the window's own hit test, which knows its close button.
+        // Shift into the window's own hit test, which knows its buttons.
         let mut result: usize = 0;
         let lparam = ((x as i16 as u16 as u32) | ((y as i16 as u16 as u32) << 16)) as i32 as isize;
         let ok = SendMessageTimeoutW(
@@ -497,7 +649,8 @@ fn close_target_at(x: i32, y: i32) -> Option<HWND> {
             45,
             Some(&mut result as *mut usize),
         );
-        (ok.0 != 0 && result as u32 == HTCLOSE).then_some(root)
+        let hit = result as u32;
+        (ok.0 != 0 && (hit == HTCLOSE || hit == HTMINBUTTON)).then_some(root)
     }
 }
 
@@ -603,5 +756,6 @@ mod tests {
         // `closing` does nothing while the effect is off.
         assert!(!ACTIVE.load(Ordering::Acquire));
         closing(0);
+        minimizing(0);
     }
 }

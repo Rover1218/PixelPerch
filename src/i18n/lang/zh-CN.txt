@@ -721,6 +721,6 @@ Hidden	隐藏
 Animations	动画
 App windows	窗口
 From Windows	Windows 默认
-Does nothing: leaves windows as Windows draws them	不做任何事：保持 Windows 绘制窗口的方式
 Closing windows	关闭窗口
-Aladdin effect: the window bends as it closes	阿拉丁效果：窗口关闭时弯曲变形
+Aladdin	阿拉丁
+Aladdin effect: the window bends into the dock when it closes or minimizes	阿拉丁效果：窗口关闭或最小化时弯曲缩入程序坞

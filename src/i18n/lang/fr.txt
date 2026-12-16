@@ -721,6 +721,6 @@ Hidden	Masqué
 Animations	Animations
 App windows	Fenêtres
 From Windows	De Windows
-Does nothing: leaves windows as Windows draws them	Ne fait rien : laisse les fenêtres comme Windows les dessine
 Closing windows	Fermeture des fenêtres
-Aladdin effect: the window bends as it closes	Effet Aladdin : la fenêtre se plie à la fermeture
+Aladdin	Aladdin
+Aladdin effect: the window bends into the dock when it closes or minimizes	Effet Aladdin : la fenêtre se plie vers le dock à la fermeture ou à la réduction

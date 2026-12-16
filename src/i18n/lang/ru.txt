@@ -721,6 +721,6 @@ Hidden	Скрыт
 Animations	Анимации
 App windows	Окна
 From Windows	Как в Windows
-Does nothing: leaves windows as Windows draws them	Ничего не делает: оставляет окна такими, как их рисует Windows
 Closing windows	Закрытие окон
-Aladdin effect: the window bends as it closes	Эффект Аладдина: окно изгибается при закрытии
+Aladdin	Аладдин
+Aladdin effect: the window bends into the dock when it closes or minimizes	Эффект Аладдина: окно изгибается к доку при закрытии или сворачивании

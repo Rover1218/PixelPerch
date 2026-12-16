@@ -16,7 +16,8 @@ Add a task, e.g. Pay rent friday
 Add a time, like 6pm or tomorrow
 Add your own
 Airplane mode
-Aladdin effect: the window bends as it closes
+Aladdin
+Aladdin effect: the window bends into the dock when it closes or minimizes
 All
 All apps
 All day
@@ -130,7 +131,6 @@ Desktop PCs only
 Disconnect
 Disconnected
 Display
-Does nothing: leaves windows as Windows draws them
 Down and up beside the icon, every second
 Drag all
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc

@@ -721,6 +721,6 @@ Hidden	Gizli
 Animations	Animasyonlar
 App windows	Pencereler
 From Windows	Windows'tan
-Does nothing: leaves windows as Windows draws them	Hiçbir şey yapmaz: pencereleri Windows'un çizdiği gibi bırakır
 Closing windows	Pencere kapatma
-Aladdin effect: the window bends as it closes	Aladdin efekti: pencere kapanırken bükülür
+Aladdin	Aladdin
+Aladdin effect: the window bends into the dock when it closes or minimizes	Aladdin efekti: pencere kapanırken veya küçültülürken dock'a doğru bükülür

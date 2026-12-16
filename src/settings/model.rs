@@ -451,9 +451,7 @@ pub fn pages() -> Vec<Page> {
             colour: Rgba(0x13, 0xAF, 0xA8, 0xFF),
             rows: PANELS
                 .iter()
-                .filter_map(|name| PanelId::from_config_name(name))
-                .filter(|id| *id != PanelId::Animations)
-                .map(|id| row(id.title(), panel_words(id), Control::Panel(id.config_name())))
+                .filter_map(|name| PanelId::from_config_name(name).map(|id| row(id.title(), panel_words(id), Control::Panel(name))))
                 .chain([
                     row(
                         k!("Search key"),
@@ -566,6 +564,22 @@ pub fn pages() -> Vec<Page> {
                 ),
                 row(k!("Muted apps"), k!("These never pop up"), Control::Muted),
             ],
+        },
+        Page {
+            title: k!("Animations"),
+            glyph: '\u{E768}',
+            subtitle: k!("App windows"),
+            colour: Rgba(0x0E, 0xA5, 0xE9, 0xFF),
+            rows: vec![row(
+                k!("Closing windows"),
+                k!("Aladdin effect: the window bends into the dock when it closes or minimizes"),
+                Control::Choice {
+                    table: "animations",
+                    key: "window_close",
+                    options: &[("windows", k!("From Windows")), ("aladdin", k!("Aladdin"))],
+                    get: |c| c.animations.window_close.name(),
+                },
+            )],
         },
         Page { title: k!("Data & about"), glyph: '\u{E946}', subtitle: k!("Where things are kept, and the version"), colour: Rgba(0xA0, 0x71, 0x4F, 0xFF), rows: vec![row(k!("Data folder"), k!("Settings and clipboard history live here"), Control::DataFolder), row(k!("Updates"), "", Control::Updates)] },
     ]
@@ -687,11 +701,14 @@ mod tests {
         assert_eq!((behaviour.len(), behaviour[0].clone()), (1, 0..3));
         assert_eq!(cards_of("Data & about"), [0..1, 1..2]);
         let tabs = cards_of("Tabs");
-        assert_eq!(tabs[0], 0..PANELS.len() - 1, "tabs on and off share the first card");
+        assert_eq!(tabs[0], 0..PANELS.len(), "tabs on and off share the first card");
     }
 
     #[test]
-    fn animations_is_not_offered_in_settings() {
+    fn animations_page_picks_how_windows_close() {
+        let page = pages().into_iter().find(|p| p.title == "Animations").expect("Animations page");
+        assert_eq!(page.rows.len(), 1);
+        assert!(matches!(page.rows[0].control, Control::Choice { table: "animations", key: "window_close", .. }));
         let tabs = pages().into_iter().find(|p| p.title == "Tabs").expect("Tabs page");
         assert!(!tabs.rows.iter().any(|r| matches!(r.control, Control::Panel("animations"))));
     }

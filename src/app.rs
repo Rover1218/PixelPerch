@@ -209,7 +209,7 @@ pub struct App {
     wifi: Option<WifiWatch>,
     /// Holds the volume keys so only the notch shows the volume popup.
     volume_keys: Option<VolumeKeys>,
-    /// The Aladdin close effect, while chosen in the Animations tab.
+    /// The Aladdin window effect, while chosen in Settings.
     aladdin: Option<crate::animations::window_close::AladdinClose>,
     /// Opened from the dock: stays open until this tick (ms) or until the
     /// pointer arrives, as it starts far from the island.
@@ -392,7 +392,6 @@ fn make_panel(id: PanelId, tx: &EventSender) -> Box<dyn Panel> {
         PanelId::Clipboard => Box::new(crate::clipboard::panel::ClipPanel::new()),
         PanelId::Notifications => Box::new(crate::notifications::panel::NotifPanel::new(tx)),
         PanelId::Controls => Box::new(crate::controls::panel::ControlsPanel::new()),
-        PanelId::Animations => Box::new(crate::animations::panel::AnimationsPanel::new()),
     }
 }
 

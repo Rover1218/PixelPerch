@@ -50,7 +50,7 @@ use crate::ui::touch;
 
 const CLASS: PCWSTR = w!("PixelPerchSettings");
 const START_W: f32 = 940.0;
-const START_H: f32 = 660.0;
+const START_H: f32 = 700.0;
 const MIN_W: f32 = 780.0;
 const MIN_H: f32 = 520.0;
 const SIDEBAR_W: f32 = 236.0;
