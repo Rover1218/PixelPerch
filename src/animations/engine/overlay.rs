@@ -1,4 +1,4 @@
-//! The click-through window an effect is drawn in.
+//! The click-through layered overlay window and safe entrance window hider.
 
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, SIZE, WPARAM};
 use windows::Win32::Graphics::Gdi::{
@@ -7,26 +7,77 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, HWND_BOTTOM, HWND_NOTOPMOST, HWND_TOPMOST, RegisterClassExW,
-    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SetWindowPos, ShowWindow, SW_HIDE, SW_SHOWNOACTIVATE, ULW_ALPHA,
-    UpdateLayeredWindow, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
-    WS_POPUP,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, GWL_EXSTYLE, GetWindowLongPtrW, HWND_BOTTOM, HWND_NOTOPMOST,
+    HWND_TOPMOST, IsWindow, LWA_ALPHA, RegisterClassExW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW,
+    SW_HIDE, SW_SHOWNOACTIVATE, SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, ShowWindow, ULW_ALPHA,
+    UpdateLayeredWindow, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+    WS_EX_TRANSPARENT, WS_POPUP,
 };
 use windows::core::{PCWSTR, w};
 
-use super::genie;
+use crate::layout::RectI;
 
-const OVERLAY_CLASS: PCWSTR = w!("PixelPerchAladdin");
+pub const OVERLAY_CLASS: PCWSTR = w!("PixelPerchAnim");
 
-/// The click-through window effects are drawn in.
+/// RAII guard that temporarily sets `WS_EX_LAYERED` + `LWA_ALPHA = 0` on a
+/// third-party window during an entrance animation (`Open` / `Restore`) so the
+/// real window stays invisible until the overlay finishes animating it in.
+/// Automatically restores the original extended style and opacity on drop.
+pub struct HiddenWindow {
+    hwnd: isize,
+    orig_ex: isize,
+}
+
+impl HiddenWindow {
+    /// Tries to hide `hwnd` via `LWA_ALPHA = 0`. Returns `None` if the window
+    /// already uses `WS_EX_LAYERED` (e.g. transparent/acrylic layered windows)
+    /// or cannot be modified (e.g. elevated UIPI window).
+    pub fn hide(hwnd: isize) -> Option<HiddenWindow> {
+        let w = HWND(hwnd as *mut _);
+        unsafe {
+            if w.is_invalid() || !IsWindow(Some(w)).as_bool() {
+                return None;
+            }
+            let ex = GetWindowLongPtrW(w, GWL_EXSTYLE);
+            if (ex & WS_EX_LAYERED.0 as isize) != 0 {
+                return None;
+            }
+            let _ = SetWindowLongPtrW(w, GWL_EXSTYLE, ex | WS_EX_LAYERED.0 as isize);
+            if (GetWindowLongPtrW(w, GWL_EXSTYLE) & WS_EX_LAYERED.0 as isize) == 0 {
+                return None;
+            }
+            if SetLayeredWindowAttributes(w, COLORREF(0), 0, LWA_ALPHA).is_err() {
+                let _ = SetWindowLongPtrW(w, GWL_EXSTYLE, ex);
+                return None;
+            }
+            Some(HiddenWindow { hwnd, orig_ex: ex })
+        }
+    }
+
+    pub fn reveal(self) {
+        drop(self);
+    }
+}
+
+impl Drop for HiddenWindow {
+    fn drop(&mut self) {
+        let w = HWND(self.hwnd as *mut _);
+        unsafe {
+            if !w.is_invalid() && IsWindow(Some(w)).as_bool() {
+                let _ = SetLayeredWindowAttributes(w, COLORREF(0), 255, LWA_ALPHA);
+                let _ = SetWindowLongPtrW(w, GWL_EXSTYLE, self.orig_ex);
+            }
+        }
+    }
+}
+
+/// The click-through layered window animations render into.
 pub struct Overlay {
     hwnd: HWND,
     canvas: Canvas,
 }
 
 impl Overlay {
-    /// Makes the overlay; the class is registered again each time (after a
-    /// stop and start) harmlessly.
     pub fn new() -> Result<Overlay, String> {
         unsafe {
             let instance = GetModuleHandleW(None).map_err(|e| e.to_string())?;
@@ -52,32 +103,43 @@ impl Overlay {
                 Some(instance.into()),
                 None,
             )
-            .map_err(|e| format!("aladdin overlay: {e}"))?;
+            .map_err(|e| format!("animation overlay: {e}"))?;
             Ok(Overlay { hwnd, canvas: Canvas::default() })
         }
     }
 
-    /// Shows it over everything (a window going) or under the window it
-    /// comes from (a restore).
     pub fn show(&mut self, behind: bool) {
         unsafe {
             let _ = ShowWindow(self.hwnd, SW_SHOWNOACTIVATE);
             if behind {
-                // Under the window it comes from, or the sheet would cover it.
                 let _ = SetWindowPos(self.hwnd, Some(HWND_NOTOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-                let _ = SetWindowPos(self.hwnd, Some(HWND_BOTTOM), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                let _ = SetWindowPos(
+                    self.hwnd,
+                    Some(HWND_BOTTOM),
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
+                );
             } else {
-                let _ = SetWindowPos(self.hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                let _ = SetWindowPos(
+                    self.hwnd,
+                    Some(HWND_TOPMOST),
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
+                );
             }
         }
     }
 
-    /// Puts one frame on screen.
-    pub fn draw(&mut self, frame: &genie::Frame) {
-        self.canvas.draw(self.hwnd, frame);
+    pub fn draw(&mut self, rect: RectI, px: &[u8]) {
+        self.canvas.draw(self.hwnd, rect, px);
     }
 
-    /// Takes it off screen.
     pub fn hide(&mut self) {
         unsafe {
             let _ = ShowWindow(self.hwnd, SW_HIDE);
@@ -97,8 +159,6 @@ unsafe extern "system" fn overlay_wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: 
     unsafe { DefWindowProcW(hwnd, msg, wp, lp) }
 }
 
-/// The overlay's drawing surface, kept from frame to frame: a bitmap for
-/// every frame was a good share of a big window's animation cost.
 #[derive(Default)]
 struct Canvas {
     screen: HDC,
@@ -110,8 +170,8 @@ struct Canvas {
 }
 
 impl Canvas {
-    fn draw(&mut self, hwnd: HWND, frame: &genie::Frame) {
-        let (w, h) = (frame.rect.width(), frame.rect.height());
+    fn draw(&mut self, hwnd: HWND, rect: RectI, px: &[u8]) {
+        let (w, h) = (rect.width(), rect.height());
         if w <= 0 || h <= 0 {
             return;
         }
@@ -132,7 +192,6 @@ impl Canvas {
                     bmiHeader: BITMAPINFOHEADER {
                         biSize: size_of::<BITMAPINFOHEADER>() as u32,
                         biWidth: w,
-                        // From the top down.
                         biHeight: -h,
                         biPlanes: 1,
                         biBitCount: 32,
@@ -152,12 +211,12 @@ impl Canvas {
                     Err(_) => return,
                 }
             }
-            let n = (w as usize * h as usize * 4).min(frame.px.len());
+            let n = (w as usize * h as usize * 4).min(px.len());
             if self.bits.is_null() || n == 0 {
                 return;
             }
-            std::ptr::copy_nonoverlapping(frame.px.as_ptr(), self.bits.cast::<u8>(), n);
-            let dst = POINT { x: frame.rect.left, y: frame.rect.top };
+            std::ptr::copy_nonoverlapping(px.as_ptr(), self.bits.cast::<u8>(), n);
+            let dst = POINT { x: rect.left, y: rect.top };
             let size = SIZE { cx: w, cy: h };
             let src = POINT { x: 0, y: 0 };
             let blend = BLENDFUNCTION {
