@@ -1,14 +1,15 @@
-//! The Aladdin (genie) effect for app windows: closing or minimizing bends
-//! the window into the dock.
+//! The Aladdin (genie) effect for app windows: a window going bends into its
+//! app's button, and one coming back pours out of it.
 //!
 //! While the choice is on, a low-level mouse and keyboard hook on its own
 //! thread notices a click on a window's close or minimize button
-//! (WM_NCHITTEST = HTCLOSE or HTMINBUTTON), Alt+F4, Win+Down, and the
-//! system's minimize event (Windows' taskbar, Win+M...). The window is
-//! pictured just before it goes; once it has really gone (closed, hidden or
-//! minimized), a click-through layered window plays the snapshot bending into
-//! the app's button on the dock or on Windows' taskbar (see `genie`), with
-//! the system's own shrinking animation turned off meanwhile.
+//! (WM_NCHITTEST = HTCLOSE or HTMINBUTTON), a click where an app draws its
+//! own buttons, Alt+F4 and Win+Down; the system's own events say when a window
+//! goes (minimized, hidden, destroyed) or comes back. The window is pictured
+//! just before it goes; once it has really gone, a click-through layered
+//! window plays the snapshot bending into the button (see `genie`), with the
+//! system's own shrinking animation turned off meanwhile. Which effect plays
+//! is the one `registry` offers under the name config.toml chose.
 //!
 //! The dock's own Close and Minimize commands call `closing` and `minimizing`
 //! before posting, so they get the same effect. Everything is off while the
@@ -20,36 +21,30 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::Graphics::Dwm::{
-    DwmFlush, DwmGetWindowAttribute, DwmSetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, DWMWA_TRANSITIONS_FORCEDISABLED,
+    DwmFlush, DwmGetWindowAttribute, DwmSetWindowAttribute, DWMWA_CLOAKED, DWMWA_TRANSITIONS_FORCEDISABLED,
 };
-use windows::Win32::Graphics::Gdi::{
-    AC_SRC_ALPHA, AC_SRC_OVER, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BLENDFUNCTION, CreateCompatibleDC, CreateDIBSection,
-    DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC, ReleaseDC, SelectObject,
-};
+use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_DOWN, VK_F4, VK_LWIN, VK_MENU, VK_RWIN};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, EVENT_SYSTEM_MINIMIZESTART,
-    GA_ROOT, GetAncestor, GetClassNameW, GetForegroundWindow, GetMessageW, GetWindowRect, HTCLOSE, HTMINBUTTON,
-    HWND_TOPMOST, IsIconic, IsWindow, IsWindowVisible, KBDLLHOOKSTRUCT, MSG, MSLLHOOKSTRUCT, PM_NOREMOVE, PeekMessageW,
-    PostThreadMessageW, RegisterClassExW, SMTO_ABORTIFHUNG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW,
-    SendMessageTimeoutW, SetWindowPos, SetWindowsHookExW, ShowWindow, SW_HIDE, SW_SHOWNOACTIVATE, TranslateMessage,
-    ULW_ALPHA, UnhookWindowsHookEx, UpdateLayeredWindow, WH_KEYBOARD_LL, WH_MOUSE_LL, WINEVENT_OUTOFCONTEXT,
-    WINEVENT_SKIPOWNPROCESS, WNDCLASSEXW, WM_APP, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_NCHITTEST, WM_QUIT,
-    WM_SYSKEYDOWN, WindowFromPoint, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
-    WS_POPUP,
+    CallNextHookEx, DispatchMessageW, EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, EVENT_SYSTEM_MINIMIZEEND,
+    EVENT_SYSTEM_MINIMIZESTART, GA_ROOT, GetAncestor, GetClassNameW, GetForegroundWindow, GetMessageW,
+    IsIconic, IsWindow, IsWindowVisible, KBDLLHOOKSTRUCT, MSLLHOOKSTRUCT, MSG, OBJID_WINDOW, PM_NOREMOVE, PeekMessageW,
+    PostThreadMessageW, SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx,
+    WH_KEYBOARD_LL, WH_MOUSE_LL, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_APP, WM_KEYDOWN, WM_LBUTTONDOWN,
+    WM_LBUTTONUP, WM_QUIT, WM_SYSKEYDOWN, WindowFromPoint,
 };
-use windows::core::{PCWSTR, w};
-
+use super::capture::{Snapshot, button_target_at, capture_window, is_app_window, slit_rect, title_button_at};
+use super::overlay::Overlay;
+use super::registry::{self, Effect, Kind};
 use super::{genie, spots};
 use crate::layout::RectI;
 use crate::log;
 
-const OVERLAY_CLASS: PCWSTR = w!("PixelPerchAladdin");
 const WM_MOUSE_ACT: u32 = WM_APP + 1;
 const WM_KEY_ACT: u32 = WM_APP + 2;
 /// How long the window is given to go after a close or minimize is asked
@@ -59,20 +54,12 @@ const GONE_WAIT_MS: u64 = 90;
 /// plays only once.
 const SAME_WINDOW_MS: u64 = 600;
 
-struct Snapshot {
-    rect: RectI,
-    /// Where the sheet lands, when the dock already knows: its app's button.
-    spot: Option<RectI>,
-    /// What the app is, to find its button on Windows' taskbar later.
-    app: spots::AppKey,
-    w: usize,
-    h: usize,
-    /// Opaque BGRA, top-down.
-    px: Vec<u8>,
-}
 
 enum Msg {
-    Show { hwnd: isize, snapshot: Snapshot },
+    /// The window is going: bend it into its button.
+    Show { hwnd: isize, snapshot: Snapshot, kind: Kind },
+    /// The window is coming back: pour it out of its button.
+    Restore { snapshot: Snapshot },
     Stop,
 }
 
@@ -84,8 +71,20 @@ static ACTIVE: AtomicBool = AtomicBool::new(false);
 static HOOK_TID: AtomicU32 = AtomicU32::new(0);
 /// The last window sent for an effect, with when.
 static LAST: Mutex<Option<(isize, Instant)>> = Mutex::new(None);
-/// A window pictured when a taskbar was pressed, before the system minimized it.
-static PRE: Mutex<Option<(isize, Snapshot, Instant)>> = Mutex::new(None);
+/// The last window sent for a restore, with when (a minimize and a restore
+/// of the same window are separate animations).
+static LAST_RESTORE: Mutex<Option<(isize, Instant)>> = Mutex::new(None);
+/// Windows pictured before they went (a title bar button, a taskbar spot),
+/// for when the system says one is closing or minimizing.
+static PRE: Mutex<Vec<Pre>> = Mutex::new(Vec::new());
+/// A picture kept for a window that may be about to go.
+struct Pre {
+    hwnd: isize,
+    snapshot: Snapshot,
+    at: Instant,
+}
+/// How long a picture is kept for its window to go.
+const PRE_KEEP: Duration = Duration::from_secs(3);
 /// The window whose system minimize animation was turned off, until ours
 /// has played (then it is turned back on).
 static MUTED: Mutex<Option<(isize, Instant)>> = Mutex::new(None);
@@ -101,13 +100,15 @@ pub struct AladdinClose {
 }
 
 impl AladdinClose {
-    pub fn start() -> Result<AladdinClose, String> {
+    /// Starts the effect named `name` (see `registry`), if it is one.
+    pub fn start(name: &str) -> Result<AladdinClose, String> {
         let (tx, rx) = mpsc::channel::<Msg>();
         let stop = Arc::new(AtomicBool::new(false));
         let stop_render = stop.clone();
+        let chosen = name.to_string();
         let render = std::thread::Builder::new()
             .name("aladdin-anim".into())
-            .spawn(move || render_loop(rx, stop_render))
+            .spawn(move || render_loop(rx, stop_render, &chosen))
             .map_err(|e| format!("aladdin animation thread: {e}"))?;
         let (ready_tx, ready_rx) = mpsc::channel();
         let tx_hook = tx.clone();
@@ -170,10 +171,52 @@ fn recently_sent(h: isize) -> bool {
     last.is_some_and(|(w, at)| w == h && at.elapsed() < Duration::from_millis(SAME_WINDOW_MS))
 }
 
+/// Whether this window was sent for a restore a moment ago.
+fn recently_restored(h: isize) -> bool {
+    let last = LAST_RESTORE.lock().unwrap_or_else(|e| e.into_inner());
+    last.is_some_and(|(w, at)| w == h && at.elapsed() < Duration::from_millis(SAME_WINDOW_MS))
+}
+
+/// Keeps a picture of a window that may be about to go.
+fn remember(snapshot: Snapshot, hwnd: isize) {
+    let mut pre = PRE.lock().unwrap_or_else(|e| e.into_inner());
+    pre.retain(|p| p.at.elapsed() < PRE_KEEP && p.hwnd != hwnd);
+    pre.push(Pre { hwnd, snapshot, at: Instant::now() });
+    if pre.len() > 4 {
+        pre.remove(0);
+    }
+}
+
+/// The picture kept for `h`, taken just before it went.
+fn take_pre(h: isize) -> Option<Snapshot> {
+    let mut pre = PRE.lock().unwrap_or_else(|e| e.into_inner());
+    let i = pre.iter().position(|p| p.hwnd == h && p.at.elapsed() < PRE_KEEP)?;
+    Some(pre.remove(i).snapshot)
+}
+
+/// Sends a window's snapshot to be poured back out of its button.
+fn send_restore(hwnd: isize, snapshot: Snapshot) {
+    let now = Instant::now();
+    {
+        let mut last = LAST_RESTORE.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((w, at)) = *last
+            && w == hwnd
+            && now.duration_since(at) < Duration::from_millis(SAME_WINDOW_MS)
+        {
+            return;
+        }
+        *last = Some((hwnd, now));
+    }
+    let sender = SENDER.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    if let Some(tx) = sender {
+        let _ = tx.send(Msg::Restore { snapshot });
+    }
+}
+
 /// Sends one window's snapshot to the animation thread, unless the same
 /// window is already on its way from another notice. False when it was not
 /// sent.
-fn send(hwnd: isize, snapshot: Snapshot) -> bool {
+fn send(hwnd: isize, snapshot: Snapshot, kind: Kind) -> bool {
     let now = Instant::now();
     {
         let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
@@ -187,7 +230,7 @@ fn send(hwnd: isize, snapshot: Snapshot) -> bool {
     }
     let sender = SENDER.lock().unwrap_or_else(|e| e.into_inner()).clone();
     match sender {
-        Some(tx) => tx.send(Msg::Show { hwnd, snapshot }).is_ok(),
+        Some(tx) => tx.send(Msg::Show { hwnd, snapshot, kind }).is_ok(),
         None => false,
     }
 }
@@ -203,7 +246,7 @@ pub fn closing(h: isize) {
     mute(h);
     match capture_window(hwnd) {
         Some(snapshot) => {
-            if !send(h, snapshot) {
+            if !send(h, snapshot, Kind::Close) {
                 give_back(h);
             }
         }
@@ -221,7 +264,7 @@ pub fn minimizing(h: isize) {
     mute(h);
     match capture_window(hwnd) {
         Some(snapshot) => {
-            if !send(h, snapshot) {
+            if !send(h, snapshot, Kind::Minimize) {
                 give_back(h);
             }
         }
@@ -261,180 +304,118 @@ fn wait_gone(h: isize, stop: &AtomicBool) -> bool {
 
 // --- The animation thread -------------------------------------------------
 
-unsafe extern "system" fn overlay_wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
-    unsafe { DefWindowProcW(hwnd, msg, wp, lp) }
+/// Which way a sheet pours: into the button (a window going) or out of it
+/// (a window coming back).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Pour {
+    In,
+    Out,
 }
 
-fn create_overlay() -> Result<HWND, String> {
-    unsafe {
-        let instance = GetModuleHandleW(None).map_err(|e| e.to_string())?;
-        let wc = WNDCLASSEXW {
-            cbSize: size_of::<WNDCLASSEXW>() as u32,
-            lpfnWndProc: Some(overlay_wndproc),
-            hInstance: instance.into(),
-            lpszClassName: OVERLAY_CLASS,
-            ..Default::default()
-        };
-        // Registering twice (after a stop and start) is fine.
-        let _ = RegisterClassExW(&wc);
-        CreateWindowExW(
-            WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE,
-            OVERLAY_CLASS,
-            w!(""),
-            WS_POPUP,
-            0,
-            0,
-            1,
-            1,
-            None,
-            None,
-            Some(instance.into()),
-            None,
-        )
-        .map_err(|e| format!("aladdin overlay: {e}"))
-    }
-}
-
-fn render_loop(rx: mpsc::Receiver<Msg>, stop: Arc<AtomicBool>) {
-    let mut overlay: Option<HWND> = None;
+fn render_loop(rx: mpsc::Receiver<Msg>, stop: Arc<AtomicBool>, name: &str) {
+    let mut overlay: Option<Overlay> = None;
     while let Ok(msg) = rx.recv() {
         match msg {
             Msg::Stop => break,
-            Msg::Show { hwnd, snapshot } => {
-                // The sheet goes to the app's button: the dock knows where it
-                // is, Windows' taskbar is asked, and the bottom of the screen
-                // is the last resort.
-                let target = snapshot
-                    .spot
-                    .or_else(|| spots::taskbar_of(snapshot.rect, &snapshot.app))
-                    .map(spots::icon_rect)
-                    .unwrap_or_else(|| slit_rect(snapshot.rect));
+            Msg::Show { hwnd, snapshot, kind } => {
+                let Some(effect) = registry::find(kind, name) else { continue };
+                let target = target_for(&snapshot);
                 let gone = wait_gone(hwnd, &stop);
                 give_back(hwnd);
                 if !gone {
                     continue;
                 }
-                if overlay.is_none() {
-                    match create_overlay() {
-                        Ok(h) => overlay = Some(h),
-                        Err(e) => {
-                            log::debug(&e);
-                            continue;
-                        }
-                    }
-                }
-                let Some(win) = overlay else { continue };
-                play(win, &snapshot, target, &stop);
+                let Some(win) = overlay_for(&mut overlay) else { continue };
+                play(win, &snapshot, target, &stop, Pour::In, effect, kind);
             }
-        }
-    }
-    if let Some(h) = overlay {
-        unsafe {
-            let _ = DestroyWindow(h);
+            Msg::Restore { snapshot } => {
+                let Some(effect) = registry::find(Kind::Restore, name) else { continue };
+                let target = target_for(&snapshot);
+                let Some(win) = overlay_for(&mut overlay) else { continue };
+                play(win, &snapshot, target, &stop, Pour::Out, effect, Kind::Restore);
+            }
         }
     }
 }
 
-fn play(hwnd: HWND, snap: &Snapshot, target: RectI, stop: &AtomicBool) {
-    let start = Instant::now();
+/// The overlay window, made the first time one is needed.
+fn overlay_for(overlay: &mut Option<Overlay>) -> Option<&mut Overlay> {
+    if overlay.is_none() {
+        match Overlay::new() {
+            Ok(o) => *overlay = Some(o),
+            Err(e) => {
+                log::debug(&e);
+                return None;
+            }
+        }
+    }
+    overlay.as_mut()
+}
+
+/// Where the sheet goes: the app's button (the dock knows where it is,
+/// Windows' taskbar is asked), or the bottom of the screen as a last resort.
+fn target_for(snapshot: &Snapshot) -> RectI {
+    snapshot
+        .spot
+        .or_else(|| spots::taskbar_of(snapshot.rect, &snapshot.app))
+        .map(spots::icon_rect)
+        .unwrap_or_else(|| slit_rect(snapshot.rect))
+}
+
+/// Plays an effect until its spring has landed: a window going is bent into
+/// its button over everything; one coming back pours out from under it.
+fn play(
+    overlay: &mut Overlay,
+    snap: &Snapshot,
+    target: RectI,
+    stop: &AtomicBool,
+    pour: Pour,
+    effect: &'static dyn Effect,
+    kind: Kind,
+) {
+    let started = Instant::now();
+    let mut last = started;
+    let mut spring = effect.spring(kind);
     let mut shown = false;
     loop {
         if stop.load(Ordering::Relaxed) {
             break;
         }
-        let q = (start.elapsed().as_secs_f32() * 1000.0) / genie::DURATION_MS as f32;
-        if q >= 1.0 {
+        let now = Instant::now();
+        if now.duration_since(started).as_millis() as u64 > genie::MAX_MS {
             break;
         }
-        let frame = genie::warp(snap.rect, target, snap.w, snap.h, &snap.px, q);
+        spring.step(now.duration_since(last).as_secs_f32());
+        last = now;
+        let q = match pour {
+            Pour::In => spring.value(),
+            Pour::Out => 1.0 - spring.value(),
+        };
+        let frame = effect.frame(snap.rect, target, snap.w, snap.h, &snap.px, q);
         if frame.rect.width() <= 0 || frame.rect.height() <= 0 {
             break;
         }
-        draw_layered(hwnd, &frame);
+        overlay.draw(&frame);
         if !shown {
-            unsafe {
-                let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
-                let _ = SetWindowPos(
-                    hwnd,
-                    Some(HWND_TOPMOST),
-                    0,
-                    0,
-                    0,
-                    0,
-                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
-                );
-            }
+            overlay.show(effect.behind(kind));
             shown = true;
+        }
+        if spring.done() {
+            break;
         }
         if unsafe { DwmFlush() }.is_err() {
             std::thread::sleep(Duration::from_millis(16));
         }
     }
-    unsafe {
-        let _ = ShowWindow(hwnd, SW_HIDE);
-    }
-}
-
-fn draw_layered(hwnd: HWND, frame: &genie::Frame) {
-    let (w, h) = (frame.rect.width(), frame.rect.height());
-    if w <= 0 || h <= 0 {
-        return;
-    }
-    unsafe {
-        let screen = GetDC(None);
-        let dc = CreateCompatibleDC(Some(screen));
-        let info = BITMAPINFO {
-            bmiHeader: BITMAPINFOHEADER {
-                biSize: size_of::<BITMAPINFOHEADER>() as u32,
-                biWidth: w,
-                // From the top down.
-                biHeight: -h,
-                biPlanes: 1,
-                biBitCount: 32,
-                biCompression: BI_RGB.0,
-                ..Default::default()
-            },
-            ..Default::default()
-        };
-        let mut bits = std::ptr::null_mut();
-        let made = CreateDIBSection(Some(dc), &info, DIB_RGB_COLORS, &mut bits, None, 0);
-        if let Ok(bmp) = made {
-            let n = (w as usize * h as usize * 4).min(frame.px.len());
-            if !bits.is_null() && n > 0 {
-                std::ptr::copy_nonoverlapping(frame.px.as_ptr(), bits.cast::<u8>(), n);
-            }
-            let old = SelectObject(dc, bmp.into());
-            let dst = POINT { x: frame.rect.left, y: frame.rect.top };
-            let size = SIZE { cx: w, cy: h };
-            let src = POINT { x: 0, y: 0 };
-            let blend = BLENDFUNCTION {
-                BlendOp: AC_SRC_OVER as u8,
-                BlendFlags: 0,
-                SourceConstantAlpha: 255,
-                AlphaFormat: AC_SRC_ALPHA as u8,
-            };
-            let _ = UpdateLayeredWindow(
-                hwnd,
-                None,
-                Some(&dst as *const POINT),
-                Some(&size as *const SIZE),
-                Some(dc),
-                Some(&src as *const POINT),
-                COLORREF(0),
-                Some(&blend as *const BLENDFUNCTION),
-                ULW_ALPHA,
-            );
-            SelectObject(dc, old);
-            let _ = DeleteObject(bmp.into());
-        }
-        let _ = DeleteDC(dc);
-        ReleaseDC(None, screen);
-    }
+    overlay.hide();
 }
 
 // --- The hook thread ------------------------------------------------------
 
 fn hook_loop(_tx: Sender<Msg>, ready: &Sender<Result<u32, String>>, stop: Arc<AtomicBool>) {
+    // Picturing a window reads its app id from a shell property store, which
+    // wants COM on this thread too.
+    let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
     let mut msg = MSG::default();
     let id = unsafe {
         // Give the thread its message queue before anyone posts to it.
@@ -465,18 +446,15 @@ fn hook_loop(_tx: Sender<Msg>, ready: &Sender<Result<u32, String>>, stop: Arc<At
             return;
         }
     };
-    // Minimizing from Windows' taskbar or Win+M: caught as a backstop.
-    let win_event = unsafe {
-        SetWinEventHook(
-            EVENT_SYSTEM_MINIMIZESTART,
-            EVENT_SYSTEM_MINIMIZESTART,
-            None,
-            Some(on_minimize),
-            0,
-            0,
-            WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
-        )
-    };
+    // Windows going, coming back, being hidden or destroyed: caught as a
+    // backstop for whatever the mouse and key hooks miss (Windows' taskbar,
+    // Win+M, a title bar button drawn by the app itself).
+    let mut win_events = Vec::new();
+    for (first, last) in [(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND), (EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE)] {
+        win_events.push(unsafe {
+            SetWinEventHook(first, last, None, Some(on_event), 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS)
+        });
+    }
     HOOK_TID.store(id, Ordering::Relaxed);
     let _ = ready.send(Ok(id));
 
@@ -503,6 +481,12 @@ fn hook_loop(_tx: Sender<Msg>, ready: &Sender<Result<u32, String>>, stop: Arc<At
                         // Windows' taskbar minimizes the foreground window on
                         // release; picture it now, before it becomes iconic.
                         remember_foreground();
+                    } else if let Some(hwnd) = title_button_at(x, y) {
+                        // An app that draws its own buttons: the system's
+                        // events tell us when it really goes.
+                        if let Some(snapshot) = capture_window(hwnd) {
+                            remember(snapshot, hwnd.0 as isize);
+                        }
                     }
                 } else if event == WM_LBUTTONUP {
                     if let Some((h, snapshot)) = pending.take() {
@@ -512,7 +496,7 @@ fn hook_loop(_tx: Sender<Msg>, ready: &Sender<Result<u32, String>>, stop: Arc<At
                         let on_button = button_target_at(x, y).is_some_and(|w| w.0 as isize == h);
                         let gone = window_gone(h);
                         if (on_button || gone) && !stop.load(Ordering::Relaxed) {
-                            send(h, snapshot);
+                            send(h, snapshot, Kind::Minimize);
                         } else {
                             give_back(h);
                         }
@@ -530,7 +514,7 @@ fn hook_loop(_tx: Sender<Msg>, ready: &Sender<Result<u32, String>>, stop: Arc<At
                             mute(h);
                             match capture_window(front) {
                                 Some(snapshot) => {
-                                    if !send(h, snapshot) {
+                                    if !send(h, snapshot, Kind::Minimize) {
                                         give_back(h);
                                     }
                                 }
@@ -549,8 +533,10 @@ fn hook_loop(_tx: Sender<Msg>, ready: &Sender<Result<u32, String>>, stop: Arc<At
     }
     HOOK_TID.store(0, Ordering::Relaxed);
     unsafe {
-        if !win_event.0.is_null() {
-            let _ = UnhookWinEvent(win_event);
+        for hook in win_events {
+            if !hook.0.is_null() {
+                let _ = UnhookWinEvent(hook);
+            }
         }
         let _ = UnhookWindowsHookEx(mouse);
         let _ = UnhookWindowsHookEx(key);
@@ -598,18 +584,25 @@ unsafe extern "system" fn key_hook(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT
     unsafe { CallNextHookEx(None, code, wp, lp) }
 }
 
-/// The system is minimizing a window (Windows' taskbar, Win+M...).
-unsafe extern "system" fn on_minimize(
+/// Something happened to a window: it started or ended minimizing, or it
+/// was hidden or destroyed (a close).
+unsafe extern "system" fn on_event(
     _hook: HWINEVENTHOOK,
     event: u32,
     hwnd: HWND,
-    _object: i32,
-    _child: i32,
+    object: i32,
+    child: i32,
     _thread: u32,
     _time: u32,
 ) {
-    if event == EVENT_SYSTEM_MINIMIZESTART && !hwnd.is_invalid() {
-        minimize_seen(hwnd.0 as isize);
+    if hwnd.is_invalid() || object != OBJID_WINDOW.0 || child != 0 {
+        return;
+    }
+    match event {
+        EVENT_SYSTEM_MINIMIZESTART => minimize_seen(hwnd.0 as isize),
+        EVENT_SYSTEM_MINIMIZEEND => restore_seen(hwnd.0 as isize),
+        EVENT_OBJECT_DESTROY | EVENT_OBJECT_HIDE => hide_seen(hwnd.0 as isize),
+        _ => {}
     }
 }
 
@@ -620,21 +613,39 @@ fn minimize_seen(h: isize) {
     let hwnd = HWND(h as *mut _);
     if unsafe { is_app_window(hwnd) } {
         if let Some(snapshot) = capture_window(hwnd) {
-            send(h, snapshot);
+            send(h, snapshot, Kind::Minimize);
         }
         return;
     }
     // By the time the system says a window is minimizing it is often already
-    // iconic; use the picture taken when its taskbar spot was pressed.
-    let pre = {
-        let mut pre = PRE.lock().unwrap_or_else(|e| e.into_inner());
-        match pre.take() {
-            Some((w, snapshot, at)) if w == h && at.elapsed() < Duration::from_secs(3) => Some(snapshot),
-            _ => None,
-        }
-    };
-    if let Some(snapshot) = pre {
-        send(h, snapshot);
+    // iconic; use the picture taken just before.
+    if let Some(snapshot) = take_pre(h) {
+        send(h, snapshot, Kind::Minimize);
+    }
+}
+
+/// A window was hidden or destroyed: if it was pictured just before, it is
+/// going away, and the sheet follows it.
+fn hide_seen(h: isize) {
+    if !ACTIVE.load(Ordering::Acquire) || recently_sent(h) {
+        return;
+    }
+    if let Some(snapshot) = take_pre(h) {
+        send(h, snapshot, Kind::Close);
+    }
+}
+
+/// A window came back from being minimized: pour it out of its button.
+fn restore_seen(h: isize) {
+    if !ACTIVE.load(Ordering::Acquire) || recently_restored(h) {
+        return;
+    }
+    let hwnd = HWND(h as *mut _);
+    if unsafe { !is_app_window(hwnd) } {
+        return;
+    }
+    if let Some(snapshot) = capture_window(hwnd) {
+        send_restore(h, snapshot);
     }
 }
 
@@ -648,7 +659,7 @@ fn remember_foreground() {
                 // The system's own shrink into the taskbar would show under
                 // the genie; ours is the only one until it has played.
                 mute(h);
-                *PRE.lock().unwrap_or_else(|e| e.into_inner()) = Some((h, snapshot, Instant::now()));
+                remember(snapshot, h);
             }
         }
     }
@@ -694,7 +705,7 @@ fn give_back_stale() {
     let old = {
         let mut muted = MUTED.lock().unwrap_or_else(|e| e.into_inner());
         match *muted {
-            Some((h, at)) if at.elapsed() > Duration::from_secs(4) => {
+            Some((h, at)) if at.elapsed() > Duration::from_millis(1500) => {
                 *muted = None;
                 Some(h)
             }
@@ -724,135 +735,9 @@ fn over_taskbar(x: i32, y: i32) -> bool {
     }
 }
 
-// --- Finding and picturing a window --------------------------------------
-
-/// The top-level app window whose close or minimize button is under
-/// `(x, y)`, if any.
-fn button_target_at(x: i32, y: i32) -> Option<HWND> {
-    unsafe {
-        let under = WindowFromPoint(POINT { x, y });
-        if under.is_invalid() {
-            return None;
-        }
-        let root = GetAncestor(under, GA_ROOT);
-        if root.is_invalid() || !is_app_window(root) {
-            return None;
-        }
-        // Shift into the window's own hit test, which knows its buttons.
-        let mut result: usize = 0;
-        let lparam = ((x as i16 as u16 as u32) | ((y as i16 as u16 as u32) << 16)) as i32 as isize;
-        let ok = SendMessageTimeoutW(
-            root,
-            WM_NCHITTEST,
-            WPARAM(0),
-            LPARAM(lparam),
-            SMTO_ABORTIFHUNG,
-            45,
-            Some(&mut result as *mut usize),
-        );
-        let hit = result as u32;
-        (ok.0 != 0 && (hit == HTCLOSE || hit == HTMINBUTTON)).then_some(root)
-    }
-}
-
-unsafe fn is_app_window(hwnd: HWND) -> bool {
-    unsafe {
-        if hwnd.is_invalid() || GetAncestor(hwnd, GA_ROOT) != hwnd {
-            return false;
-        }
-        if !IsWindowVisible(hwnd).as_bool() || IsIconic(hwnd).as_bool() {
-            return false;
-        }
-        let mut cloaked = 0u32;
-        let _ = DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, (&raw mut cloaked).cast(), size_of::<u32>() as u32);
-        if cloaked != 0 {
-            return false;
-        }
-        let mut name = [0u16; 64];
-        let n = GetClassNameW(hwnd, &mut name).max(0) as usize;
-        let class = String::from_utf16_lossy(&name[..n]);
-        if crate::taskbar::tasks::IGNORED_CLASSES.contains(&class.as_str()) {
-            return false;
-        }
-        !window_rect(hwnd).is_none_or(|r| r.width() < 48 || r.height() < 48)
-    }
-}
-
-/// The visible rectangle of a window without its invisible resize borders.
-unsafe fn window_rect(hwnd: HWND) -> Option<RectI> {
-    unsafe {
-        let mut r = RECT::default();
-        if DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, (&raw mut r).cast(), size_of::<RECT>() as u32).is_err() {
-            GetWindowRect(hwnd, &mut r).ok()?;
-        }
-        let rect = RectI { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
-        (rect.width() > 0 && rect.height() > 0).then_some(rect)
-    }
-}
-
-fn capture_window(hwnd: HWND) -> Option<Snapshot> {
-    unsafe {
-        if hwnd.is_invalid() || !IsWindowVisible(hwnd).as_bool() || IsIconic(hwnd).as_bool() {
-            return None;
-        }
-    }
-    let rect = unsafe { window_rect(hwnd) }?;
-    // Keep only what is on a screen.
-    let screen = crate::tools::capture::whole();
-    let rect = RectI {
-        left: rect.left.max(screen.left),
-        top: rect.top.max(screen.top),
-        right: rect.right.min(screen.right),
-        bottom: rect.bottom.min(screen.bottom),
-    };
-    if rect.width() < 32 || rect.height() < 32 {
-        return None;
-    }
-    let shot = crate::tools::capture::grab(rect).ok()?;
-    let (w, h) = (rect.width() as usize, rect.height() as usize);
-    if shot.px.len() != w * h * 4 {
-        return None;
-    }
-    let hwnd = hwnd.0 as isize;
-    let spot = spots::dock_of(hwnd);
-    let app = if spot.is_some() { spots::AppKey::default() } else { spots::AppKey::of(hwnd) };
-    Some(Snapshot { rect, spot, app, w, h, px: shot.px })
-}
-
-/// Where the sheet goes when no button is known: the middle of the bottom
-/// of the window's monitor work area, a small slit like a taskbar spot.
-fn slit_rect(src: RectI) -> RectI {
-    let monitors = crate::monitors::enumerate();
-    let cx = (src.left + src.right) / 2;
-    let cy = (src.top + src.bottom) / 2;
-    let monitor = monitors
-        .iter()
-        .find(|m| m.rect.contains(cx, cy))
-        .or_else(|| monitors.iter().find(|m| m.primary))
-        .or_else(|| monitors.first());
-    let scale = monitor.map_or(1.0, |m| m.scale).max(0.5);
-    let work = crate::monitors::work_area(src)
-        .or_else(|| monitor.map(|m| m.rect))
-        .unwrap_or(RectI { left: src.left, top: src.top, right: src.right, bottom: src.bottom });
-    let tw = (52.0 * scale).round().max(24.0) as i32;
-    let th = (12.0 * scale).round().max(6.0) as i32;
-    let mx = (work.left + work.right) / 2;
-    let bottom = work.bottom - (2.0 * scale).round() as i32;
-    let left = (mx - tw / 2).clamp(work.left, (work.right - tw).max(work.left));
-    RectI { left, top: bottom - th, right: left + tw, bottom }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_fallback_target_is_a_small_slit_at_the_bottom_of_the_monitor() {
-        let src = RectI { left: 200, top: 100, right: 900, bottom: 700 };
-        let t = slit_rect(src);
-        assert!(t.width() > 0 && t.height() > 0);
-        assert!(t.width() < src.width() && t.height() < src.height());
-    }
 
     #[test]
     fn a_window_handle_is_needed_to_animate_a_close() {

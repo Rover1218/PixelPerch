@@ -10,8 +10,8 @@
 
 use crate::layout::RectI;
 
-/// How long the animation runs.
-pub const DURATION_MS: u64 = 460;
+/// The longest an animation may run, whatever the spring does.
+pub const MAX_MS: u64 = 700;
 /// How strongly the sides curve in towards the tail.
 const FUNNEL: f32 = 2.0;
 /// From this progress on the far edge is pulled in too and rushes along.
@@ -194,59 +194,132 @@ pub fn warp(src: RectI, target: RectI, w: usize, h: usize, px: &[u8], q: f32) ->
         return Frame { rect, px: out };
     }
     let (from, to) = ax.span(qc);
-    let sheet = to - from;
-    if sheet.abs() < 0.5 {
+    if (to - from).abs() < 0.5 {
         return Frame { rect, px: out };
     }
-    let inv = stretch(qc);
-    let alpha = opacity(qc);
-    let (sfar, snear, _, _) = ax.edges();
     // Lines run along the axis, steps across it.
-    let (lines, steps) = if ax.vertical { (fh, fw) } else { (fw, fh) };
-    let along0 = if ax.vertical { rect.top } else { rect.left } as f32;
-    let across0 = if ax.vertical { rect.left } else { rect.top } as f32;
-    for li in 0..lines {
-        let a = along0 + li as f32 + 0.5;
-        let v = (a - from) / sheet;
-        if !(0.0..=1.0).contains(&v) {
-            continue;
-        }
-        // Soft ends, along the sheet.
-        let cov_a = (a - from.min(to) + 0.5).min(from.max(to) - a + 0.5).clamp(0.0, 1.0);
-        let (n0, n1) = ax.row(v, qc);
-        if n1 <= n0 {
-            continue;
-        }
-        let vs = v.powf(inv);
-        let a_src = sfar + vs * (snear - sfar);
-        let s0 = ((n0 - across0).floor() as i32 - 1).max(0) as usize;
-        let s1 = (((n1 - across0).ceil() as i32) + 1).clamp(0, steps as i32) as usize;
-        for st in s0..s1 {
-            let c = across0 + st as f32 + 0.5;
-            // Soft curved sides.
-            let cov_c = (c - n0 + 0.5).min(n1 - c + 0.5).clamp(0.0, 1.0);
-            if cov_c <= 0.0 {
-                continue;
+    let lines = if ax.vertical { fh } else { fw };
+    let (sfar, snear, _, _) = ax.edges();
+    let pour = Pour {
+        ax,
+        src,
+        q: qc,
+        from,
+        to,
+        inv: stretch(qc),
+        alpha: opacity(qc),
+        sfar,
+        snear,
+        px,
+        w,
+        h,
+        fw,
+        steps: if ax.vertical { fw } else { fh },
+        along0: if ax.vertical { rect.top } else { rect.left } as f32,
+        across0: if ax.vertical { rect.left } else { rect.top } as f32,
+    };
+    // Every core takes a band of rows: the sheet is widest where the warp
+    // costs most, and a small one is not worth the threads.
+    let bands = if ax.vertical && fw * fh > 120_000 { workers(lines) } else { 1 };
+    if bands <= 1 {
+        pour.band(&mut out, 0, lines);
+    } else {
+        let per = lines.div_ceil(bands);
+        std::thread::scope(|scope| {
+            for (i, part) in out.chunks_mut(per * fw * 4).enumerate() {
+                let pour = &pour;
+                let first = i * per;
+                let count = part.len() / (fw * 4);
+                scope.spawn(move || pour.band(part, first, count));
             }
-            let u = ((c - n0) / (n1 - n0)).clamp(0.0, 1.0);
-            let n_src = ax.src_n.0 + u * (ax.src_n.1 - ax.src_n.0);
-            let (sxp, syp) = ax.point(a_src, n_src);
-            let sx = sxp - src.left as f32;
-            let sy = syp - src.top as f32;
-            let (b, g, r, al) = bilinear(px, w, h, sx - 0.5, sy - 0.5);
-            let k = alpha * cov_a * cov_c;
-            if k <= 0.0 {
-                continue;
-            }
-            let (ox, oy) = if ax.vertical { (st, li) } else { (li, st) };
-            let o = (oy * fw + ox) * 4;
-            out[o] = (b as f32 * k).round().clamp(0.0, 255.0) as u8;
-            out[o + 1] = (g as f32 * k).round().clamp(0.0, 255.0) as u8;
-            out[o + 2] = (r as f32 * k).round().clamp(0.0, 255.0) as u8;
-            out[o + 3] = (al as f32 * k).round().clamp(0.0, 255.0) as u8;
-        }
+        });
     }
     Frame { rect, px: out }
+}
+
+/// How many threads to pour with.
+fn workers(lines: usize) -> usize {
+    let cores = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
+    cores.clamp(1, 8).min(lines)
+}
+
+/// One frame's warp, ready to be poured in bands by several threads.
+struct Pour<'a> {
+    ax: Axis,
+    src: RectI,
+    q: f32,
+    from: f32,
+    to: f32,
+    inv: f32,
+    alpha: f32,
+    sfar: f32,
+    snear: f32,
+    px: &'a [u8],
+    w: usize,
+    h: usize,
+    fw: usize,
+    steps: usize,
+    along0: f32,
+    across0: f32,
+}
+
+impl Pour<'_> {
+    /// Pours lines `first .. first + count` into `out`: a band of rows when
+    /// the warp runs vertically, the whole frame otherwise.
+    fn band(&self, out: &mut [u8], first: usize, count: usize) {
+        let (ax, q, fw) = (self.ax, self.q, self.fw);
+        let sheet = self.to - self.from;
+        let (lo, hi) = (self.from.min(self.to), self.from.max(self.to));
+        for li in first..first + count {
+            let a = self.along0 + li as f32 + 0.5;
+            let v = (a - self.from) / sheet;
+            if !(0.0..=1.0).contains(&v) {
+                continue;
+            }
+            // Soft ends, along the sheet.
+            let cov_a = (a - lo + 0.5).min(hi - a + 0.5).clamp(0.0, 1.0);
+            let (n0, n1) = ax.row(v, q);
+            if n1 <= n0 {
+                continue;
+            }
+            let vs = v.powf(self.inv);
+            let a_src = self.sfar + vs * (self.snear - self.sfar);
+            let s0 = ((n0 - self.across0).floor() as i32 - 1).max(0) as usize;
+            let s1 = (((n1 - self.across0).ceil() as i32) + 1).clamp(0, self.steps as i32) as usize;
+            // Along the row the source point moves in a straight line, so it
+            // is walked step by step instead of divided again for every
+            // pixel.
+            let step = (ax.src_n.1 - ax.src_n.0) / (n1 - n0);
+            let mut n_src = ax.src_n.0 + ((self.across0 + s0 as f32 + 0.5) - n0) * step;
+            let fixed = if ax.vertical { a_src - self.src.top as f32 } else { a_src - self.src.left as f32 };
+            for st in s0..s1 {
+                let c = self.across0 + st as f32 + 0.5;
+                // Soft curved sides.
+                let cov_c = (c - n0 + 0.5).min(n1 - c + 0.5).clamp(0.0, 1.0);
+                let at = n_src.clamp(ax.src_n.0, ax.src_n.1);
+                n_src += step;
+                if cov_c <= 0.0 {
+                    continue;
+                }
+                let (sx, sy) = if ax.vertical {
+                    (at - self.src.left as f32, fixed)
+                } else {
+                    (fixed, at - self.src.top as f32)
+                };
+                let (b, g, r, al) = bilinear(self.px, self.w, self.h, sx - 0.5, sy - 0.5);
+                let k = self.alpha * cov_a * cov_c;
+                if k <= 0.0 {
+                    continue;
+                }
+                let (ox, oy) = if ax.vertical { (st, li - first) } else { (li, st) };
+                let o = (oy * fw + ox) * 4;
+                out[o] = (b as f32 * k).round().clamp(0.0, 255.0) as u8;
+                out[o + 1] = (g as f32 * k).round().clamp(0.0, 255.0) as u8;
+                out[o + 2] = (r as f32 * k).round().clamp(0.0, 255.0) as u8;
+                out[o + 3] = (al as f32 * k).round().clamp(0.0, 255.0) as u8;
+            }
+        }
+    }
 }
 
 /// Bilinear sample at pixel-centre coordinates `x, y` (centres at i + 0.5),

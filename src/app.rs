@@ -608,7 +608,7 @@ impl App {
         self.update_volume_keys();
         if self.cfg.current.animations.window_close == crate::config::WindowClose::Aladdin {
             if self.aladdin.is_none() {
-                self.aladdin = crate::animations::window_close::AladdinClose::start()
+                self.aladdin = crate::animations::window_close::AladdinClose::start(self.cfg.current.animations.window_close.name())
                     .inspect_err(|e| log::debug(e))
                     .ok();
             }
