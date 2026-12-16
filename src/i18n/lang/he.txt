@@ -719,3 +719,5 @@ under 1 min	פחות מדקה
 {}d	{} ימ'
 {}h	{} שע'
 {}m	{} דק'
+Animations	אנימציות
+Nothing here yet	אין כאן עדיין כלום

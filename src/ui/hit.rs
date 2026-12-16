@@ -35,6 +35,8 @@ pub enum Action {
     SetVolume(f32),
     /// Mute or unmute the speakers, from the volume bar's icon.
     ToggleMute,
+    /// The Animations tab (empty for now).
+    Animations,
 }
 
 /// A clickable rectangle (DIPs, relative to the island content) and what it does.

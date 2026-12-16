@@ -718,3 +718,5 @@ Frequent	Fréquents
 Pinned	Épinglés
 Tray icons	Icônes de notification
 Hidden	Masqué
+Animations	Animations
+Nothing here yet	Rien ici pour l'instant

@@ -718,3 +718,5 @@ Frequent	Frequentes
 Pinned	Fixados
 Tray icons	Ícones da bandeja
 Hidden	Oculta
+Animations	Animações
+Nothing here yet	Ainda não há nada aqui

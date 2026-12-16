@@ -23,6 +23,7 @@ Allow it in Windows Settings › Privacy & security › Notifications
 Alt+Space
 Always
 Animation speed
+Animations
 Anime
 App
 Appearance
@@ -339,6 +340,7 @@ Notes
 Nothing came out of that file
 Nothing copied yet
 Nothing counted here yet
+Nothing here yet
 Nothing on this day
 Nothing playing
 Nothing to do

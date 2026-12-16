@@ -718,3 +718,5 @@ Frequent	Sık kullanılanlar
 Pinned	Sabitlenenler
 Tray icons	Tepsi simgeleri
 Hidden	Gizli
+Animations	Animasyonlar
+Nothing here yet	Burada henüz bir şey yok

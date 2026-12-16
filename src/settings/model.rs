@@ -451,7 +451,9 @@ pub fn pages() -> Vec<Page> {
             colour: Rgba(0x13, 0xAF, 0xA8, 0xFF),
             rows: PANELS
                 .iter()
-                .filter_map(|name| PanelId::from_config_name(name).map(|id| row(id.title(), panel_words(id), Control::Panel(name))))
+                .filter_map(|name| PanelId::from_config_name(name))
+                .filter(|id| *id != PanelId::Animations)
+                .map(|id| row(id.title(), panel_words(id), Control::Panel(id.config_name())))
                 .chain([
                     row(
                         k!("Search key"),
@@ -685,7 +687,13 @@ mod tests {
         assert_eq!((behaviour.len(), behaviour[0].clone()), (1, 0..3));
         assert_eq!(cards_of("Data & about"), [0..1, 1..2]);
         let tabs = cards_of("Tabs");
-        assert_eq!(tabs[0], 0..PANELS.len(), "tabs on and off share the first card");
+        assert_eq!(tabs[0], 0..PANELS.len() - 1, "tabs on and off share the first card");
+    }
+
+    #[test]
+    fn animations_is_not_offered_in_settings() {
+        let tabs = pages().into_iter().find(|p| p.title == "Tabs").expect("Tabs page");
+        assert!(!tabs.rows.iter().any(|r| matches!(r.control, Control::Panel("animations"))));
     }
 
     #[test]

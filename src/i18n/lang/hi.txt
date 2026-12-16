@@ -718,3 +718,5 @@ Frequent	बार-बार
 Pinned	पिन किए गए
 Tray icons	ट्रे आइकन
 Hidden	छिपा हुआ
+Animations	एनिमेशन
+Nothing here yet	अभी यहाँ कुछ नहीं

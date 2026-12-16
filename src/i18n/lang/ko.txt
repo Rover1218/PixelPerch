@@ -718,3 +718,5 @@ Frequent	자주 사용
 Pinned	고정됨
 Tray icons	트레이 아이콘
 Hidden	숨김
+Animations	애니메이션
+Nothing here yet	아직 여기에는 아무것도 없습니다

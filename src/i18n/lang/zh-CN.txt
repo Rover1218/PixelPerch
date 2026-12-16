@@ -718,3 +718,5 @@ Frequent	常用
 Pinned	已固定
 Tray icons	托盘图标
 Hidden	隐藏
+Animations	动画
+Nothing here yet	这里还没有内容

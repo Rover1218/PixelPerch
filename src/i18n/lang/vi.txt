@@ -718,3 +718,5 @@ Frequent	Thường dùng
 Pinned	Đã ghim
 Tray icons	Biểu tượng khay hệ thống
 Hidden	Ẩn
+Animations	Hoạt ảnh
+Nothing here yet	Chưa có gì ở đây

@@ -718,3 +718,5 @@ Frequent	Частые
 Pinned	Закреплённые
 Tray icons	Значки в трее
 Hidden	Скрыт
+Animations	Анимации
+Nothing here yet	Здесь пока ничего нет

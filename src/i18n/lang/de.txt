@@ -718,3 +718,5 @@ Frequent	Häufig
 Pinned	Angeheftet
 Tray icons	Tray-Symbole
 Hidden	Ausgeblendet
+Animations	Animationen
+Nothing here yet	Hier ist noch nichts
