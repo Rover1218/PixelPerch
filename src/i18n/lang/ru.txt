@@ -714,6 +714,8 @@ theHUB on the dock	theHUB в доке
 While theHUB runs in its mini layout, its bar sits at the dock's end	Когда theHUB в мини-режиме, его панель стоит в конце дока
 Hide button	Кнопка скрытия
 A small tab above the dock's end: one click hides the dock or brings it back	Небольшая вкладка над концом дока: один щелчок скрывает док или возвращает его
+Keep room for the dock	Оставлять место для дока
+Maximised windows stop above it; fullscreen apps still get the whole screen	Развёрнутые окна заканчиваются над ним; полноэкранные приложения по-прежнему занимают весь экран
 Clock while music plays	Часы во время музыки
 On the closed island, between the cover and the bars	На закрытом острове, между обложкой и полосками
 Disconnected	Отключено

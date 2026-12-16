@@ -359,6 +359,11 @@ pub fn pages() -> Vec<Page> {
                     k!("A small tab above the dock's end: one click hides the dock or brings it back"),
                     toggle("taskbar", "handle", |c| c.taskbar.handle),
                 ),
+                row(
+                    k!("Keep room for the dock"),
+                    k!("Maximised windows stop above it; fullscreen apps still get the whole screen"),
+                    toggle("taskbar", "room", |c| c.taskbar.room),
+                ),
                 row(k!("Windows go under the dock"), k!("With Auto-hide off: maximised windows fill the screen"), toggle("taskbar", "under", |c| c.taskbar.under)),
                 row(
                     k!("Screens"),
@@ -651,7 +656,7 @@ mod tests {
             .collect();
         assert_eq!(
             keys,
-            ["enabled", "shape", "width", "edge", "autohide", "hide", "handle", "under", "monitors", "apps", "badges", "start_logo", "start", "search", "mic", "network", "net_speed", "sound", "language", "battery", "quick", "clock", "wheel_volume", "desktop", "desktop_line", "thehub", "zoom", "speed", "height", "icons", "gap"]
+            ["enabled", "shape", "width", "edge", "autohide", "hide", "handle", "room", "under", "monitors", "apps", "badges", "start_logo", "start", "search", "mic", "network", "net_speed", "sound", "language", "battery", "quick", "clock", "wheel_volume", "desktop", "desktop_line", "thehub", "zoom", "speed", "height", "icons", "gap"]
         );
     }
 

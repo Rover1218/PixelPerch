@@ -569,6 +569,10 @@ pub struct TaskbarCfg {
     /// With `autohide` off: maximised windows fill the screen, and the dock
     /// floats over them.
     pub under: bool,
+    /// With `hide = "maximized"`: maximised windows stop above the dock
+    /// instead of tucking it away, so it never covers them. Fullscreen apps
+    /// still take the whole screen, and `hide = "always"` still hides it.
+    pub room: bool,
     /// When it hides, with `autohide` on.
     pub hide: BarHide,
     /// A small tab above the dock's end whose click hides the dock or
@@ -643,6 +647,7 @@ impl Default for TaskbarCfg {
             edge: BarEdge::Auto,
             autohide: true,
             under: false,
+            room: true,
             hide: BarHide::Maximized,
             handle: true,
             apps: BarApps::All,
@@ -680,7 +685,16 @@ impl TaskbarCfg {
     /// Whether maximised windows stop beside the dock: it stays, and isn't
     /// floated over them.
     pub fn keeps_room(&self) -> bool {
-        self.hiding() == BarHide::Off && !self.under
+        self.tucking() == BarHide::Off && !self.under
+    }
+
+    /// When the dock tucks itself away. Kept room means maximised windows
+    /// stop above it, so they never need it out of the way.
+    pub fn tucking(&self) -> BarHide {
+        match self.hiding() {
+            BarHide::Maximized if self.room && !self.under => BarHide::Off,
+            h => h,
+        }
     }
 
     pub fn hiding(&self) -> BarHide {
@@ -1080,9 +1094,23 @@ speed = \"quick\"
     #[test]
     fn only_a_dock_that_stays_and_is_not_floated_over_keeps_room() {
         let room = |toml: &str| parse(toml).unwrap().taskbar.keeps_room();
-        assert!(!room(""), "auto-hide gives windows the whole screen");
+        assert!(room(""), "maximised windows stop above the dock");
+        assert!(!room("[taskbar]\nroom = false"), "auto-hide gives windows the whole screen");
+        assert!(!room("[taskbar]\nhide = \"always\""), "a dock hidden always keeps nothing");
         assert!(room("[taskbar]\nautohide = false"));
+        assert!(room("[taskbar]\nautohide = false\nroom = false"));
         assert!(!room("[taskbar]\nautohide = false\nunder = true"));
+        assert!(!room("[taskbar]\nunder = true"));
+    }
+
+    #[test]
+    fn a_dock_with_room_tucks_away_only_when_hidden_always() {
+        let tucks = |toml: &str| parse(toml).unwrap().taskbar.tucking();
+        assert_eq!(tucks(""), BarHide::Off, "maximised windows don't reach it");
+        assert_eq!(tucks("[taskbar]\nroom = false"), BarHide::Maximized);
+        assert_eq!(tucks("[taskbar]\nunder = true"), BarHide::Maximized);
+        assert_eq!(tucks("[taskbar]\nhide = \"always\""), BarHide::Always);
+        assert_eq!(tucks("[taskbar]\nautohide = false"), BarHide::Off);
     }
 
     #[test]

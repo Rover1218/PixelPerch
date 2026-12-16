@@ -714,6 +714,8 @@ theHUB on the dock	ドックに theHUB
 While theHUB runs in its mini layout, its bar sits at the dock's end	theHUB がミニレイアウトのとき、そのバーをドックの端に置きます
 Hide button	非表示ボタン
 A small tab above the dock's end: one click hides the dock or brings it back	ドックの端の上にある小さなタブ: クリックするとドックを隠す、または戻します
+Keep room for the dock	ドックの領域を確保
+Maximised windows stop above it; fullscreen apps still get the whole screen	最大化したウィンドウはドックの上で止まります。全画面アプリは画面全体を使えます
 Clock while music plays	音楽再生中も時計を表示
 On the closed island, between the cover and the bars	閉じたアイランドのジャケットとバーの間に表示
 Disconnected	切断されました

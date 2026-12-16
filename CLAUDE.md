@@ -103,6 +103,10 @@ Every file starts with a `//!` comment saying what it is for. Read that first.
 - **Space for maximised windows** (`workarea.rs`): set without announcing it.
   Explorer puts its own value back whenever it hears of a change, and the two
   would argue for ever.
+  `[taskbar] room` (on by default) keeps that strip also with auto-hide
+  "over maximised windows": `TaskbarCfg::tucking` then says the dock never
+  tucks for them. Fullscreen still sends it away; `hide = "always"` keeps no
+  room.
 - **Right-clicking the dock** (`buttons.rs`, `dock_lines`) also offers
   Settings, Pause notch, Restart and Quit, so the tray icon can be hidden
   (`general.show_tray_icon`, on by default; its menu stays while shown). It

@@ -714,6 +714,8 @@ theHUB on the dock	Dock'ta theHUB
 While theHUB runs in its mini layout, its bar sits at the dock's end	theHUB mini düzende çalışırken çubuğu dock'un ucunda durur
 Hide button	Gizleme düğmesi
 A small tab above the dock's end: one click hides the dock or brings it back	Dock'un ucunun üstünde küçük bir çıkıntı: tek tıkla dock'u gizler veya geri getirir
+Keep room for the dock	Dock için yer ayır
+Maximised windows stop above it; fullscreen apps still get the whole screen	Büyütülmüş pencereler onun üstünde biter; tam ekran uygulamalar yine tüm ekranı kullanır
 Clock while music plays	Müzik çalarken saat
 On the closed island, between the cover and the bars	Kapalı adada, kapak ile çubukların arasında
 Disconnected	Bağlantı kesildi
