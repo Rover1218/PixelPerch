@@ -719,3 +719,7 @@ under 1 min	פחות מדקה
 {}d	{} ימ'
 {}h	{} שע'
 {}m	{} דק'
+Centred	ממורכז
+From the top	מלמעלה
+Icons on a side dock	סמלים בדוק צדדי
+Start at the top and add below, or centred along the side	להתחיל מלמעלה ולהוסיף מתחת, או למרכז לאורך הצד

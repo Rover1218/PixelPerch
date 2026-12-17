@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use crate::config::{Backdrop, Rgba, BarApps, BatteryOpens, QuickButton, StartLogo, BarEdge, BarHide, BarMonitors, BarShape, BarSpeed, BarWidth, Config, Dodge, FollowMode, Idle, PANELS, Shape, SortBy, with_panel};
+use crate::config::{Backdrop, Rgba, BarApps, BatteryOpens, QuickButton, StartLogo, BarEdge, BarHide, BarMonitors, BarShape, BarSpeed, BarWidth, Config, Dodge, FollowMode, Idle, PANELS, Shape, SortBy, VerticalAlign, with_panel};
 use crate::i18n::Lang;
 use crate::layout::{OPEN_WIDTH_MIN, SLIM_H_MAX, SLIM_H_MIN};
 use crate::panels::PanelId;
@@ -317,6 +317,19 @@ pub fn pages() -> Vec<Page> {
                             BarEdge::Left => "left",
                             BarEdge::Right => "right",
                             BarEdge::Top => "top",
+                        },
+                    },
+                ),
+                row(
+                    k!("Icons on a side dock"),
+                    k!("Start at the top and add below, or centred along the side"),
+                    Control::Choice {
+                        table: "taskbar",
+                        key: "vertical_align",
+                        options: &[("centre", k!("Centred")), ("top", k!("From the top"))],
+                        get: |c| match c.taskbar.vertical_align {
+                            VerticalAlign::Top => "top",
+                            VerticalAlign::Centre => "centre",
                         },
                     },
                 ),
@@ -647,7 +660,7 @@ mod tests {
             .collect();
         assert_eq!(
             keys,
-            ["enabled", "shape", "width", "edge", "autohide", "hide", "under", "monitors", "apps", "tray", "badges", "start_logo", "start", "search", "mic", "network", "net_speed", "sound", "language", "battery", "quick", "clock", "wheel_volume", "desktop", "desktop_line", "zoom", "speed", "height", "icons", "gap"]
+            ["enabled", "shape", "width", "edge", "vertical_align", "autohide", "hide", "under", "monitors", "apps", "tray", "badges", "start_logo", "start", "search", "mic", "network", "net_speed", "sound", "language", "battery", "quick", "clock", "wheel_volume", "desktop", "desktop_line", "zoom", "speed", "height", "icons", "gap"]
         );
     }
 

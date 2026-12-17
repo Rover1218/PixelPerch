@@ -718,3 +718,7 @@ Frequent	よく使う
 Pinned	ピン留め済み
 Tray icons	トレイアイコン
 Hidden	非表示
+Centred	中央
+From the top	上から
+Icons on a side dock	サイドのDockのアイコン
+Start at the top and add below, or centred along the side	上から並べて下に追加、またはサイドに沿って中央に配置

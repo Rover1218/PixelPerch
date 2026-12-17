@@ -31,7 +31,7 @@ use super::hide::{self, Hiding, Place};
 use super::drop;
 use super::layout::{BUTTON_W, Contents, DOCK_PAD, DockParts, TRAY_W, layout_dock, stretch};
 use super::lens::{GROWTH, Lens};
-use crate::config::{BarShape, Rgba, StartLogo, TaskbarCfg, Theme};
+use crate::config::{BarShape, Rgba, StartLogo, TaskbarCfg, Theme, VerticalAlign};
 use crate::controls::panel::{battery_color, battery_glyph};
 use crate::layout::{RectF, RectI};
 use crate::log;
@@ -291,6 +291,8 @@ pub struct Bar {
     hang: Option<Edge>,
     /// Along the screen's whole edge rather than fitted to its contents.
     pub full: bool,
+    /// Down a side: icons start at the top rather than being centred.
+    top: bool,
 }
 
 fn register_class() {
@@ -407,9 +409,10 @@ impl Bar {
         let notch = cfg.shape == BarShape::Notch;
         let hang = notch.then(|| edge_of(side));
         let full = cfg.width == crate::config::BarWidth::Full;
+        let top = cfg.vertical_align == VerticalAlign::Top;
         let (edge, _) = flat(full, gap);
         let area = geometry::reserve_rect(mon.rect, mon.scale, thick + rest_swell(), edge, side);
-        let first = geometry::dock_rect(area, mon.scale, thick, edge, thick, side);
+        let first = geometry::dock_rect(area, mon.scale, thick, edge, thick, side, top);
         let hwnd = create_window(first)?;
         let visual = match IslandVisual::new(dev, hwnd) {
             Ok(v) => v,
@@ -449,6 +452,7 @@ impl Bar {
             gap,
             hang,
             full,
+            top,
         };
         bar.place(dev)?;
         drop::accept(hwnd);
@@ -475,7 +479,7 @@ impl Bar {
 
     /// Where a dock with contents `len` long goes, swollen by `swell` (DIP).
     fn dock_for(&self, len: f32, swell: f32) -> RectI {
-        geometry::dock_rect(self.area, self.monitor.scale, self.thick + swell, self.edge_gap(), self.dock_len(len), self.side)
+        geometry::dock_rect(self.area, self.monitor.scale, self.thick + swell, self.edge_gap(), self.dock_len(len), self.side, self.top)
     }
 
     /// Between the dock and the screen's edge (DIP): none while full width.
@@ -706,7 +710,7 @@ impl Bar {
         };
         let swell = rest_swell() + bump(&self.lens);
         let parts = layout_dock(self.thick + swell, span, vertical, contents, BUTTON_W * self.icons);
-        let parts = if self.full { stretch(&parts, span, vertical) } else { parts };
+        let parts = if self.full { stretch(&parts, span, vertical, self.top) } else { parts };
         let dock = self.dock_for(parts.len, swell);
         let rest = self.dock_for(parts.len, rest_swell());
         self.rest = Some(rest);

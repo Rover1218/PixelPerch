@@ -58,6 +58,7 @@ Can't be read
 Cancel
 Caps Lock
 Cast
+Centred
 Change
 Changing…
 Check for updates
@@ -167,6 +168,7 @@ Found 1 event in {} ✓
 Found {} events in {} ✓
 Frequent
 From the section you switch "Daily" on for in the Wallpapers tab
+From the top
 Full over maximised windows
 Full width
 GPU
@@ -203,6 +205,7 @@ How thick the line is over maximised windows
 Icon size
 Icon zoom
 Icons grow under the pointer
+Icons on a side dock
 Images
 In Explorer and on the desktop; arrow keys go on, Space or Esc closes
 In {} days
@@ -491,6 +494,7 @@ Space
 Space between an island dock and the screen edge
 Speakers
 Start
+Start at the top and add below, or centred along the side
 Start button
 Start on the dock
 Start settings

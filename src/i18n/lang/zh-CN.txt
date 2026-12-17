@@ -718,3 +718,7 @@ Frequent	常用
 Pinned	已固定
 Tray icons	托盘图标
 Hidden	隐藏
+Centred	居中
+From the top	顶部
+Icons on a side dock	侧边程序坞上的图标
+Start at the top and add below, or centred along the side	从顶部开始并向下添加，或沿侧边居中
