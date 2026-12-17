@@ -16,8 +16,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     ChangeWindowMessageFilterEx, DeregisterShellHookWindow, EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED, EnumWindows, FindWindowExW, GA_ROOT,
     GW_OWNER, GWL_EXSTYLE, GetAncestor, GetClassNameW, GetForegroundWindow, GetPropW, GetWindow, GetWindowLongPtrW,
     GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, MSGFLT_ALLOW, OBJID_WINDOW, PostMessageW,
-    IsIconic, IsZoomed, RegisterShellHookWindow, RegisterWindowMessageW, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SetForegroundWindow, ShowWindow,
-    GetWindowRect, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos, SwitchToThisWindow, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_CLOSE, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
+    IsIconic, IsZoomed, RegisterShellHookWindow, RegisterWindowMessageW, SC_TASKLIST, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SetForegroundWindow, ShowWindow,
+    GetWindowRect, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos, SwitchToThisWindow, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_CLOSE, WM_SYSCOMMAND, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
     WS_EX_TOOLWINDOW,
 };
 use windows::core::{BOOL, PWSTR, w};
@@ -265,6 +265,30 @@ pub fn search_is_open() -> bool {
 pub fn close_search() {
     if search_is_open() {
         crate::controls::system::send_keys(&[VK_ESCAPE.0]);
+    }
+}
+
+pub fn start_is_open() -> bool {
+    shell_panel_in_front() == Some(ShellPanel::Start)
+}
+
+/// Closes Start, if the press on its button hasn't already.
+pub fn close_start() {
+    if start_is_open() {
+        crate::controls::system::send_keys(&[VK_ESCAPE.0]);
+    }
+}
+
+/// Opens Windows' Start menu via Explorer's taskbar window so the dock
+/// never steals foreground from the active app and elevated or fullscreen
+/// windows cannot drop or swallow a synthetic Win key.
+pub fn open_start() {
+    if let Some(tray) = super::explorer::explorer_main_tray() {
+        unsafe {
+            let _ = PostMessageW(Some(tray), WM_SYSCOMMAND, WPARAM(SC_TASKLIST as usize), LPARAM(0));
+        }
+    } else {
+        crate::controls::system::send_keys(&[VK_LWIN.0]);
     }
 }
 
