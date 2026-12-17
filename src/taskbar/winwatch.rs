@@ -186,9 +186,12 @@ fn parked_at(left: i32, top: i32) -> bool {
 pub fn activate(h: isize) {
     let hwnd = HWND(h as *mut _);
     unsafe {
-        let parked = is_parked(hwnd);
-        if IsIconic(hwnd).as_bool() || parked {
-            let maximised = parked && IsZoomed(hwnd).as_bool();
+        if IsIconic(hwnd).as_bool() {
+            let _ = ShowWindow(hwnd, SW_RESTORE);
+        }
+        // A window can leave the minimised state but stay parked (#131).
+        if is_parked(hwnd) {
+            let maximised = IsZoomed(hwnd).as_bool();
             let _ = ShowWindow(hwnd, SW_RESTORE);
             if maximised {
                 let _ = ShowWindow(hwnd, SW_MAXIMIZE);
@@ -386,6 +389,40 @@ mod tests {
             let (parked, zoomed) = (is_parked(h), IsZoomed(h).as_bool());
             let _ = DestroyWindow(h);
             assert!(!parked && zoomed, "parked {parked}, maximised {zoomed}");
+        }
+    }
+
+    #[test]
+    #[ignore = "opens a window for a moment"]
+    fn live_one_click_recovers_a_window_parked_during_restore() {
+        use windows::Win32::Foundation::LRESULT;
+        use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
+        use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, SIZE_MAXIMIZED, WINDOW_EX_STYLE, WM_SIZE, WS_OVERLAPPEDWINDOW};
+
+        thread_local! { static PARKED: Cell<bool> = const { Cell::new(false) }; }
+
+        // Reproduce #131 on the first restore, leaving the next one free to work.
+        unsafe extern "system" fn park_once(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM, id: usize, _: usize) -> LRESULT {
+            unsafe {
+                if msg == WM_SIZE && wp.0 == SIZE_MAXIMIZED as usize && RemoveWindowSubclass(h, Some(park_once), id).as_bool() {
+                    let _ = SetWindowPos(h, None, PARKED_AT, PARKED_AT, 160, 28, SWP_NOZORDER | SWP_NOACTIVATE);
+                    PARKED.set(is_parked(h) && IsZoomed(h).as_bool());
+                }
+                DefSubclassProc(h, msg, wp, lp)
+            }
+        }
+
+        unsafe {
+            let h = CreateWindowExW(WINDOW_EX_STYLE(0), w!("STATIC"), w!("PixelPerch test"), WS_OVERLAPPEDWINDOW, 100, 100, 400, 300, None, None, None, None).unwrap();
+            let _ = ShowWindow(h, SW_MAXIMIZE);
+            let _ = ShowWindow(h, SW_MINIMIZE);
+            assert!(IsIconic(h).as_bool());
+            assert!(SetWindowSubclass(h, Some(park_once), 1, 0).as_bool());
+            activate(h.0 as isize);
+            let recovered = !is_parked(h) && IsZoomed(h).as_bool();
+            let _ = DestroyWindow(h);
+            assert!(PARKED.get(), "the first restore must leave the window parked");
+            assert!(recovered, "one activation should bring it back maximised");
         }
     }
 
