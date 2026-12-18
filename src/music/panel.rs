@@ -96,12 +96,19 @@ fn pause_glyph(p: &mut Painter, cx: f32, cy: f32, s: f32, c: Rgba) {
     }
 }
 
+/// Where the flat sides of the two skip triangles, each `w` wide, go. A
+/// triangle is heavier at its flat side, so it is their weight that is centred
+/// on `cx`: with their edges centred they look off in the round light.
+fn skip_sides(cx: f32, w: f32, dir: f32) -> [f32; 2] {
+    let first = cx - dir * w * 5.0 / 6.0;
+    [first, first + dir * w]
+}
+
 /// Two triangles pointing right (`dir` = 1) or left (`dir` = -1).
 fn skip_glyph(p: &mut Painter, cx: f32, cy: f32, s: f32, dir: f32, c: Rgba) {
     let w = s * 0.5;
     let h = s * 0.62;
-    for i in [0.0, 1.0] {
-        let x0 = cx + dir * (i * w - w);
+    for x0 in skip_sides(cx, w, dir) {
         soft(p, &[v(x0, cy - h / 2.0), v(x0 + dir * w, cy), v(x0, cy + h / 2.0)], c);
     }
 }
@@ -848,6 +855,15 @@ mod tests {
         assert_eq!(ink_on(Rgba(0xFF, 0xA8, 0x8C, 0xFF)), ON_ACCENT);
         assert_eq!(ink_on(Rgba(0x2B, 0xE4, 0xEA, 0xFF)), ON_ACCENT);
         assert_eq!(ink_on(Rgba(0x5A, 0x2D, 0x82, 0xFF)), Rgba(0xFF, 0xFF, 0xFF, 0xFF));
+    }
+
+    #[test]
+    fn the_weight_of_the_skip_icons_is_in_the_middle_of_their_light() {
+        for dir in [-1.0, 1.0] {
+            // A triangle's weight is a third of the way from its flat side.
+            let weight = skip_sides(100.0, 9.0, dir).iter().map(|x| x + dir * 3.0).sum::<f32>() / 2.0;
+            assert!((weight - 100.0).abs() < 0.001, "{dir}: {weight}");
+        }
     }
 
     #[test]
