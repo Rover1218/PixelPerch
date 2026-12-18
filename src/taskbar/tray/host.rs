@@ -6,13 +6,16 @@
 //! busy Explorer never holds up the bar.
 
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, mpsc};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
 use windows::Win32::Foundation::{ERROR_CLASS_ALREADY_EXISTS, GetLastError, HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize};
 use windows::Win32::System::DataExchange::COPYDATASTRUCT;
+use windows::Win32::System::SystemInformation::GetTickCount64;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CopyIcon, CreateWindowExW, DefWindowProcW, DestroyIcon, DestroyWindow, DispatchMessageW, FindWindowW, GetMessageW,
@@ -23,7 +26,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{PCWSTR, w};
 
-use super::parse::{NIF_ICON, NIM_ADD, TrayId, TrayMsg, parse_icon_query, parse_tray};
+use super::parse::{NIF_ICON, NIF_STATE, NIM_ADD, NIM_DELETE, NIM_MODIFY, NIS_HIDDEN, TrayId, TrayMsg, parse_icon_query, parse_tray};
 use super::store::{TrayIcon, TrayStore};
 use super::{held, settings};
 use super::wide_handle;
@@ -58,11 +61,146 @@ impl Drop for OwnedIcon {
 /// An icon as the bar sees it.
 pub type Icon = TrayIcon<Arc<OwnedIcon>>;
 
+/// Maximum interval between two alternating blank-blink frames (e.g. WeChat ~350-850ms).
+const BLANK_STEP_MAX_MS: u64 = 1300;
+/// Allowed interval range for non-blank 2-frame A-B-A-B blinks (strictly < 1000ms to
+/// exclude 1-second telemetry monitors such as TrafficMonitor).
+const ABA_STEP_MIN_MS: u64 = 120;
+const ABA_STEP_MAX_MS: u64 = 920;
+/// Jitter allowance for an already-confirmed non-blank A-B blink on the same pair.
+const ABA_HOLD_STEP_MAX_MS: u64 = 1150;
+/// How long after a confirmed flash frame a tray icon stays flashing (ms).
+const FLASH_HOLD_MS: u64 = 1550;
+/// Adaptive recovery window when returning from blank to normal icon.
+const FLASH_RECOVER_MIN_MS: u64 = 450;
+const FLASH_RECOVER_MAX_MS: u64 = 950;
+const FLASH_RECOVER_PAD_MS: u64 = 350;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct IconSig {
+    hash: u64,
+    blank: bool,
+}
+
+#[derive(Default, Debug)]
+struct IconHistory {
+    /// Last seen frame and its timestamp.
+    prev: Option<(IconSig, u64)>,
+    /// Last visible non-blank frame (used when an app toggles NIS_HIDDEN without NIF_ICON).
+    last_visible: Option<IconSig>,
+    /// Consecutive blank pulses in an unbroken non-blank <-> blank blink sequence.
+    blank_pulses: u8,
+    /// Observed half-cycle duration (ms) for adaptive recovery when returning to normal.
+    step_ms: u64,
+    /// The pair of alternating non-blank frames currently being tracked: (frame_a, frame_b).
+    pair: Option<(IconSig, IconSig)>,
+    /// Consecutive alternating flips strictly within `pair`.
+    streak: u8,
+    flashing_until: u64,
+}
+
+/// Detects genuine periodic tray icon flashing (WeChat/QQ alternating icon <-> blank,
+/// NIS_HIDDEN toggling, or strict 2-frame A <-> B blinking) while ignoring one-shot
+/// icon refreshes and dynamic telemetry meters (such as TrafficMonitor / CPU / Docker).
+#[derive(Default, Debug)]
+struct FlashTracker {
+    by_id: HashMap<TrayId, IconHistory>,
+}
+
+impl FlashTracker {
+    fn last_visible(&self, id: TrayId) -> Option<IconSig> {
+        self.by_id.get(&id).and_then(|entry| entry.last_visible)
+    }
+
+    /// Records an icon bitmap or visibility update; returns true if the flashing state changed.
+    fn note_icon(&mut self, id: TrayId, sig: IconSig, now_ms: u64) -> bool {
+        let entry = self.by_id.entry(id).or_default();
+        if !sig.blank {
+            entry.last_visible = Some(sig);
+        }
+        let was_flashing = now_ms < entry.flashing_until;
+        if let Some((p1, t1)) = entry.prev {
+            if sig == p1 {
+                return false;
+            }
+            let dt = now_ms.saturating_sub(t1);
+            let is_blank_pair = sig.blank != p1.blank;
+            if is_blank_pair {
+                entry.pair = None;
+                entry.streak = 0;
+                if dt <= BLANK_STEP_MAX_MS {
+                    entry.step_ms = dt;
+                    if sig.blank {
+                        entry.blank_pulses = entry.blank_pulses.saturating_add(1);
+                        if entry.blank_pulses >= 2 || was_flashing {
+                            entry.flashing_until = now_ms.saturating_add(FLASH_HOLD_MS);
+                        }
+                    } else if was_flashing {
+                        let recover = entry
+                            .step_ms
+                            .clamp(FLASH_RECOVER_MIN_MS, FLASH_RECOVER_MAX_MS)
+                            .saturating_add(FLASH_RECOVER_PAD_MS);
+                        entry.flashing_until = now_ms.saturating_add(recover);
+                    }
+                } else {
+                    entry.blank_pulses = u8::from(sig.blank);
+                }
+            } else {
+                entry.blank_pulses = 0;
+                if !sig.blank {
+                    let same_pair = entry.pair.is_some_and(|(a, b)| (sig == a && p1 == b) || (sig == b && p1 == a));
+                    let max_dt = if was_flashing && same_pair { ABA_HOLD_STEP_MAX_MS } else { ABA_STEP_MAX_MS };
+                    let in_cadence = (ABA_STEP_MIN_MS..=max_dt).contains(&dt);
+                    if in_cadence && same_pair {
+                        entry.streak = entry.streak.saturating_add(1);
+                        if entry.streak >= 3 || was_flashing {
+                            entry.flashing_until = now_ms.saturating_add(FLASH_HOLD_MS);
+                        }
+                    } else {
+                        entry.pair = Some((p1, sig));
+                        entry.streak = 1;
+                        if was_flashing && !same_pair {
+                            entry.flashing_until = 0;
+                        }
+                    }
+                }
+            }
+            entry.prev = Some((sig, now_ms));
+        } else {
+            entry.prev = Some((sig, now_ms));
+            entry.blank_pulses = u8::from(sig.blank);
+        }
+        (now_ms < entry.flashing_until) != was_flashing
+    }
+
+    fn remove(&mut self, id: TrayId) {
+        self.by_id.remove(&id);
+    }
+
+    fn clear(&mut self, id: TrayId) {
+        if let Some(entry) = self.by_id.get_mut(&id) {
+            entry.flashing_until = 0;
+            entry.blank_pulses = 0;
+            entry.streak = 0;
+            entry.pair = None;
+        }
+    }
+
+    fn active(&self, now_ms: u64) -> Vec<TrayId> {
+        self.by_id
+            .iter()
+            .filter_map(|(id, h)| (now_ms < h.flashing_until).then_some(*id))
+            .collect()
+    }
+}
+
 /// What the tray thread and the bar share.
 struct Shared {
     store: Mutex<TrayStore<Arc<OwnedIcon>>>,
     /// Where each shown icon is on screen, for apps that ask.
     rects: Mutex<Vec<(TrayId, RectI)>>,
+    /// Tracks icons that are flashing for attention (e.g. WeChat/QQ new messages).
+    flashes: Mutex<FlashTracker>,
     /// Set by `stop`; any other `WM_CLOSE` is not ours to act on.
     stopping: AtomicBool,
     tx: EventSender,
@@ -106,6 +244,7 @@ impl TrayHost {
         let shared = Arc::new(Shared {
             store: Mutex::new(TrayStore::default()),
             rects: Mutex::new(Vec::new()),
+            flashes: Mutex::new(FlashTracker::default()),
             stopping: AtomicBool::new(false),
             tx,
         });
@@ -177,6 +316,17 @@ impl TrayHost {
     /// Every icon, in the order apps added them.
     pub fn snapshot(&self) -> Vec<Icon> {
         lock(&self.shared.store).icons().to_vec()
+    }
+
+    /// Tray icons currently flashing for attention.
+    pub fn flashing_ids(&self) -> Vec<TrayId> {
+        let now = unsafe { GetTickCount64() };
+        lock(&self.shared.flashes).active(now)
+    }
+
+    /// Clears a tray icon's flashing flag immediately (e.g. after clicking it).
+    pub fn clear_flash(&self, id: TrayId) {
+        lock(&self.shared.flashes).clear(id);
     }
 
     /// Where the icons are on screen now (only those shown).
@@ -309,6 +459,7 @@ fn adopt_from(shared: &Shared, explorer: HWND) -> usize {
 
 /// The tray thread: our windows, then their messages until `stop`.
 fn run(shared: Arc<Shared>, ready: mpsc::Sender<Result<isize, String>>) {
+    let com = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok();
     SHARED.with_borrow_mut(|s| *s = Some(shared));
     let hwnd = match create_windows() {
         Ok(h) => h,
@@ -328,6 +479,11 @@ fn run(shared: Arc<Shared>, ready: mpsc::Sender<Result<isize, String>>) {
         }
     }
     SHARED.with_borrow_mut(|s| *s = None);
+    if com {
+        unsafe {
+            CoUninitialize();
+        }
+    }
 }
 
 fn register(class: PCWSTR, proc: WNDPROC) -> Result<(), String> {
@@ -434,8 +590,50 @@ fn on_copydata(wp: WPARAM, lp: LPARAM) -> LRESULT {
 /// Windows' taskbar keeps the same icons.
 fn on_icon(m: &TrayMsg, wp: WPARAM, lp: LPARAM) -> LRESULT {
     let icon = if m.flags & NIF_ICON != 0 && m.icon != 0 { copy_icon(m.icon) } else { None };
+    let sig = if m.flags & NIF_ICON != 0 {
+        match &icon {
+            Some(ic) => crate::render::image::icon_signature(ic.handle()).map(|(hash, blank)| IconSig { hash, blank }),
+            None => Some(IconSig { hash: 0, blank: true }),
+        }
+    } else {
+        None
+    };
+    let hidden_toggle = if m.flags & NIF_STATE != 0 && m.state_mask & NIS_HIDDEN != 0 {
+        Some(m.state & NIS_HIDDEN != 0)
+    } else {
+        None
+    };
     let exe = if m.op == NIM_ADD { exe_of(m.hwnd) } else { String::new() };
-    let Some((accepted, changed)) = SHARED.with_borrow(|s| s.as_ref().map(|s| lock(&s.store).apply(m, icon, &exe))) else {
+    let Some((accepted, changed)) = SHARED.with_borrow(|s| {
+        s.as_ref().map(|s| {
+            let mut flash_changed = false;
+            if m.op == NIM_DELETE {
+                lock(&s.flashes).remove(m.id());
+            } else if m.op == NIM_MODIFY {
+                let mut flashes = lock(&s.flashes);
+                let effective_sig = sig.or_else(|| {
+                    hidden_toggle.map(|hidden| {
+                        if hidden {
+                            IconSig { hash: 0, blank: true }
+                        } else {
+                            flashes.last_visible(m.id()).unwrap_or(IconSig { hash: 1, blank: false })
+                        }
+                    })
+                });
+                if let Some(sig) = effective_sig {
+                    let now = unsafe { GetTickCount64() };
+                    flash_changed = flashes.note_icon(m.id(), sig, now);
+                }
+            } else if m.op == NIM_ADD
+                && let Some(sig) = sig
+            {
+                let now = unsafe { GetTickCount64() };
+                let _ = lock(&s.flashes).note_icon(m.id(), sig, now);
+            }
+            let (accepted, store_changed) = lock(&s.store).apply(m, icon, &exe);
+            (accepted, store_changed || flash_changed)
+        })
+    }) else {
         return forward(WM_COPYDATA, wp, lp);
     };
     forward(WM_COPYDATA, wp, lp);
@@ -492,6 +690,62 @@ pub fn rect_answer(what: u32, rect: Option<RectI>) -> isize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn flash_tracker_catches_real_blinks_and_ignores_telemetry() {
+        let mut t = FlashTracker::default();
+        let wechat = TrayId::Window(1, 1);
+        let normal = IconSig { hash: 0xAA, blank: false };
+        let blank = IconSig { hash: 0, blank: true };
+        // One-shot blank refresh must not raise the dock.
+        assert!(!t.note_icon(wechat, normal, 1000));
+        assert!(!t.note_icon(wechat, blank, 1400));
+        assert!(!t.note_icon(wechat, normal, 1800));
+        assert!(t.active(1900).is_empty());
+        // Second consecutive blank pulse confirms real WeChat message flashing.
+        assert!(t.note_icon(wechat, blank, 2200));
+        assert_eq!(t.active(2300), vec![wechat]);
+        // Dismissing returns to normal and settles promptly after adaptive recovery.
+        assert!(!t.note_icon(wechat, normal, 2500));
+        assert!(t.active(2500 + FLASH_RECOVER_MIN_MS + FLASH_RECOVER_PAD_MS + 1).is_empty());
+
+        // Changing non-blank frames between blank pulses (e.g. avatar/badge changes) still triggers.
+        let wecom = TrayId::Window(4, 1);
+        let avatar_a = IconSig { hash: 0xA1, blank: false };
+        let avatar_b = IconSig { hash: 0xB2, blank: false };
+        assert!(!t.note_icon(wecom, normal, 1000));
+        assert!(!t.note_icon(wecom, blank, 10_000));
+        assert!(!t.note_icon(wecom, avatar_a, 10_450));
+        assert!(t.note_icon(wecom, blank, 10_900));
+        assert!(!t.note_icon(wecom, avatar_b, 11_350));
+        assert!(t.active(11_700).contains(&wecom));
+
+        // Slower blank blink (850ms half-cycle) stays pinned across the normal beat.
+        let slow = TrayId::Window(5, 1);
+        assert!(!t.note_icon(slow, normal, 1000));
+        assert!(!t.note_icon(slow, blank, 10_000));
+        assert!(!t.note_icon(slow, normal, 10_850));
+        assert!(t.note_icon(slow, blank, 11_700));
+        assert!(!t.note_icon(slow, normal, 12_550));
+        assert!(t.active(13_350).contains(&slow));
+
+        // Non-blank 2-frame blink (QQ) triggers after 3 strict flips < 920ms.
+        let qq = TrayId::Window(2, 1);
+        let alt = IconSig { hash: 0xBB, blank: false };
+        assert!(!t.note_icon(qq, normal, 1000));
+        assert!(!t.note_icon(qq, alt, 1400));
+        assert!(!t.note_icon(qq, normal, 1800));
+        assert!(t.note_icon(qq, alt, 2200));
+        assert_eq!(t.active(2300), vec![qq]);
+
+        // TrafficMonitor (1000ms updates, even oscillating 0 <-> 1) must never trigger.
+        let meter = TrayId::Window(3, 1);
+        for step in 0..10u64 {
+            let sig = if step % 2 == 0 { normal } else { alt };
+            assert!(!t.note_icon(meter, sig, 1000 + step * 1000));
+        }
+        assert!(!t.active(10_500).contains(&meter));
+    }
 
     #[test]
     fn an_icon_rect_is_answered_as_corner_then_size() {

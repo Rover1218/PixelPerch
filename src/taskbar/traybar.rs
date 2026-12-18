@@ -39,6 +39,8 @@ pub(super) struct TrayView {
     bitmaps: HashMap<(TrayId, isize, i32), Option<ID2D1Bitmap1>>,
     /// The left button's next release ends a double click already sent.
     swallow_up: bool,
+    /// Tray icons currently flashing for attention (e.g. WeChat/QQ).
+    pub(super) flashing: HashSet<TrayId>,
 }
 
 fn guid_of(id: TrayId) -> Option<u128> {
@@ -121,7 +123,9 @@ impl Host {
         if hides_windows_mic(self.cfg.mic, self.mic_button().is_some()) {
             self.tray_view.shown.retain(|i| !is_mic_sign(i.id));
         }
+        let flashing: HashSet<TrayId> = self.tray.as_ref().map(|t| t.flashing_ids().into_iter().collect()).unwrap_or_default();
         let view = &mut self.tray_view;
+        view.flashing = flashing;
         // Pictures of icons that changed or went are forgotten.
         let live: HashSet<(TrayId, isize)> = all.iter().filter_map(|i| Some((i.id, i.icon.as_ref()?.handle().0 as isize))).collect();
         view.bitmaps.retain(|(id, h, _), _| live.contains(&(*id, *h)));
@@ -160,15 +164,17 @@ impl Host {
 
     /// What dock `i` shows of the tray: its icons' pictures, and the "^"
     /// button (whether its flyout is open on this dock) when some are kept off it.
-    pub(super) fn tray_scene(&mut self, i: usize) -> (Vec<Option<ID2D1Bitmap1>>, Option<bool>) {
+    pub(super) fn tray_scene(&mut self, i: usize) -> (Vec<Option<ID2D1Bitmap1>>, Option<bool>, Vec<bool>, bool) {
         if !self.bar_has_tray(i) {
-            return (Vec::new(), None);
+            return (Vec::new(), None, Vec::new(), false);
         }
         let scale = self.bars[i].monitor.scale;
         let shown = self.tray_view.shown.clone();
         let cells = shown.iter().map(|ic| self.tray_bitmap(ic, scale)).collect();
+        let flashing_tray = shown.iter().map(|ic| self.tray_view.flashing.contains(&ic.id)).collect();
+        let flashing_overflow = self.tray_view.more.iter().any(|ic| self.tray_view.flashing.contains(&ic.id));
         let open = self.flyout.as_ref().is_some_and(|f| f.flyout.kind == FlyoutKind::TrayOverflow && f.bar == i);
-        (cells, (!self.tray_view.more.is_empty()).then_some(open))
+        (cells, (!self.tray_view.more.is_empty()).then_some(open), flashing_tray, flashing_overflow)
     }
 
     /// Tells the receiver where the shown icons are, for apps that ask.
@@ -221,6 +227,19 @@ impl Host {
                 crate::controls::system::open(page);
             }
             return;
+        }
+        if let Some(t) = &self.tray {
+            t.clear_flash(icon.id);
+        }
+        let cleared_tray = self.tray_view.flashing.remove(&icon.id);
+        let cleared_task = self.tasks.clear_flash_exe(&icon.exe);
+        if cleared_tray || cleared_task {
+            if cleared_task {
+                self.redraw_all();
+            } else {
+                self.redraw_tray_bars();
+            }
+            self.refresh_hiding();
         }
         self.publish_tray_rects_for(Some(i));
         let silent = self.tray.as_ref().is_some_and(|t| t.is_silent(icon.id));

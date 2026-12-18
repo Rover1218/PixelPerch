@@ -229,6 +229,10 @@ pub struct BarScene {
     pub desktop: bool,
     /// Its short line; without it the strip shows only under the pointer.
     pub desktop_line: bool,
+    /// Which shown tray icons are flashing for attention.
+    pub flashing_tray: Vec<bool>,
+    /// Whether a tray icon tucked inside "^" is flashing for attention.
+    pub flashing_overflow: bool,
 }
 
 impl BarScene {
@@ -237,6 +241,8 @@ impl BarScene {
     pub(super) fn with_tray(mut self, show: bool) -> Self {
         if !show {
             self.tray.clear();
+            self.flashing_tray.clear();
+            self.flashing_overflow = false;
             self.chevron = None;
             self.mic = None;
             self.lang = None;
@@ -299,7 +305,7 @@ pub struct Bar {
     /// Whether it makes way for windows (see `hide`).
     pub hiding: Hiding,
     /// Sliding into its edge; the window becomes a strip when it ends.
-    tucking: bool,
+    pub tucking: bool,
     /// The pointer is pushing against its edge; `TIMER_EDGE` runs.
     pub edge_touched: bool,
     pub side: Side,
@@ -1007,9 +1013,15 @@ fn paint(p: &mut Painter, parts: &DockParts, body: RectF, scene: &BarScene, look
         p.round_rect(line, 0.5, faint);
     }
     if let (Some(cell), Some(open)) = (parts.chevron, scene.chevron) {
+        if scene.flashing_overflow {
+            p.round_rect(tray_highlight(cell, side), HIGHLIGHT_RADIUS, Rgba(scene.accent.0, scene.accent.1, scene.accent.2, FLASH_ALPHA));
+        }
         p.icon(chevron_glyph(side, open), cell, CHEVRON, theme.text);
     }
-    for (cell, bmp) in parts.tray.iter().zip(&scene.tray) {
+    for (idx, (cell, bmp)) in parts.tray.iter().zip(&scene.tray).enumerate() {
+        if scene.flashing_tray.get(idx).copied().unwrap_or(false) {
+            p.round_rect(tray_highlight(*cell, side), HIGHLIGHT_RADIUS, Rgba(scene.accent.0, scene.accent.1, scene.accent.2, FLASH_ALPHA));
+        }
         if let Some(bmp) = bmp {
             p.crisp_image(bmp, centred(*cell, TRAY_ICON));
         }
@@ -1389,7 +1401,7 @@ mod tests {
             lang: Some(super::super::lang::LangLabel { lang: "ZHO".into(), region: "CN".into() }),
             battery: Some((80, true)), net: Some(Net::Wired), net_rates: Some((1.0, 2.0)),
             sound: Some(Sound::of(0.5, false)), quick: true, tray: vec![None], chevron: Some(false),
-            desktop: true, desktop_line: true,
+            desktop: true, desktop_line: true, flashing_tray: Vec::new(), flashing_overflow: false,
             tasks: vec![TaskCell { icon: None, large: None, running: true, active: false, flashing: false, badge: None }],
         };
         let main = make().with_tray(true);
@@ -1599,6 +1611,8 @@ mod tests {
                 chevron: Some(false),
                 desktop: true,
                 desktop_line: true,
+                flashing_tray: Vec::new(),
+                flashing_overflow: false,
             };
             let look = Look { theme: &theme, side: Side::Bottom, lens, hair: 0.5, icons: 1.0, radius: DOCK_RADIUS };
             paint(p, &parts, RectF { x: 0.0, y: h - thick, w, h: thick }, &scene, &look);

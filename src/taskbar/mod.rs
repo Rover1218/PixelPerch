@@ -115,6 +115,9 @@ const NET_MS: u32 = 1000;
 const TIMER_NET_LIVE: usize = 16;
 /// On the "^" flyout: looks whether an icon's menu is still open.
 const TIMER_TRAY_MENU: usize = 17;
+/// Watches whether flashing tray icons have stopped blinking.
+const TIMER_FLASH: usize = 18;
+const FLASH_WATCH_MS: u32 = 250;
 const LANG_MS: u32 = 300;
 const DEAD_MS: u32 = 1000;
 /// How many looks: a big app can take a few seconds to end.
@@ -636,10 +639,54 @@ impl Host {
         }
     }
 
+    fn sync_flash_timer(&self) {
+        if let Some(b) = self.bars.first() {
+            unsafe {
+                if self.tray_view.flashing.is_empty() {
+                    let _ = KillTimer(Some(b.hwnd), TIMER_FLASH);
+                } else {
+                    SetTimer(Some(b.hwnd), TIMER_FLASH, FLASH_WATCH_MS, None);
+                }
+            }
+        }
+    }
+
+    fn on_flash_timer(&mut self) {
+        let now: std::collections::HashSet<_> = self.tray.as_ref().map(|t| t.flashing_ids().into_iter().collect()).unwrap_or_default();
+        if now != self.tray_view.flashing {
+            let stopped_exes: Vec<String> = self
+                .tray_view
+                .shown
+                .iter()
+                .chain(&self.tray_view.more)
+                .filter(|ic| self.tray_view.flashing.contains(&ic.id) && !now.contains(&ic.id) && !ic.exe.is_empty())
+                .map(|ic| ic.exe.clone())
+                .collect();
+            self.tray_view.flashing = now;
+            self.sync_flash_timer();
+            let mut task_changed = false;
+            for exe in &stopped_exes {
+                if self.tasks.clear_flash_exe(exe) {
+                    task_changed = true;
+                }
+            }
+            if task_changed {
+                self.redraw_all();
+            } else {
+                self.redraw_tray_bars();
+            }
+            self.refresh_hiding();
+        } else if self.tray_view.flashing.is_empty() {
+            self.sync_flash_timer();
+        }
+    }
+
     fn on_tray_changed(&mut self) {
         let was = self.mic_button();
         self.refresh_tray();
+        self.sync_flash_timer();
         self.refresh_overflow();
+        self.refresh_hiding();
         if self.mic_button() != was {
             // On every screen's dock.
             return self.redraw_all();
@@ -773,7 +820,7 @@ impl Host {
     fn scene(&mut self, i: usize) -> BarScene {
         let hwnd = self.bars[i].hwnd;
         let tasks = self.task_cells(i);
-        let (tray, chevron) = self.tray_scene(i);
+        let (tray, chevron, flashing_tray, flashing_overflow) = self.tray_scene(i);
         BarScene {
             clock: self.cfg.clock.then(|| if self.side.is_vertical() { clock::clock_text_short() } else { clock::clock_text() }),
             accent: self.theme.accent,
@@ -793,6 +840,8 @@ impl Host {
             chevron,
             desktop: self.cfg.desktop,
             desktop_line: self.cfg.desktop_line,
+            flashing_tray,
+            flashing_overflow,
         }.with_tray(self.bar_has_tray(i))
     }
 
@@ -1119,7 +1168,22 @@ impl Host {
                 self.on_window(w);
                 self.look_again();
             }
-            Some(ShellEvent::Redraw(w)) => self.on_window(w),
+            Some(ShellEvent::Redraw(w)) => {
+                let tray_flashing_same_exe = self.tasks.window(w).is_some_and(|tw| {
+                    !tw.exe.is_empty()
+                        && self
+                            .tray_view
+                            .shown
+                            .iter()
+                            .chain(&self.tray_view.more)
+                            .any(|ic| self.tray_view.flashing.contains(&ic.id) && ic.exe.eq_ignore_ascii_case(&tw.exe))
+                });
+                if !tray_flashing_same_exe {
+                    let now = buttons::now_ms();
+                    self.update_tasks(|t| t.clear_flash_if_stale(w, now, 1800));
+                }
+                self.on_window(w);
+            }
             Some(ShellEvent::Destroyed(w)) => self.update_tasks(|t| t.remove(w)),
             // Our own dock, menus and flyouts coming forward change nothing.
             Some(ShellEvent::Activated(Some(h))) if self.is_ours(h) => {}
@@ -1135,7 +1199,16 @@ impl Host {
                 self.redraw_all();
                 self.look_again();
             }
-            Some(ShellEvent::Flash(w)) => self.update_tasks(|t| t.flash(w)),
+            Some(ShellEvent::Flash(w)) => {
+                if winwatch::foreground() == Some(w) && !winwatch::is_minimised(w) {
+                    return;
+                }
+                if self.tasks.window(w).is_none() {
+                    self.on_window(w);
+                }
+                let now = buttons::now_ms();
+                self.update_tasks(|t| t.flash(w, now));
+            }
             Some(ShellEvent::Language) => {
                 // The front app may take its new language a moment later.
                 self.refresh_lang();
@@ -1236,6 +1309,7 @@ impl Host {
             WM_CAPTURECHANGED => {
                 self.end_press();
             }
+            WM_TIMER if wp.0 == TIMER_FLASH => self.on_flash_timer(),
             WM_TIMER if wp.0 == TIMER_LOOK => self.on_look_timer(hwnd),
             WM_TIMER if wp.0 == TIMER_EXPLORER => self.on_explorer_timer(hwnd),
             WM_TIMER if wp.0 == TIMER_DEAD => self.on_dead_timer(hwnd),
@@ -1483,7 +1557,7 @@ mod tests {
 
     #[test]
     fn the_dock_timers_never_share_an_id() {
-        let ids = [TIMER_CLOCK, TIMER_FADE, TIMER_EXPLORER, TIMER_LENS, TIMER_LOOK, TIMER_SPACE, TIMER_DEAD, TIMER_LANG, TIMER_NET, TIMER_LANG_WATCH, TIMER_NET_LIVE];
+        let ids = [TIMER_CLOCK, TIMER_FADE, TIMER_EXPLORER, TIMER_LENS, TIMER_LOOK, TIMER_SPACE, TIMER_DEAD, TIMER_LANG, TIMER_NET, TIMER_LANG_WATCH, TIMER_NET_LIVE, TIMER_FLASH];
         let mut seen = std::collections::HashSet::new();
         assert!(ids.iter().all(|i| seen.insert(*i)), "{ids:?}");
         // Win+Space changes it without a reliable word from Windows (#37),

@@ -232,6 +232,36 @@ pub fn icon_bitmap(dev: &RenderDevice, icon: HICON, max_px: u32) -> Result<ID2D1
     }
 }
 
+/// Fast visual fingerprint of an HICON: (pixel hash, whether all pixels are transparent/blank).
+/// Used to detect flashing tray icons (e.g. WeChat alternating icon <-> blank).
+pub fn icon_signature(icon: HICON) -> Option<(u64, bool)> {
+    unsafe {
+        let wic: IWICImagingFactory = CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER).ok()?;
+        let src = wic.CreateBitmapFromHICON(icon).ok()?;
+        let (mut w, mut h) = (0u32, 0u32);
+        src.GetSize(&mut w, &mut h).ok()?;
+        if w == 0 || h == 0 || w > 256 || h > 256 {
+            return None;
+        }
+        let conv = wic.CreateFormatConverter().ok()?;
+        conv.Initialize(&src, &GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, None, 0.0, WICBitmapPaletteTypeMedianCut).ok()?;
+        let mut px = vec![0u8; (w * h * 4) as usize];
+        conv.CopyPixels(std::ptr::null(), w * 4, &mut px).ok()?;
+        let mut blank = true;
+        let mut hash: u64 = 0xcbf29ce484222325;
+        for chunk in px.chunks_exact(4) {
+            if chunk[3] != 0 {
+                blank = false;
+            }
+            for &b in chunk {
+                hash ^= u64::from(b);
+                hash = hash.wrapping_mul(0x100000001b3);
+            }
+        }
+        Some((hash, blank))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

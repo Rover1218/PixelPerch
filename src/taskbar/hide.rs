@@ -83,6 +83,9 @@ pub struct Hiding {
     /// Start or Search is open: the dock is out with it, as Windows' own
     /// taskbar is, even over a game.
     panel: bool,
+    /// A taskbar window or tray icon is flashing for attention: keeps an
+    /// auto-hidden dock pinned out until the alert clears.
+    alert: bool,
 }
 
 impl Hiding {
@@ -92,7 +95,7 @@ impl Hiding {
         }
         match self.cover {
             Cover::Clear => Place::Out,
-            Cover::Window if self.called => Place::Out,
+            Cover::Window if self.called || self.alert => Place::Out,
             Cover::Window => Place::Tucked,
             Cover::Fullscreen => Place::Gone,
         }
@@ -101,7 +104,7 @@ impl Hiding {
     /// Whether the dock is out over a window, and so must notice the
     /// pointer leaving.
     pub fn watching(&self) -> bool {
-        self.cover == Cover::Window && self.called && !self.panel
+        self.cover == Cover::Window && self.called && !self.panel && !self.alert
     }
 
     /// The windows changed. A dock in use (`busy`: the pointer is on it, or
@@ -121,6 +124,18 @@ impl Hiding {
         }
         let called = if open { self.called } else { self.cover == Cover::Window && busy };
         Hiding { panel: open, called, away: 0, ..self }
+    }
+
+    /// A taskbar button or tray icon started or stopped flashing.
+    /// While alerting, a tucked dock stays pinned out; when the alert ends,
+    /// it hands off to `watching` (a brief 500 ms settle via `TIMER_AWAY`)
+    /// so brief gaps between alerts or closing hover popups never bounce the dock.
+    pub fn set_alert(self, on: bool, _busy: bool) -> Hiding {
+        if on == self.alert {
+            return self;
+        }
+        let called = if on { self.called } else { self.cover == Cover::Window };
+        Hiding { alert: on, called, away: 0, ..self }
     }
 
     /// The pointer pushed against the edge.
@@ -331,6 +346,20 @@ mod tests {
             // Closed with the pointer away: the dock goes back.
             assert_eq!(open.set_panel(false, false).place(), h.place(), "{cover:?}");
         }
+    }
+
+    #[test]
+    fn a_flashing_alert_pins_a_tucked_dock_out_then_tucks_smoothly() {
+        let tucked = Hiding::default().set_cover(Cover::Window, false);
+        assert_eq!(tucked.place(), Place::Tucked);
+        let alerting = tucked.set_alert(true, false);
+        assert_eq!((alerting.place(), alerting.watching()), (Place::Out, false));
+        let cleared = alerting.set_alert(false, false);
+        assert_eq!((cleared.place(), cleared.watching()), (Place::Out, true));
+        let after_one = cleared.look(false);
+        assert_eq!(after_one.place(), Place::Out);
+        let after_two = after_one.look(false);
+        assert_eq!(after_two.place(), Place::Tucked);
     }
 
     #[test]
