@@ -9,6 +9,7 @@ use std::sync::mpsc::Receiver;
 
 use windows::Foundation::Numerics::Vector2;
 use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows::Win32::Graphics::Gdi::{CreateRectRgn, DeleteObject, SetWindowRgn};
 use windows::Win32::System::SystemInformation::GetTickCount64;
 use windows::Win32::UI::Input::Ime::{GCS_COMPSTR, GCS_RESULTSTR, IME_COMPOSITION_STRING, ISC_SHOWUICOMPOSITIONWINDOW, ImmGetCompositionStringW, ImmGetContext, ImmReleaseContext};
 use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VIRTUAL_KEY, VK_BACK, VK_LWIN};
@@ -153,6 +154,9 @@ pub struct App {
     target_rect: RectI,
     /// Where the island may sit: the screen less any bar along its top.
     area: RectI,
+    /// Where the window takes mouse input (relative to `window_rect`) while
+    /// clipped to a clickable notification popup.
+    clipped: Option<RectI>,
     /// The strip Windows keeps free for the island, when it does (#28).
     reserved: Option<RectI>,
     paused: bool,
@@ -234,6 +238,16 @@ pub struct App {
 
 /// Corner radius (px), whether the top is flush with the screen edge, and
 /// shoulder width (px) for a state.
+/// Where a target rectangle sits inside `frame` (window-local px).
+fn region_in(target: RectI, frame: RectI) -> RectI {
+    RectI {
+        left: target.left - frame.left,
+        top: target.top - frame.top,
+        right: target.right - frame.left,
+        bottom: target.bottom - frame.top,
+    }
+}
+
 /// Whether an event that changed the panels needs the island redrawn. The slim
 /// line only shows the music colour, so it redraws just when that changes.
 fn needs_redraw(size: SizeClass, changed: bool, before: Option<crate::config::Rgba>, after: Option<crate::config::Rgba>) -> bool {
@@ -483,6 +497,7 @@ impl App {
             window_rect: RectI::default(),
             target_rect: RectI::default(),
             area: RectI::default(),
+            clipped: None,
             reserved: None,
             paused: false,
             polling: false,
@@ -815,6 +830,7 @@ impl App {
         let showing = current.map(PopupKind::size);
         if self.size != SizeClass::Expanded {
             overlay::set_click_through(self.hwnd(), !clickable);
+            self.sync_clip();
         }
         let Some(size) = showing else {
             unsafe {
@@ -929,9 +945,32 @@ impl App {
         self.size = size;
         self.target_rect = target;
         self.area = area;
+        self.sync_clip();
         self.keep_room();
         self.update_volume_keys();
         Ok(())
+    }
+
+    /// Clips the window's input region to the visible notification popup while
+    /// closed and clickable, so the invisible frame around it does not swallow
+    /// mouse input from underlying apps.
+    fn sync_clip(&mut self) {
+        let want = (self.size.is_popup() && app_of_popup(self.popups.current(Self::now_ms())).is_some())
+            .then(|| region_in(self.target_rect, self.window_rect));
+        if self.clipped == want {
+            return;
+        }
+        self.clipped = want;
+        unsafe {
+            let region = want.map(|r| CreateRectRgn(r.left, r.top, r.right, r.bottom));
+            if SetWindowRgn(self.hwnd(), region, true) == 0 {
+                if let Some(hrgn) = region {
+                    let _ = DeleteObject(hrgn.into());
+                }
+                log::debug("island region failed");
+            }
+            // On success, Windows owns the region handle.
+        }
     }
 
     /// The screen less any bar along its top (#18).
@@ -1317,6 +1356,7 @@ impl App {
         if let Err(e) = self.place(self.rest_size(), true) {
             log::debug(&format!("collapse failed: {e}"));
         }
+        self.sync_clip();
     }
 
     /// Runs `f` on the active panel with a context.
@@ -2867,6 +2907,13 @@ mod tests {
         assert!(!needs_redraw(SizeClass::Slim, true, a, a));
         assert!(needs_redraw(SizeClass::Collapsed, true, a, a));
         assert!(!needs_redraw(SizeClass::Expanded, false, a, b));
+    }
+
+    #[test]
+    fn clip_region_is_relative_to_window_frame() {
+        let frame = RectI { left: 680, top: 0, right: 1240, bottom: 280 };
+        let target = RectI { left: 800, top: 8, right: 1120, bottom: 76 };
+        assert_eq!(region_in(target, frame), RectI { left: 120, top: 8, right: 440, bottom: 76 });
     }
 
     #[test]
