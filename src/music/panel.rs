@@ -51,6 +51,8 @@ const PLAY_FROM_RIGHT: f32 = 74.0;
 const NEXT_FROM_RIGHT: f32 = 22.0;
 /// The filled play/pause circle.
 const PLAY_R: f32 = 23.0;
+/// Its light lies under it, so it must be larger to be seen: a ring around it.
+const PLAY_LIGHT_R: f32 = PLAY_R + 5.0;
 /// Clear space between the titles and the first button.
 const TEXT_GAP: f32 = 16.0;
 const CHIP_H: f32 = 18.0;
@@ -240,10 +242,9 @@ fn draw_controls(
     }
     skip_glyph(p, next, cy, 18.0, 1.0, c);
     for (x, a) in [(prev, MusicAction::Prev), (play, MusicAction::PlayPause), (next, MusicAction::Next)] {
-        let rect = RectF { x: x - BUTTON_R, y: cy - BUTTON_R, w: 2.0 * BUTTON_R, h: 2.0 * BUTTON_R };
-        if a != MusicAction::PlayPause {
-            p.light_as(rect, BUTTON_R);
-        }
+        let radius = if a == MusicAction::PlayPause { PLAY_LIGHT_R } else { BUTTON_R };
+        let rect = RectF { x: x - radius, y: cy - radius, w: 2.0 * radius, h: 2.0 * radius };
+        p.light_as(rect, radius);
         hits.push(HitRegion { rect, action: Action::Music(a), drag: false });
     }
 }
@@ -841,6 +842,25 @@ mod tests {
             assert!(text.x + text.w + TEXT_GAP <= first_button, "{w}");
             assert!(text.x >= art.x + art.w + 16.0 && ctl.x + ctl.w <= area.x + area.w, "{w}");
         }
+    }
+
+    #[test]
+    fn the_light_on_the_play_button_is_a_ring_around_it() {
+        let area = RectF { x: 0.0, y: 0.0, w: 500.0, h: 200.0 };
+        shot::take("music-light", 500, 200, |p| {
+            let mut hits = Vec::new();
+            p.keep_shapes();
+            draw_controls(p, area, true, p.theme.accent, None, &mut hits);
+            let shapes = p.take_shapes();
+            let (x, y) = (area.w - PLAY_FROM_RIGHT, CONTROLS_CY);
+            let (light, radius) = crate::ui::hover::target(&hits, &shapes, area, x, y).unwrap();
+            assert_eq!((light.x + radius, light.y + radius), (x, y), "around the button's centre");
+            assert_eq!((light.w, light.h), (2.0 * radius, 2.0 * radius), "a circle");
+            assert!(radius > PLAY_R, "it can be seen around the button");
+            // Clear of the buttons beside it and the volume bar under it.
+            assert!(hits.iter().all(|h| h.rect == light || h.rect.x + h.rect.w <= light.x || h.rect.x >= light.x + light.w));
+            assert!(light.y >= 0.0 && light.y + light.h <= ART - 21.0);
+        });
     }
 
     #[test]
