@@ -46,6 +46,12 @@ Bluetooth is off	Bluetooth बंद है
 Bottom	नीचे
 Brightness	चमक
 Built-in screen	बिल्ट-इन स्क्रीन
+Choose folder	फ़ोल्डर चुनें
+Couldn't open the picture	तस्वीर नहीं खुल सकी
+No pictures in that folder	उस फ़ोल्डर में कोई तस्वीर नहीं है
+None: the internet's sections only	कोई नहीं: सिर्फ़ इंटरनेट के अनुभाग
+Open folder	फ़ोल्डर खोलें
+Pictures folder	तस्वीरों का फ़ोल्डर
 Screen {}	स्क्रीन {}
 Brightness can't be changed on this screen	इस स्क्रीन पर चमक नहीं बदली जा सकती
 Busy	व्यस्त
@@ -429,6 +435,7 @@ Show notch	नॉच दिखाएँ
 Show notifications	सूचनाएँ दिखाएँ
 Show tray icon	ट्रे आइकन दिखाएँ
 Showers	बौछारें
+Shown as one more section, beside the internet's	इंटरनेट वाले अनुभागों के साथ एक और अनुभाग की तरह दिखता है
 Shows when it's muted or in use; a click opens its settings	माइक्रोफ़ोन म्यूट या इस्तेमाल में होने पर दिखता है। इसकी सेटिंग्स खोलने के लिए क्लिक करें
 Shrink to a thin line so it never covers tabs	पतली लाइन में सिमट जाए ताकि टैब कभी न ढकें
 Side	किनारा
@@ -541,6 +548,7 @@ Updated	अपडेट हो गया
 Updates	अपडेट
 Updates come from the Microsoft Store	अपडेट Microsoft Store से आते हैं
 Use PixelPerch's taskbar	PixelPerch का टास्कबार उपयोग करें
+Use internet only	सिर्फ़ इंटरनेट इस्तेमाल करें
 VPN	VPN
 Version {}	संस्करण {}
 Violet	बैंगनी
@@ -558,6 +566,7 @@ Whatever you start shows up here	आप जो भी चलाएँगे, व
 When nothing is playing	जब कुछ नहीं चल रहा हो
 Where PixelPerch goes	PixelPerch कहाँ इंस्टॉल हो
 Where things are kept, and the version	चीज़ें कहाँ रखी हैं, और संस्करण
+Where your pictures are	आपकी तस्वीरें कहाँ हैं
 Which monitor shows the island	आइलैंड किस मॉनिटर पर दिखे
 Which tabs the open island has, and their keys	खुले आइलैंड में कौन-से टैब हों, और उनकी कुंजियाँ
 While something plays	कुछ चलने के दौरान

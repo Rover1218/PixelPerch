@@ -34,11 +34,13 @@ pub enum Section {
     Minimal,
     Today,
     Photos,
+    /// A folder of the user's (see `wallpaper::folder`).
+    Folder,
 }
 
 /// Every section with its name in config.toml and on its chip (English:
 /// `tr` where shown).
-pub const SECTIONS: [(Section, &str, &str); 9] = [
+pub const SECTIONS: [(Section, &str, &str); 10] = [
     (Section::Calm, "calm", k!("Calm")),
     (Section::Anime, "anime", k!("Anime")),
     (Section::Ghibli, "ghibli", k!("Ghibli")),
@@ -48,6 +50,7 @@ pub const SECTIONS: [(Section, &str, &str); 9] = [
     (Section::Minimal, "minimal", k!("Minimal")),
     (Section::Today, "today", k!("Today")),
     (Section::Photos, "photos", k!("Photos")),
+    (Section::Folder, "folder", k!("Folder")),
 ];
 
 impl Section {
@@ -70,13 +73,13 @@ impl Section {
             Section::Space => Some(("100", "space -women")),
             Section::City => Some(("100", "cityscape -women")),
             Section::Minimal => Some(("100", "minimalism -women")),
-            Section::Today | Section::Photos => None,
+            Section::Today | Section::Photos | Section::Folder => None,
         }
     }
 
     /// Whether the list can change within a day.
     pub fn changes_any_time(self) -> bool {
-        self == Section::Today
+        matches!(self, Section::Today | Section::Folder)
     }
 }
 
@@ -169,6 +172,10 @@ fn wallhaven_search(kind: &str, query: &str, page: i64, size: (u32, u32)) -> Str
 /// Day `day`'s pictures of a section, today's own first. Empty when the
 /// service gave none.
 pub fn fetch(net: &Net, section: Section, day: i64, size: (u32, u32)) -> windows::core::Result<Vec<Picture>> {
+    if section == Section::Folder {
+        // Its pictures are read from the folder by the tab, never fetched.
+        return Ok(Vec::new());
+    }
     if let Some((kind, query)) = section.search() {
         let ask = |page| Ok::<_, windows::core::Error>(net.json(&wallhaven_search(kind, query, page, size))?.as_ref().map(parse_wallhaven));
         let (page, mut round) = page_of(day, DAYS);

@@ -46,6 +46,12 @@ Bluetooth is off	Bluetooth가 꺼져 있음
 Bottom	아래쪽
 Brightness	밝기
 Built-in screen	내장 화면
+Choose folder	폴더 선택
+Couldn't open the picture	사진을 열 수 없습니다
+No pictures in that folder	그 폴더에 사진이 없습니다
+None: the internet's sections only	없음: 인터넷 섹션만
+Open folder	폴더 열기
+Pictures folder	사진 폴더
 Screen {}	화면 {}
 Brightness can't be changed on this screen	이 화면에서는 밝기를 변경할 수 없습니다
 Busy	바쁨
@@ -429,6 +435,7 @@ Show notch	노치 표시
 Show notifications	알림 표시
 Show tray icon	트레이 아이콘 표시
 Showers	소나기
+Shown as one more section, beside the internet's	인터넷 섹션 옆에 하나 더 표시됩니다
 Shows when it's muted or in use; a click opens its settings	마이크가 음소거 상태이거나 사용 중일 때 표시됩니다. 클릭하면 마이크 설정이 열립니다
 Shrink to a thin line so it never covers tabs	탭을 가리지 않도록 얇은 선으로 줄어듭니다
 Side	위치
@@ -541,6 +548,7 @@ Updated	업데이트됨
 Updates	업데이트
 Updates come from the Microsoft Store	업데이트는 Microsoft Store에서 제공됩니다
 Use PixelPerch's taskbar	PixelPerch 작업 표시줄 사용
+Use internet only	인터넷만 사용
 VPN	VPN
 Version {}	버전 {}
 Violet	바이올렛
@@ -558,6 +566,7 @@ Whatever you start shows up here	재생하는 음악이 여기에 표시됩니�
 When nothing is playing	재생 중이 아닐 때
 Where PixelPerch goes	PixelPerch 설치 위치
 Where things are kept, and the version	저장 위치 및 버전
+Where your pictures are	사진이 있는 곳
 Which monitor shows the island	아일랜드를 표시할 모니터
 Which tabs the open island has, and their keys	열린 아일랜드의 탭과 단축키
 While something plays	재생 중일 때

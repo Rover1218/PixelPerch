@@ -47,6 +47,12 @@ Bluetooth is off	Bluetooth kapalı
 Bottom	Alt
 Brightness	Parlaklık
 Built-in screen	Dahili ekran
+Choose folder	Klasör seç
+Couldn't open the picture	Resim açılamadı
+No pictures in that folder	O klasörde resim yok
+None: the internet's sections only	Yok: yalnızca internet bölümleri
+Open folder	Klasörü aç
+Pictures folder	Resim klasörü
 Screen {}	Ekran {}
 Brightness can't be changed on this screen	Bu ekranda parlaklık değiştirilemez
 Busy	Meşgul
@@ -449,6 +455,7 @@ Show notch	Çentiği göster
 Show notifications	Bildirimleri göster
 Show tray icon	Tepsi simgesini göster
 Showers	Sağanak
+Shown as one more section, beside the internet's	İnternet bölümlerinin yanında bir bölüm daha olarak gösterilir
 Shown when you have more than one; a click switches	Birden fazla klavye dili varsa görünür. Dili değiştirmek için tıklayın
 Shows when it's muted or in use; a click opens its settings	Mikrofon sessizdeyken veya kullanımdayken görünür. Ayarları açmak için tıklayın
 Shrink to a thin line so it never covers tabs	Sekmelerin üzerini örtmemek için ince bir çizgiye dönüşür
@@ -502,6 +509,8 @@ The Windows logo in your accent colour, or in Windows' blue	Vurgu renginizde vey
 The closed island stays a thin line; hover it to see the music	Kapalıyken ince bir çizgi görünür. Müzik bilgileri için işaretçiyi üzerine getirin
 Song title on the closed island	Kapalı adada şarkı adı
 Themes without an accent of their own use it, and follow when it changes	Kendi vurgusu olmayan temalar bunu kullanır ve değişince onu izler
+Use internet only	Yalnızca interneti kullan
+Where your pictures are	Resimlerinizin olduğu yer
 Wider while music plays, with the title and artist beside the cover	Müzik çalarken daha geniş; kapağın yanında şarkı adı ve sanatçı
 The dock sits in the middle of this edge	Dock bu kenarın ortasında durur
 The last ones show here	Son ekran görüntüleri burada görünür
