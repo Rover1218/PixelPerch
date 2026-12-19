@@ -138,10 +138,19 @@ fn post() {
 }
 
 /// Re-scopes the location hook to the current foreground window's process.
-fn rehook_location() {
+/// Uses `hint` if `GetForegroundWindow()` is momentarily null during activation.
+fn rehook_location_for(hint: Option<HWND>) {
     unsafe {
+        let mut fg = GetForegroundWindow();
+        if fg.0.is_null() {
+            if let Some(h) = hint {
+                fg = h;
+            }
+        }
         let mut pid = 0u32;
-        GetWindowThreadProcessId(GetForegroundWindow(), Some(&mut pid));
+        if !fg.0.is_null() {
+            GetWindowThreadProcessId(fg, Some(&mut pid));
+        }
         if pid == LOC_PID.with(|p| p.get()) && LOC_HOOK.with(|h| h.get()) != 0 {
             return;
         }
@@ -166,6 +175,13 @@ fn rehook_location() {
     }
 }
 
+/// Ensures the location hook tracks whichever window is currently in front.
+pub fn refresh_hook() {
+    if FG_HOOK.with(|h| h.get()) != 0 {
+        rehook_location_for(None);
+    }
+}
+
 unsafe extern "system" fn on_event(
     _hook: HWINEVENTHOOK,
     event: u32,
@@ -176,7 +192,7 @@ unsafe extern "system" fn on_event(
     _time: u32,
 ) {
     if event == EVENT_SYSTEM_FOREGROUND {
-        rehook_location();
+        rehook_location_for(Some(hwnd));
         post();
         return;
     }
@@ -210,7 +226,7 @@ pub fn start(hwnd: HWND) {
         let h = SetWinEventHook(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND, None, Some(on_event), 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
         MIN_HOOK.with(|c| c.set(h.0 as isize));
     }
-    rehook_location();
+    rehook_location_for(None);
 }
 
 /// Stops watching (hide_in_fullscreen and dodge both off, or shutdown).

@@ -94,7 +94,14 @@ pub fn pick_monitor<'a>(
 }
 
 /// Window classes that cover the screen but are never "fullscreen apps".
-const NEVER_FULLSCREEN: [&str; 4] = ["Progman", "WorkerW", "Shell_TrayWnd", "Windows.UI.Core.CoreWindow"];
+const NEVER_FULLSCREEN: [&str; 6] = [
+    "Progman",
+    "WorkerW",
+    "Shell_TrayWnd",
+    "Shell_SecondaryTrayWnd",
+    "Windows.UI.Core.CoreWindow",
+    "CEF-OSC-WIDGET",
+];
 
 /// The desktop's own window. It is behind everything, until "Show desktop"
 /// lifts it before the windows that can't be minimised (games).

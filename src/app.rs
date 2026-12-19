@@ -37,7 +37,7 @@ use crate::popups::volume_keys::{self, VolumeKeys};
 use crate::setup::identity::Outcome;
 use crate::popups::{self as popup, PopupKind, PopupQueue};
 use crate::preview::{Preview, Signal};
-use crate::presence::{HoverDwell, Presence, catch_zone, hover_zone, presence, rest_size, unseen};
+use crate::presence::{HoverDwell, Presence, catch_zone, hover_zone, presence, rest_size, top_catch, unseen};
 use crate::render::device::RenderDevice;
 use crate::render::island::IslandVisual;
 use crate::search::panel::SearchAction;
@@ -100,6 +100,11 @@ const AREA_AGAIN_MS: u32 = 400;
 const BAR_CLEAR_DIP: f32 = 6.0;
 /// How far below such a bar the closed island catches the pointer (DIP).
 const BAR_CATCH_DIP: f32 = 30.0;
+/// Minimum hover target for the closed island at the top edge (DIP), so the
+/// 6 px slim line over a maximised window doesn't require pixel-perfect aim.
+const TOP_CATCH_MIN_W_DIP: f32 = 220.0;
+const TOP_CATCH_MIN_H_DIP: f32 = 16.0;
+const HIDDEN_RECHECK_BAND_DIP: f32 = 40.0;
 const DAILY_MS: u32 = 30 * 60_000;
 /// The idle island while a timer runs.
 const COUNTDOWN_MS: u32 = 1000;
@@ -1301,7 +1306,6 @@ impl App {
             return;
         }
         overlay::set_click_through(self.hwnd(), true);
-        self.dwell.block_until_leave();
         self.end_tab_drag();
         self.dragging = None;
         self.bar_drag = None;
@@ -1316,6 +1320,11 @@ impl App {
         self.with_active(|p, ctx| p.on_close(ctx));
         if let Err(e) = self.place(self.rest_size(), true) {
             log::debug(&format!("collapse failed: {e}"));
+        }
+        if self.cursor_inside() {
+            self.dwell.block_until_leave();
+        } else {
+            self.dwell = HoverDwell::default();
         }
     }
 
@@ -1787,6 +1796,7 @@ impl App {
         self.presence = new;
         if new == Presence::Hidden {
             self.collapse();
+            self.dwell = HoverDwell::default();
         } else if self.size != SizeClass::Expanded {
             let _ = self.visual.fade_content(0.0, FADE_OUT_MS, 0);
             // Coming back from hidden: jump, don't animate from a stale shape.
@@ -1794,6 +1804,9 @@ impl App {
                 log::debug(&format!("presence place failed: {e}"));
             }
             if was_hidden {
+                if !crate::monitors::game_holds_screen() {
+                    self.come_to_front();
+                }
                 self.redraw();
                 let _ = self.visual.set_content_opacity(1.0);
             }
@@ -1810,9 +1823,20 @@ impl App {
             return;
         }
         if self.presence == Presence::Hidden {
-            // Hidden for a fullscreen app: only follow the cursor to a screen without one.
+            // Follow the cursor across monitors, and if the cursor reaches the
+            // top edge of this monitor, re-check whether fullscreen has ended.
             self.follow_cursor();
-            return;
+            let band = (HIDDEN_RECHECK_BAND_DIP * self.monitor.scale).round() as i32;
+            if self.presence == Presence::Hidden
+                && self.monitor.rect.contains(pt.x, pt.y)
+                && pt.y <= self.monitor.rect.top + band
+            {
+                foreground::refresh_hook();
+                self.on_foreground();
+            }
+            if self.presence == Presence::Hidden {
+                return;
+            }
         }
         if self.dragging.is_some() || self.bar_drag.is_some() || self.tab_drag.is_some() || self.pressed_in || self.picker.is_some() {
             return;
@@ -1961,7 +1985,9 @@ impl App {
             hover_zone(self.target_rect, self.area.top)
         } else {
             let px = |d: f32| (d * self.monitor.scale).round() as i32;
-            catch_zone(self.target_rect, self.area.top, self.monitor.rect.top, px(BAR_CLEAR_DIP), px(BAR_CATCH_DIP))
+            let min_w = px(self.cfg.current.island.collapsed_w.max(TOP_CATCH_MIN_W_DIP));
+            let base = top_catch(self.target_rect, min_w, px(TOP_CATCH_MIN_H_DIP));
+            catch_zone(base, self.area.top, self.monitor.rect.top, px(BAR_CLEAR_DIP), px(BAR_CATCH_DIP))
         }
     }
 
@@ -2037,6 +2063,9 @@ impl App {
                 unsafe {
                     SetTimer(Some(self.hwnd()), TIMER_SETTLE, SETTLE_MS, None);
                     SetTimer(Some(self.hwnd()), TIMER_RECHECK, RECHECK_MS, None);
+                }
+                if self.size != SizeClass::Expanded {
+                    self.follow_cursor();
                 }
                 self.on_foreground();
                 taskbar::on_foreground();
@@ -2141,6 +2170,7 @@ impl App {
                 unsafe {
                     let _ = KillTimer(Some(self.hwnd()), TIMER_SETTLE);
                 }
+                foreground::refresh_hook();
                 self.on_foreground();
                 taskbar::on_foreground();
                 Some(LRESULT(0))

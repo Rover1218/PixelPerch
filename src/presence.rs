@@ -85,6 +85,21 @@ pub fn hover_zone(window: RectI, monitor_top: i32) -> RectI {
     RectI { top: monitor_top.min(window.top), ..window }
 }
 
+/// Expands a closed (especially `Slim`) island's hover target to at least
+/// `min_w` wide (centred) and `min_h` tall from its top edge, so aiming near
+/// the top-centre over a maximised window always catches without pixel-hunting.
+pub fn top_catch(island: RectI, min_w: i32, min_h: i32) -> RectI {
+    let w = island.width().max(min_w);
+    let mid = (island.left + island.right) / 2;
+    let left = mid - w / 2;
+    RectI {
+        left,
+        top: island.top,
+        right: left + w,
+        bottom: island.bottom.max(island.top + min_h),
+    }
+}
+
 /// The area that counts as "on" the closed island. At the screen's top edge
 /// that is the island: the edge stops the pointer on it. Below a bar
 /// (`area_top` lower than `monitor_top`) nothing stops it there, and the slim
@@ -212,5 +227,13 @@ mod tests {
     fn zero_delay_fires_immediately() {
         let mut d = HoverDwell::default();
         assert!(d.update(true, 5, 0));
+    }
+
+    #[test]
+    fn top_catch_widens_and_deepens_slim_line_without_shrinking_pill() {
+        let slim = RectI { left: 900, top: 0, right: 1020, bottom: 6 };
+        assert_eq!(top_catch(slim, 220, 16), RectI { left: 850, top: 0, right: 1070, bottom: 16 });
+        let pill = RectI { left: 840, top: 0, right: 1080, bottom: 34 };
+        assert_eq!(top_catch(pill, 220, 16), pill);
     }
 }
