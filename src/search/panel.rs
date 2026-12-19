@@ -11,7 +11,7 @@ use super::index::Files;
 use super::recent::Recent;
 use super::shell::{Shell, show_in_folder};
 use super::{AppItem, Found, News, Target, rank};
-use crate::clipboard::watch::{Payload, write};
+use crate::clipboard::watch::{Payload, read_text, write};
 use crate::config::{Rgba, data_dir};
 use crate::controls::system;
 use crate::events::AppEvent;
@@ -42,6 +42,10 @@ const ICON_PX: i32 = 32;
 const MOST_ICONS: usize = 300;
 const DETAIL_W: f32 = 190.0;
 const SHOW_W: f32 = 26.0;
+/// Room in the field for a long path.
+const MOST_TYPED: usize = 1024;
+/// What Windows types for Ctrl+V.
+const CTRL_V: char = '\u{16}';
 const WEB: &str = "https://www.google.com/search?q=";
 
 const GLYPH_SEARCH: char = '\u{E721}';
@@ -306,7 +310,7 @@ fn copy_answer(answer: &str, hwnd: windows::Win32::Foundation::HWND) -> bool {
 
 impl SearchPanel {
     pub fn new() -> Self {
-        Self::default()
+        Self { field: Field::with_room(MOST_TYPED), ..Self::default() }
     }
 
     fn look(&mut self) {
@@ -565,6 +569,12 @@ impl Panel for SearchPanel {
             '\r' => self.enter(false, ctx),
             // Ctrl+Enter.
             '\n' => self.enter(true, ctx),
+            CTRL_V => {
+                if !read_text(ctx.hwnd).is_some_and(|t| self.field.paste(&t)) {
+                    return false;
+                }
+                self.look();
+            }
             '\u{1b}' if self.field.text.is_empty() => ctx.tx.send(AppEvent::CloseIsland),
             _ => {
                 let (before, chosen) = (self.field.text.clone(), self.field.all_selected());
@@ -651,6 +661,14 @@ impl Panel for SearchPanel {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_long_path_fits_in_the_field_whole() {
+        let path = format!("C:/{}report.pdf", "a long folder name/".repeat(12));
+        let mut s = SearchPanel::new();
+        assert!(s.field.paste(&path));
+        assert_eq!(s.field.text, path);
+    }
 
     #[test]
     fn recent_fits_five_rows_at_the_default_height_and_fills_the_list() {
