@@ -35,6 +35,7 @@ Apps, Windows settings and your files, by name	Aplicaciones, configuración de W
 Area	Área
 Auto	Automático
 Auto-hide	Ocultar automáticamente
+Automatic sections	Secciones automáticas
 Background	Fondo
 Battery opens	La batería abre
 Behaviour	Comportamiento
@@ -46,6 +47,14 @@ Bluetooth is off	Bluetooth está desactivado
 Bottom	Inferior
 Brightness	Brillo
 Built-in screen	Pantalla integrada
+Choose folder	Elegir carpeta
+Couldn't open the picture	No se pudo abrir la imagen
+No pictures in that folder	No hay imágenes en esa carpeta
+None picked: the section the tab's switch is on	Ninguna elegida: la sección en la que esté el interruptor de la pestaña
+None: the internet's sections only	Ninguna: solo las secciones de internet
+One of them at random each time	Una de ellas al azar cada vez
+Open folder	Abrir carpeta
+Pictures folder	Carpeta de imágenes
 Screen {}	Pantalla {}
 Brightness can't be changed on this screen	No se puede cambiar el brillo de esta pantalla
 Busy	Ocupado
@@ -429,6 +438,7 @@ Show notch	Mostrar muesca
 Show notifications	Mostrar notificaciones
 Show tray icon	Mostrar icono de bandeja
 Showers	Chubascos
+Shown as one more section, beside the internet's	Se muestra como una sección más, junto a las de internet
 Shows when it's muted or in use; a click opens its settings	Aparece si el micrófono está silenciado o en uso. Haz clic para configurarlo
 Shrink to a thin line so it never covers tabs	Reducir a una línea fina para no tapar pestañas
 Side	Lado
@@ -541,6 +551,7 @@ Updated	Actualizado
 Updates	Actualizaciones
 Updates come from the Microsoft Store	Las actualizaciones llegan desde Microsoft Store
 Use PixelPerch's taskbar	Usar la barra de tareas de PixelPerch
+Use internet only	Usar solo internet
 VPN	VPN
 Version {}	Versión {}
 Violet	Violeta
@@ -558,6 +569,7 @@ Whatever you start shows up here	Lo que pongas aparece aquí
 When nothing is playing	Cuando no suena nada
 Where PixelPerch goes	Dónde se instala PixelPerch
 Where things are kept, and the version	Dónde se guardan las cosas y la versión
+Where your pictures are	Dónde están tus imágenes
 Which monitor shows the island	Qué monitor muestra la isla
 Which tabs the open island has, and their keys	Qué pestañas tiene la isla abierta y sus teclas
 While something plays	Mientras suena algo

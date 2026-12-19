@@ -36,6 +36,7 @@ Assistants
 Auto
 Auto-hide
 Automatic
+Automatic sections
 Background
 Battery opens
 Behaviour
@@ -64,6 +65,7 @@ Changing…
 Check for updates
 Checking the link…
 Choose files
+Choose folder
 City
 Clear
 Clear all
@@ -109,6 +111,7 @@ Copy the link, then press Paste link.
 Copy “Secret address in iCal format”, then press Paste link.
 Couldn't be opened
 Couldn't keep a copy of your own wallpaper, so nothing was changed
+Couldn't open the picture
 Couldn't save the picture
 Couldn't save the picture: {}
 Counts an app's new notifications on its icon
@@ -320,12 +323,15 @@ No more fit
 No networks found
 No output device
 No paired devices
+No pictures in that folder
 No place by that name
 No screenshot
 No sound device
 No wireless displays found
+None picked: the section the tab's switch is on
 None. Use the bell-off button on a notification to mute its app.
 None. Use the button on a clipboard item to skip its app.
+None: the internet's sections only
 Normal
 Not adjustable on this screen
 Not all converted
@@ -368,6 +374,7 @@ On the closed island, between the cover and the bars
 On the island, 10 minutes before each one starts
 On the left, under “Settings for my calendars”, pick a calendar.
 One moment
+One of them at random each time
 Only icons on the buttons
 Only read: PixelPerch never changes your calendar.
 Only that screen's
@@ -381,6 +388,7 @@ Open after hovering
 Open config file
 Open corners
 Open data folder
+Open folder
 Open height
 Open network
 Open width
@@ -399,6 +407,7 @@ Paused
 Permission wasn't given
 Photos
 Pick an area or a window, from any app
+Pictures folder
 Pin to taskbar
 Pinned
 Pinned items are always kept
@@ -479,6 +488,7 @@ Show notch
 Show notifications
 Show tray icon
 Showers
+Shown as one more section, beside the internet's
 Shown when you have more than one; a click switches
 Shows when it's muted or in use; a click opens its settings
 Shrink to a thin line so it never covers tabs
@@ -608,6 +618,7 @@ Updated
 Updates
 Updates come from the Microsoft Store
 Use PixelPerch's taskbar
+Use internet only
 VPN
 Version {}
 Violet
@@ -631,6 +642,7 @@ When nothing is playing
 When several apps have music, the island shows this one
 Where PixelPerch goes
 Where things are kept, and the version
+Where your pictures are
 Which assistants the AI tab shows
 Which monitor shows the island
 Which tabs the open island has, and their keys

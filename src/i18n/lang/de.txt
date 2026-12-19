@@ -35,6 +35,7 @@ Apps, Windows settings and your files, by name	Apps, Windows-Einstellungen und I
 Area	Bereich
 Auto	Auto
 Auto-hide	Automatisch ausblenden
+Automatic sections	Automatische Bereiche
 Background	Hintergrund
 Battery opens	Akku öffnet
 Behaviour	Verhalten
@@ -46,6 +47,14 @@ Bluetooth is off	Bluetooth ist aus
 Bottom	Unten
 Brightness	Helligkeit
 Built-in screen	Integrierter Bildschirm
+Choose folder	Ordner wählen
+Couldn't open the picture	Das Bild konnte nicht geöffnet werden
+No pictures in that folder	In diesem Ordner sind keine Bilder
+None picked: the section the tab's switch is on	Keine gewählt: der Bereich, in dem der Schalter im Tab steht
+None: the internet's sections only	Keiner: nur die Bereiche aus dem Internet
+One of them at random each time	Jedes Mal eine davon zufällig
+Open folder	Ordner öffnen
+Pictures folder	Bilderordner
 Screen {}	Bildschirm {}
 Brightness can't be changed on this screen	Helligkeit ist auf diesem Bildschirm nicht änderbar
 Busy	Gebucht
@@ -429,6 +438,7 @@ Show notch	Notch anzeigen
 Show notifications	Benachrichtigungen anzeigen
 Show tray icon	Tray-Symbol anzeigen
 Showers	Schauer
+Shown as one more section, beside the internet's	Erscheint als ein weiterer Bereich neben denen des Internets
 Shows when it's muted or in use; a click opens its settings	Bei Stummschaltung oder Nutzung sichtbar. Ein Klick öffnet die Mikrofoneinstellungen
 Shrink to a thin line so it never covers tabs	Schrumpft zu einer dünnen Linie, damit sie keine Tabs verdeckt
 Side	Seite
@@ -541,6 +551,7 @@ Updated	Aktualisiert
 Updates	Updates
 Updates come from the Microsoft Store	Updates kommen aus dem Microsoft Store
 Use PixelPerch's taskbar	Taskleiste von PixelPerch verwenden
+Use internet only	Nur Internet verwenden
 VPN	VPN
 Version {}	Version {}
 Violet	Violett
@@ -558,6 +569,7 @@ Whatever you start shows up here	Alles, was Sie starten, erscheint hier
 When nothing is playing	Wenn nichts läuft
 Where PixelPerch goes	Installationsordner für PixelPerch
 Where things are kept, and the version	Speicherort und Version
+Where your pictures are	Wo Ihre Bilder liegen
 Which monitor shows the island	Welcher Bildschirm die Insel zeigt
 Which tabs the open island has, and their keys	Tabs der geöffneten Insel und ihre Tasten
 While something plays	Während der Wiedergabe

@@ -777,12 +777,40 @@ pub struct WallpapersCfg {
     pub daily: bool,
     /// The section of the Wallpapers tab it comes from.
     pub from: Section,
+    /// The sections picked in Settings, any of them at random; none for
+    /// the tab's own switch.
+    pub sections: Vec<Section>,
+    /// A folder of the user's pictures, one more section; empty for none.
+    pub folder: String,
 }
 
 impl WallpapersCfg {
     /// Where a new picture comes from every day, if that is on.
     pub fn section(&self) -> Option<Section> {
-        self.daily.then_some(self.from)
+        let folder = self.from != Section::Folder || !self.folder.trim().is_empty();
+        (self.daily && folder).then_some(self.from)
+    }
+
+    /// The sections that change by themselves: those picked in Settings,
+    /// together with the one the tab's switch is on (both views show it).
+    pub fn selected(&self) -> Vec<Section> {
+        let mut list = self.sections.clone();
+        if let Some(single) = self.section() {
+            if !list.contains(&single) {
+                list.push(single);
+            }
+        }
+        list
+    }
+
+    /// Where an automatic picture comes from: `selected`, less the folder's
+    /// section while there is no folder.
+    pub fn pool(&self) -> Vec<Section> {
+        let mut list = self.selected();
+        if self.folder.trim().is_empty() {
+            list.retain(|s| *s != Section::Folder);
+        }
+        list
     }
 }
 
@@ -1245,5 +1273,46 @@ dodge = \"off\"").unwrap().island.dodge, Dodge::Off);
         assert_eq!(parse("[island]\nclock_size = 135").unwrap().island.clock_scale(), 1.35);
         assert_eq!(parse("[island]\nclock_size = 50").unwrap().island.clock_scale(), 1.0);
         assert_eq!(parse("[island]\nclock_size = 250").unwrap().island.clock_scale(), 1.5);
+    }
+
+    #[test]
+    fn the_folder_section_waits_for_a_folder() {
+        let mut c = parse("[wallpapers]\ndaily = true\nfrom = \"folder\"").unwrap();
+        assert!(c.wallpapers.section().is_none());
+        c.wallpapers.folder = r"C:\Pictures".into();
+        assert_eq!(c.wallpapers.section(), Some(Section::Folder));
+    }
+
+    #[test]
+    fn the_wallpaper_pool_is_the_picked_sections_or_the_tabs_one() {
+        let mut c = Config::default();
+        assert!(c.wallpapers.pool().is_empty());
+        c.wallpapers.daily = true;
+        assert_eq!(c.wallpapers.pool(), vec![c.wallpapers.from]);
+        c.wallpapers.sections = vec![Section::Anime, Section::Space];
+        // The switch's section is part of it too, once.
+        assert_eq!(c.wallpapers.pool(), vec![Section::Anime, Section::Space, c.wallpapers.from]);
+        // The list goes on by itself with the tab's switch off...
+        c.wallpapers.daily = false;
+        assert_eq!(c.wallpapers.pool(), vec![Section::Anime, Section::Space]);
+        // The folder's section waits for a folder.
+        c.wallpapers.sections = vec![Section::Folder];
+        assert!(c.wallpapers.pool().is_empty());
+        c.wallpapers.folder = r"C:\Pictures".into();
+        assert_eq!(c.wallpapers.pool(), vec![Section::Folder]);
+    }
+
+    #[test]
+    fn the_tabs_switch_and_the_list_are_one_selection() {
+        let mut c = Config::default();
+        c.wallpapers.daily = true;
+        c.wallpapers.from = Section::Space;
+        c.wallpapers.sections = vec![Section::Anime, Section::Space];
+        assert_eq!(c.wallpapers.selected(), vec![Section::Anime, Section::Space]);
+        // Switched on in the island, the section is there even if the list doesn't have it.
+        c.wallpapers.sections = vec![Section::Anime];
+        assert_eq!(c.wallpapers.selected(), vec![Section::Anime, Section::Space]);
+        c.wallpapers.daily = false;
+        assert_eq!(c.wallpapers.selected(), vec![Section::Anime]);
     }
 }

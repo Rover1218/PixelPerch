@@ -34,6 +34,7 @@ Apps, Windows settings and your files, by name	Ứng dụng, cài đặt Windows
 Area	Vùng
 Auto	Tự động
 Auto-hide	Tự động ẩn
+Automatic sections	Mục tự đổi
 Background	Nền
 Battery opens	Nhấp vào pin để mở
 Behaviour	Hành vi
@@ -45,6 +46,14 @@ Bluetooth is off	Bluetooth đang tắt
 Bottom	Dưới
 Brightness	Độ sáng
 Built-in screen	Màn hình tích hợp
+Choose folder	Chọn thư mục
+Couldn't open the picture	Không mở được hình
+No pictures in that folder	Không có hình nào trong thư mục đó
+None picked: the section the tab's switch is on	Không chọn: mục đang bật công tắc trong tab
+None: the internet's sections only	Không có: chỉ các mục trên internet
+One of them at random each time	Mỗi lần ngẫu nhiên một trong số đó
+Open folder	Mở thư mục
+Pictures folder	Thư mục hình
 Screen {}	Màn hình {}
 Brightness can't be changed on this screen	Không thể đổi độ sáng trên màn hình này
 Busy	Bận
@@ -431,6 +440,7 @@ Show notch	Hiện notch
 Show notifications	Hiện thông báo
 Show tray icon	Hiện biểu tượng khay hệ thống
 Showers	Mưa rào
+Shown as one more section, beside the internet's	Hiện như một mục nữa, bên cạnh các mục trên internet
 Shows when it's muted or in use; a click opens its settings	Hiện khi micrô bị tắt tiếng hoặc đang được dùng. Nhấp để mở cài đặt micrô
 Shrink to a thin line so it never covers tabs	Thu nhỏ thành đường mỏng để không bao giờ che các tab
 Side	Cạnh
@@ -481,6 +491,8 @@ That time is over	Thời điểm đó đã qua
 The closed island stays a thin line; hover it to see the music	Island khi đóng chỉ là một đường mỏng; di chuột vào để xem nhạc
 Song title on the closed island	Tên bài hát trên đảo khi đóng
 Themes without an accent of their own use it, and follow when it changes	Giao diện không có màu nhấn riêng sẽ dùng màu này và đổi theo khi nó thay đổi
+Use internet only	Chỉ dùng internet
+Where your pictures are	Nơi chứa hình của bạn
 Wider while music plays, with the title and artist beside the cover	Rộng hơn khi phát nhạc, có tên bài và nghệ sĩ cạnh ảnh bìa
 The dock sits in the middle of this edge	Dock nằm ở giữa cạnh này
 The last ones show here	Ảnh chụp màn hình gần đây sẽ hiện ở đây

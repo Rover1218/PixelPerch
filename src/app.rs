@@ -752,7 +752,9 @@ impl App {
 
     /// Looks for the picture of the day now and then while that is on.
     fn update_daily(&mut self) {
-        let from = self.cfg.current.wallpapers.section();
+        let w = &self.cfg.current.wallpapers;
+        // Any section picked (in the tab or in Settings) keeps the timer on.
+        let from = (!w.pool().is_empty()).then_some(w.from);
         if from == self.daily_from {
             return;
         }

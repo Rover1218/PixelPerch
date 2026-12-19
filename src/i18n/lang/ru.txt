@@ -35,6 +35,7 @@ Apps, Windows settings and your files, by name	Приложения, парам�
 Area	Область
 Auto	Авто
 Auto-hide	Автоскрытие
+Automatic sections	Разделы для автоматической смены
 Background	Фон
 Battery opens	Щелчок по батарее открывает
 Behaviour	Поведение
@@ -46,6 +47,14 @@ Bluetooth is off	Bluetooth выключен
 Bottom	Снизу
 Brightness	Яркость
 Built-in screen	Встроенный экран
+Choose folder	Выбрать папку
+Couldn't open the picture	Не удалось открыть картинку
+No pictures in that folder	В этой папке нет картинок
+None picked: the section the tab's switch is on	Ничего не выбрано: раздел, на котором переключатель во вкладке
+None: the internet's sections only	Нет: только разделы из интернета
+One of them at random each time	Каждый раз случайная из них
+Open folder	Открыть папку
+Pictures folder	Папка с картинками
 Screen {}	Экран {}
 Brightness can't be changed on this screen	Яркость этого экрана нельзя изменить
 Busy	Занят
@@ -429,6 +438,7 @@ Show notch	Показать вырез
 Show notifications	Показывать уведомления
 Show tray icon	Показывать значок в трее
 Showers	Ливни
+Shown as one more section, beside the internet's	Показывается ещё одним разделом, рядом с интернетными
 Shows when it's muted or in use; a click opens its settings	Виден, когда микрофон отключён или занят. Щелчок открывает параметры микрофона
 Shrink to a thin line so it never covers tabs	Сжимать в тонкую линию, чтобы не закрывать вкладки
 Side	Сторона
@@ -541,6 +551,7 @@ Updated	Обновлено
 Updates	Обновления
 Updates come from the Microsoft Store	Обновления приходят из Microsoft Store
 Use PixelPerch's taskbar	Использовать панель задач PixelPerch
+Use internet only	Только интернет
 VPN	VPN
 Version {}	Версия {}
 Violet	Фиалка
@@ -558,6 +569,7 @@ Whatever you start shows up here	Здесь появится все, что вы
 When nothing is playing	Когда ничего не играет
 Where PixelPerch goes	Куда установить PixelPerch
 Where things are kept, and the version	Где хранятся данные, и версия
+Where your pictures are	Где лежат ваши картинки
 Which monitor shows the island	На каком мониторе показывать остров
 Which tabs the open island has, and their keys	Какие вкладки есть у открытого острова и их клавиши
 While something plays	Во время воспроизведения
