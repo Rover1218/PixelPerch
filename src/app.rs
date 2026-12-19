@@ -238,16 +238,6 @@ pub struct App {
 
 /// Corner radius (px), whether the top is flush with the screen edge, and
 /// shoulder width (px) for a state.
-/// Where a target rectangle sits inside `frame` (window-local px).
-fn region_in(target: RectI, frame: RectI) -> RectI {
-    RectI {
-        left: target.left - frame.left,
-        top: target.top - frame.top,
-        right: target.right - frame.left,
-        bottom: target.bottom - frame.top,
-    }
-}
-
 /// Whether an event that changed the panels needs the island redrawn. The slim
 /// line only shows the music colour, so it redraws just when that changes.
 fn needs_redraw(size: SizeClass, changed: bool, before: Option<crate::config::Rgba>, after: Option<crate::config::Rgba>) -> bool {
@@ -258,6 +248,16 @@ fn shape_of(island: &crate::config::IslandCfg, size: SizeClass, scale: f32) -> (
     let hang = island.shape == crate::config::Shape::Hanging || size == SizeClass::Slim;
     let edge = hang.then_some(crate::render::shoulder::Edge::Top);
     (corner_radius(island, size, scale), edge, crate::layout::shoulder_dip(island, size) * scale)
+}
+
+/// Where a target rectangle sits inside `frame` (window-local px).
+fn region_in(target: RectI, frame: RectI) -> RectI {
+    RectI {
+        left: target.left - frame.left,
+        top: target.top - frame.top,
+        right: target.right - frame.left,
+        bottom: target.bottom - frame.top,
+    }
 }
 
 /// Whether the island brings its window in front of other topmost windows
