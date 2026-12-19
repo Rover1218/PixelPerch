@@ -46,6 +46,12 @@ Bluetooth is off	蓝牙已关闭
 Bottom	底部
 Brightness	亮度
 Built-in screen	内置屏幕
+Choose folder	选择文件夹
+Couldn't open the picture	无法打开图片
+No pictures in that folder	那个文件夹里没有图片
+None: the internet's sections only	无：只用联网分类
+Open folder	打开文件夹
+Pictures folder	图片文件夹
 Screen {}	屏幕 {}
 Brightness can't be changed on this screen	无法更改此屏幕的亮度
 Busy	忙碌
@@ -429,6 +435,7 @@ Show notch	显示刘海
 Show notifications	显示通知
 Show tray icon	显示托盘图标
 Showers	阵雨
+Shown as one more section, beside the internet's	作为一个分类显示在联网分类旁边
 Shows when it's muted or in use; a click opens its settings	麦克风静音或使用中时显示，单击可打开麦克风设置
 Shrink to a thin line so it never covers tabs	缩成细线，避免遮挡标签页
 Side	位置
@@ -541,6 +548,7 @@ Updated	已更新
 Updates	更新
 Updates come from the Microsoft Store	更新来自 Microsoft Store
 Use PixelPerch's taskbar	使用 PixelPerch 的任务栏
+Use internet only	只用联网
 VPN	VPN
 Version {}	版本 {}
 Violet	紫罗兰
@@ -558,6 +566,7 @@ Whatever you start shows up here	你启动的任何程序都会显示在这里
 When nothing is playing	未播放时
 Where PixelPerch goes	PixelPerch 的安装位置
 Where things are kept, and the version	数据存放位置和版本
+Where your pictures are	你的图片在哪里
 Which monitor shows the island	在哪个显示器上显示灵动岛
 Which tabs the open island has, and their keys	灵动岛展开后的标签页及其快捷键
 While something plays	播放时

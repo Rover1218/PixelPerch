@@ -2,6 +2,7 @@
 //! scroll sideways.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 use windows::Win32::System::SystemInformation::GetTickCount64;
@@ -111,6 +112,8 @@ pub struct WallPanel {
     daily_running: bool,
     /// The section a new picture comes from every day, if that is on.
     daily: Option<Section>,
+    /// The folder of pictures shown beside.
+    folder: String,
     size: (u32, u32),
     open: bool,
 }
@@ -192,12 +195,14 @@ impl WallPanel {
         hits.push(HitRegion { rect: both, action: Action::Wall(WallAction::ToggleDaily), drag: false });
 
         let st = TextStyle { size: CHIP_TEXT, weight: 600, align: Align::Center, ..TextStyle::default() };
+        // The folder's chip only while there is a folder to show.
+        let shown: Vec<(Section, &str, &str)> = SECTIONS.iter().copied().filter(|(s, ..)| *s != Section::Folder || !self.folder.is_empty()).collect();
         // A little more than measured: each width is rounded up below.
-        let names: f32 = SECTIONS.iter().map(|(_, _, name)| p.text_width(tr(name), &st) + 1.0).sum();
-        let (pad, size) = chip_fit(names, SECTIONS.len(), words.x - r.x);
+        let names: f32 = shown.iter().map(|(_, _, name)| p.text_width(tr(name), &st) + 1.0).sum();
+        let (pad, size) = chip_fit(names, shown.len(), words.x - r.x);
         let st = TextStyle { size, ..st };
         let mut x = r.x;
-        for (section, _, name) in SECTIONS {
+        for (section, _, name) in shown {
             let name = tr(name);
             let w = p.text_width(name, &st).ceil() + 2.0 * pad;
             let chip = RectF { x, y: r.y + (r.h - CHIP_H) / 2.0, w, h: CHIP_H };
@@ -291,7 +296,7 @@ impl WallPanel {
         let shelf = self.shelf();
         let refresh = !shelf.looking && stale(shelf.looked, now_ms(), today);
         shelf.looking |= refresh;
-        look(ctx.tx.clone(), self.section, refresh);
+        look(ctx.tx.clone(), self.section, refresh, PathBuf::from(&self.folder));
     }
 
     fn see_to_daily(&mut self, ctx: &Ctx) {
@@ -306,7 +311,7 @@ impl WallPanel {
         }
         self.daily_running = true;
         self.daily_at = Some((now_ms(), today, section));
-        daily(ctx.tx.clone(), section, screen_size());
+        daily(ctx.tx.clone(), section, screen_size(), PathBuf::from(&ctx.cfg.wallpapers.folder));
     }
 
     /// The switch: this section gives a new picture every day, or none does.
@@ -348,7 +353,7 @@ impl WallPanel {
             News::Changed(r) => {
                 self.trouble = r.clone().err();
                 if let Some(next) = self.changes.done() {
-                    choose(ctx.tx.clone(), next, self.size);
+                    choose(ctx.tx.clone(), next, self.size, PathBuf::from(&self.folder));
                 }
             }
             News::Daily(r) => {
@@ -371,6 +376,7 @@ impl Panel for WallPanel {
     fn on_open(&mut self, ctx: &mut Ctx) {
         self.open = true;
         self.daily = ctx.cfg.wallpapers.section();
+        self.folder = ctx.cfg.wallpapers.folder.clone();
         if !self.section_picked {
             self.section = ctx.cfg.wallpapers.from;
         }
@@ -435,7 +441,7 @@ impl Panel for WallPanel {
                 }
                 self.trouble = None;
                 if let Some(now) = self.changes.click(pick) {
-                    choose(ctx.tx.clone(), now, self.size);
+                    choose(ctx.tx.clone(), now, self.size, PathBuf::from(&self.folder));
                 }
             }
             WallAction::ToggleDaily => self.toggle_daily(ctx),
@@ -562,9 +568,12 @@ mod tests {
         // The narrowest island in Settings, the usual one, a wide one.
         for w in [464.0, 504.0, 528.0, 760.0] {
             let mut hits = Vec::new();
+            let mut panel = WallPanel::new();
+            // Every chip, the folder's too: the tightest case.
+            panel.folder = r"C:\Pictures".into();
             crate::ui::painter::shot::take(&format!("wall-head-{w}"), w as u32, 28, |p| {
                 let theme = p.theme.clone();
-                WallPanel::new().draw_head(p, RectF { x: 0.0, y: 0.0, w, h: 28.0 }, &theme, &mut hits);
+                panel.draw_head(p, RectF { x: 0.0, y: 0.0, w, h: 28.0 }, &theme, &mut hits);
             });
             let daily = hits.iter().find(|h| h.action == Action::Wall(WallAction::ToggleDaily)).unwrap().rect;
             let sections: Vec<RectF> = hits.iter().filter(|h| matches!(h.action, Action::Wall(WallAction::Section(_)))).map(|h| h.rect).collect();

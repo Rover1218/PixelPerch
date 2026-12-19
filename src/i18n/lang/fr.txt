@@ -46,6 +46,12 @@ Bluetooth is off	Bluetooth désactivé
 Bottom	Bas
 Brightness	Luminosité
 Built-in screen	Écran intégré
+Choose folder	Choisir un dossier
+Couldn't open the picture	Impossible d'ouvrir l'image
+No pictures in that folder	Aucune image dans ce dossier
+None: the internet's sections only	Aucun : seulement les sections d'internet
+Open folder	Ouvrir le dossier
+Pictures folder	Dossier d'images
 Screen {}	Écran {}
 Brightness can't be changed on this screen	Impossible de modifier la luminosité de cet écran
 Busy	Occupé
@@ -429,6 +435,7 @@ Show notch	Afficher l'encoche
 Show notifications	Afficher les notifications
 Show tray icon	Afficher l'icône de notification
 Showers	Averses
+Shown as one more section, beside the internet's	Affiché comme une section de plus, à côté de celles d'internet
 Shows when it's muted or in use; a click opens its settings	Visible si le micro est coupé ou utilisé. Cliquez pour ouvrir ses paramètres
 Shrink to a thin line so it never covers tabs	Se réduit à une fine ligne pour ne jamais masquer les onglets
 Side	Côté
@@ -541,6 +548,7 @@ Updated	Mis à jour
 Updates	Mises à jour
 Updates come from the Microsoft Store	Les mises à jour viennent du Microsoft Store
 Use PixelPerch's taskbar	Utiliser la barre des tâches de PixelPerch
+Use internet only	Utiliser internet seulement
 VPN	VPN
 Version {}	Version {}
 Violet	Violet
@@ -558,6 +566,7 @@ Whatever you start shows up here	Tout ce que vous lancez apparaît ici
 When nothing is playing	Quand rien n'est en lecture
 Where PixelPerch goes	Dossier d'installation de PixelPerch
 Where things are kept, and the version	Emplacement des données et version
+Where your pictures are	Où sont vos images
 Which monitor shows the island	Écran qui affiche l'îlot
 Which tabs the open island has, and their keys	Onglets de l'îlot ouvert et leurs raccourcis
 While something plays	Pendant la lecture

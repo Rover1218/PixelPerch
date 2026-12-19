@@ -46,6 +46,12 @@ Bluetooth is off	Bluetooth はオフです
 Bottom	下
 Brightness	明るさ
 Built-in screen	内蔵ディスプレイ
+Choose folder	フォルダーを選ぶ
+Couldn't open the picture	画像を開けませんでした
+No pictures in that folder	そのフォルダーに画像はありません
+None: the internet's sections only	なし：インターネットのカテゴリのみ
+Open folder	フォルダーを開く
+Pictures folder	画像フォルダー
 Screen {}	ディスプレイ {}
 Brightness can't be changed on this screen	この画面では明るさを変更できません
 Busy	予定あり
@@ -429,6 +435,7 @@ Show notch	ノッチを表示
 Show notifications	通知を表示
 Show tray icon	トレイアイコンを表示
 Showers	にわか雨
+Shown as one more section, beside the internet's	インターネットのカテゴリと並ぶ、もう一つのカテゴリとして表示
 Shows when it's muted or in use; a click opens its settings	マイクのミュート中や使用中に表示し、クリックでマイクの設定を開きます
 Shrink to a thin line so it never covers tabs	細い線に縮めて、タブを隠さないようにします
 Side	位置
@@ -541,6 +548,7 @@ Updated	更新しました
 Updates	更新
 Updates come from the Microsoft Store	更新は Microsoft Store から配信されます
 Use PixelPerch's taskbar	PixelPerch のタスクバーを使う
+Use internet only	インターネットのみ使う
 VPN	VPN
 Version {}	バージョン {}
 Violet	バイオレット
@@ -558,6 +566,7 @@ Whatever you start shows up here	起動したものがここに表示されま�
 When nothing is playing	何も再生していないとき
 Where PixelPerch goes	PixelPerch のインストール先
 Where things are kept, and the version	データの保存場所とバージョン
+Where your pictures are	画像のある場所
 Which monitor shows the island	アイランドを表示するモニター
 Which tabs the open island has, and their keys	開いたアイランドのタブとそのキー
 While something plays	再生中

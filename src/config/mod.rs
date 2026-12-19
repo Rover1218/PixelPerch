@@ -777,12 +777,15 @@ pub struct WallpapersCfg {
     pub daily: bool,
     /// The section of the Wallpapers tab it comes from.
     pub from: Section,
+    /// A folder of the user's pictures, one more section; empty for none.
+    pub folder: String,
 }
 
 impl WallpapersCfg {
     /// Where a new picture comes from every day, if that is on.
     pub fn section(&self) -> Option<Section> {
-        self.daily.then_some(self.from)
+        let folder = self.from != Section::Folder || !self.folder.trim().is_empty();
+        (self.daily && folder).then_some(self.from)
     }
 }
 
@@ -1245,5 +1248,13 @@ dodge = \"off\"").unwrap().island.dodge, Dodge::Off);
         assert_eq!(parse("[island]\nclock_size = 135").unwrap().island.clock_scale(), 1.35);
         assert_eq!(parse("[island]\nclock_size = 50").unwrap().island.clock_scale(), 1.0);
         assert_eq!(parse("[island]\nclock_size = 250").unwrap().island.clock_scale(), 1.5);
+    }
+
+    #[test]
+    fn the_folder_section_waits_for_a_folder() {
+        let mut c = parse("[wallpapers]\ndaily = true\nfrom = \"folder\"").unwrap();
+        assert!(c.wallpapers.section().is_none());
+        c.wallpapers.folder = r"C:\Pictures".into();
+        assert_eq!(c.wallpapers.section(), Some(Section::Folder));
     }
 }
