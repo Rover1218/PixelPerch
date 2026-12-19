@@ -36,6 +36,7 @@ Assistants
 Auto
 Auto-hide
 Automatic
+Automatic sections
 Background
 Battery opens
 Behaviour
@@ -327,6 +328,7 @@ No place by that name
 No screenshot
 No sound device
 No wireless displays found
+None picked: the section the tab's switch is on
 None. Use the bell-off button on a notification to mute its app.
 None. Use the button on a clipboard item to skip its app.
 None: the internet's sections only
@@ -372,6 +374,7 @@ On the closed island, between the cover and the bars
 On the island, 10 minutes before each one starts
 On the left, under “Settings for my calendars”, pick a calendar.
 One moment
+One of them at random each time
 Only icons on the buttons
 Only read: PixelPerch never changes your calendar.
 Only that screen's

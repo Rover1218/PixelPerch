@@ -35,6 +35,7 @@ Apps, Windows settings and your files, by name	Приложения, парам�
 Area	Область
 Auto	Авто
 Auto-hide	Автоскрытие
+Automatic sections	Разделы для автоматической смены
 Background	Фон
 Battery opens	Щелчок по батарее открывает
 Behaviour	Поведение
@@ -49,7 +50,9 @@ Built-in screen	Встроенный экран
 Choose folder	Выбрать папку
 Couldn't open the picture	Не удалось открыть картинку
 No pictures in that folder	В этой папке нет картинок
+None picked: the section the tab's switch is on	Ничего не выбрано: раздел, на котором переключатель во вкладке
 None: the internet's sections only	Нет: только разделы из интернета
+One of them at random each time	Каждый раз случайная из них
 Open folder	Открыть папку
 Pictures folder	Папка с картинками
 Screen {}	Экран {}

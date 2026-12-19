@@ -35,6 +35,7 @@ Apps, Windows settings and your files, by name	ऐप्स, Windows सेट�
 Area	क्षेत्र
 Auto	स्वतः
 Auto-hide	स्वतः छिपाएँ
+Automatic sections	अपने आप बदलने वाले अनुभाग
 Background	पृष्ठभूमि
 Battery opens	बैटरी क्लिक पर खुले
 Behaviour	व्यवहार
@@ -49,7 +50,9 @@ Built-in screen	बिल्ट-इन स्क्रीन
 Choose folder	फ़ोल्डर चुनें
 Couldn't open the picture	तस्वीर नहीं खुल सकी
 No pictures in that folder	उस फ़ोल्डर में कोई तस्वीर नहीं है
+None picked: the section the tab's switch is on	कोई नहीं चुना: जिस अनुभाग पर टैब का स्विच है
 None: the internet's sections only	कोई नहीं: सिर्फ़ इंटरनेट के अनुभाग
+One of them at random each time	हर बार इनमें से कोई एक
 Open folder	फ़ोल्डर खोलें
 Pictures folder	तस्वीरों का फ़ोल्डर
 Screen {}	स्क्रीन {}

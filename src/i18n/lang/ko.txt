@@ -35,6 +35,7 @@ Apps, Windows settings and your files, by name	앱, Windows 설정, 파일을 �
 Area	영역
 Auto	자동
 Auto-hide	자동 숨기기
+Automatic sections	자동 변경 섹션
 Background	배경
 Battery opens	배터리 클릭 시
 Behaviour	동작
@@ -49,7 +50,9 @@ Built-in screen	내장 화면
 Choose folder	폴더 선택
 Couldn't open the picture	사진을 열 수 없습니다
 No pictures in that folder	그 폴더에 사진이 없습니다
+None picked: the section the tab's switch is on	선택 없음: 탭의 스위치가 있는 섹션
 None: the internet's sections only	없음: 인터넷 섹션만
+One of them at random each time	매번 그중 하나가 무작위로
 Open folder	폴더 열기
 Pictures folder	사진 폴더
 Screen {}	화면 {}

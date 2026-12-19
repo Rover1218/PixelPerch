@@ -35,6 +35,7 @@ Apps, Windows settings and your files, by name	Apps, Windows-Einstellungen und I
 Area	Bereich
 Auto	Auto
 Auto-hide	Automatisch ausblenden
+Automatic sections	Automatische Bereiche
 Background	Hintergrund
 Battery opens	Akku öffnet
 Behaviour	Verhalten
@@ -49,7 +50,9 @@ Built-in screen	Integrierter Bildschirm
 Choose folder	Ordner wählen
 Couldn't open the picture	Das Bild konnte nicht geöffnet werden
 No pictures in that folder	In diesem Ordner sind keine Bilder
+None picked: the section the tab's switch is on	Keine gewählt: der Bereich, in dem der Schalter im Tab steht
 None: the internet's sections only	Keiner: nur die Bereiche aus dem Internet
+One of them at random each time	Jedes Mal eine davon zufällig
 Open folder	Ordner öffnen
 Pictures folder	Bilderordner
 Screen {}	Bildschirm {}

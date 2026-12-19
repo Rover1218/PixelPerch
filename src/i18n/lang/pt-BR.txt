@@ -35,6 +35,7 @@ Apps, Windows settings and your files, by name	Aplicativos, configurações do W
 Area	Área
 Auto	Automático
 Auto-hide	Ocultar automaticamente
+Automatic sections	Seções automáticas
 Background	Tela de fundo
 Battery opens	A bateria abre
 Behaviour	Comportamento
@@ -49,7 +50,9 @@ Built-in screen	Tela integrada
 Choose folder	Escolher pasta
 Couldn't open the picture	Não foi possível abrir a imagem
 No pictures in that folder	Nenhuma imagem nessa pasta
+None picked: the section the tab's switch is on	Nenhuma escolhida: a seção em que o interruptor da guia estiver
 None: the internet's sections only	Nenhuma: só as seções da internet
+One of them at random each time	Uma delas ao acaso a cada vez
 Open folder	Abrir pasta
 Pictures folder	Pasta de imagens
 Screen {}	Tela {}

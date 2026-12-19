@@ -36,6 +36,7 @@ Apps, Windows settings and your files, by name	Uygulamalar, Windows ayarları ve
 Area	Alan
 Auto	Otomatik
 Auto-hide	Otomatik gizle
+Automatic sections	Otomatik değişim bölümleri
 Background	Arka plan
 Battery opens	Pil simgesi şunu açar
 Behaviour	Davranış
@@ -50,7 +51,9 @@ Built-in screen	Dahili ekran
 Choose folder	Klasör seç
 Couldn't open the picture	Resim açılamadı
 No pictures in that folder	O klasörde resim yok
+None picked: the section the tab's switch is on	Hiçbiri seçili değil: sekmedeki anahtarın olduğu bölüm
 None: the internet's sections only	Yok: yalnızca internet bölümleri
+One of them at random each time	Her seferinde bunlardan biri rastgele
 Open folder	Klasörü aç
 Pictures folder	Resim klasörü
 Screen {}	Ekran {}

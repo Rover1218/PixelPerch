@@ -35,6 +35,7 @@ Apps, Windows settings and your files, by name	Applications, paramètres Windows
 Area	Zone
 Auto	Auto
 Auto-hide	Masquage auto
+Automatic sections	Sections automatiques
 Background	Arrière-plan
 Battery opens	La batterie ouvre
 Behaviour	Comportement
@@ -49,7 +50,9 @@ Built-in screen	Écran intégré
 Choose folder	Choisir un dossier
 Couldn't open the picture	Impossible d'ouvrir l'image
 No pictures in that folder	Aucune image dans ce dossier
+None picked: the section the tab's switch is on	Aucune choisie : la section où est l'interrupteur de l'onglet
 None: the internet's sections only	Aucun : seulement les sections d'internet
+One of them at random each time	Une d'elles au hasard à chaque fois
 Open folder	Ouvrir le dossier
 Pictures folder	Dossier d'images
 Screen {}	Écran {}

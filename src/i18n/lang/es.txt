@@ -35,6 +35,7 @@ Apps, Windows settings and your files, by name	Aplicaciones, configuración de W
 Area	Área
 Auto	Automático
 Auto-hide	Ocultar automáticamente
+Automatic sections	Secciones automáticas
 Background	Fondo
 Battery opens	La batería abre
 Behaviour	Comportamiento
@@ -49,7 +50,9 @@ Built-in screen	Pantalla integrada
 Choose folder	Elegir carpeta
 Couldn't open the picture	No se pudo abrir la imagen
 No pictures in that folder	No hay imágenes en esa carpeta
+None picked: the section the tab's switch is on	Ninguna elegida: la sección en la que esté el interruptor de la pestaña
 None: the internet's sections only	Ninguna: solo las secciones de internet
+One of them at random each time	Una de ellas al azar cada vez
 Open folder	Abrir carpeta
 Pictures folder	Carpeta de imágenes
 Screen {}	Pantalla {}

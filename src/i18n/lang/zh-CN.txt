@@ -35,6 +35,7 @@ Apps, Windows settings and your files, by name	按名称查找应用、Windows �
 Area	区域
 Auto	自动
 Auto-hide	自动隐藏
+Automatic sections	自动更换的分区
 Background	背景
 Battery opens	单击电池时打开
 Behaviour	行为
@@ -49,7 +50,9 @@ Built-in screen	内置屏幕
 Choose folder	选择文件夹
 Couldn't open the picture	无法打开图片
 No pictures in that folder	那个文件夹里没有图片
+None picked: the section the tab's switch is on	未选择：标签页开关所在分类
 None: the internet's sections only	无：只用联网分类
+One of them at random each time	每次从中随机一个
 Open folder	打开文件夹
 Pictures folder	图片文件夹
 Screen {}	屏幕 {}
