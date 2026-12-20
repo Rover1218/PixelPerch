@@ -275,6 +275,7 @@ pub struct Bar {
     pub hits: Vec<(RectF, BarHit)>,
     /// The icons' growth under the pointer.
     pub lens: Lens,
+    pub lens_frames: Option<crate::ui::glide::Frames>,
     /// What was last drawn, to draw again as the icons grow.
     scene: Option<BarScene>,
     /// The part the highlight is on, to keep it there as the parts move.
@@ -456,6 +457,7 @@ impl Bar {
             hits: Vec::new(),
             hovered: None,
             lens: Lens::default(),
+            lens_frames: None,
             scene: None,
             area,
             appbar: None,
@@ -493,6 +495,7 @@ impl Bar {
         self.visual.resize_content(dev, self.area.width() as f32 + mw, self.area.height() as f32 + mh)?;
         if self.dock.is_some() {
             self.lens = Lens::default();
+            self.lens_frames = None;
             let dock = self.dock_for(self.parts.len, rest_swell());
             self.rest = Some(dock);
             self.jump_to(dock)?;
@@ -630,6 +633,7 @@ impl Bar {
     /// Off to where `hiding` says, coming from `was`.
     pub fn put_away(&mut self, was: Place) -> Result<()> {
         self.lens = Lens::default();
+        self.lens_frames = None;
         if let Some(rest) = self.rest.filter(|r| self.dock.is_some_and(|d| d != *r)) {
             self.jump_to(rest)?;
         }

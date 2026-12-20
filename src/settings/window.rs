@@ -37,6 +37,8 @@ use super::apps::{self, AppsHit};
 use super::calendars::{self, CalHit, PROVIDERS};
 use super::edit::{toml_array, toml_string};
 use crate::calendar::feeds::{self, Check};
+use crate::events::WM_APP_FRAME;
+use crate::ui::glide::{Frames, Glide};
 use super::model::{Control, Page, Row, cards, chosen_language, languages, pages, slider_toml, slider_value, toggle_panel};
 use super::widgets::{self, INSET, Look, Pointer, R_CARD, R_CONTROL, WHITE, faint, lit};
 use crate::config::{self, Config, Rgba, Theme};
@@ -119,11 +121,10 @@ const TIMER_CHECK: usize = 1;
 /// Looks again while the apps on this PC are being read.
 const TIMER_APPS: usize = 2;
 const CHECK_MS: u32 = 250;
-/// Redraws a switch while it slides.
-const TIMER_SLIDE: usize = 3;
-const SLIDE_FRAME_MS: u32 = 15;
 
 struct Win {
+    frames: Option<Frames>,
+    glide: Glide,
     hwnd: HWND,
     dev: RenderDevice,
     _target: DesktopWindowTarget,
@@ -315,6 +316,8 @@ impl Win {
         root.Children()?.InsertAtTop(&content)?;
         let surface = dev.create_surface(1.0, 1.0)?;
         Ok(Win {
+            frames: None,
+            glide: Glide::default(),
             hwnd,
             dev,
             _target: target,
@@ -347,6 +350,7 @@ impl Win {
                 return None;
             }
             WM_LBUTTONDOWN => {
+                self.glide.jump(self.view.scroll);
                 let at = self.dip(lparam);
                 // A finger lost on the way never lifted: start afresh.
                 self.finger = None;
@@ -406,9 +410,16 @@ impl Win {
             }
             WM_MOUSELEAVE => self.on_leave(),
             WM_MOUSEWHEEL => {
-                let delta = ((wparam.0 >> 16) & 0xFFFF) as i16 as f32;
-                self.view.scroll -= delta / 120.0 * WHEEL_STEP;
-                self.redraw();
+                let delta = (wparam.0 >> 16) as i16;
+                if crate::ui::hover::animations_on() {
+                    if !self.glide.moving() { self.glide.jump(self.view.scroll); }
+                    self.glide.wheel(i32::from(delta), WHEEL_STEP, self.view.max_scroll());
+                    if self.glide.moving() { self.start_frames(); }
+                } else {
+                    self.glide = Glide::default();
+                    self.view.scroll -= f32::from(delta) / 120.0 * WHEEL_STEP;
+                    self.redraw();
+                }
             }
             WM_TIMER if wparam.0 == TIMER_APPS => {
                 if !apps::looking() {
@@ -418,15 +429,20 @@ impl Win {
                 }
                 self.redraw();
             }
-            WM_TIMER if wparam.0 == TIMER_SLIDE => {
-                let done = self.view.flip.is_none_or(|(.., at)| at.elapsed() >= Duration::from_millis(widgets::SWITCH_MS));
-                if done {
-                    self.view.flip = None;
-                    unsafe {
-                        let _ = KillTimer(Some(self.hwnd), TIMER_SLIDE);
+            WM_APP_FRAME => {
+                if let Some(frames) = &mut self.frames {
+                    let dt = frames.begin();
+                    if self.glide.moving() {
+                        self.view.scroll = self.glide.step(dt);
                     }
+                    if self.view.flip.is_some_and(|(.., at)| at.elapsed() >= Duration::from_millis(widgets::SWITCH_MS)) {
+                        self.view.flip = None;
+                    }
+                    if self.view.flip.is_none() && !self.glide.moving() {
+                        self.frames = None;
+                    }
+                    self.redraw();
                 }
-                self.redraw();
             }
             WM_TIMER if wparam.0 == TIMER_CHECK => {
                 if feeds::check() != Check::Checking {
@@ -510,10 +526,14 @@ impl Win {
 
     /// Slides the switch for `table`.`key` over to `on`.
     fn start_slide(&mut self, table: &'static str, key: &'static str, on: bool) {
-        self.view.flip = Some((table, key, on, Instant::now()));
-        unsafe {
-            SetTimer(Some(self.hwnd), TIMER_SLIDE, SLIDE_FRAME_MS, None);
+        if crate::ui::hover::animations_on() {
+            self.view.flip = Some((table, key, on, Instant::now()));
+            self.start_frames();
         }
+    }
+
+    fn start_frames(&mut self) {
+        self.frames.get_or_insert_with(|| Frames::start(self.hwnd.0 as isize, WM_APP_FRAME));
     }
 
     fn redraw(&mut self) {
@@ -522,7 +542,9 @@ impl Win {
         let mut hits = Vec::new();
         let surface = self.surface.clone();
         let dwrite = self.dev.dwrite.clone();
-        self.view.clamp_scroll();
+        let max = self.view.max_scroll();
+        self.glide.limit(max);
+        self.view.scroll = self.view.scroll.clamp(0.0, max);
         let blur = crate::render::transparency_enabled();
         let view = &self.view;
         let res = draw_on(&surface, &dwrite, &self.text, &theme, self.scale, |p| view.draw(p, !blur, &mut hits));
@@ -545,6 +567,7 @@ impl Win {
             Hit::Nav(i) => {
                 self.view.page = i;
                 self.view.scroll = 0.0;
+                self.glide = Glide::default();
                 self.view.apps_said = None;
                 if self.view.pages[i].rows.iter().any(|r| matches!(r.control, Control::AiAdd)) {
                     // What was installed since is found too.
@@ -752,12 +775,17 @@ impl View {
     }
 
     /// Keeps the page's scroll within its content.
+    #[cfg(test)]
     fn clamp_scroll(&mut self) {
+        self.scroll = self.scroll.clamp(0.0, self.max_scroll());
+    }
+
+    fn max_scroll(&self) -> f32 {
         let page = &self.pages[self.page];
         let (_, rows) = stack(&self.row_heights(), &cards(&page.rows));
         let total = Self::preview_room(page) + rows;
         let view_h = self.size.1 - TOP;
-        self.scroll = self.scroll.clamp(0.0, (total - view_h + BOTTOM_ROOM).max(0.0));
+        (total - view_h + BOTTOM_ROOM).max(0.0)
     }
 
     fn draw_page(&self, p: &mut Painter, area: RectF, hits: &mut Vec<(RectF, Hit)>) {

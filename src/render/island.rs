@@ -44,6 +44,7 @@ pub struct IslandVisual {
     backdrop: SpriteVisual,
     tint: SpriteVisual,
     content: SpriteVisual,
+    marker: Option<(SpriteVisual, crate::layout::RectF, Rgba)>,
     /// The glass highlight under the hovered taskbar icon.
     hl: SpriteVisual,
     hl_geo: CompositionRoundedRectangleGeometry,
@@ -237,6 +238,7 @@ impl IslandVisual {
             backdrop,
             tint,
             content,
+            marker: None,
             hl,
             hl_geo,
             hl_on: false,
@@ -403,11 +405,57 @@ impl IslandVisual {
         self.highlight(r, radius, col, false)
     }
 
-    /// The highlight under the pointer in the open island: it appears where
-    /// the pointer is and never travels. Without `animate` (Windows' own
-    /// animation switch is off) it also appears and goes at once.
-    pub fn set_hover(&mut self, r: Option<crate::layout::RectF>, radius: f32, col: Rgba, animate: bool) -> Result<()> {
-        self.highlight_fading(r, radius, col, false, if animate { HIGHLIGHT_FADE_MS } else { 1 })
+    /// Let the compositor move the dot at display cadence even while a tab loads.
+    pub fn tab_marker(&mut self, rect: crate::layout::RectF, scale: f32, ink: Rgba, animate: bool) -> Result<()> {
+        let dst = crate::layout::RectF { x: rect.x * scale, y: rect.y * scale, w: rect.w * scale, h: rect.h * scale };
+        let c = &self.dev_compositor;
+        if let Some((dot, old, col)) = &mut self.marker {
+            if *old == dst && *col == ink {
+                return Ok(());
+            }
+            if animate && old.w == dst.w && *col == ink && crate::ui::hover::animations_on() {
+                let duration = TimeSpan { duration: 1_800_000 };
+                let ease = c.CreateCubicBezierEasingFunction(Vector2 { x: 0.3, y: 0.0 }, Vector2 { x: 0.2, y: 1.0 })?;
+                let motion = c.CreateVector3KeyFrameAnimation()?;
+                // An implicit starting value continues from an interrupted slide.
+                motion.InsertKeyFrameWithEasingFunction(1.0, Vector3 { x: dst.x, y: dst.y, z: 0.0 }, &ease)?;
+                motion.SetDuration(duration)?;
+                let stretch = c.CreateScalarKeyFrameAnimation()?;
+                stretch.InsertKeyFrame(0.45, 3.5)?;
+                stretch.InsertKeyFrame(1.0, 1.0)?;
+                stretch.SetDuration(duration)?;
+                dot.StartAnimation(&HSTRING::from("Offset"), &motion)?;
+                dot.StartAnimation(&HSTRING::from("Scale.X"), &stretch)?;
+                *old = dst;
+                return Ok(());
+            }
+        }
+        self.hide_tab_marker();
+        let c = &self.dev_compositor;
+        let dot = c.CreateSpriteVisual()?;
+        let size = Vector2 { x: dst.w, y: dst.h };
+        let geo = c.CreateRoundedRectangleGeometry()?;
+        geo.SetSize(size)?;
+        geo.SetCornerRadius(Vector2 { x: scale, y: scale })?;
+        dot.SetClip(&c.CreateGeometricClipWithGeometry(&geo)?)?;
+        dot.SetBrush(&c.CreateColorBrushWithColor(color(ink))?)?;
+        dot.SetSize(size)?;
+        dot.SetCenterPoint(Vector3 { x: dst.w / 2.0, y: dst.h / 2.0, z: 0.0 })?;
+        dot.SetOffset(Vector3 { x: dst.x, y: dst.y, z: 0.0 })?;
+        self.content.Children()?.InsertAtTop(&dot)?;
+        self.marker = Some((dot, dst, ink));
+        Ok(())
+    }
+
+    pub fn hide_tab_marker(&mut self) {
+        if let Some((dot, _, _)) = self.marker.take() {
+            let _ = self.content.Children().and_then(|children| children.Remove(&dot));
+        }
+    }
+
+    /// Glide only between tab icons. Other highlights stay under the pointer.
+    pub fn set_hover(&mut self, r: Option<crate::layout::RectF>, radius: f32, col: Rgba, animate: bool, tabs: bool) -> Result<()> {
+        self.highlight_fading(r, radius, col, animate && tabs, if animate { HIGHLIGHT_FADE_MS } else { 1 })
     }
 
     /// Puts the scrollbar's thumb at `r` (physical px, from the content's

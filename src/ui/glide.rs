@@ -153,6 +153,7 @@ impl Glide {
 
 /// A beat, one message per display frame, for as long as it lives.
 pub struct Frames {
+    last: std::time::Instant,
     stop: Arc<AtomicBool>,
     /// The UI thread has dealt with the last message: the next may come. A slow
     /// frame is never followed by a pile of them.
@@ -162,6 +163,7 @@ pub struct Frames {
 impl Frames {
     /// Posts `msg` to `hwnd` each frame.
     pub fn start(hwnd: isize, msg: u32) -> Self {
+        let last = std::time::Instant::now();
         let stop = Arc::new(AtomicBool::new(false));
         let ready = Arc::new(AtomicBool::new(true));
         let (s, r) = (stop.clone(), ready.clone());
@@ -177,17 +179,24 @@ impl Frames {
                 if s.load(Ordering::Relaxed) {
                     break;
                 }
-                if r.swap(false, Ordering::AcqRel) {
-                    let _ = unsafe { PostMessageW(Some(HWND(hwnd as *mut _)), msg, WPARAM(0), LPARAM(0)) };
+                if r.swap(false, Ordering::AcqRel)
+                    && unsafe { PostMessageW(Some(HWND(hwnd as *mut _)), msg, WPARAM(0), LPARAM(0)) }.is_err()
+                {
+                    r.store(true, Ordering::Release);
                 }
             }
         });
-        Self { stop, ready }
+        Self { stop, ready, last }
     }
 
-    /// The frame was dealt with: the next one may be posted.
-    pub fn done(&self) {
+    /// Accept the next beat before drawing. If a draw spans a refresh,
+    /// at most one more frame will be waiting when it finishes.
+    pub fn begin(&mut self) -> f32 {
+        let now = std::time::Instant::now();
+        let dt = now.duration_since(self.last).as_secs_f32();
+        self.last = now;
         self.ready.store(true, Ordering::Release);
+        dt
     }
 }
 

@@ -543,7 +543,7 @@ impl MusicPanel {
     fn apply_local(&mut self, a: MusicAction) {
         let now = now_ms();
         if !matches!(a, MusicAction::Seek(_)) {
-            self.pressed = Some((a, now));
+            self.pressed = Some((a, crate::ui::glide::now_ms()));
         }
         if let Some(s) = &mut self.snap {
             local_update(s, a, now);
@@ -620,10 +620,11 @@ impl Panel for MusicPanel {
         let block = ART + SEEK_GAP + 26.0 + if lyric.is_some() || note.is_some() { LYRIC_H } else { 0.0 };
         let top = (area.y + (area.h - block) / 2.0).max(area.y).round();
         let (art, text, ctl) = row_boxes(area, top);
-        let phase = s.playing.then(|| wave_phase(now));
+        let frame = crate::ui::glide::now_ms();
+        let phase = s.playing.then(|| wave_phase(frame));
         self.draw_art(p, art, accent, phase);
         draw_titles(p, text, &s, accent, s.playing);
-        let glow = self.pressed.and_then(|(a, at)| press_glow(now.saturating_sub(at)).map(|k| (a, k)));
+        let glow = self.pressed.and_then(|(a, at)| press_glow(frame.saturating_sub(at)).map(|k| (a, k)));
         draw_controls(p, ctl, s.playing, accent, glow, hits);
         self.draw_volume(p, ctl, accent, hits);
 
@@ -767,7 +768,7 @@ impl Panel for MusicPanel {
 
     fn tick_ms(&self) -> Option<u32> {
         let moving = self.snap.as_ref().is_some_and(|s| s.playing && s.duration_ms > 0);
-        let age = self.pressed.map(|(_, at)| now_ms().saturating_sub(at));
+        let age = self.pressed.map(|(_, at)| crate::ui::glide::now_ms().saturating_sub(at));
         frame_interval(moving, age)
     }
 
@@ -961,6 +962,62 @@ mod tests {
         let line = |at_ms, text: &str| LyricLine { at_ms, text: text.into() };
         m.lyrics.push_back((("Evening over the hills".into(), "The Paper Lanterns".into()), vec![line(80_000, "And the lights come on below"), line(88_000, "One by one by one")]));
         m
+    }
+
+    #[test]
+    #[ignore = "requires a desktop compositor and a hidden window"]
+    fn live_music_frame_cadence() -> windows::core::Result<()> {
+        use crate::events::WM_APP_FRAME;
+        use crate::ui::painter::{TextCache, draw_on};
+        use std::time::{Duration, Instant};
+        use windows::Win32::UI::WindowsAndMessaging::{DestroyWindow, MSG, PM_REMOVE, PeekMessageW};
+
+        let _queue = crate::ui_thread()?;
+        let dev = crate::render::device::RenderDevice::new()?;
+        let surface = dev.create_surface(540.0, 260.0)?;
+        let text = TextCache::default();
+        let theme = crate::config::Theme::default();
+        let area = RectF { x: 16.0, y: 40.0, w: 508.0, h: 210.0 };
+        let mut panel = playing();
+        // Drive the local display only. No commands go to a real player.
+        let mut steps = [
+            (200, MusicAction::Seek(0.85)),
+            (270, MusicAction::Seek(0.15)),
+            (500, MusicAction::PlayPause),
+            (850, MusicAction::Seek(0.6)),
+            (1200, MusicAction::PlayPause),
+        ].into_iter().peekable();
+        let hwnd = crate::window::overlay::create()?;
+        let mut clock = crate::ui::glide::Frames::start(hwnd.0 as isize, WM_APP_FRAME);
+        let mut msg = MSG::default();
+        let start = Instant::now();
+        let mut intervals = Vec::new();
+        let mut costs = Vec::new();
+        while start.elapsed() < Duration::from_secs(2) {
+            if !unsafe { PeekMessageW(&mut msg, Some(hwnd), WM_APP_FRAME, WM_APP_FRAME, PM_REMOVE) }.as_bool() {
+                std::thread::sleep(Duration::from_millis(1));
+                continue;
+            }
+            intervals.push(clock.begin() * 1000.0);
+            while let Some((_, action)) = steps.next_if(|(at, _)| start.elapsed().as_millis() >= *at) {
+                panel.apply_local(action);
+            }
+            let draw = Instant::now();
+            draw_on(&surface, &dev.dwrite, &text, &theme, 1.0, |p| {
+                if panel.art.is_none() { panel.art = Some(shot::landscape(p, 320, 320, 0)); }
+                panel.draw(p, area, &mut Vec::new());
+            })?;
+            costs.push(draw.elapsed().as_secs_f32() * 1000.0);
+        }
+        drop(clock);
+        unsafe { DestroyWindow(hwnd)?; }
+        assert!(steps.next().is_none());
+        assert!(intervals.len() > 1);
+        intervals.sort_by(f32::total_cmp);
+        costs.sort_by(f32::total_cmp);
+        let n = intervals.len();
+        eprintln!("{n} draws in 2 s, median interval {:.2} ms, p95 draw {:.2} ms", intervals[n / 2], costs[n * 95 / 100]);
+        Ok(())
     }
 
     #[test]

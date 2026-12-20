@@ -42,7 +42,6 @@ const REST_POS: f32 = 0.15;
 const REST_VEL: f32 = 3.0;
 const REST_LIFT: f32 = 0.005;
 const REST_LIFT_VEL: f32 = 0.05;
-const FRAME_MS: u32 = 16;
 
 #[derive(Clone, Copy, Debug, Default)]
 struct Spring {
@@ -313,8 +312,8 @@ impl Panel for AiPanel {
         self.reset_motion();
     }
 
-    fn tick_ms(&self) -> Option<u32> {
-        self.animating.then_some(FRAME_MS)
+    fn animating(&self) -> bool {
+        self.animating
     }
 
     fn holds_open(&self) -> bool {
@@ -533,13 +532,13 @@ mod tests {
         assert!(shifted.x.pos > first.x && shifted.x.pos < tile(1, count, AREA).x);
         let lifted = panel.motion.get(&before[0]).expect("dragged spring tracked");
         assert!(lifted.lift.pos > 0.0 && lifted.lift.pos < 1.0);
-        assert!(panel.tick_ms().is_some());
+        assert!(panel.animating());
 
         panel.drag = None;
         for _ in 0..80 {
             panel.step_motion(AREA, 0.016, true);
         }
-        assert!(panel.tick_ms().is_none());
+        assert!(!panel.animating());
         assert!(panel.floating.is_none());
         assert!(panel.motion.is_empty());
     }

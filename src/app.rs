@@ -45,7 +45,7 @@ use crate::taskbar::{self, clock};
 use crate::tools::{self, News, capture, picker::{self, Picked, Picker}};
 use crate::ui::hit::{Action, HitRegion, drag_action, drag_out, hit_test};
 use crate::ui::painter::{Align, Painter, TextCache, TextStyle, draw_on};
-use crate::ui::tabs::{TAB_ROW_HEIGHT, TabSlide, TabWheel, draw_tabs, draw_update, step_tab};
+use crate::ui::tabs::{TAB_ROW_HEIGHT, marker_rect, TabWheel, draw_tabs, draw_update, step_tab};
 use crate::ui::touch::{self, Lift, TouchDrag};
 use crate::update::{self, Finished, Status};
 use crate::window::tray::{Tray, TrayCommand};
@@ -58,7 +58,7 @@ const HOVER_ALPHA: u8 = 0x1C;
 const TIMER_COLLAPSE: usize = 1;
 const TIMER_POLL: usize = 2;
 const TIMER_POPUP: usize = 3;
-/// Twice a second while the open panel shows something that moves (seek bar, lyrics).
+/// Infrequent panel updates, such as clocks and autosave.
 const TIMER_TICK: usize = 4;
 /// Waits after a clipboard change before reading it, so the copying app
 /// can finish writing (reading at once makes its write fail).
@@ -173,7 +173,7 @@ pub struct App {
     /// that moves it (only while it moves).
     glide: crate::ui::glide::Glide,
     frames: Option<crate::ui::glide::Frames>,
-    last_frame: Option<std::time::Instant>,
+    tick_interval: Option<u32>,
     /// Where the glide was when the tab was last drawn.
     glide_drawn: f32,
     /// How the open tab scrolls, from its last drawing, and where its bar is.
@@ -195,7 +195,6 @@ pub struct App {
     press: Option<(f32, f32, Action)>,
     /// The wheel over the tabs (or sideways) going from tab to tab.
     tab_wheel: TabWheel,
-    tab_slide: TabSlide,
     /// A finger on the open island, from touch-down to lift.
     touch: Option<TouchDrag>,
     /// The active panel follows the pointer until the button is up.
@@ -516,7 +515,7 @@ impl App {
             hover: Default::default(),
             glide: Default::default(),
             frames: None,
-            last_frame: None,
+            tick_interval: None,
             glide_drawn: 0.0,
             scroll: None,
             bar_drag: None,
@@ -527,7 +526,6 @@ impl App {
             tab_drag: None,
             press: None,
             tab_wheel: TabWheel::default(),
-            tab_slide: TabSlide::default(),
             touch: None,
             pressed_in: false,
             half_char: None,
@@ -1062,7 +1060,14 @@ impl App {
         let full = RectF { x: sh, y: 0.0, w: cw - 2.0 * sh, h: ch };
         let size = self.size;
         let active = self.active;
-        let marker = self.tab_slide.frame(Self::now_ms());
+        let marker = if size == SizeClass::Expanded {
+            let dot = marker_rect(full, self.panels.len(), active);
+            let animate = !matches!(self.tab_drag, Some((_, _, true)));
+            self.visual.tab_marker(dot, self.monitor.scale, theme.text, animate).is_err()
+        } else {
+            self.visual.hide_tab_marker();
+            false
+        };
         let order: Vec<PanelId> = self.panels.iter().map(|p| p.id()).collect();
         let popup_kind = self.popups.current(Self::now_ms()).cloned();
         let live = self.panels.iter().find_map(|p| p.live());
@@ -1173,45 +1178,37 @@ impl App {
         }
     }
 
-    /// The display's beat starts, if it isn't running: the glide moves on each frame.
-    fn start_glide(&mut self) {
+    /// One display clock for both scrolling and panel animation.
+    fn start_frames(&mut self) {
         if self.frames.is_none() {
             self.glide_drawn = self.glide.pos();
-            self.last_frame = Some(std::time::Instant::now());
             self.frames = Some(crate::ui::glide::Frames::start(self.hwnd().0 as isize, WM_APP_FRAME));
         }
     }
 
-    /// Nothing glides any more (or the tab changed): the beat ends.
-    fn stop_glide(&mut self) {
+    /// Stop on collapse, tab switch or when all motion has settled.
+    fn stop_frames(&mut self) {
         self.frames = None;
-        self.last_frame = None;
     }
 
-    /// One frame of the glide: the tab is scrolled to where it has got.
-    fn glide_frame(&mut self) {
-        let now = std::time::Instant::now();
-        let dt = self.last_frame.map_or(0.016, |t| now.duration_since(t).as_secs_f32());
-        self.last_frame = Some(now);
-        if self.size != SizeClass::Expanded || !self.glide.moving() {
-            self.glide = Default::default();
-            return self.stop_glide();
+    fn draw_frame(&mut self) {
+        let Some(frames) = &mut self.frames else { return };
+        let dt = frames.begin();
+        if self.size != SizeClass::Expanded || self.paused || self.presence == Presence::Hidden {
+            return self.stop_frames();
         }
-        let at = self.glide.step(dt);
-        // Text sits at whole pixels: a move of less than half of one shows
-        // nothing, so the tab isn't drawn again for it.
-        if self.glide.moving() && (at - self.glide_drawn).abs() * self.monitor.scale < 0.5 {
-            if let Some(f) = &self.frames {
-                f.done();
+        let mut draw = self.panels[self.active].animating();
+        if self.glide.moving() {
+            let at = self.glide.step(dt);
+            if !self.glide.moving() || (at - self.glide_drawn).abs() * self.monitor.scale >= 0.5 {
+                self.glide_drawn = at;
+                self.panels[self.active].set_scroll(at);
+                draw = true;
             }
-            return;
         }
-        self.glide_drawn = at;
-        self.panels[self.active].set_scroll(at);
-        self.redraw();
-        match &self.frames {
-            Some(f) if self.glide.moving() => f.done(),
-            _ => self.stop_glide(),
+        if draw || !self.glide.moving() {
+            // Include the final resting frame of a time-limited effect.
+            self.redraw();
         }
     }
 
@@ -1245,6 +1242,7 @@ impl App {
         }
         let (cw, ch) = island_size_dip(&self.cfg.current.island, self.size);
         self.hover.set_area(RectF { x: 0.0, y: 0.0, w: cw, h: ch });
+        let from_tab = self.hover.lit().is_some_and(|(r, _)| r.y < TAB_ROW_HEIGHT);
         if !self.hover.sync(&self.hits) {
             return;
         }
@@ -1252,7 +1250,7 @@ impl App {
         let text = self.cfg.current.active_theme().text;
         let lit = self.hover.lit().map(|(r, radius)| (RectF { x: r.x * s, y: r.y * s, w: r.w * s, h: r.h * s }, radius * s));
         let (r, radius) = lit.unzip();
-        if let Err(e) = self.visual.set_hover(r, radius.unwrap_or(0.0), crate::config::Rgba(text.0, text.1, text.2, HOVER_ALPHA), crate::ui::hover::animations_on()) {
+        if let Err(e) = self.visual.set_hover(r, radius.unwrap_or(0.0), crate::config::Rgba(text.0, text.1, text.2, HOVER_ALPHA), crate::ui::hover::animations_on(), from_tab && r.is_some_and(|r| r.y < TAB_ROW_HEIGHT * s)) {
             log::debug(&format!("hover failed: {e}"));
         }
     }
@@ -1265,20 +1263,31 @@ impl App {
             || (matches!(self.size, SizeClass::Collapsed | SizeClass::Music) && live && live_middle(self.size, self.cfg.current.music.clock) == LiveMiddle::Clock)
     }
 
-    /// Use the panel rate again as soon as the tab marker settles.
-    fn update_tick(&self) {
-        let want = if self.size == SizeClass::Expanded {
-            let panel = self.panels[self.active].tick_ms();
-            if self.tab_slide.running() { Some(panel.unwrap_or(16).min(16)) } else { panel }
+    fn update_tick(&mut self) {
+        let visible = self.size == SizeClass::Expanded && !self.paused && self.presence != Presence::Hidden;
+        if visible && (self.glide.moving() || self.panels[self.active].animating()) {
+            self.start_frames();
+        } else {
+            self.stop_frames();
+        }
+        let want = if visible && !self.panels[self.active].animating() {
+            self.panels[self.active].tick_ms()
         } else {
             None
         };
+        // Resetting a timer on every draw postpones it throughout a scroll.
+        if self.tick_interval != want {
+            self.tick_interval = unsafe {
+                match want {
+                    Some(ms) => (SetTimer(Some(self.hwnd()), TIMER_TICK, ms, None) != 0).then_some(ms),
+                    None => {
+                        let _ = KillTimer(Some(self.hwnd()), TIMER_TICK);
+                        None
+                    }
+                }
+            };
+        }
         unsafe {
-            if let Some(ms) = want {
-                SetTimer(Some(self.hwnd()), TIMER_TICK, ms, None);
-            } else {
-                let _ = KillTimer(Some(self.hwnd()), TIMER_TICK);
-            }
             if self.shows_clock() {
                 let counting = self.panels.iter().any(|p| p.countdown().is_some());
                 SetTimer(Some(self.hwnd()), TIMER_IDLE, if counting { COUNTDOWN_MS } else { clock::delay_now() }, None);
@@ -1349,7 +1358,7 @@ impl App {
         if !allows_island_action(self.paused, self.presence) || self.size == SizeClass::Expanded {
             return;
         }
-        self.tab_slide = TabSlide::default();
+        self.visual.hide_tab_marker();
         // Reminders behind the one showing come once it is closed again.
         self.waiting.extend(self.popups.clear());
         unsafe {
@@ -1378,7 +1387,7 @@ impl App {
         self.dragging = None;
         self.bar_drag = None;
         self.glide = Default::default();
-        self.stop_glide();
+        self.stop_frames();
         self.press = None;
         self.pressed_in = false;
         self.touch = None;
@@ -1388,6 +1397,7 @@ impl App {
                 let _ = ReleaseCapture();
             }
             let _ = KillTimer(Some(self.hwnd()), TIMER_TICK);
+            self.tick_interval = None;
         }
         let _ = self.visual.fade_content(0.0, FADE_OUT_MS, 0);
         self.with_active(|p, ctx| p.on_close(ctx));
@@ -1449,10 +1459,7 @@ impl App {
         }
         self.with_active(|p, ctx| p.on_close(ctx));
         self.glide = Default::default();
-        self.stop_glide();
-        if !matches!(self.tab_drag, Some((_, _, true))) {
-            self.tab_slide.start(self.active, idx, Self::now_ms());
-        }
+        self.stop_frames();
         self.active = idx;
         self.with_active(|p, ctx| p.on_open(ctx));
         self.redraw();
@@ -1466,7 +1473,6 @@ impl App {
             return;
         }
         self.tab_drag = Some((id, start, true));
-        self.tab_slide = TabSlide::default();
         // The dragged tab is the open one, so the island comes back to it.
         if !moved {
             self.select_tab(id);
@@ -1521,7 +1527,15 @@ impl App {
         let Some((r, base)) = &self.dragging else { return };
         let f = ((x - r.x) / r.w).clamp(0.0, 1.0);
         let a = drag_action(base, f, done);
-        self.panel_action(&a);
+        if matches!(a, Action::SeekPreview(_)) {
+            // Pointer input may arrive faster than the display. Draw the
+            // latest preview once a frame, but commit immediately on release.
+            if self.with_active(|p, ctx| p.on_action(&a, ctx)) {
+                self.start_frames();
+            }
+        } else {
+            self.panel_action(&a);
+        }
     }
 
     fn panel_action(&mut self, a: &Action) {
@@ -1541,7 +1555,7 @@ impl App {
                     self.glide.jump(info.offset);
                 }
                 self.glide.shift(by, info.max());
-                self.start_glide();
+                self.start_frames();
             }
             Some(Request::Stop) => self.glide = Default::default(),
             None => {}
@@ -1763,7 +1777,6 @@ impl App {
         let new_order = panel_ids(cfg);
         let old_order: Vec<PanelId> = self.panels.iter().map(|p| p.id()).collect();
         if new_order != old_order {
-            self.tab_slide = TabSlide::default();
             let active_id = old_order.get(self.active).copied();
             let old = std::mem::take(&mut self.panels);
             self.panels = arrange_panels(&new_order, old, &self.tx);
@@ -2203,7 +2216,7 @@ impl App {
                 Some(LRESULT(0))
             }
             WM_APP_FRAME => {
-                self.glide_frame();
+                self.draw_frame();
                 Some(LRESULT(0))
             }
             WM_TIMER if wparam.0 == TIMER_AREA => {
@@ -2376,7 +2389,7 @@ impl App {
                         // Pages (months, Quick Controls' tiles) snap one by one.
                         self.glide.wheel_pages(delta, info.step, info.max(), crate::ui::glide::now_ms());
                     }
-                    self.start_glide();
+                    self.start_frames();
                     return Some(LRESULT(0));
                 }
                 if self.panels[self.active].on_wheel(delta) {

@@ -4,9 +4,8 @@
 pub const GROWTH: f32 = 0.35;
 /// How far the effect reaches, in buttons.
 const REACH: f32 = 2.0;
-/// One frame, and how much the effect comes or goes in it.
-pub const FRAME_MS: u32 = 15;
-const STEP: f32 = 0.125;
+/// Seconds for full travel at normal speed, independent of refresh rate.
+const TRAVEL: f32 = 0.120;
 /// How much thicker the dock gets with the effect fully in (DIP), so the
 /// largest icon keeps its room.
 const SWELL: f32 = 10.0;
@@ -53,9 +52,9 @@ impl Lens {
 
     /// The next frame; `None` when the effect is fully in or out. A `pace`
     /// over 1 takes longer (see `BarSpeed`).
-    pub fn step(self, pace: f32) -> Option<Lens> {
+    pub fn step(self, pace: f32, dt: f32) -> Option<Lens> {
         let to = if self.on { 1.0 } else { 0.0 };
-        let by = STEP / pace.max(0.1);
+        let by = dt / (TRAVEL * pace.max(0.1));
         let strength = if self.on { (self.strength + by).min(1.0) } else { (self.strength - by).max(0.0) };
         (self.strength != to).then_some(Lens { strength, ..self })
     }
@@ -84,9 +83,23 @@ mod tests {
         assert!(Lens::default().at_rest() && !half.at_rest());
     }
 
+    #[test]
+    fn equal_elapsed_time_gives_equal_zoom_across_refresh_rates() {
+        for hz in [60, 120, 144, 240] {
+            let mut lens = Lens { on: true, ..Default::default() };
+            let frames = hz / 12;
+            for _ in 0..frames {
+                lens = lens.step(1.0, 1.0 / hz as f32).unwrap();
+            }
+            assert!((lens.strength - 1.0 / (12.0 * TRAVEL)).abs() < 1e-5);
+            lens.on = false;
+            assert_eq!(lens.step(1.0, 0.2).unwrap().strength, 0.0);
+        }
+    }
+
     fn run(mut l: Lens, pace: f32) -> (f32, i32) {
         let mut n = 0;
-        while let Some(next) = l.step(pace) {
+        while let Some(next) = l.step(pace, 0.015) {
             (l, n) = (next, n + 1);
         }
         (l.strength, n)

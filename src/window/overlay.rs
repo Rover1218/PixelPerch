@@ -18,7 +18,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{PCWSTR, Result, w};
 
 use crate::app::App;
-use crate::events::{WM_APP_ANIM_DONE, WM_APP_EVENT, WM_APP_QUIT};
+use crate::events::{WM_APP_ANIM_DONE, WM_APP_EVENT, WM_APP_FRAME, WM_APP_QUIT};
 
 pub const CLASS_NAME: PCWSTR = w!("PixelPerchOverlay");
 
@@ -28,6 +28,7 @@ thread_local! {
     static BUSY: Cell<bool> = const { Cell::new(false) };
     /// Events arrived while busy; drain them once the outer call returns.
     static PENDING_DRAIN: Cell<bool> = const { Cell::new(false) };
+    static PENDING_FRAME: Cell<bool> = const { Cell::new(false) };
     /// Each spring must finish even if a menu is open when it settles.
     static PENDING_ANIMATIONS: Cell<usize> = const { Cell::new(0) };
     /// Asked to quit while busy: destroying the window frees the `App`.
@@ -124,6 +125,10 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                     PENDING_ANIMATIONS.set(PENDING_ANIMATIONS.get() + 1);
                     return LRESULT(0);
                 }
+                if msg == WM_APP_FRAME {
+                    PENDING_FRAME.set(true);
+                    return LRESULT(0);
+                }
                 if msg == WM_APP_EVENT {
                     PENDING_DRAIN.set(true);
                     return LRESULT(0);
@@ -140,6 +145,9 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                     }
                 }
                 BUSY.set(false);
+                if PENDING_FRAME.replace(false) {
+                    let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(Some(hwnd), WM_APP_FRAME, WPARAM(0), LPARAM(0));
+                }
                 if PENDING_QUIT.replace(false) {
                     let _ = DestroyWindow(hwnd);
                     return handled.unwrap_or_default();

@@ -38,11 +38,14 @@ panels and tray icon, and reacts to window messages. Everything slow runs on a
 thread from `net::spawn` (COM ready, multithreaded) and answers with an
 `AppEvent` through `EventSender` (`src/events.rs`). Never block the UI thread.
 
-**Drawing.** The glass, sizes and springs are Windows.UI.Composition visuals
+**Drawing.** The tab marker, glass, sizes and springs are Windows.UI.Composition visuals
 (`src/render/island.rs`), animated by Windows itself: the app does no work per
 frame. Content is drawn with Direct2D and DirectWrite through `Painter`
 (`src/ui/painter.rs`), in DIPs, only when something changed. While drawing,
-panels push `HitRegion`s; clicks are matched against those.
+panels push `HitRegion`s and clicks are matched against those.
+Use `Panel::animating` for motion that needs redraws on display frames.
+Scrolling and panel animation share a clock in `ui/glide.rs`. Settings and
+dock zoom use the same mechanism. Reserve `tick_ms` for periodic updates.
 
 **Panels.** Each tab implements `Panel` (`src/panels/mod.rs`): `draw`,
 `on_open`, `on_close`, `on_action`, `on_event`, and more with defaults
