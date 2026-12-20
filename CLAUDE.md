@@ -429,4 +429,6 @@ The wiki is a git repository of its own (`PixelPerch.wiki.git`, branch
 - Two screens with different scales have only been tested as logic.
 - Converting while the user's own Office is open, and icons of administrator
   programs that identify themselves only by GUID.
-- Windows on ARM: the x64 build should run emulated; nobody has tried.
+- Windows on ARM: the build scripts and manifest cover aarch64
+  (`aarch64-pc-windows-msvc`; the package: `make-package.ps1 -Arch arm64`),
+  but it has never run on one.
