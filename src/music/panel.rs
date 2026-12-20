@@ -9,6 +9,7 @@ use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 use windows::Win32::System::SystemInformation::GetTickCount64;
 
 use super::lyrics::{LyricLine, TrackQuery, current_line, fetch};
+use super::motion::{Motion, Seek};
 use super::session::MusicService;
 use super::timeline::{estimate_position, steady_position};
 use super::{MediaSnapshot, MusicAction, empty};
@@ -33,10 +34,8 @@ const GLYPH_PREV: char = '\u{E892}';
 const GLYPH_NEXT: char = '\u{E893}';
 const GLYPH_MUSIC: char = '\u{E8D6}';
 
-/// Redraw interval while the wave moves or a button press fades (~30 fps).
-const FRAME_MS: u32 = 33;
 /// How long a pressed button's glow takes to fade.
-const PRESS_MS: u64 = 260;
+const PRESS_MS: u64 = 160;
 /// Time for the seek wave to travel one wavelength.
 const WAVE_PERIOD_MS: u64 = 1400;
 const WAVE_LEN: f32 = 17.0;
@@ -140,11 +139,10 @@ fn skip_glyph(p: &mut Painter, cx: f32, cy: f32, s: f32, dir: f32, c: Rgba) {
     }
 }
 
-/// How often the open panel must redraw: every frame while the wave moves
-/// or a press glow fades, otherwise never.
-fn frame_interval(moving: bool, press_age_ms: Option<u64>) -> Option<u32> {
+/// Stop requesting frames once the wave and button glow are both at rest.
+fn needs_frame(moving: bool, press_age_ms: Option<u64>) -> bool {
     let fading = press_age_ms.is_some_and(|a| a <= PRESS_MS);
-    (moving || fading).then_some(FRAME_MS)
+    moving || fading
 }
 
 /// The pressed button's glow strength, 1 at the press down to nothing.
@@ -320,6 +318,10 @@ pub fn fmt_time(ms: u64) -> String {
 /// A short name for the app behind a media session (its AppUserModelID).
 pub fn app_name(app_id: &str) -> String {
     let lower = app_id.to_ascii_lowercase();
+    if lower.starts_with("chromium.") {
+        let (name, _) = super::session::chromium_player(app_id);
+        return name.unwrap_or_else(|| "Chromium".into());
+    }
     let known = [
         ("spotify", "Spotify"),
         ("chrome", "Chrome"),
@@ -351,6 +353,11 @@ pub fn app_name(app_id: &str) -> String {
 /// None when nothing matches, and the caller keeps the master volume.
 fn player_row<'a>(apps: &'a [AppVolume], app_id: &str) -> Option<&'a AppVolume> {
     let id = app_id.to_ascii_lowercase();
+    if id.starts_with("chromium.") {
+        let (_, exe) = super::session::chromium_player(app_id);
+        let exe = exe?;
+        return apps.iter().find(|a| a.key.rsplit(['\\', '/']).next().is_some_and(|file| file.eq_ignore_ascii_case(&exe)));
+    }
     // Firefox publishes a hash of its install path instead of its name.
     let id = if id == "308046b0af4a39cb" { "firefox".to_string() } else { id };
     let tokens: Vec<&str> = id.split(|c: char| !c.is_ascii_alphanumeric()).filter(|t| !t.is_empty()).collect();
@@ -371,8 +378,12 @@ pub struct MusicPanel {
     art_src: Option<Arc<Vec<u8>>>,
     art: Option<ID2D1Bitmap1>,
     art_accent: Option<Rgba>,
-    /// Seek fraction while the user drags the bar.
+    /// First press eases to the target. Subsequent moves follow the pointer.
     drag: Option<f32>,
+    scrubbing: bool,
+    seek: Option<Seek>,
+    thumb: Motion,
+    animate: bool,
     lyrics_on: bool,
     closed_lyrics_on: bool,
     /// Recent tracks' lyrics (empty = looked up, none found).
@@ -386,6 +397,8 @@ pub struct MusicPanel {
     /// session is found (`volume_key` is then its exe path), else the
     /// speakers' master volume.
     audio: Option<Audio>,
+    open: bool,
+    volume_request: Option<Arc<()>>,
     volume: Option<(f32, bool)>,
     volume_key: Option<String>,
     volume_bar: Option<RectF>,
@@ -405,6 +418,10 @@ impl MusicPanel {
             art: None,
             art_accent: None,
             drag: None,
+            scrubbing: false,
+            seek: None,
+            thumb: Motion::default(),
+            animate: false,
             lyrics_on: false,
             closed_lyrics_on: false,
             lyrics: VecDeque::new(),
@@ -412,6 +429,8 @@ impl MusicPanel {
             pressed: None,
             shown_pos: None,
             audio: None,
+            open: false,
+            volume_request: None,
             volume: None,
             volume_key: None,
             volume_bar: None,
@@ -425,18 +444,20 @@ impl MusicPanel {
     /// Re-reads the default speaker (it may have changed) and the volume
     /// row: the followed player's own level when its session is found, so
     /// the slider moves that player and not everything; else the master.
-    fn refresh_volume(&mut self) {
-        self.audio = Audio::new().ok();
-        self.volume_key = None;
-        self.volume = self.audio.as_ref().and_then(Audio::volume);
-        let row = match (&self.audio, &self.snap) {
-            (Some(audio), Some(snap)) => player_row(&audio.apps(), &snap.app_id).map(|r| (r.level, r.muted, r.key.clone())),
-            _ => None,
-        };
-        if let Some((level, muted, key)) = row {
-            self.volume = Some((level, muted));
-            self.volume_key = Some(key);
-        }
+    fn refresh_volume(&mut self, tx: &EventSender) {
+        let Some(snap) = &self.snap else { return };
+        let id = snap.app_id.clone();
+        let request = Arc::new(());
+        self.volume_request = Some(request.clone());
+        let tx = tx.clone();
+        crate::net::spawn("music-volume", move || {
+            let value = Audio::new().ok().and_then(|audio| {
+                player_row(&audio.apps(), &id)
+                    .map(|r| (r.level, r.muted, Some(r.key.clone())))
+                    .or_else(|| audio.volume().map(|(level, muted)| (level, muted, None)))
+            });
+            tx.send(AppEvent::PlayerVolume { request, value });
+        });
     }
 
     /// The volume row under the play buttons: a mute button and a bar.
@@ -461,6 +482,7 @@ impl MusicPanel {
     }
 
     fn apply_volume(&mut self, f: f32) {
+        self.volume_request = None;
         let f = f.clamp(0.0, 1.0);
         if let Some(a) = &self.audio {
             let done = match &self.volume_key {
@@ -538,18 +560,21 @@ impl MusicPanel {
         self.art_src = src;
     }
 
-    /// Optimistic local update so buttons feel instant; the next snapshot
-    /// from the session replaces it.
+    /// Apply button presses immediately while waiting for the player.
     fn apply_local(&mut self, a: MusicAction) {
         let now = now_ms();
         if !matches!(a, MusicAction::Seek(_)) {
-            self.pressed = Some((a, now));
+            self.pressed = Some((a, crate::ui::glide::now_ms()));
         }
         if let Some(s) = &mut self.snap {
             local_update(s, a, now);
         }
         // A seek or track change is a real jump: don't hold the old time.
         self.shown_pos = None;
+        if matches!(a, MusicAction::Next | MusicAction::Prev) {
+            self.seek = None;
+            self.thumb = Motion::default();
+        }
     }
 
     /// Album art (or a placeholder): glowing in the accent while playing,
@@ -591,13 +616,21 @@ impl Panel for MusicPanel {
     }
 
     fn on_open(&mut self, ctx: &mut Ctx) {
+        self.open = true;
+        self.animate = crate::ui::hover::animations_on();
+        self.thumb = Motion::default();
         if self.snap.is_none() {
             self.places = empty::places(ctx.dev, &ctx.cfg.music.player, ctx.cfg.taskbar.pinned.as_deref().unwrap_or_default(), ctx.cfg.music.icons_only);
+        } else {
+            self.refresh_volume(ctx.tx);
         }
     }
 
     fn on_close(&mut self, _ctx: &mut Ctx) {
+        self.open = false;
+        self.volume_request = None;
         self.drag = None;
+        self.scrubbing = false;
         self.volume_bar = None;
         self.over_volume = false;
     }
@@ -614,16 +647,18 @@ impl Panel for MusicPanel {
         let key = (s.title.clone(), s.artist.clone());
         let last = self.shown_pos.as_ref().filter(|(k, _)| *k == key).map(|(_, p)| *p);
         let pos = steady_position(last, estimate_position(&s, now), s.playing);
-        let lyric = self.lyric_pair(&s, pos);
+        let preview = self.drag.map_or(pos, |f| (f as f64 * s.duration_ms as f64) as u64);
+        let lyric = self.lyric_pair(&s, preview);
         let note = lyric_note(self.lyrics_on, self.lines_for(&key));
         self.shown_pos = Some((key, pos));
         let block = ART + SEEK_GAP + 26.0 + if lyric.is_some() || note.is_some() { LYRIC_H } else { 0.0 };
         let top = (area.y + (area.h - block) / 2.0).max(area.y).round();
         let (art, text, ctl) = row_boxes(area, top);
-        let phase = s.playing.then(|| wave_phase(now));
+        let frame = crate::ui::glide::now_ms();
+        let phase = s.playing.then(|| wave_phase(frame));
         self.draw_art(p, art, accent, phase);
         draw_titles(p, text, &s, accent, s.playing);
-        let glow = self.pressed.and_then(|(a, at)| press_glow(now.saturating_sub(at)).map(|k| (a, k)));
+        let glow = self.pressed.and_then(|(a, at)| press_glow(frame.saturating_sub(at)).map(|k| (a, k)));
         draw_controls(p, ctl, s.playing, accent, glow, hits);
         self.draw_volume(p, ctl, accent, hits);
 
@@ -634,7 +669,12 @@ impl Panel for MusicPanel {
             (None, d) => pos as f32 / d as f32,
         };
         let seek_y = art.y + ART + SEEK_GAP;
-        draw_seek(p, RectF { x: area.x, y: seek_y, w: area.w, h: 0.0 }, frac, phase, accent);
+        // Track the pointer exactly during a drag. Ease clicks and external
+        // seeks, never the incremental advance of the playback clock.
+        let slide_ms = if self.animate && !self.scrubbing { 135 } else { 0 };
+        let threshold = if self.drag.is_some() { 0.0 } else { 300.0 / duration.max(1) as f32 };
+        let shown = self.thumb.sample(frac, frame, slide_ms, threshold);
+        draw_seek(p, RectF { x: area.x, y: seek_y, w: area.w, h: 0.0 }, shown, phase, accent);
         if duration > 0 {
             hits.push(HitRegion {
                 rect: RectF { x: area.x, y: seek_y - 12.0, w: area.w, h: 24.0 },
@@ -645,7 +685,7 @@ impl Panel for MusicPanel {
         let times = RectF { x: area.x, y: seek_y + 9.0, w: area.w, h: 18.0 };
         let mono = TextStyle { size: 12.5, weight: 600, color: theme.subtext, mono: true, ..TextStyle::default() };
         if duration > 0 {
-            let shown_ms = (frac.clamp(0.0, 1.0) as f64 * duration as f64) as u64;
+            let shown_ms = preview;
             p.text(&fmt_time(shown_ms), times, &mono);
             let rem = format!("-{}", fmt_time(left_ms(duration, shown_ms)));
             p.text(&rem, times, &TextStyle { align: Align::Right, ..mono });
@@ -680,11 +720,21 @@ impl Panel for MusicPanel {
             }
             Action::Music(m) => {
                 self.drag = None;
-                self.svc.act(*m);
-                self.apply_local(*m);
+                self.scrubbing = false;
+                let seek = self.snap.as_ref().filter(|_| matches!(m, MusicAction::Seek(_))).map(|s| Seek::new(s, now_ms()));
+                if self.svc.act(*m, seek.map(|s| s.until)) {
+                    if seek.is_some() { self.seek = seek; }
+                    self.apply_local(*m);
+                }
                 true
             }
+            Action::CancelSeek => {
+                self.scrubbing = false;
+                self.drag.take().is_some()
+            }
             Action::SeekPreview(f) => {
+                if self.drag == Some(*f) { return false; }
+                self.scrubbing = self.drag.is_some();
                 self.drag = Some(f.clamp(0.0, 1.0));
                 true
             }
@@ -693,6 +743,7 @@ impl Panel for MusicPanel {
                 true
             }
             Action::ToggleMute => {
+                self.volume_request = None;
                 if let (Some(a), Some(v)) = (&self.audio, &mut self.volume) {
                     let m = !v.1;
                     let done = match &self.volume_key {
@@ -713,20 +764,57 @@ impl Panel for MusicPanel {
     fn on_event(&mut self, e: &AppEvent, ctx: &mut Ctx) -> bool {
         match e {
             AppEvent::Media(snap) => {
-                let before = std::mem::replace(&mut self.snap, snap.clone());
+                let mut incoming = snap.clone();
+                if let (Some(local), Some(report)) = (&self.snap, &mut incoming)
+                    && super::session::same_track(local, report)
+                {
+                    self.seek = self.seek.filter(|seek| seek.pending(local, report, now_ms()));
+                } else {
+                    self.seek = None;
+                    self.shown_pos = None;
+                    self.thumb = Motion::default();
+                    self.drag = None;
+                    self.scrubbing = false;
+                }
+                let before = std::mem::replace(&mut self.snap, incoming);
+                self.svc.watch_caption(snap.as_ref().map(|s| s.app_id.as_str()));
+                let player_changed = before.as_ref().map(|s| &s.app_id) != snap.as_ref().map(|s| &s.app_id);
+                let started = snap.as_ref().is_some_and(|s| s.playing) && !before.as_ref().is_some_and(|s| s.playing);
+                if player_changed {
+                    self.volume = None;
+                    self.volume_key = None;
+                    self.volume_request = None;
+                }
                 if let (Some(s), None) = (before, snap) {
                     self.last = Some(empty::Last { title: s.title, artist: s.artist, art: self.art.clone() });
-                    self.places = empty::places(ctx.dev, &ctx.cfg.music.player, ctx.cfg.taskbar.pinned.as_deref().unwrap_or_default(), ctx.cfg.music.icons_only);
+                    if self.open {
+                        self.places = empty::places(ctx.dev, &ctx.cfg.music.player, ctx.cfg.taskbar.pinned.as_deref().unwrap_or_default(), ctx.cfg.music.icons_only);
+                    }
                 }
                 self.update_art(ctx);
                 self.maybe_fetch_lyrics(ctx);
-                self.refresh_volume();
+                if self.open && (player_changed || started) {
+                    self.refresh_volume(ctx.tx);
+                }
+                true
+            }
+            AppEvent::PlayerVolume { request, value } if self.volume_request.as_ref().is_some_and(|r| Arc::ptr_eq(r, request)) => {
+                self.volume_request = None;
+                self.audio = Audio::new().ok();
+                self.volume = value.as_ref().map(|(level, muted, _)| (*level, *muted));
+                self.volume_key = value.as_ref().and_then(|(_, _, key)| key.clone());
+                true
+            }
+            AppEvent::AudioDeviceChanged => {
+                self.svc.device_changed();
+                if !self.open || self.snap.is_none() { return false; }
+                self.refresh_volume(ctx.tx);
                 true
             }
             AppEvent::Volume { level, muted, .. } => {
                 // The master volume moved; the row shows the player's own
                 // level when it has one, and that did not change.
-                if self.volume_key.is_some() {
+                if self.volume_key.is_some() || self.volume_request.is_some() || !self.open {
                     false
                 } else {
                     self.volume = Some((*level, *muted));
@@ -767,8 +855,13 @@ impl Panel for MusicPanel {
 
     fn tick_ms(&self) -> Option<u32> {
         let moving = self.snap.as_ref().is_some_and(|s| s.playing && s.duration_ms > 0);
-        let age = self.pressed.map(|(_, at)| now_ms().saturating_sub(at));
-        frame_interval(moving, age)
+        let frame = crate::ui::glide::now_ms();
+        let age = self.pressed.map(|(_, at)| frame.saturating_sub(at));
+        (needs_frame(moving, age) || self.thumb.moving(frame)).then_some(16)
+    }
+
+    fn playing_source(&self) -> Option<&str> {
+        self.snap.as_ref().filter(|s| s.playing).map(|s| s.app_id.as_str())
     }
 
     fn live(&self) -> Option<Live> {
@@ -842,6 +935,15 @@ mod tests {
     }
 
     #[test]
+    fn hover_uses_the_current_playback_state_even_without_art() {
+        let mut panel = playing();
+        panel.snap.as_mut().unwrap().app_id = "Spotify.exe".into();
+        assert_eq!(panel.playing_source(), Some("Spotify.exe"));
+        panel.apply_local(MusicAction::PlayPause);
+        assert!(panel.playing_source().is_none());
+    }
+
+    #[test]
     fn closed_island_live_lyric_requires_both_flags_and_playing() {
         let mut m = playing();
         // Disabled by default (closed_lyrics_on == false): no lyric or timer.
@@ -869,10 +971,10 @@ mod tests {
 
     #[test]
     fn redraws_fast_only_while_playing_or_a_press_fades() {
-        assert_eq!(frame_interval(true, None), Some(FRAME_MS));
-        assert_eq!(frame_interval(false, None), None);
-        assert_eq!(frame_interval(false, Some(50)), Some(FRAME_MS));
-        assert_eq!(frame_interval(false, Some(PRESS_MS + 1)), None);
+        assert!(needs_frame(true, None));
+        assert!(!needs_frame(false, None));
+        assert!(needs_frame(false, Some(50)));
+        assert!(!needs_frame(false, Some(PRESS_MS + 1)));
     }
 
     #[test]
@@ -916,6 +1018,7 @@ mod tests {
 
     #[test]
     fn app_names_are_friendly() {
+        assert_eq!(app_name("Chromium.UNRESOLVED"), "Chromium");
         assert_eq!(app_name("Spotify.exe"), "Spotify");
         assert_eq!(app_name("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify"), "Spotify");
         assert_eq!(app_name("Chrome"), "Chrome");

@@ -12,6 +12,7 @@ pub enum Action {
     Music(crate::music::MusicAction),
     /// While dragging a seek bar: the fraction under the pointer.
     SeekPreview(f32),
+    CancelSeek,
     Task(crate::taskmgr::panel::TaskAction),
     Clip(crate::clipboard::panel::ClipAction),
     Notif(crate::notifications::panel::NotifAction),

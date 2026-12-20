@@ -113,18 +113,23 @@ impl Audio {
 
     /// The apps playing through the default speakers, each with its level.
     pub fn apps(&self) -> Vec<AppVolume> {
-        app_rows(self.sessions().into_iter().map(|(s, _)| s).collect())
+        app_rows(self.sessions(None).into_iter().filter_map(|(key, vol)| {
+            let level = unsafe { vol.GetMasterVolume() }.ok()?;
+            let muted = unsafe { vol.GetMute() }.ok()?.as_bool();
+            let name = crate::taskmgr::sys::file_description(&key)
+                .filter(|d| !d.trim().is_empty())
+                .unwrap_or_else(|| std::path::Path::new(&key).file_stem().map_or_else(|| key.clone(), |s| s.to_string_lossy().into_owned()));
+            Some(Session { key, name, level, muted })
+        }).collect())
     }
 
     /// Sets every session of the program `key` to `v` (0..=1).
     pub fn set_app_volume(&self, key: &str, v: f32) -> Result<()> {
-        for (s, vol) in self.sessions() {
-            if s.key.eq_ignore_ascii_case(key) {
-                unsafe {
-                    vol.SetMasterVolume(v.clamp(0.0, 1.0), std::ptr::null())?;
-                    if v > 0.0 && s.muted {
-                        vol.SetMute(false, std::ptr::null())?;
-                    }
+        for (_, vol) in self.sessions(Some(key)) {
+            unsafe {
+                vol.SetMasterVolume(v.clamp(0.0, 1.0), std::ptr::null())?;
+                if v > 0.0 && vol.GetMute()?.as_bool() {
+                    vol.SetMute(false, std::ptr::null())?;
                 }
             }
         }
@@ -133,22 +138,22 @@ impl Audio {
 
     /// Mutes or unmutes every session of the program `key`.
     pub fn set_app_mute(&self, key: &str, on: bool) -> Result<()> {
-        for (s, vol) in self.sessions() {
-            if s.key.eq_ignore_ascii_case(key) {
-                unsafe { vol.SetMute(on, std::ptr::null())? };
-            }
+        for (_, vol) in self.sessions(Some(key)) {
+            unsafe { vol.SetMute(on, std::ptr::null())? };
         }
         Ok(())
     }
 
     /// The default speakers' live app sessions, without Windows' own sounds.
-    fn sessions(&self) -> Vec<(Session, ISimpleAudioVolume)> {
-        let read = || -> Result<Vec<(Session, ISimpleAudioVolume)>> {
+    /// A drag needs only the target's volume handles. Reading executable
+    /// version resources for display names belongs to the mixer list.
+    fn sessions(&self, target: Option<&str>) -> Vec<(String, ISimpleAudioVolume)> {
+        let read = || -> Result<Vec<(String, ISimpleAudioVolume)>> {
             let device = unsafe { self.enumerator.GetDefaultAudioEndpoint(eRender, eConsole)? };
             let manager: IAudioSessionManager2 = unsafe { device.Activate(CLSCTX_ALL, None)? };
             let list = unsafe { manager.GetSessionEnumerator()? };
             let n = unsafe { list.GetCount()? };
-            Ok((0..n).filter_map(|i| session(unsafe { list.GetSession(i) }.ok()?.cast().ok()?)).collect())
+            Ok((0..n).filter_map(|i| session(unsafe { list.GetSession(i) }.ok()?.cast().ok()?, target)).collect())
         };
         read().unwrap_or_default()
     }
@@ -168,21 +173,18 @@ impl Audio {
     }
 }
 
-/// A session with its program and level; None for Windows' own sounds, a
+/// A session with its program and volume control; None for Windows' own sounds, a
 /// session that has ended, or one whose program can't be read.
-fn session(c: IAudioSessionControl2) -> Option<(Session, ISimpleAudioVolume)> {
+fn session(c: IAudioSessionControl2, target: Option<&str>) -> Option<(String, ISimpleAudioVolume)> {
     unsafe {
         if c.IsSystemSoundsSession() == S_OK || c.GetState().ok()? == AudioSessionStateExpired {
             return None;
         }
         let key = crate::taskmgr::sys::exe_path(c.GetProcessId().ok()?)?;
-        let name = crate::taskmgr::sys::file_description(&key)
-            .filter(|d| !d.trim().is_empty())
-            .unwrap_or_else(|| std::path::Path::new(&key).file_stem().map_or_else(|| key.clone(), |s| s.to_string_lossy().into_owned()));
-        let vol: ISimpleAudioVolume = c.cast().ok()?;
-        let level = vol.GetMasterVolume().ok()?;
-        let muted = vol.GetMute().ok()?.as_bool();
-        Some((Session { key, name, level, muted }, vol))
+        if target.is_some_and(|t| !key.eq_ignore_ascii_case(t)) {
+            return None;
+        }
+        Some((key, c.cast().ok()?))
     }
 }
 
@@ -277,7 +279,11 @@ mod tests {
     fn live_apps_playing_sound_are_read() {
         use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
         let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
-        let apps = Audio::new().expect("audio").apps();
+        let audio = Audio::new().expect("audio");
+        let apps = audio.apps();
+        for app in &apps {
+            assert!(audio.sessions(Some(&app.key)).iter().all(|(key, _)| key.eq_ignore_ascii_case(&app.key)));
+        }
         let named = apps.iter().filter(|a| !a.name.is_empty()).count();
         println!("apps with sound sessions: {}, named: {named}", apps.len());
         assert_eq!(named, apps.len());

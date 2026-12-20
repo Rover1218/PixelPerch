@@ -38,6 +38,17 @@ panels and tray icon, and reacts to window messages. Everything slow runs on a
 thread from `net::spawn` (COM ready, multithreaded) and answers with an
 `AppEvent` through `EventSender` (`src/events.rs`). Never block the UI thread.
 
+**Music.** Media callbacks wake one reader (`music/session.rs`). It sends
+track information before loading the cover and briefly rechecks changes
+that Windows reported early. Opaque Chromium player IDs are resolved through
+the Applications folder on that thread. Keep the original ID for selection.
+Desktop Spotify can report play/pause ten seconds late. Core Audio stream
+events on the default output bridge that gap for up to twelve seconds.
+The reader rechecks Windows when the grace period ends. Spotify's idle
+window caption can arrive before the audio fades. The UI subscribes after
+player identification and the reader verifies the hint within 500 ms.
+Spotify playback temporarily selects Music on hover. Preserve the last manual tab by ID.
+
 **Drawing.** The glass, sizes and springs are Windows.UI.Composition visuals
 (`src/render/island.rs`), animated by Windows itself: the app does no work per
 frame. Content is drawn with Direct2D and DirectWrite through `Painter`

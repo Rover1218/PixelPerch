@@ -225,6 +225,10 @@ pub trait Panel {
     fn countdown(&self) -> Option<String> {
         None
     }
+    /// Current player for opening the island, independent of closed artwork.
+    fn playing_source(&self) -> Option<&str> {
+        None
+    }
     /// Something live to show on the closed island (music playing).
     fn live(&self) -> Option<Live> {
         None

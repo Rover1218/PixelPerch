@@ -64,6 +64,8 @@ pub enum AppEvent {
     AudioDeviceChanged,
     /// The media session to show changed (None: nothing is playing anywhere).
     Media(Option<crate::music::MediaSnapshot>),
+    /// Player volume read off the UI thread. Only the latest request may update the slider.
+    PlayerVolume { request: std::sync::Arc<()>, value: Option<(f32, bool, Option<String>)> },
     /// Lyrics for (title, artist); empty when none were found.
     Lyrics { key: (String, String), lines: Vec<crate::music::lyrics::LyricLine> },
     /// The weather at `place` (as the user typed it), or why there is none.

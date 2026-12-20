@@ -228,8 +228,8 @@ pub struct App {
     shot_whole: bool,
     /// The wallpaper section a new picture comes from every day.
     daily_from: Option<crate::wallpaper::sources::Section>,
-    /// The calendar was opened for want of music, not picked.
-    stood_in: bool,
+    /// Explicit selection survives a temporary Spotify or notification view.
+    last_tab: Option<PanelId>,
     tray: Tray,
     taskbar_created: u32,
     /// Single-instance mutex; released early on Restart.
@@ -548,7 +548,7 @@ impl App {
             picker: None,
             shot_whole: false,
             daily_from: None,
-            stood_in: false,
+            last_tab: None,
             tray,
             taskbar_created,
             mutex,
@@ -676,7 +676,7 @@ impl App {
         match toggle_action(self.size == SizeClass::Expanded, self.paused) {
             ToggleDecision::Collapse => self.collapse(),
             ToggleDecision::Expand if self.presence != Presence::Hidden => {
-                self.open_from_closed();
+                self.open_from_closed(false);
                 if self.size == SizeClass::Expanded {
                     self.held_until = Some(Self::now_ms() + DOCK_HOLD_MS);
                 }
@@ -779,7 +779,7 @@ impl App {
         } else if let Some(idx) = self.panels.iter().position(|p| p.id() == id) {
             // Straight onto the tab (expanding opens it).
             self.active = idx;
-            self.stood_in = false;
+            self.last_tab = Some(id);
             self.expand();
         }
         self.size == SizeClass::Expanded && self.panels[self.active].id() == id
@@ -849,7 +849,7 @@ impl App {
             }
             if self.size.is_popup() {
                 if opens_on_hover(self.cfg.current.island.open_on) && self.cursor_inside() {
-                    self.expand();
+                    self.open_from_closed(true);
                 } else {
                     self.close_popup();
                 }
@@ -1338,10 +1338,10 @@ impl App {
         }
     }
 
-    fn open_from_closed(&mut self) {
-        self.pick_first_tab();
+    fn open_from_closed(&mut self, hover: bool) {
         let ids: Vec<PanelId> = self.panels.iter().map(|p| p.id()).collect();
-        self.active = tab_on_open(self.popups.current(Self::now_ms()), &ids, self.active);
+        let source = self.panels.iter().find_map(|p| p.playing_source());
+        self.active = opening_tab(&ids, self.last_tab, hover, source, self.popups.current(Self::now_ms()));
         self.expand();
     }
 
@@ -1416,6 +1416,7 @@ impl App {
             (ControlsAction::Notch, Some(idx)) => {
                 // Collapsed: open straight onto the tab (expand opens it).
                 self.active = idx;
+                self.last_tab = Some(PanelId::Controls);
                 self.expand();
                 if self.size == SizeClass::Expanded {
                     self.held_until = Some(unsafe { GetTickCount64() } + DOCK_HOLD_MS);
@@ -1423,13 +1424,6 @@ impl App {
             }
             _ => crate::controls::system::send_keys(&[VK_LWIN.0, u16::from(b'A')]),
         }
-    }
-
-    /// Show the calendar instead of an empty Music tab.
-    fn pick_first_tab(&mut self) {
-        let at = |id| self.panels.iter().position(|p| p.id() == id);
-        let playing = self.panels.iter().any(|p| p.live().is_some());
-        (self.active, self.stood_in) = first_tab(self.active, at(PanelId::Music), at(PanelId::Calendar), playing, self.stood_in);
     }
 
     /// Wheel steps towards the next tab (`delta` > 0) or the one before.
@@ -1442,8 +1436,8 @@ impl App {
     }
 
     fn select_tab(&mut self, id: PanelId) {
-        self.stood_in = false;
         let Some(idx) = self.panels.iter().position(|p| p.id() == id) else { return };
+        self.last_tab = Some(id);
         if idx == self.active {
             return;
         }
@@ -1573,7 +1567,7 @@ impl App {
     pub fn on_event(&mut self, e: AppEvent) {
         taskbar::on_event(&e);
         // The Quick Controls tab shows these too.
-        if matches!(e, AppEvent::Volume { .. } | AppEvent::MicMuted(_) | AppEvent::Brightness(_)) {
+        if matches!(e, AppEvent::Volume { .. } | AppEvent::MicMuted(_) | AppEvent::Brightness(_) | AppEvent::AudioDeviceChanged) {
             self.route_to_panels(&e);
         }
         match e {
@@ -1645,6 +1639,7 @@ impl App {
                 self.push_popup(PopupKind::Wifi { name, connected });
             }
             AppEvent::Media(_)
+            | AppEvent::PlayerVolume { .. }
             | AppEvent::Lyrics { .. }
             | AppEvent::Weather { .. }
             | AppEvent::TimerEnded(_)
@@ -1926,7 +1921,7 @@ impl App {
             return;
         }
         if opens_on_hover(self.cfg.current.island.open_on) && self.dwell.update(inside, now, delay) {
-            self.open_from_closed();
+            self.open_from_closed(true);
             return;
         }
         if !self.waiting.is_empty() {
@@ -2413,7 +2408,9 @@ impl App {
                 if std::mem::take(&mut self.pressed_in) && self.with_active(|p, ctx| p.on_press_end(false, ctx)) {
                     self.redraw();
                 }
-                self.dragging = None;
+                if matches!(self.dragging.take(), Some((_, Action::Music(crate::music::MusicAction::Seek(_))))) {
+                    self.panel_action(&Action::CancelSeek);
+                }
                 self.bar_drag = None;
                 self.press = None;
                 // A finger kept the island open; with it gone, close as a
@@ -2518,7 +2515,7 @@ impl App {
                 if !opens_on_hover(self.cfg.current.island.open_on) && !self.idle_hidden() && !self.shrinking
                     && (0..self.target_rect.width()).contains(&x) && (0..self.target_rect.height()).contains(&y)
                 {
-                    self.open_from_closed();
+                    self.open_from_closed(false);
                 }
                 Some(LRESULT(0))
             }
@@ -2732,14 +2729,19 @@ fn held_open(until: Option<u64>, now: u64) -> bool {
     until.is_some_and(|t| now < t)
 }
 
-/// The tab to open with `active` last used, and whether the calendar stands
-/// in for Music: it does while nothing plays, until music is back.
-fn first_tab(active: usize, music: Option<usize>, calendar: Option<usize>, playing: bool, stood_in: bool) -> (usize, bool) {
-    match (music, calendar) {
-        (Some(m), Some(c)) if active == m && !playing => (c, true),
-        (Some(m), Some(c)) if active == c && playing && stood_in => (m, false),
-        _ => (active, stood_in),
+/// Hover can temporarily show Spotify. Explicit keyboard and dock commands
+/// keep their own targets. Remember IDs so tab reordering is harmless.
+fn opening_tab(ids: &[PanelId], last: Option<PanelId>, hover: bool, source: Option<&str>, popup: Option<&PopupKind>) -> usize {
+    let index = |id| ids.iter().position(|&p| p == id);
+    if hover && source.is_some_and(crate::music::session::spotify) && let Some(music) = index(PanelId::Music) {
+        return music;
     }
+    let initial = if source.is_none() && ids.first() == Some(&PanelId::Music) {
+        index(PanelId::Calendar).unwrap_or(0)
+    } else {
+        0
+    };
+    tab_on_open(popup, ids, last.and_then(index).unwrap_or(initial))
 }
 
 /// What a click on the dock's battery opens.
@@ -3016,14 +3018,18 @@ mod tests {
     }
 
     #[test]
-    fn the_calendar_stands_in_for_silent_music_only() {
-        let (m, c) = (Some(0), Some(1));
-        assert_eq!(first_tab(0, m, c, false, false), (1, true));
-        assert_eq!(first_tab(1, m, c, true, true), (0, false));
-        // Picked by hand, it stays; other tabs always do.
-        assert_eq!(first_tab(1, m, c, true, false), (1, false));
-        assert_eq!(first_tab(4, m, c, false, false), (4, false));
-        assert_eq!(first_tab(0, m, None, false, false), (0, false));
+    fn spotify_hover_temporarily_overrides_the_last_selection() {
+        use PanelId::{Calendar, Music, Notes};
+        let ids = [Music, Calendar, Notes];
+        let last = Some(Notes);
+        let spotify = Some("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify");
+        assert_eq!(opening_tab(&ids, last, true, spotify, None), 0);
+        assert_eq!(opening_tab(&ids, last, true, None, None), 2);
+        assert_eq!(opening_tab(&ids, last, true, Some("chrome.exe"), None), 2);
+        assert_eq!(opening_tab(&ids, last, false, spotify, None), 2);
+        assert_eq!(opening_tab(&[Calendar, Notes], last, true, spotify, None), 1);
+        assert_eq!(opening_tab(&ids, Some(Music), true, None, None), 0);
+        assert_eq!(opening_tab(&ids, None, true, None, None), 1);
     }
 
     #[test]
