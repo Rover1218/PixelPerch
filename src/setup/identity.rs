@@ -27,12 +27,16 @@ use windows::core::{Error, HRESULT, HSTRING, PCWSTR, Result, w};
 
 use crate::log;
 
+// One per kind of PC, both signed with the one certificate below.
+#[cfg(target_arch = "aarch64")]
+const PACKAGE: &[u8] = include_bytes!("../../package/pixelperch-arm64.msix");
+#[cfg(not(target_arch = "aarch64"))]
 const PACKAGE: &[u8] = include_bytes!("../../package/pixelperch.msix");
 const CERTIFICATE: &[u8] = include_bytes!("../../package/pixelperch.cer");
 /// As in package\content\AppxManifest.xml.
 const NAME: &str = "PixelPerch.Personal";
 const PUBLISHER: &str = "CN=PixelPerch Dev";
-const VERSION: (u16, u16, u16, u16) = (1, 0, 2, 0);
+const VERSION: (u16, u16, u16, u16) = (1, 0, 3, 0);
 /// Part of the certificate's subject.
 const SUBJECT: PCWSTR = w!("PixelPerch Dev");
 

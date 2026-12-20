@@ -29,7 +29,10 @@ const FEED: &str = match option_env!("PIXELPERCH_FEED") {
     Some(f) => f,
     None => "https://github.com/Rover1218/PixelPerch/releases/latest/download/",
 };
-const SETUP: &str = "PixelPerch-Setup.exe";
+// The x64 names are what releases have always had; ARM64's carry it in
+// their name. Copies of either kind only ever fetch their own.
+const SETUP: &str = if cfg!(target_arch = "aarch64") { "PixelPerch-Setup-arm64.exe" } else { "PixelPerch-Setup.exe" };
+const OFFER: &str = if cfg!(target_arch = "aarch64") { "update-arm64.json" } else { "update.json" };
 const EVERY: Duration = Duration::from_secs(10 * 60);
 /// After signing in, the network takes a moment.
 const FIRST: Duration = Duration::from_secs(20);
@@ -141,7 +144,7 @@ fn fetched(offer: &Offer) -> Option<Vec<u8>> {
 /// Looks at the newest release, and fetches its setup if it is newer.
 fn look(ready: &Option<Offer>) -> Result<Status, String> {
     let net = Net::new().map_err(|e| e.to_string())?;
-    let json = net.json(&format!("{FEED}update.json")).map_err(|e| e.to_string())?.ok_or("no release to be found")?;
+    let json = net.json(&format!("{FEED}{OFFER}")).map_err(|e| e.to_string())?.ok_or("no release to be found")?;
     let offer = match offer::read(json, offer::current()) {
         Found::Latest => return Ok(Status::Latest),
         Found::Refused => return Err("the release isn't signed by the project".into()),

@@ -13,6 +13,7 @@
 <a href="https://apps.microsoft.com/detail/9P2959VB9726"><img src="https://get.microsoft.com/images/en-us%20dark.svg" width="220" alt="Get it from Microsoft"></a>
 
 ### [⬇ Download PixelPerch-Setup.exe](https://github.com/Rover1218/PixelPerch/releases/latest/download/PixelPerch-Setup.exe)
+([ARM64](https://github.com/Rover1218/PixelPerch/releases/latest/download/PixelPerch-Setup-arm64.exe))
 
 > **PixelPerch 1.3.0 is the most stable version so far**, and the smallest in a
 > while: about 3 MB. If you have an older one, please update.
@@ -67,6 +68,8 @@ it up to date.
 
 1. Download
    [PixelPerch-Setup.exe](https://github.com/Rover1218/PixelPerch/releases/latest/download/PixelPerch-Setup.exe)
+   (on ARM64:
+   [PixelPerch-Setup-arm64.exe](https://github.com/Rover1218/PixelPerch/releases/latest/download/PixelPerch-Setup-arm64.exe))
    and open it.
 2. Windows may say "Windows protected your PC", because the file isn't signed
    with a paid certificate. Click **More info**, then **Run anyway**.
@@ -98,7 +101,9 @@ altogether, as it does with most small unsigned apps.
 ### Portable, without installing
 
 Download
-[PixelPerch-portable-x64.zip](https://github.com/Rover1218/PixelPerch/releases/latest/download/PixelPerch-portable-x64.zip),
+[PixelPerch-portable-x64.zip](https://github.com/Rover1218/PixelPerch/releases/latest/download/PixelPerch-portable-x64.zip)
+(on ARM64:
+[PixelPerch-portable-arm64.zip](https://github.com/Rover1218/PixelPerch/releases/latest/download/PixelPerch-portable-arm64.zip)),
 unzip it anywhere and open `pixelperch.exe` inside. It is the same app: its
 settings stay in a `data` folder beside it, and updates replace it where it is.
 

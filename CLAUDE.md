@@ -176,8 +176,11 @@ Installing is per user: no administrator, an entry in `HKCU\...\Uninstall`, a
 Start menu shortcut, and the Run entry the app itself writes at its start.
 
 **Package identity** (`setup/identity.rs`). Reading notifications needs one. A
-small signed package (`package\pixelperch.msix`) with an "external location"
-gives it to the exe in its folder.
+small signed package with an "external location" gives it to the exe in its
+folder — one per kind of PC: `package\pixelperch.msix` (x64) and
+`package\pixelperch-arm64.msix` (ARM64), both signed with the one certificate
+in `package\pixelperch.cer`. `make-package.ps1` makes and signs both in one
+run.
 
 - Windows ends every process of a package when the package is removed. So the
   setup must not belong to it: as built, the manifest names a package that
@@ -191,7 +194,8 @@ gives it to the exe in its folder.
   loads DLLs only from System32 (`build.rs`, `setup::run`). Keep that.
 
 **Updates** (`src/update/`). 20 seconds after the start and then every ten
-minutes, the app reads `update.json` from the newest GitHub release. It holds
+minutes, the app reads `update.json` (ARM64: `update-arm64.json`) from the
+newest GitHub release. It holds
 the version, size, SHA-256 and an ECDSA P-256 signature over all three, checked
 with `res\update-key.txt`. A newer version is fetched, checked, and offered; it
 is installed only on a click.
@@ -211,12 +215,16 @@ is installed only on a click.
    on a PC without it: that would make a different key.
 3. `scripts\release.ps1 -Version X.Y.Z -Notes "..." -Publish` (with `-Gh <path>`
    if the GitHub CLI isn't on `PATH`). It sets the version in `Cargo.toml`,
-   tests, builds, signs, commits, tags, pushes, and creates the release with
-   both files. Without `-Publish` it only fills `dist\`.
+   tests, builds for x64 and ARM64 (`-SkipArm64` for x64 only), signs,
+   commits, tags, pushes, and creates the release with all files. Without
+   `-Publish` it only fills `dist\`.
 4. If it stops after the tag was pushed, create the release by hand with the
    files in `dist\`:
-   `gh release create vX.Y.Z dist\PixelPerch-Setup.exe dist\update.json --latest`.
-5. A release must always have both files, under exactly these names.
+   `gh release create vX.Y.Z dist\PixelPerch-Setup.exe dist\update.json dist\PixelPerch-Setup-arm64.exe dist\update-arm64.json --latest`.
+5. A release must always have these files, under exactly these names:
+   `PixelPerch-Setup.exe` and `update.json` (x64, the names releases have
+   always had), `PixelPerch-Setup-arm64.exe` and `update-arm64.json`. Each
+   kind of PC reads and fetches only its own.
 
 ## The Microsoft Store's copy
 
@@ -429,6 +437,5 @@ The wiki is a git repository of its own (`PixelPerch.wiki.git`, branch
 - Two screens with different scales have only been tested as logic.
 - Converting while the user's own Office is open, and icons of administrator
   programs that identify themselves only by GUID.
-- Windows on ARM: the build scripts and manifest cover aarch64
-  (`aarch64-pc-windows-msvc`; the package: `make-package.ps1 -Arch arm64`),
-  but it has never run on one.
+- Windows on ARM: everything builds for it (`aarch64-pc-windows-msvc`;
+  needs the MSVC ARM64 build tools), but it has never run on one.

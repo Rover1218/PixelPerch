@@ -1,5 +1,5 @@
-# Makes a release: raises the version, tests, builds the one file people
-# download and signs it for the updater.
+# Makes a release: raises the version, tests, builds the files people
+# download and signs them for the updater.
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Version 1.0.1 -Notes "What is new"
 #   ... the same with -Publish: commits, tags, pushes and puts it on GitHub
@@ -11,6 +11,9 @@ param(
     [string]$Notes = '',
     [string]$Keys,
     [string]$Gh = 'gh',
+    # Without this, the release holds the ARM64 copy next to the x64 one
+    # (needs the MSVC ARM64 build tools and the aarch64 Rust target).
+    [switch]$SkipArm64,
     [switch]$Publish
 )
 $ErrorActionPreference = 'Stop'
@@ -42,23 +45,36 @@ try {
     if ($new -ne $toml) { [IO.File]::WriteAllText("$root\Cargo.toml", $new) }
     Step 'Tests' { cargo test --quiet }
     Step 'Build' { cargo build --release }
+    # What a release offers per kind of PC: the exe's place after building,
+    # and the end of every file name of its own. x64's names have no end:
+    # they are what releases have always had.
+    $kinds = @(@{ Arch = 'x64'; End = ''; Exe = 'target\release\pixelperch.exe' })
+    if (-not $SkipArm64) {
+        Step 'Build ARM64' { cargo build --release --target aarch64-pc-windows-msvc }
+        $kinds += @{ Arch = 'arm64'; End = '-arm64'; Exe = 'target\aarch64-pc-windows-msvc\release\pixelperch.exe' }
+    }
 
     $dist = Join-Path $root 'dist'
     New-Item -ItemType Directory -Force $dist | Out-Null
-    $setup = Join-Path $dist 'PixelPerch-Setup.exe'
-    $offer = Join-Path $dist 'update.json'
-    Copy-Item 'target\release\pixelperch.exe' $setup -Force
-    & (Join-Path $PSScriptRoot 'sign-update.ps1') -File $setup -Version $Version -Out $offer -Keys $Keys
-    # The portable copy (#31): the app in a folder of its own. Its settings
-    # stay in a data folder beside it, and updates replace it where it is.
-    $zip = Join-Path $dist 'PixelPerch-portable-x64.zip'
-    $box = Join-Path $dist 'portable'
-    Remove-Item -Recurse -Force $box -ErrorAction SilentlyContinue
-    New-Item -ItemType Directory -Force "$box\PixelPerch" | Out-Null
-    Copy-Item 'target\release\pixelperch.exe' "$box\PixelPerch\pixelperch.exe"
-    Compress-Archive -Path "$box\PixelPerch" -DestinationPath $zip -Force
-    Remove-Item -Recurse -Force $box
-    Write-Host "Ready: $setup, $zip"
+    $assets = @()
+    foreach ($kind in $kinds) {
+        $setup = Join-Path $dist "PixelPerch-Setup$($kind.End).exe"
+        $offer = Join-Path $dist "update$($kind.End).json"
+        Copy-Item $kind.Exe $setup -Force
+        & (Join-Path $PSScriptRoot 'sign-update.ps1') -File $setup -Version $Version -Out $offer -Keys $Keys
+        if ($LASTEXITCODE -ne 0) { throw "signing $($kind.Arch) failed" }
+        # The portable copy (#31): the app in a folder of its own. Its settings
+        # stay in a data folder beside it, and updates replace it where it is.
+        $zip = Join-Path $dist "PixelPerch-portable-$($kind.Arch).zip"
+        $box = Join-Path $dist 'portable'
+        Remove-Item -Recurse -Force $box -ErrorAction SilentlyContinue
+        New-Item -ItemType Directory -Force "$box\PixelPerch" | Out-Null
+        Copy-Item $kind.Exe "$box\PixelPerch\pixelperch.exe"
+        Compress-Archive -Path "$box\PixelPerch" -DestinationPath $zip -Force
+        Remove-Item -Recurse -Force $box
+        $assets += $setup, $zip, $offer
+    }
+    Write-Host "Ready: $($assets -join ', ')"
 
     if (-not $Publish) { return }
     if (git status --porcelain) {
@@ -66,8 +82,8 @@ try {
     }
     Step 'Tag' { git tag "v$Version" }
     Step 'Push' { git push origin HEAD "v$Version" }
-    # Both files at once: "latest" must never have one without the other.
+    # All files at once: "latest" must never have one without the others.
     $text = Join-Path $dist 'notes.md'
     [IO.File]::WriteAllText($text, $(if ($Notes) { $Notes } else { "PixelPerch $Version" }))
-    Step 'Release' { & $Gh release create "v$Version" $setup $zip $offer --title "PixelPerch $Version" --notes-file $text --latest }
+    Step 'Release' { & $Gh release create "v$Version" @assets --title "PixelPerch $Version" --notes-file $text --latest }
 } finally { Pop-Location }
