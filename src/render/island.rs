@@ -68,14 +68,6 @@ pub struct IslandVisual {
     /// The content is drawn from the island's corner (see
     /// `content_from_island`), not the window's.
     content_from_island: bool,
-    /// Where the content goes once a shrink has settled (`settle_content`):
-    /// it stays put while it fades out.
-    content_after: Option<Vector3>,
-    /// The next shape goes with its content at once (see
-    /// `snap_content_next_shape`).
-    snap_content: bool,
-    /// The island's size as last set.
-    shape_size: Vector2,
     /// How long its animations take next to the usual ones.
     pace: f32,
 }
@@ -197,7 +189,8 @@ impl IslandVisual {
         kids.InsertAtTop(&content)?;
         let bars = c.CreateContainerVisual()?;
         bars.SetIsVisible(false)?;
-        kids.InsertAtTop(&bars)?;
+        // The equaliser belongs to the new content during a resize too.
+        content.Children()?.InsertAtTop(&bars)?;
         // The scrollbar lies over the content, in the content's frame.
         let bar_layer = c.CreateContainerVisual()?;
         let bar = c.CreateSpriteVisual()?;
@@ -252,9 +245,6 @@ impl IslandVisual {
             shoulders,
             anchor,
             content_from_island: false,
-            content_after: None,
-            snap_content: false,
-            shape_size: Vector2 { x: 0.0, y: 0.0 },
             pace: 1.0,
         })
     }
@@ -265,21 +255,6 @@ impl IslandVisual {
     /// draw from the window's corner.
     pub fn content_from_island(&mut self) {
         self.content_from_island = true;
-    }
-
-    /// The next `set_shape` moves the content to its new place at once, even
-    /// when the shape shrinks. For new content (a popup) drawn for the new
-    /// size: waiting for the shrink would show it at the old place first.
-    pub fn snap_content_next_shape(&mut self) {
-        self.snap_content = true;
-    }
-
-    /// A shrink has settled: the content goes where the island now is.
-    pub fn settle_content(&mut self) -> Result<()> {
-        match self.content_after.take() {
-            Some(at) => self.anchor.InsertVector3(&HSTRING::from("at"), at),
-            None => Ok(()),
-        }
     }
 
     pub fn set_pace(&mut self, pace: f32) {
@@ -347,17 +322,11 @@ impl IslandVisual {
         let (geo_off, geo_size) = body_clip(hang, size, radius, shoulder);
         let sh = if hang.is_some() { shoulder } else { 0.0 };
         self.shoulders.set_size(hang.unwrap_or(Edge::Top), sh)?;
-        let snap = std::mem::take(&mut self.snap_content);
+        // The new surface is painted immediately, including on a shrink.
+        // Pin it at the destination while the clip animates around it.
         if self.content_from_island {
-            let shrinks = animate && !snap && size.x * size.y < self.shape_size.x * self.shape_size.y;
-            if shrinks {
-                self.content_after = Some(off3);
-            } else {
-                self.content_after = None;
-                self.anchor.InsertVector3(&HSTRING::from("at"), off3)?;
-            }
+            self.anchor.InsertVector3(&HSTRING::from("at"), off3)?;
         }
-        self.shape_size = size;
         let c = &self.dev_compositor;
         if !animate {
             self.island.SetSize(size)?;
@@ -514,18 +483,11 @@ impl IslandVisual {
         }
     }
 
-    /// Sets the content layer's opacity at once (stops any running fade).
-    pub fn set_content_opacity(&self, v: f32) -> Result<()> {
-        self.content.StopAnimation(&HSTRING::from("Opacity"))?;
-        self.content.SetOpacity(v)
-    }
-
-    /// Fades the content layer to `to` over `duration_ms`, after `delay_ms`.
-    pub fn fade_content(&self, to: f32, duration_ms: i64, delay_ms: i64) -> Result<()> {
-        let a = self.dev_compositor.CreateScalarKeyFrameAnimation()?;
-        a.InsertKeyFrame(1.0, to)?;
-        a.SetDuration(TimeSpan { duration: duration_ms * 10_000 })?;
-        a.SetDelayTime(TimeSpan { duration: delay_ms * 10_000 })?;
+    /// Reveal the freshly drawn content in the same frame as the spring.
+    /// Explicit endpoints also replace an interrupted fade on quick reversals.
+    pub fn reveal_content(&self) -> Result<()> {
+        let a = fade(&self.dev_compositor, self.pace, 1.0, 85)?;
+        a.InsertKeyFrame(0.0, 0.25)?;
         self.content.StartAnimation(&HSTRING::from("Opacity"), &a)
     }
 
@@ -584,6 +546,13 @@ impl IslandVisual {
 
     pub fn content_surface(&self) -> &CompositionDrawingSurface {
         &self.surface
+    }
+
+    #[cfg(test)]
+    pub fn content_origin(&self) -> Vector2 {
+        let mut at = Vector3::default();
+        self.anchor.TryGetVector3(&HSTRING::from("at"), &mut at).unwrap();
+        Vector2 { x: at.x, y: at.y }
     }
 }
 

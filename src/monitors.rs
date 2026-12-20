@@ -84,13 +84,27 @@ pub fn pick_monitor<'a>(
 ) -> Option<&'a MonitorInfo> {
     let by_id = |id: Option<&str>| id.and_then(|id| monitors.iter().find(|m| m.id == id));
     let preferred = match mode {
-        FollowMode::Follow => by_id(cursor_monitor),
+        FollowMode::Follow | FollowMode::All => by_id(cursor_monitor),
         FollowMode::Fixed => by_id(fixed),
         FollowMode::Primary => None,
     };
     preferred
         .or_else(|| monitors.iter().find(|m| m.primary))
         .or_else(|| monitors.first())
+}
+
+/// The interactive screen comes first. In all-screen mode keep it in
+/// place across settings edits, then include every other connected display.
+pub fn island_screens<'a>(
+    mode: FollowMode, fixed: Option<&str>, cursor: Option<&str>, active: &str, monitors: &'a [MonitorInfo],
+) -> Vec<&'a MonitorInfo> {
+    let keep = monitors.iter().find(|m| mode == FollowMode::All && m.id == active);
+    let Some(first) = keep.or_else(|| pick_monitor(mode, fixed, cursor, monitors)) else { return Vec::new() };
+    let mut screens = vec![first];
+    if mode == FollowMode::All {
+        screens.extend(monitors.iter().filter(|m| m.id != first.id));
+    }
+    screens
 }
 
 /// Window classes that cover the screen but are never "fullscreen apps".
@@ -144,6 +158,26 @@ mod tests {
             MonitorInfo { id: r"\.\DISPLAY1".into(), rect: RectI { left: 0, top: 0, right: 1920, bottom: 1080 }, scale: 1.0, primary: true },
             MonitorInfo { id: r"\.\DISPLAY2".into(), rect: RectI { left: 1920, top: 0, right: 4480, bottom: 1440 }, scale: 1.25, primary: false },
         ]
+    }
+
+    #[test]
+    fn all_screens_keep_the_active_island_and_each_displays_own_scale() {
+        let m = mons();
+        let screens = island_screens(FollowMode::All, None, Some(&m[0].id), &m[1].id, &m);
+        assert_eq!(screens, [&m[1], &m[0]]);
+        assert_eq!(screens[0].scale, 1.25);
+        let remaining = &m[..1];
+        assert_eq!(island_screens(FollowMode::All, None, None, &m[1].id, remaining), [&m[0]]);
+        assert!(island_screens(FollowMode::All, None, None, "", &[]).is_empty());
+    }
+
+    #[test]
+    fn leaving_all_screens_returns_to_the_selected_single_screen() {
+        let m = mons();
+        let screens = |mode| island_screens(mode, Some(&m[1].id), Some(&m[1].id), &m[0].id, &m);
+        assert_eq!(screens(FollowMode::Primary), [&m[0]]);
+        assert_eq!(screens(FollowMode::Follow), [&m[1]]);
+        assert_eq!(screens(FollowMode::Fixed), [&m[1]]);
     }
 
     #[test]

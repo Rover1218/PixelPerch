@@ -52,6 +52,7 @@ pub enum FollowMode {
     Follow,
     Primary,
     Fixed,
+    All,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]

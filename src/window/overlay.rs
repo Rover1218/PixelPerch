@@ -4,7 +4,7 @@
 //! click. Its frame has room for every size. A window region keeps clicks
 //! beside the closed island going to the windows underneath.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Gdi::{CreateRectRgn, DeleteObject, SetWindowRgn};
@@ -23,27 +23,38 @@ use crate::events::{WM_APP_ANIM_DONE, WM_APP_EVENT, WM_APP_QUIT};
 pub const CLASS_NAME: PCWSTR = w!("PixelPerchOverlay");
 
 thread_local! {
+    // Only the original HWND owns App, the message loop and global listeners.
+    static MAIN: Cell<HWND> = const { Cell::new(HWND(std::ptr::null_mut())) };
     /// True while `App::handle_message` runs. Modal loops (tray menu) can
     /// re-enter the window procedure; we must not hand out a second `&mut App`.
     static BUSY: Cell<bool> = const { Cell::new(false) };
     /// Events arrived while busy; drain them once the outer call returns.
     static PENDING_DRAIN: Cell<bool> = const { Cell::new(false) };
     /// Each spring must finish even if a menu is open when it settles.
-    static PENDING_ANIMATIONS: Cell<usize> = const { Cell::new(0) };
+    static PENDING_ANIMATIONS: RefCell<Vec<HWND>> = const { RefCell::new(Vec::new()) };
     /// Asked to quit while busy: destroying the window frees the `App`.
     static PENDING_QUIT: Cell<bool> = const { Cell::new(false) };
 }
 
 pub fn create() -> Result<HWND> {
+    create_window(CLASS_NAME, Some(wndproc))
+}
+
+/// A separate class keeps installer and second-instance messages on the main window.
+pub fn create_extra() -> Result<HWND> {
+    create_window(w!("PixelPerchExtraIsland"), Some(extra_proc))
+}
+
+fn create_window(class: PCWSTR, proc: windows::Win32::UI::WindowsAndMessaging::WNDPROC) -> Result<HWND> {
     unsafe {
         let instance = GetModuleHandleW(None)?;
         let wc = WNDCLASSEXW {
             cbSize: size_of::<WNDCLASSEXW>() as u32,
             style: CS_HREDRAW | CS_VREDRAW,
-            lpfnWndProc: Some(wndproc),
+            lpfnWndProc: proc,
             hInstance: instance.into(),
             hCursor: LoadCursorW(None, IDC_ARROW)?,
-            lpszClassName: CLASS_NAME,
+            lpszClassName: class,
             ..Default::default()
         };
         RegisterClassExW(&wc);
@@ -51,7 +62,7 @@ pub fn create() -> Result<HWND> {
         // island click-through; see `set_click_through`.
         let hwnd = CreateWindowExW(
             WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP | WS_EX_LAYERED,
-            CLASS_NAME,
+            class,
             w!("PixelPerch"),
             WS_POPUP,
             0,
@@ -80,6 +91,7 @@ pub fn create() -> Result<HWND> {
 /// Hands the app to the window procedure. The box is leaked for the life of
 /// the process; it is reclaimed in `WM_DESTROY`.
 pub fn attach(hwnd: HWND, app: Box<App>) {
+    MAIN.set(hwnd);
     unsafe {
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(app) as isize);
     }
@@ -96,6 +108,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
         let app = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut App;
 
         if msg == WM_DESTROY {
+            MAIN.set(HWND::default());
             // Gives back any room Windows kept for the island (#28).
             crate::taskbar::appbar::remove(hwnd);
             if !app.is_null() {
@@ -118,10 +131,30 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
             return LRESULT(0);
         }
 
+        dispatch(hwnd, hwnd, app, msg, wparam, lparam)
+    }
+}
+
+unsafe extern "system" fn extra_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    unsafe {
+        if msg == WM_MOUSEACTIVATE {
+            return LRESULT(MA_NOACTIVATE as isize);
+        }
+        let main = MAIN.get();
+        if main.is_invalid() {
+            return DefWindowProcW(hwnd, msg, wparam, lparam);
+        }
+        let app = GetWindowLongPtrW(main, GWLP_USERDATA) as *mut App;
+        dispatch(main, hwnd, app, msg, wparam, lparam)
+    }
+}
+
+unsafe fn dispatch(main: HWND, hwnd: HWND, app: *mut App, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    unsafe {
         if !app.is_null() {
             if BUSY.get() {
                 if msg == WM_APP_ANIM_DONE {
-                    PENDING_ANIMATIONS.set(PENDING_ANIMATIONS.get() + 1);
+                    PENDING_ANIMATIONS.with_borrow_mut(|windows| windows.push(hwnd));
                     return LRESULT(0);
                 }
                 if msg == WM_APP_EVENT {
@@ -130,18 +163,18 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                 }
             } else {
                 BUSY.set(true);
-                let handled = (*app).handle_message(msg, wparam, lparam);
-                while PENDING_DRAIN.get() || PENDING_ANIMATIONS.get() != 0 {
+                let handled = (*app).handle_window(hwnd, msg, wparam, lparam);
+                while PENDING_DRAIN.get() || !PENDING_ANIMATIONS.with_borrow(Vec::is_empty) {
                     if PENDING_DRAIN.replace(false) {
                         (*app).handle_message(WM_APP_EVENT, WPARAM(0), LPARAM(0));
                     }
-                    for _ in 0..PENDING_ANIMATIONS.replace(0) {
-                        (*app).handle_message(WM_APP_ANIM_DONE, WPARAM(0), LPARAM(0));
+                    for window in PENDING_ANIMATIONS.take() {
+                        (*app).handle_window(window, WM_APP_ANIM_DONE, WPARAM(0), LPARAM(0));
                     }
                 }
                 BUSY.set(false);
                 if PENDING_QUIT.replace(false) {
-                    let _ = DestroyWindow(hwnd);
+                    let _ = DestroyWindow(main);
                     return handled.unwrap_or_default();
                 }
                 if let Some(r) = handled {

@@ -155,9 +155,10 @@ pub fn pages() -> Vec<Page> {
                     Control::Choice {
                         table: "general",
                         key: "follow",
-                        options: &[("follow", k!("Follow mouse")), ("primary", k!("Main screen"))],
+                        options: &[("follow", k!("Follow mouse")), ("primary", k!("Main screen")), ("all", k!("Every screen"))],
                         get: |c| match c.general.follow {
                             FollowMode::Primary => "primary",
+                            FollowMode::All => "all",
                             _ => "follow",
                         },
                     },
@@ -651,6 +652,20 @@ pub fn is_glass(b: Backdrop) -> bool {
 mod tests {
     use super::*;
     use crate::settings::edit::{set_value, toml_string};
+
+    #[test]
+    fn every_screen_is_an_island_choice_and_follow_stays_the_default() {
+        let cfg = crate::config::parse("[general]\nfollow = \"all\"").unwrap();
+        assert_eq!(cfg.general.follow, FollowMode::All);
+        let choice = pages().into_iter().flat_map(|page| page.rows).find_map(|row| match row.control {
+            Control::Choice { table: "general", key: "follow", options, get } => Some((options, get)),
+            _ => None,
+        }).unwrap();
+        let (options, get) = choice;
+        assert!(options.contains(&("all", "Every screen")));
+        assert_eq!(get(&cfg), "all");
+        assert_eq!(get(&Config::default()), "follow");
+    }
 
     #[test]
     fn every_row_writes_a_key_the_config_accepts() {

@@ -38,6 +38,12 @@ panels and tray icon, and reacts to window messages. Everything slow runs on a
 thread from `net::spawn` (COM ready, multithreaded) and answers with an
 `AppEvent` through `EventSender` (`src/events.rs`). Never block the UI thread.
 
+**Screens.** With `[general] follow = "all"`, each monitor has a `View`
+(`src/app/view.rs`) with its own overlay, DPI, presence and animation state.
+The active view can open the one shared set of panels. All views share
+the media service and timers. The original HWND always owns the app and
+receives global messages, even when a different screen is active.
+
 **Drawing.** The glass, sizes and springs are Windows.UI.Composition visuals
 (`src/render/island.rs`), animated by Windows itself: the app does no work per
 frame. Content is drawn with Direct2D and DirectWrite through `Painter`
@@ -342,6 +348,9 @@ When trying things in the running app on somebody's PC:
   spring started right after starts from the plain value, not the key frame.
   The ignored `live_highlight_*` and `live_shape_*` tests there show a small
   window and read its pixels.
+- Draw new island content at the destination as soon as a resize starts.
+  Only the input region waits for the spring. Waiting to draw leaves an
+  empty pill, especially when one transition interrupts another.
 - Bash heredocs here drop a backslash before `,`, `;` and `u` in some scripts:
   write code with backslashes through the editor, not `cat <<EOF` or `python -c`.
 - A popup pushed while the island is open, hidden or paused is dropped. One that

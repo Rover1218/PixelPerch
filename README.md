@@ -110,6 +110,11 @@ languages: English, Deutsch, Español, Français, हिन्दी, 日本語,
 (Brasil), Русский, Türkçe, Tiếng Việt, 简体中文 and עברית. It follows Windows, or pick one
 in **Settings, General**.
 
+Under **General → Screen**, choose **Every screen** to keep an island on
+each monitor. Open one to use your tabs while the others keep showing the
+clock or music. Each screen follows its own fullscreen and maximised windows.
+**Follow mouse** remains the default.
+
 | | |
 |---|---|
 | **Music**: whatever plays on your PC, with a seek bar, volume and, if you like, synced lyrics. The closed island can show the time beside the music.<br>![Music](docs/pictures/music.png) | **Search** (Alt+Space): apps, settings and files. Paste a path, and Enter opens that file or folder. With nothing typed, the last 10 things you opened.<br>![Search](docs/pictures/search.png) |
