@@ -176,6 +176,9 @@ pub struct IslandCfg {
     /// While music plays, the closed island is wider and shows the song's
     /// title and artist between the cover and the bars (#47).
     pub music_title: bool,
+    /// The closed island becomes the thin line while the pointer is on it, so
+    /// what is under it can be clicked. The line is then the way to open it.
+    pub make_way: bool,
     /// Windows keeps a strip at the top free for the island, so maximised
     /// and snapped windows stop below it (#28).
     pub reserve: bool,
@@ -219,6 +222,7 @@ impl Default for IslandCfg {
             opacity: None,
             music_line: false,
             music_title: false,
+            make_way: false,
             reserve: false,
             clock_size: CLOCK_SIZE_MIN,
         }
@@ -1322,6 +1326,12 @@ speed = \"quick\"
         let island = parse("[island]\nopen_on = \"click\"\nkey = \"alt+`\"").unwrap().island;
         assert_eq!(island.open_on, OpenOn::Click);
         assert!(island.key.is("alt+`"));
+    }
+
+    #[test]
+    fn the_island_only_makes_way_for_the_pointer_when_asked_to() {
+        assert!(!crate::config::IslandCfg::default().make_way);
+        assert!(parse("[island]\nmake_way = true").unwrap().island.make_way);
     }
 
     #[test]

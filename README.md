@@ -136,6 +136,10 @@ what is behind shows through the island and the dock.
 empty pill, or nothing at all until you point at it (**Hidden**, good for OLED
 screens). That is in **Settings** too.
 
+**Make way for the pointer** (**Settings**, off at first) turns the closed island
+into the thin line while you point at it, so you can click what is under it.
+Point at the line (or click it, if you open with a click) to open the island.
+
 **Drives** in Widgets open in File Explorer with a click.
 
 *The pictures are drawn by the app itself with made-up content.*

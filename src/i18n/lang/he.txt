@@ -738,3 +738,5 @@ Lyrics on closed island	מילים באי הסגורה
 Show the current line on the closed island while playing	הצגת השורה הנוכחית באי הסגורה בזמן הניגון
 Always show clock in fullscreen	הצג שעון תמיד במסך מלא
 Keeps the clock pill visible even when a fullscreen app is open	שומר את גלולת השעון גלויה גם כשיישום במסך מלא פתוח
+Make way for the pointer	לפנות מקום לסמן
+Pointing at it leaves a thin line, so you can click what is under it	הצבעה עליו משאירה קו דק, כך שאפשר ללחוץ על מה שמתחתיו

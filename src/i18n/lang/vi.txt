@@ -737,3 +737,5 @@ Lyrics on closed island	Lời bài hát trên đảo đóng
 Show the current line on the closed island while playing	Hiển thị dòng hiện tại trên đảo đóng khi đang phát
 Always show clock in fullscreen	Luôn hiển thị đồng hồ khi toàn màn hình
 Keeps the clock pill visible even when a fullscreen app is open	Giữ viên thuốc đồng hồ luôn hiển thị ngay cả khi mở ứng dụng toàn màn hình
+Make way for the pointer	Nhường chỗ cho con trỏ
+Pointing at it leaves a thin line, so you can click what is under it	Khi trỏ vào, chỉ còn một đường mỏng để bạn nhấp vào thứ bên dưới

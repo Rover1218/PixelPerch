@@ -737,3 +737,5 @@ Lyrics on closed island	Текст песни на закрытом остров
 Show the current line on the closed island while playing	Показывать текущую строку на закрытом острове во время воспроизведения
 Always show clock in fullscreen	Всегда показывать часы в полноэкранном режиме
 Keeps the clock pill visible even when a fullscreen app is open	Оставляет капсулу часов видимой даже в полноэкранных приложениях
+Make way for the pointer	Уступать место указателю
+Pointing at it leaves a thin line, so you can click what is under it	При наведении остаётся тонкая линия, и можно щёлкнуть то, что под ней

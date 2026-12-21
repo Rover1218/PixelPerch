@@ -737,3 +737,5 @@ Lyrics on closed island	Kapalı adada şarkı sözleri
 Show the current line on the closed island while playing	Oynatma sırasında mevcut satırı kapalı adada göster
 Always show clock in fullscreen	Tam ekranda saati her zaman göster
 Keeps the clock pill visible even when a fullscreen app is open	Tam ekran bir uygulama açıkken bile saat kapsülünü görünür tutar
+Make way for the pointer	İşaretçiye yol ver
+Pointing at it leaves a thin line, so you can click what is under it	Üzerine gelince ince bir çizgi kalır; altındakine tıklayabilirsiniz

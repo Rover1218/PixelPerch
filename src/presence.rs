@@ -61,6 +61,28 @@ pub fn unseen(size: SizeClass, live: bool, idle: Idle) -> bool {
     size == SizeClass::Slim && !live && idle == Idle::Hidden
 }
 
+/// Whether a closed island of this size can become the thin line to get out of
+/// the pointer's way (`[island] make_way`).
+pub fn can_step_aside(size: SizeClass) -> bool {
+    matches!(size, SizeClass::Idle | SizeClass::Collapsed | SizeClass::Music)
+}
+
+/// `island` with the strip above it: up to the monitor's top edge, or below a
+/// bar (`area_top` lower) `clear` px up to the bar's edge. No strip below it, so
+/// the thin line is only opened by pointing at it, not at what is under it.
+pub fn reach_up(island: RectI, area_top: i32, monitor_top: i32, clear: i32) -> RectI {
+    let top = if area_top <= monitor_top { monitor_top } else { area_top - clear };
+    RectI { top: top.min(island.top), ..island }
+}
+
+/// Where the pointer counts as "on" the closed island, `shown` being its rect.
+/// One that makes way is only entered at its thin line (`line`), also while a
+/// popup is showing: the pointer may be resting on what is under it.
+#[allow(clippy::too_many_arguments)]
+pub fn closed_zone(make_way: bool, shown: RectI, line: RectI, area_top: i32, monitor_top: i32, clear: i32, catch: i32) -> RectI {
+    if make_way { reach_up(line, area_top, monitor_top, clear) } else { catch_zone(shown, area_top, monitor_top, clear, catch) }
+}
+
 pub fn opens_on_hover(open_on: OpenOn) -> bool {
     open_on == OpenOn::Hover
 }
@@ -288,6 +310,38 @@ mod tests {
         let z = hover_zone(w, 0);
         assert_eq!(z, RectI { left: 600, top: 0, right: 1300, bottom: 335 });
         assert!(z.contains(900, 3), "pointer on the slim line counts as inside the open island");
+    }
+
+    #[test]
+    fn only_a_closed_pill_steps_aside() {
+        for size in [SizeClass::Idle, SizeClass::Collapsed, SizeClass::Music] {
+            assert!(can_step_aside(size));
+        }
+        for size in [SizeClass::Slim, SizeClass::Expanded, SizeClass::Popup, SizeClass::Level] {
+            assert!(!can_step_aside(size));
+        }
+    }
+
+    #[test]
+    fn the_way_to_a_line_that_stepped_aside_ends_at_the_line() {
+        let line = RectI { left: 900, top: 0, right: 1020, bottom: 6 };
+        assert_eq!(reach_up(line, 0, 0, 6), line);
+        // A floating one is also reached from the screen's edge.
+        let floating = RectI { top: 8, bottom: 14, ..line };
+        assert_eq!(reach_up(floating, 0, 0, 6), RectI { top: 0, ..floating });
+        // Below a bar: from the bar's edge, and nothing under the line.
+        let below = RectI { top: 53, bottom: 59, ..line };
+        assert_eq!(reach_up(below, 53, 0, 6), RectI { top: 47, ..below });
+    }
+
+    #[test]
+    fn a_popup_under_a_resting_pointer_does_not_open_an_island_that_makes_way() {
+        let popup = RectI { left: 800, top: 0, right: 1120, bottom: 60 };
+        let line = RectI { left: 900, top: 0, right: 1020, bottom: 6 };
+        let zone = closed_zone(true, popup, line, 0, 0, 6, 30);
+        assert!(!zone.contains(960, 30), "lower down, where the pill was");
+        assert!(zone.contains(960, 2), "on the line");
+        assert!(closed_zone(false, popup, line, 0, 0, 6, 30).contains(960, 30));
     }
 
     #[test]

@@ -37,7 +37,7 @@ use crate::popups::volume_keys::{self, VolumeKeys};
 use crate::setup::identity::Outcome;
 use crate::popups::{self as popup, PopupKind, PopupQueue};
 use crate::preview::{Preview, Signal};
-use crate::presence::{HoverDwell, Presence, ToggleDecision, catch_zone, closed_click_through, hover_zone, opens_on_hover, presence, rest_size, toggle_action, unseen};
+use crate::presence::{HoverDwell, Presence, ToggleDecision, can_step_aside, closed_click_through, closed_zone, hover_zone, opens_on_hover, presence, reach_up, rest_size, toggle_action, unseen};
 use crate::render::device::RenderDevice;
 use crate::render::island::IslandVisual;
 use crate::search::panel::SearchAction;
@@ -169,6 +169,9 @@ pub struct App {
     hits: Vec<HitRegion>,
     /// What the pointer is over in the open island, lit by the compositor.
     hover: crate::ui::hover::Hover,
+    /// The closed island is the thin line while the pointer is where the pill
+    /// would be (`[island] make_way`).
+    aside: bool,
     /// Where the wheel is taking the open tab's scroll, and the display's beat
     /// that moves it (only while it moves).
     glide: crate::ui::glide::Glide,
@@ -514,6 +517,7 @@ impl App {
             active: 0,
             hits: Vec::new(),
             hover: Default::default(),
+            aside: false,
             glide: Default::default(),
             frames: None,
             last_frame: None,
@@ -856,6 +860,7 @@ impl App {
             }
             return;
         };
+        self.aside = false;
         if self.size != size {
             let _ = self.visual.set_content_opacity(0.0);
             let _ = self.visual.set_bars(None);
@@ -900,6 +905,12 @@ impl App {
 
     /// The size the island takes while closed.
     fn rest_size(&self) -> SizeClass {
+        let size = self.full_rest_size();
+        if self.aside && self.cfg.current.island.make_way && can_step_aside(size) { SizeClass::Slim } else { size }
+    }
+
+    /// That size when the pointer isn't in its way.
+    fn full_rest_size(&self) -> SizeClass {
         let island = &self.cfg.current.island;
         let wide_music = island.music_title || (self.cfg.current.music.lyrics && self.cfg.current.music.closed_lyrics);
         rest_size(self.presence, self.is_live(), island.idle, island.music_line, wide_music)
@@ -1350,6 +1361,7 @@ impl App {
             return;
         }
         self.tab_slide = TabSlide::default();
+        self.aside = false;
         // Reminders behind the one showing come once it is closed again.
         self.waiting.extend(self.popups.clear());
         unsafe {
@@ -1905,11 +1917,19 @@ impl App {
             return;
         }
         if self.presence.blocks_island() {
-            // Hidden or clock-only for a fullscreen app: only follow the cursor to a screen without one.
+            // Hidden or clock-only for a fullscreen app: the clock still makes way,
+            // and the cursor is followed to a screen without one.
+            if self.presence == Presence::FullscreenClock {
+                self.make_way(pt);
+            }
             self.follow_cursor();
             return;
         }
         if self.dragging.is_some() || self.bar_drag.is_some() || self.tab_drag.is_some() || self.pressed_in || self.picker.is_some() {
+            return;
+        }
+        // The pill goes first; the line it leaves is what opens it.
+        if self.size != SizeClass::Expanded && self.make_way(pt) {
             return;
         }
         let inside = self.hot_zone().contains(pt.x, pt.y);
@@ -1935,6 +1955,29 @@ impl App {
         if !inside {
             self.follow_cursor();
         }
+    }
+
+    /// Turns the closed pill into the thin line while the pointer is where the
+    /// pill would be, and back when it leaves. Whether it has just done either.
+    fn make_way(&mut self, pt: POINT) -> bool {
+        let island = &self.cfg.current.island;
+        let size = self.full_rest_size();
+        let inside = island.make_way && !self.size.is_popup() && can_step_aside(size) && {
+            let full = island_rect(self.area, self.monitor.scale, island, size);
+            self.reach(full).contains(pt.x, pt.y)
+        };
+        if inside == self.aside {
+            return false;
+        }
+        self.aside = inside;
+        self.refresh_rest();
+        true
+    }
+
+    /// `island` with the way to it from the top (see `reach_up`).
+    fn reach(&self, island: RectI) -> RectI {
+        let clear = (BAR_CLEAR_DIP * self.monitor.scale).round() as i32;
+        reach_up(island, self.area.top, self.monitor.rect.top, clear)
     }
 
     /// Moves the island to the cursor's monitor when it follows the cursor.
@@ -2053,7 +2096,9 @@ impl App {
             hover_zone(self.target_rect, self.area.top)
         } else {
             let px = |d: f32| (d * self.monitor.scale).round() as i32;
-            catch_zone(self.target_rect, self.area.top, self.monitor.rect.top, px(BAR_CLEAR_DIP), px(BAR_CATCH_DIP))
+            let island = &self.cfg.current.island;
+            let line = island_rect(self.area, self.monitor.scale, island, SizeClass::Slim);
+            closed_zone(island.make_way, self.target_rect, line, self.area.top, self.monitor.rect.top, px(BAR_CLEAR_DIP), px(BAR_CATCH_DIP))
         }
     }
 

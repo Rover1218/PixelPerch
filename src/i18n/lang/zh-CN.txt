@@ -737,3 +737,5 @@ Lyrics on closed island	关闭状态的灵动岛显示歌词
 Show the current line on the closed island while playing	播放时在关闭状态的灵动岛上显示当前行
 Always show clock in fullscreen	全屏模式下常驻显示时钟
 Keeps the clock pill visible even when a fullscreen app is open	打开全屏应用或视频时仍保持顶部时钟胶囊可见
+Make way for the pointer	为指针让路
+Pointing at it leaves a thin line, so you can click what is under it	指向时缩成细线，便于点击下方内容

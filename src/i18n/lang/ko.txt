@@ -737,3 +737,5 @@ Lyrics on closed island	닫힌 아일랜드에 가사 표시
 Show the current line on the closed island while playing	재생 중 닫힌 아일랜드에 현재 가사 줄을 표시합니다
 Always show clock in fullscreen	전체 화면에서도 시계 항상 표시
 Keeps the clock pill visible even when a fullscreen app is open	전체 화면 앱이 열려 있어도 시계 알약을 계속 표시합니다
+Make way for the pointer	포인터에 자리 비켜주기
+Pointing at it leaves a thin line, so you can click what is under it	포인터를 올리면 얇은 선만 남아 아래에 있는 것을 클릭할 수 있습니다

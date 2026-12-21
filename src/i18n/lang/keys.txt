@@ -272,6 +272,7 @@ Magnifier
 Main screen
 Make it…
 Make them… (one PDF for all)
+Make way for the pointer
 Maximised and snapped windows stop below it
 Measuring…
 Memory
@@ -426,6 +427,7 @@ PixelPerch's own dock
 Player doesn't report progress
 Player to follow
 Point at the closed island, or click it
+Pointing at it leaves a thin line, so you can click what is under it
 Pop up when Windows' banners are off
 Popup time
 Popups

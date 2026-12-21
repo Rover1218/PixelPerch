@@ -737,3 +737,5 @@ Lyrics on closed island	Letras na ilha fechada
 Show the current line on the closed island while playing	Mostrar a linha atual na ilha fechada durante a reprodução
 Always show clock in fullscreen	Sempre mostrar o relógio em tela cheia
 Keeps the clock pill visible even when a fullscreen app is open	Mantém a pílula do relógio visível mesmo em tela cheia
+Make way for the pointer	Abrir caminho para o ponteiro
+Pointing at it leaves a thin line, so you can click what is under it	Ao apontar, resta uma linha fina, para você clicar no que está embaixo

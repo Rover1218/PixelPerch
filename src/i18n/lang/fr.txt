@@ -737,3 +737,5 @@ Lyrics on closed island	Paroles sur l'îlot fermé
 Show the current line on the closed island while playing	Afficher la ligne actuelle sur l'îlot fermé pendant la lecture
 Always show clock in fullscreen	Toujours afficher l'horloge en plein écran
 Keeps the clock pill visible even when a fullscreen app is open	Garde la pilule d'horloge visible même en plein écran
+Make way for the pointer	Laisser passer le pointeur
+Pointing at it leaves a thin line, so you can click what is under it	Au survol, il ne reste qu'une ligne fine : vous pouvez cliquer sur ce qui est dessous
