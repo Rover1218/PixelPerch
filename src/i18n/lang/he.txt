@@ -518,6 +518,7 @@ Sticky keys	מקשים דביקים
 Sticky keys aren't available	מקשים דביקים אינם זמינים
 Stopped; the rest wasn't converted	נעצר; השאר לא הומר
 Storage	אחסון
+Studio effects	אפקטי סטודיו
 Sunset	שקיעה
 Support PixelPerch	תמוך ב-PixelPerch
 Synced lyrics	מילים מסונכרנות

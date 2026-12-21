@@ -459,6 +459,7 @@ Sticky keys	고정 키
 Sticky keys aren't available	고정 키를 사용할 수 없습니다
 Stopped; the rest wasn't converted	중지됨. 나머지는 변환되지 않았습니다
 Storage	저장소
+Studio effects	스튜디오 효과
 Sunset	노을
 Synced lyrics	동기화된 가사
 Tabs	탭

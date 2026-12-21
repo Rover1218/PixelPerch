@@ -459,6 +459,7 @@ Sticky keys	Teclas especiales
 Sticky keys aren't available	Las teclas especiales no están disponibles
 Stopped; the rest wasn't converted	Detenido; el resto no se convirtió
 Storage	Almacenamiento
+Studio effects	Efectos de Studio
 Sunset	Atardecer
 Synced lyrics	Letras sincronizadas
 Tabs	Pestañas

@@ -461,6 +461,7 @@ Sticky keys	Phím cố định
 Sticky keys aren't available	Phím cố định không khả dụng
 Stopped; the rest wasn't converted	Đã dừng; phần còn lại chưa được chuyển đổi
 Storage	Lưu trữ
+Studio effects	Hiệu ứng studio
 Sunset	Hoàng hôn
 Synced lyrics	Lời bài hát đồng bộ
 Tabs	Tab

@@ -93,6 +93,8 @@ pub struct ControlsState {
     pub night_light: Option<bool>,
     pub hotspot: Option<bool>,
     pub nearby: Option<bool>,
+    /// This PC has Windows Studio Effects; its tile only opens Windows' panel.
+    pub studio_effects: bool,
     /// (percent, charging); None on a PC without a battery.
     pub battery: Option<(u8, bool)>,
     /// The open list's rows (empty while no list is open).
@@ -586,6 +588,7 @@ fn read(d: &mut Devices, answered: u64, error: Option<String>) -> ControlsState 
         night_light: nightlight::read(),
         hotspot: network::hotspot(),
         nearby: system::nearby(),
+        studio_effects: system::studio_effects(),
         battery: system::battery(),
         networks: d.networks.clone(),
         bt_devices: d.bt.clone(),

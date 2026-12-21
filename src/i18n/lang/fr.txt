@@ -459,6 +459,7 @@ Sticky keys	Touches rémanentes
 Sticky keys aren't available	Touches rémanentes indisponibles
 Stopped; the rest wasn't converted	Arrêté ; le reste n'a pas été converti
 Storage	Stockage
+Studio effects	Effets Studio
 Sunset	Crépuscule
 Synced lyrics	Paroles synchronisées
 Tabs	Onglets

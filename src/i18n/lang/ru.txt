@@ -459,6 +459,7 @@ Sticky keys	Залипание клавиш
 Sticky keys aren't available	Залипание клавиш недоступно
 Stopped; the rest wasn't converted	Остановлено; остальное не преобразовано
 Storage	Память
+Studio effects	Студийные эффекты
 Sunset	Закат
 Synced lyrics	Синхронизированный текст
 Tabs	Вкладки

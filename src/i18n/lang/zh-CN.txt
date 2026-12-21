@@ -459,6 +459,7 @@ Sticky keys	粘滞键
 Sticky keys aren't available	粘滞键不可用
 Stopped; the rest wasn't converted	已停止；其余文件未转换
 Storage	存储
+Studio effects	工作室效果
 Sunset	日落
 Synced lyrics	同步歌词
 Tabs	标签页
