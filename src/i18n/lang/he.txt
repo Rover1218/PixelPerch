@@ -302,6 +302,7 @@ Music	מוזיקה
 Muted	מושתק
 Muted apps	יישומים מושתקים
 NET	רשת
+NPU	NPU
 Narrator	קריין
 Nature	טבע
 Nearby sharing	שיתוף בקרבת מקום

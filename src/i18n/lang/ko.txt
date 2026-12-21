@@ -273,6 +273,7 @@ Music	음악
 Muted	음소거됨
 Muted apps	음소거된 앱
 NET	네트워크
+NPU	NPU
 Narrator	내레이터
 Nature	자연
 Nearby sharing	근거리 공유

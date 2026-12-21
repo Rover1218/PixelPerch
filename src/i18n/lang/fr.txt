@@ -273,6 +273,7 @@ Music	Musique
 Muted	Muet
 Muted apps	Applications en sourdine
 NET	RÉSEAU
+NPU	NPU
 Narrator	Narrateur
 Nature	Nature
 Nearby sharing	Partage de proximité

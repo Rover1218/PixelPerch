@@ -287,6 +287,7 @@ Music	Müzik
 Muted	Sessiz
 Muted apps	Sessize alınan uygulamalar
 NET	AĞ
+NPU	NPU
 Narrator	Ekran Okuyucusu
 Nature	Doğa
 Nearby sharing	Yakındaki paylaşım

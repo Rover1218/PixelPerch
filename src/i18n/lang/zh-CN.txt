@@ -273,6 +273,7 @@ Music	音乐
 Muted	已静音
 Muted apps	已静音的应用
 NET	网络
+NPU	NPU
 Narrator	讲述人
 Nature	自然
 Nearby sharing	就近共享

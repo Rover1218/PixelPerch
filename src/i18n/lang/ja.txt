@@ -273,6 +273,7 @@ Music	音楽
 Muted	ミュート
 Muted apps	ミュートしたアプリ
 NET	ネット
+NPU	NPU
 Narrator	ナレーター
 Nature	自然
 Nearby sharing	近距離共有

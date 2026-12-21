@@ -273,6 +273,7 @@ Music	संगीत
 Muted	म्यूट
 Muted apps	म्यूट किए गए ऐप्स
 NET	नेटवर्क
+NPU	NPU
 Narrator	कथावाचक
 Nature	प्रकृति
 Nearby sharing	आस-पास साझाकरण

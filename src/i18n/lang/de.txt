@@ -273,6 +273,7 @@ Music	Musik
 Muted	Stumm
 Muted apps	Stummgeschaltete Apps
 NET	NETZ
+NPU	NPU
 Narrator	Sprachausgabe
 Nature	Natur
 Nearby sharing	Umgebungsfreigabe

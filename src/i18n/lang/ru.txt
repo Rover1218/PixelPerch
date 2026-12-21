@@ -273,6 +273,7 @@ Music	Музыка
 Muted	Без звука
 Muted apps	Заглушенные приложения
 NET	СЕТЬ
+NPU	NPU
 Narrator	Экранный диктор
 Nature	Природа
 Nearby sharing	Обмен с устройствами поблизости

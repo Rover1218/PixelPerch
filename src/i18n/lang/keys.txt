@@ -300,6 +300,7 @@ Music
 Muted
 Muted apps
 NET
+NPU
 Narrator
 Nature
 Nearby sharing

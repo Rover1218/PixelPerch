@@ -273,6 +273,7 @@ Music	Música
 Muted	Mudo
 Muted apps	Aplicativos silenciados
 NET	REDE
+NPU	NPU
 Narrator	Narrador
 Nature	Natureza
 Nearby sharing	Compartilhamento por proximidade
