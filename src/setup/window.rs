@@ -43,8 +43,6 @@ const STYLE: WINDOW_STYLE = WINDOW_STYLE(WS_OVERLAPPED.0 | WS_CAPTION.0 | WS_SYS
 const WM_DONE: u32 = WM_APP + 1;
 /// Close the window (once nothing of it is running any more).
 const WM_LEAVE: u32 = WM_APP + 2;
-/// The first Windows 11.
-const WINDOWS_11: u32 = 22000;
 const WHITE: Rgba = Rgba(0xFF, 0xFF, 0xFF, 0xFF);
 const INK: Rgba = Rgba(0x10, 0x10, 0x12, 0xFF);
 
@@ -65,10 +63,16 @@ pub enum Page {
 
 impl Page {
     pub fn install() -> Page {
-        if build() < WINDOWS_11 {
-            return Page::Trouble(tr("PixelPerch needs Windows 11.").into());
+        Self::install_on(crate::support::windows_build())
+    }
+
+    /// The install page for a Windows of `build`, or why there is none.
+    /// Notifications need the package, which only Windows 11 takes.
+    pub fn install_on(build: u32) -> Page {
+        if build < crate::support::MIN_BUILD {
+            return Page::Trouble(tr("PixelPerch needs Windows 10 version 2004 or newer.").into());
         }
-        Page::Install { dir: install::default_dir(), notifications: true }
+        Page::Install { dir: install::default_dir(), notifications: build >= crate::support::WINDOWS_11 }
     }
 
     pub fn remove(dir: PathBuf) -> Page {
@@ -84,14 +88,6 @@ impl Page {
             Page::Done(..) | Page::Trouble(_) => Some(tr("Close")),
         }
     }
-}
-
-fn build() -> u32 {
-    use windows::Wdk::System::SystemServices::RtlGetVersion;
-    use windows::Win32::System::SystemInformation::OSVERSIONINFOW;
-    let mut v = OSVERSIONINFOW { dwOSVersionInfoSize: size_of::<OSVERSIONINFOW>() as u32, ..Default::default() };
-    let _ = unsafe { RtlGetVersion(&mut v) };
-    v.dwBuildNumber
 }
 
 fn installed_page(done: std::result::Result<Option<Outcome>, String>) -> Page {
@@ -403,7 +399,11 @@ fn draw(p: &mut Painter, page: &Page, hits: &mut Vec<(RectF, Hit)>) {
         Page::Install { dir, notifications } => {
             draw_folder(p, RectF { h: 64.0, ..body }, &dir.to_string_lossy(), hits);
             let r = RectF { y: body.y + 72.0, h: 64.0, ..body };
-            draw_switch(p, r, tr("Notifications in the island"), tr("Windows asks for your permission once"), *notifications, hits);
+            if super::identity::supported() {
+                draw_switch(p, r, tr("Notifications in the island"), tr("Windows asks for your permission once"), *notifications, hits);
+            } else {
+                card(p, r, tr("Notifications in the island"), tr("Not supported on this Windows build"), 60.0);
+            }
             note(p, tr("It starts with Windows, for this account only."));
         }
         Page::Remove { dir, data } => {
@@ -499,7 +499,8 @@ mod tests {
     #[test]
     fn each_page_offers_what_can_be_done() {
         let dir = PathBuf::from(r"C:\Users\You\AppData\Local\Programs\PixelPerch");
-        assert_eq!(hits("setup-install", &Page::Install { dir: dir.clone(), notifications: true }), [Hit::Folder, Hit::Switch, Hit::Main]);
+        let offered = if crate::setup::identity::supported() { vec![Hit::Folder, Hit::Switch, Hit::Main] } else { vec![Hit::Folder, Hit::Main] };
+        assert_eq!(hits("setup-install", &Page::Install { dir: dir.clone(), notifications: true }), offered);
         assert_eq!(hits("setup-remove", &Page::remove(dir)), [Hit::Switch, Hit::Main]);
         assert_eq!(hits("setup-busy", &Page::Busy("Installing…")), []);
         assert_eq!(hits("setup-done", &installed_page(Ok(Some(Outcome::Declined)))), [Hit::Main]);
@@ -509,6 +510,20 @@ mod tests {
     fn the_app_runs_even_without_notifications() {
         assert!(matches!(installed_page(Ok(Some(Outcome::Failed("no".into())))), Page::Done(_, t) if t.contains("no. You can do it later")));
         assert!(matches!(installed_page(Err("full".into())), Page::Trouble(t) if t == "full"));
-        assert!(build() >= 10000);
+    }
+
+    #[test]
+    fn windows_10_installs_without_the_permission_for_notifications() {
+        assert_eq!(Page::install_on(19041), Page::Install { dir: install::default_dir(), notifications: false });
+        assert_eq!(Page::install_on(19044), Page::Install { dir: install::default_dir(), notifications: false });
+        assert!(matches!(Page::install_on(22631), Page::Install { notifications: true, .. }));
+    }
+
+    #[test]
+    fn an_older_windows_is_told_what_it_needs() {
+        let told = tr("PixelPerch needs Windows 10 version 2004 or newer.");
+        for build in [0, 10240, 17763, 18362, 19040] {
+            assert!(matches!(Page::install_on(build), Page::Trouble(t) if t == told), "{build}");
+        }
     }
 }

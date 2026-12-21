@@ -254,6 +254,35 @@ It has its own target folder, so it can't end up in a release. Run the tests in
 both variants. When `PRIVACY.md` stops being true, change it: the Store links to
 it.
 
+## Windows 10 in this fork
+
+Upstream is Windows 11 only (#111 was declined). This fork runs on Windows
+10 version 2004 (build 19041) or newer too. `support::windows_build()` says
+which Windows this is; `support::MIN_BUILD` and `support::WINDOWS_11` are
+the two lines.
+
+- **Installing** (`setup/window.rs`, `Page::install_on`): from `MIN_BUILD`.
+  Under `WINDOWS_11` the Install page has no notifications switch (the card
+  says why) and `identity::register` answers "not supported" before it asks
+  the administrator: the sparse package's manifest says 10.0.22000 and the
+  key that signed it is gone. The Notifications tab starts as
+  `Access::Unsupported`.
+- **Glass** (`render::blur_behind`): `DWMWA_USE_HOSTBACKDROPBRUSH` is
+  Windows 11's, so `Backdrop::Glass` takes the denser tint of the
+  "Transparency effects off" path. The Settings and preview windows still
+  ask for Mica, caption colours and rounded corners; Windows 10 ignores them.
+- **Fonts** (`ui/painter.rs`, `installed`): Windows 10 has neither "Segoe
+  Fluent Icons" nor "Segoe UI Variable Text". It gets "Segoe MDL2 Assets"
+  (the same glyphs) and "Segoe UI", each chosen once by asking DirectWrite.
+- **Left as it is on Windows 10:** Windows' own volume and brightness popup
+  isn't hidden (`popups/osd.rs` looks for Windows 11's
+  `XamlExplorerHostIslandWindow`; Windows 10's class isn't known), and every
+  tray icon sits under "^" (`tray/settings.rs` reads `NotifyIconSettings`,
+  a key only Windows 11 has).
+
+Tests ask the OS where the app does, so what they expect differs by PC
+(`each_page_offers_what_can_be_done`, for one). Run them on both.
+
 ## Decisions already made
 
 - **Light above all.** No background polling beyond the cursor check of the
@@ -430,3 +459,5 @@ The wiki is a git repository of its own (`PixelPerch.wiki.git`, branch
 - Converting while the user's own Office is open, and icons of administrator
   programs that identify themselves only by GUID.
 - Windows on ARM: the x64 build should run emulated; nobody has tried.
+- The dock on Windows 10: the tray query's layout (`tray/parse.rs`) and the
+  Taskband pins were only read there, not run with the bar hidden.

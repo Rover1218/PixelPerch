@@ -5,6 +5,7 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::sync::OnceLock;
 
 use windows::Foundation::Numerics::{Matrix3x2, Vector2};
 use windows::UI::Composition::CompositionDrawingSurface;
@@ -25,7 +26,7 @@ use windows::Win32::Graphics::DirectWrite::{
 };
 use windows::Win32::System::WinRT::Composition::ICompositionDrawingSurfaceInterop;
 use windows::Win32::UI::Shell::SHCreateMemStream;
-use windows::core::{HSTRING, Interface, Result, w};
+use windows::core::{BOOL, HSTRING, Interface, PCWSTR, Result, w};
 
 use crate::config::{Rgba, Theme};
 use crate::i18n::Lang;
@@ -67,6 +68,23 @@ enum Family {
     Icon,
     Mono,
 }
+
+/// Whether this PC has the font family, asked of DirectWrite once.
+fn installed(dwrite: &IDWriteFactory, name: PCWSTR, answer: &'static OnceLock<bool>) -> bool {
+    *answer.get_or_init(|| {
+        let mut collection = None;
+        unsafe {
+            dwrite.GetSystemFontCollection(&mut collection, false).is_ok()
+                && collection.is_some_and(|c| {
+                    let (mut index, mut exists) = (0u32, BOOL(0));
+                    c.FindFamilyName(name, &mut index, &mut exists).is_ok() && exists.as_bool()
+                })
+        }
+    })
+}
+
+static VARIABLE_TEXT: OnceLock<bool> = OnceLock::new();
+static FLUENT_ICONS: OnceLock<bool> = OnceLock::new();
 
 /// Text formats are cached by (size, weight, family, align, single line,
 /// language): the language's locale picks the glyphs DirectWrite falls back to.
@@ -163,9 +181,12 @@ impl Painter<'_> {
         if let Some(f) = self.cache.formats.borrow().get(&key) {
             return Some(f.clone());
         }
+        // Windows 10 has neither of the newer fonts; its own have the same glyphs.
         let family = match fam {
-            Family::Text => w!("Segoe UI Variable Text"),
-            Family::Icon => w!("Segoe Fluent Icons"),
+            Family::Text if installed(self.dwrite, w!("Segoe UI Variable Text"), &VARIABLE_TEXT) => w!("Segoe UI Variable Text"),
+            Family::Text => w!("Segoe UI"),
+            Family::Icon if installed(self.dwrite, w!("Segoe Fluent Icons"), &FLUENT_ICONS) => w!("Segoe Fluent Icons"),
+            Family::Icon => w!("Segoe MDL2 Assets"),
             Family::Mono => w!("Consolas"),
         };
         unsafe {
@@ -681,6 +702,16 @@ mod tests {
 
     const W: u32 = 700;
     const H: u32 = 40;
+
+    #[test]
+    fn a_font_family_counts_as_installed_only_when_the_pc_has_it() {
+        use windows::Win32::Graphics::DirectWrite::{DWRITE_FACTORY_TYPE_SHARED, DWriteCreateFactory};
+        let dwrite: IDWriteFactory = unsafe { DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED) }.unwrap();
+        static HERE: OnceLock<bool> = OnceLock::new();
+        static MISSING: OnceLock<bool> = OnceLock::new();
+        assert!(installed(&dwrite, w!("Segoe UI"), &HERE), "every Windows has Segoe UI");
+        assert!(!installed(&dwrite, w!("PixelPerch's own font"), &MISSING));
+    }
 
     fn drawn(dev: &ID2D1Device, scale: f32, offset: (i32, i32), f: &dyn Fn(&mut Painter)) -> Vec<u8> {
         shot::drawn(dev, (W, H), scale, offset, Rgba(0, 0, 0, 0), f)

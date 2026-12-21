@@ -185,6 +185,11 @@ pub fn register(dir: &Path, ask: bool) -> Outcome {
     if crate::store::STORE || registered().iter().any(|p| is_current(p, dir)) {
         return Outcome::Done;
     }
+    // Nothing to ask the administrator for: this Windows would refuse the
+    // package after their Yes.
+    if !supported() {
+        return Outcome::Failed(crate::i18n::tr("Not supported on this Windows build").into());
+    }
     if !trusted() {
         match ask.then(|| as_admin(super::TRUST)) {
             Some(Outcome::Done) => {}
@@ -206,6 +211,12 @@ pub fn refresh(dir: &Path) {
     if !registered().is_empty() {
         register(dir, false);
     }
+}
+
+/// Whether this Windows takes the package. Its manifest says 10.0.22000 and
+/// the key that signed it was destroyed, so a Windows 10 can't be given one.
+pub fn supported() -> bool {
+    crate::support::windows_build() >= crate::support::WINDOWS_11
 }
 
 /// Takes it all back. The certificate stays if the administrator says No.

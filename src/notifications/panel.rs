@@ -50,6 +50,8 @@ pub enum NotifAction {
 enum Access {
     /// The exe has no package identity yet.
     NoIdentity,
+    /// This Windows takes no package, so there is none to get.
+    Unsupported,
     /// It is getting one.
     SettingUp,
     Waiting,
@@ -132,6 +134,16 @@ pub struct NotifPanel {
     cards: Vec<Card>,
 }
 
+/// Where the panel starts: reading when it has the identity, asking for it
+/// where Windows takes one, and saying so where it takes none.
+fn access_for(identity: bool, supported: bool) -> Access {
+    match (identity, supported) {
+        (true, _) => Access::Waiting,
+        (false, true) => Access::NoIdentity,
+        (false, false) => Access::Unsupported,
+    }
+}
+
 impl NotifPanel {
     pub fn new(ctx_tx: &crate::events::EventSender) -> Self {
         let identity = has_package_identity();
@@ -140,7 +152,7 @@ impl NotifPanel {
         }
         NotifPanel {
             store: NotifStore::default(),
-            access: if identity { Access::Waiting } else { Access::NoIdentity },
+            access: access_for(identity, identity::supported()),
             listener: identity.then(|| Listener::start(ctx_tx.clone())),
             primed: false,
             unread: 0,
@@ -282,6 +294,9 @@ impl Panel for NotifPanel {
         // Only what this drawing shows can be pressed.
         self.cards.clear();
         match self.access {
+            Access::Unsupported => {
+                return self.draw_message(p, area, tr("Not supported on this Windows build"), "");
+            }
             Access::NoIdentity => {
                 self.draw_message(p, RectF { h: area.h - 40.0, ..area }, tr("Notifications need your permission"), tr("Windows asks once; PixelPerch then restarts"));
                 let accent = p.theme.accent;
@@ -517,6 +532,22 @@ mod tests {
         let (a, b) = (n(1, "A"), n(2, "A"));
         let g = vec![("A".to_string(), vec![&a, &b])];
         assert_eq!(list_height(&g), GROUP_H + 2.0 * (ITEM_H + GAP));
+    }
+
+    #[test]
+    fn without_an_identity_the_panel_asks_for_one_only_where_windows_takes_it() {
+        assert_eq!(access_for(true, false), Access::Waiting);
+        assert_eq!(access_for(false, true), Access::NoIdentity);
+        assert_eq!(access_for(false, false), Access::Unsupported, "Windows 10 takes no package");
+    }
+
+    #[test]
+    #[ignore = "a picture"]
+    fn picture_notifications_unsupported() {
+        let (tx, _rx) = crate::events::EventSender::new(Default::default());
+        let mut panel = NotifPanel::new(&tx);
+        panel.access = Access::Unsupported;
+        crate::ui::painter::shot::tab(PanelId::Notifications, |p, area, hits| panel.draw(p, area, hits));
     }
 
     #[test]

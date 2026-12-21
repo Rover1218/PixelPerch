@@ -54,7 +54,8 @@ settings and more. If you like, it also replaces the taskbar with a glass dock.
 
 ## Install
 
-You need Windows 11. There are two ways. Pick one, not both:
+You need Windows 11, or Windows 10 version 2004 or newer (see
+[Windows 10](#windows-10) for what is less there). There are two ways. Pick one, not both:
 only one copy runs at a time, and each has its own settings.
 
 ### From the Microsoft Store (changing to 1.99 USD)
@@ -101,6 +102,22 @@ Download
 [PixelPerch-portable-x64.zip](https://github.com/Rover1218/PixelPerch/releases/latest/download/PixelPerch-portable-x64.zip),
 unzip it anywhere and open `pixelperch.exe` inside. It is the same app: its
 settings stay in a `data` folder beside it, and updates replace it where it is.
+
+### Windows 10
+
+This fork also runs on Windows 10 version 2004 or newer, from the setup file
+or the portable copy (the Microsoft Store's copy stays Windows 11 only). A
+few things are less there:
+
+- The island and the dock have no blurred glass. They show a denser tint
+  instead, as on Windows 11 with "Transparency effects" switched off.
+- Notifications are not shown: Windows reads them only for apps with a
+  package identity, and Windows 10 takes none. The Notifications tab says so.
+- Windows' own volume and brightness popup is not hidden while the island
+  shows the same.
+- The dock's tray icons all sit under "^": Windows 10 keeps which ones you
+  wanted on the bar in a place PixelPerch doesn't read.
+- The Settings window has neither Mica nor a coloured title bar.
 
 ## The island
 
