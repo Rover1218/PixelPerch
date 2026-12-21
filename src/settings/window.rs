@@ -626,8 +626,8 @@ impl Win {
                 WallHit::Section(s, on) => {
                     let list = wall_sections::after(&self.view.cfg.wallpapers.selected(), s, on);
                     let names: Vec<String> = list.iter().map(|s| s.name().to_string()).collect();
-                    // The tab's single switch is this same choice, now a list.
-                    self.write_all("wallpapers", &[("sections", &toml_array(&names)), ("daily", "false")]);
+                    // Where pictures come from; the daily switch stays as it is.
+                    self.write("wallpapers", "sections", &toml_array(&names));
                 }
             },
         }

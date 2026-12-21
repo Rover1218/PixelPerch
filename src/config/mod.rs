@@ -803,9 +803,12 @@ impl WallpapersCfg {
         list
     }
 
-    /// Where an automatic picture comes from: `selected`, less the folder's
-    /// section while there is no folder.
+    /// Where an automatic picture comes from: nothing while `daily` is off;
+    /// otherwise `selected`, less the folder's section without a folder.
     pub fn pool(&self) -> Vec<Section> {
+        if !self.daily {
+            return Vec::new();
+        }
         let mut list = self.selected();
         if self.folder.trim().is_empty() {
             list.retain(|s| *s != Section::Folder);
@@ -1278,9 +1281,9 @@ dodge = \"off\"").unwrap().island.dodge, Dodge::Off);
     #[test]
     fn the_folder_section_waits_for_a_folder() {
         let mut c = parse("[wallpapers]\ndaily = true\nfrom = \"folder\"").unwrap();
-        assert!(c.wallpapers.section().is_none());
+        assert!(c.wallpapers.pool().is_empty());
         c.wallpapers.folder = r"C:\Pictures".into();
-        assert_eq!(c.wallpapers.section(), Some(Section::Folder));
+        assert_eq!(c.wallpapers.pool(), vec![Section::Folder]);
     }
 
     #[test]
@@ -1292,10 +1295,12 @@ dodge = \"off\"").unwrap().island.dodge, Dodge::Off);
         c.wallpapers.sections = vec![Section::Anime, Section::Space];
         // The switch's section is part of it too, once.
         assert_eq!(c.wallpapers.pool(), vec![Section::Anime, Section::Space, c.wallpapers.from]);
-        // The list goes on by itself with the tab's switch off...
+        // The daily switch turns all of it off, picked or not.
         c.wallpapers.daily = false;
-        assert_eq!(c.wallpapers.pool(), vec![Section::Anime, Section::Space]);
+        assert!(c.wallpapers.pool().is_empty());
+        c.wallpapers.daily = true;
         // The folder's section waits for a folder.
+        c.wallpapers.from = Section::Folder;
         c.wallpapers.sections = vec![Section::Folder];
         assert!(c.wallpapers.pool().is_empty());
         c.wallpapers.folder = r"C:\Pictures".into();

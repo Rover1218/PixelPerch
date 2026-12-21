@@ -79,8 +79,9 @@ pub enum AppEvent {
     Wallpaper(crate::wallpaper::News),
     /// The colours taken from the desktop's picture are others now.
     WallpaperColours,
-    /// Time to see whether there is a new picture of the day.
-    DailyWallpaper,
+    /// Time to see whether there is a new picture of the day; `now` when a
+    /// switch changed and it should not wait for tomorrow.
+    DailyWallpaper { now: bool },
     /// A task manager sample (only while the task manager panel is open).
     TaskSample(crate::taskmgr::sampler::SystemSample),
     /// The Windows clipboard changed (read it on the UI thread).

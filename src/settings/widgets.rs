@@ -280,13 +280,13 @@ const BUTTON_H: f32 = 30.0;
 /// Room on each side of a button's words.
 const BUTTON_ROOM: f32 = 16.0;
 
-/// A button at (`x`, `y`); returns where it is.
 /// How wide its button is, to place it before drawing it.
 pub fn button_width(p: &Painter, label: &str) -> f32 {
     let st = TextStyle { size: 13.0, color: WHITE, align: Align::Center, ..TextStyle::default() };
     p.text_width(label, &st).ceil() + 2.0 * BUTTON_ROOM
 }
 
+/// A button at (`x`, `y`); returns where it is.
 pub fn button(p: &mut Painter, ptr: &Pointer, x: f32, y: f32, label: &str) -> RectF {
     let b = RectF { x, y, w: button_width(p, label), h: BUTTON_H };
     let look = ptr.look(b);

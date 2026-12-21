@@ -17,7 +17,7 @@ use crate::layout::RectF;
 use crate::log;
 use crate::panels::{Ctx, Panel, PanelId};
 use crate::render::image::upload_pbgra;
-use crate::settings::edit::{save_keys, toml_array};
+use crate::settings::edit::save_key;
 use crate::ui::hit::{Action, HitRegion};
 use crate::ui::painter::{Align, Painter, TextStyle};
 
@@ -108,7 +108,9 @@ pub struct WallPanel {
     changes: Changes,
     trouble: Option<String>,
     daily_running: bool,
-    /// The sections that change by themselves (the switch and Settings).
+    /// The switch: every section changes by itself, or none.
+    daily: bool,
+    /// The sections picked as where pictures come from (Settings too).
     selected: Vec<Section>,
     /// The folder of pictures shown beside.
     folder: String,
@@ -171,10 +173,10 @@ impl WallPanel {
         self.shelves.entry(self.section).or_default()
     }
 
-    /// The chips on the left, the section's switch on the right.
+    /// The chips on the left, the daily switch on the right.
     fn draw_head(&self, p: &mut Painter, r: RectF, theme: &Theme, hits: &mut Vec<HitRegion>) {
         let (sw, sh) = SWITCH;
-        let on = self.selected.contains(&self.section);
+        let on = self.daily;
         let track = RectF { x: r.x + r.w - sw, y: r.y + (r.h - sh) / 2.0, w: sw, h: sh };
         let off = Rgba(theme.text.0, theme.text.1, theme.text.2, 0x40);
         p.round_rect(track, sh / 2.0, if on { theme.accent } else { off });
@@ -293,39 +295,33 @@ impl WallPanel {
         look(ctx.tx.clone(), self.section, refresh, PathBuf::from(&self.folder));
     }
 
-    fn see_to_daily(&mut self, ctx: &Ctx) {
+    fn see_to_daily(&mut self, ctx: &Ctx, now: bool) {
+        self.daily = ctx.cfg.wallpapers.daily;
         self.selected = ctx.cfg.wallpapers.selected();
         let w = &ctx.cfg.wallpapers;
-        self.start_daily(ctx.tx.clone(), w.pool(), PathBuf::from(&w.folder));
+        self.start_daily(ctx.tx.clone(), w.pool(), PathBuf::from(&w.folder), now);
     }
 
-    fn start_daily(&mut self, tx: EventSender, pool: Vec<Section>, folder: PathBuf) {
-        if self.daily_running {
+    fn start_daily(&mut self, tx: EventSender, pool: Vec<Section>, folder: PathBuf, now: bool) {
+        if self.daily_running || pool.is_empty() {
             return;
         }
         self.daily_running = true;
-        daily(tx, pool, screen_size(), folder);
+        daily(tx, pool, screen_size(), folder, now);
     }
 
-    /// The switch: this section changes by itself, or doesn't. It edits the
-    /// same list Settings shows (the old single switch becomes a list once).
+    /// The switch: every section changes by itself, or none. Which sections
+    /// they come from is the list Settings shows.
     fn toggle_daily(&mut self, ctx: &Ctx) {
-        let on = !self.selected.contains(&self.section);
-        let mut list = self.selected.clone();
-        if on {
-            list.push(self.section);
-        } else {
-            list.retain(|s| *s != self.section);
-        }
-        // The tab's order, so the file reads the same however they were picked.
-        let list: Vec<Section> = SECTIONS.iter().map(|(s, ..)| *s).filter(|s| list.contains(s)).collect();
-        let names: Vec<String> = list.iter().map(|s| s.name().to_string()).collect();
-        let saved = save_keys("wallpapers", &[("sections", &toml_array(&names)), ("daily", "false")]);
+        let on = !self.daily;
+        let saved = save_key("wallpapers", "daily", if on { "true" } else { "false" });
         match saved {
             Ok(c) => {
+                self.daily = c.wallpapers.daily;
                 self.selected = c.wallpapers.selected();
-                if !c.wallpapers.pool().is_empty() {
-                    self.start_daily(ctx.tx.clone(), c.wallpapers.pool(), PathBuf::from(&c.wallpapers.folder));
+                if on {
+                    // At once, even if today's picture is already up.
+                    self.start_daily(ctx.tx.clone(), c.wallpapers.pool(), PathBuf::from(&c.wallpapers.folder), true);
                 }
             }
             Err(e) => self.trouble = Some(e),
@@ -374,6 +370,7 @@ impl Panel for WallPanel {
 
     fn on_open(&mut self, ctx: &mut Ctx) {
         self.open = true;
+        self.daily = ctx.cfg.wallpapers.daily;
         self.selected = ctx.cfg.wallpapers.selected();
         self.folder = ctx.cfg.wallpapers.folder.clone();
         if !self.section_picked {
@@ -459,9 +456,10 @@ impl Panel for WallPanel {
                 self.news(n, ctx);
                 true
             }
-            AppEvent::DailyWallpaper => {
-                self.see_to_daily(ctx);
-                false
+            AppEvent::DailyWallpaper { now } => {
+                let before = (self.daily, self.selected.clone());
+                self.see_to_daily(ctx, *now);
+                before != (self.daily, self.selected.clone())
             }
             _ => false,
         }
@@ -545,6 +543,7 @@ mod tests {
         use crate::ui::painter::shot;
         let mut w = WallPanel::new();
         w.shelf().pictures = pics(9);
+        w.daily = true;
         w.selected = vec![w.section];
         w.current = Some(Pick::Picture("p0".into()));
         shot::tab(PanelId::Wallpapers, |p, area, hits| {

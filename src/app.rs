@@ -222,8 +222,10 @@ pub struct App {
     picker: Option<Picker>,
     /// The screenshot waiting for the island to close is of the whole screen.
     shot_whole: bool,
-    /// The wallpaper section a new picture comes from every day.
-    daily_from: Option<crate::wallpaper::sources::Section>,
+    /// The sections an automatic wallpaper comes from; empty while off.
+    daily_pool: Vec<crate::wallpaper::sources::Section>,
+    /// The first look is past: a change after it acts at once.
+    daily_seen: bool,
     /// The calendar was opened for want of music, not picked.
     stood_in: bool,
     tray: Tray,
@@ -525,7 +527,8 @@ impl App {
             preview: None,
             picker: None,
             shot_whole: false,
-            daily_from: None,
+            daily_pool: Vec::new(),
+            daily_seen: false,
             stood_in: false,
             tray,
             taskbar_created,
@@ -752,19 +755,21 @@ impl App {
 
     /// Looks for the picture of the day now and then while that is on.
     fn update_daily(&mut self) {
-        let w = &self.cfg.current.wallpapers;
-        // Any section picked (in the tab or in Settings) keeps the timer on.
-        let from = (!w.pool().is_empty()).then_some(w.from);
-        if from == self.daily_from {
+        let pool = self.cfg.current.wallpapers.pool();
+        // At the start only the timer starts; a change later is seen to at
+        // once, even if today's picture is already up.
+        let now = self.daily_seen;
+        self.daily_seen = true;
+        if pool == self.daily_pool {
             return;
         }
-        self.daily_from = from;
+        self.daily_pool = pool;
         unsafe {
-            if from.is_some() {
-                SetTimer(Some(self.hwnd()), TIMER_DAILY, DAILY_MS, None);
-                self.tx.send(AppEvent::DailyWallpaper);
-            } else {
+            if self.daily_pool.is_empty() {
                 let _ = KillTimer(Some(self.hwnd()), TIMER_DAILY);
+            } else {
+                SetTimer(Some(self.hwnd()), TIMER_DAILY, DAILY_MS, None);
+                self.tx.send(AppEvent::DailyWallpaper { now });
             }
         }
     }
@@ -1577,7 +1582,7 @@ impl App {
             | AppEvent::CalendarsChanged
             | AppEvent::EventSoon { .. }
             | AppEvent::Wallpaper(_)
-            | AppEvent::DailyWallpaper
+            | AppEvent::DailyWallpaper { .. }
             | AppEvent::Search(_)
             | AppEvent::TaskSample(_)
             | AppEvent::ClipboardChanged
@@ -2148,7 +2153,7 @@ impl App {
                 Some(LRESULT(0))
             }
             WM_TIMER if wparam.0 == TIMER_DAILY => {
-                self.route_to_panels(&AppEvent::DailyWallpaper);
+                self.route_to_panels(&AppEvent::DailyWallpaper { now: false });
                 Some(LRESULT(0))
             }
             WM_TIMER if wparam.0 == TIMER_CLIP => {

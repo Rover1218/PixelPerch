@@ -491,11 +491,12 @@ pub fn choose(tx: EventSender, pick: Pick, size: (u32, u32), folder: PathBuf) {
     });
 }
 
-/// Puts one of the pool's next pictures up, once a day.
-pub fn daily(tx: EventSender, pool: Vec<Section>, size: (u32, u32), folder: PathBuf) {
+/// Puts one of the pool's next pictures up, once a day; `now` when a switch
+/// was turned on and it should not wait for tomorrow.
+pub fn daily(tx: EventSender, pool: Vec<Section>, size: (u32, u32), folder: PathBuf, now: bool) {
     net::spawn("wallpaper", move || {
         let _one = JOB.lock().unwrap_or_else(|e| e.into_inner());
-        let done = put_up_todays(&pool, size, &folder).inspect_err(|e| log::debug(e));
+        let done = put_up_todays(&pool, size, &folder, now).inspect_err(|e| log::debug(e));
         if done == Ok(true) {
             after_change(&tx);
         }
@@ -508,6 +509,17 @@ fn next_picture(pictures: &[Picture], last: &str) -> Option<String> {
     match pictures.iter().position(|p| p.id == last) {
         Some(i) => Some(pictures[(i + 1) % pictures.len()].id.clone()),
         None => pictures.first().map(|p| p.id.clone()),
+    }
+}
+
+/// The picture to put up: the first of the day's list (Bing's newest, a
+/// service's page of the day), except the folder's, which goes on from its
+/// last one.
+fn picture_for(section: Section, pictures: &[Picture], kept: &Kept) -> Option<String> {
+    if section == Section::Folder {
+        next_picture(pictures, last_for(kept, section.name()))
+    } else {
+        pictures.first().map(|p| p.id.clone())
     }
 }
 
@@ -540,22 +552,23 @@ fn with_last(mut kept: Kept, section: &str, id: String) -> Kept {
     kept
 }
 
-fn put_up_todays(pool: &[Section], size: (u32, u32), folder: &Path) -> Result<bool, String> {
+fn put_up_todays(pool: &[Section], size: (u32, u32), folder: &Path, now: bool) -> Result<bool, String> {
     let today = Day::today().number();
     let kept = read_kept()?;
-    // Once a day: the timer asks again now and then, the day decides.
-    if kept.day == today {
+    // Once a day by itself: the timer asks again now and then, the day
+    // decides. Turned on by hand, it goes up at once.
+    if !now && kept.day == today {
         return Ok(false);
     }
     let section = pick_section(pool, &kept.daily_from, today as u64).ok_or(OFFLINE)?;
     let net = Net::new().map_err(|_| OFFLINE)?;
     let listed = todays(&net, section, size, folder)?;
-    let prev = last_for(&kept, section.name());
-    let Some(id) = next_picture(&listed.pictures, prev) else {
+    let Some(id) = picture_for(section, &listed.pictures, &kept) else {
         return Err(OFFLINE.into());
     };
-    if id == prev && kept.daily_from == section.name() && kept.daily == id {
-        // The only picture: nothing to change, but today is seen to.
+    let prev = if section == Section::Folder { last_for(&kept, section.name()).to_string() } else { kept.daily.clone() };
+    if id == prev {
+        // The same picture: nothing to change, but today is seen to.
         write_json("kept.json", &Kept { day: today, ..kept }).map_err(|e| e.to_string())?;
         return Ok(false);
     }
@@ -688,6 +701,20 @@ mod tests {
         // Gone from the list (another section, or a new day's list): start over.
         assert_eq!(next_picture(&pics, "z"), Some("a".into()));
         assert_eq!(next_picture(&[], "a"), None);
+    }
+
+    #[test]
+    fn every_section_takes_its_first_picture_except_the_folder() {
+        let pics: Vec<Picture> = ["new", "older", "oldest"].iter().map(|id| Picture { id: (*id).into(), title: String::new() }).collect();
+        let kept = Kept { daily: "older".into(), ..Kept::default() };
+        // Bing lists the newest first, and the services' lists turn daily.
+        for s in [Section::Today, Section::Calm, Section::Photos] {
+            assert_eq!(picture_for(s, &pics, &kept), Some("new".into()), "{}", s.name());
+        }
+        // The folder's own goes on from its last picture.
+        let kept = Kept { last_of: vec![("folder".into(), "older".into())], ..Kept::default() };
+        assert_eq!(picture_for(Section::Folder, &pics, &kept), Some("oldest".into()));
+        assert_eq!(picture_for(Section::Folder, &[], &kept), None);
     }
 
     #[test]
