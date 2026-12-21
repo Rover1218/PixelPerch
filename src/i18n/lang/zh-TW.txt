@@ -518,6 +518,7 @@ Sticky keys	相黏鍵
 Sticky keys aren't available	相黏鍵不可用
 Stopped; the rest wasn't converted	已停止；其餘檔案未轉換
 Storage	儲存
+Studio effects	工作室效果
 Sunset	日落
 Synced lyrics	同步歌詞
 System properties	系統屬性
