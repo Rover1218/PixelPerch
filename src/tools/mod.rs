@@ -6,6 +6,7 @@ pub mod convert;
 pub mod documents;
 pub mod libre;
 pub mod media;
+pub mod ocr;
 pub mod office;
 pub mod pages;
 pub mod panel;
@@ -14,6 +15,15 @@ pub mod picker;
 mod shade;
 
 use capture::{Saved, Thumb};
+
+/// What a screenshot / picker run is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum ShotKind {
+    #[default]
+    Area,
+    Whole,
+    Ocr,
+}
 
 /// News from the background, the picker and drops.
 #[derive(Debug)]
@@ -26,6 +36,8 @@ pub enum News {
     Shots(Vec<Thumb>),
     /// A screenshot was taken (or why it couldn't be).
     Shot(Result<Saved, String>),
+    /// Text read from the screen (or why none could be read).
+    Ocr(Result<String, String>),
     /// How far job number `job` is (0..=1).
     Progress { job: u64, part: f32 },
     Converted { job: u64, outcome: convert::Outcome },

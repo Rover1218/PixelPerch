@@ -8,6 +8,8 @@ use std::time::Duration;
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 use windows::Win32::System::Ole::{DROPEFFECT_COPY, DROPEFFECT_NONE};
 
+use super::http::{self, DropServer};
+use super::qr_drop::{QrMatrix, draw_qr};
 use super::{Item, News, Shelf, look, same, with, without_moved};
 use crate::clipboard::dragout::{self, DragPayload};
 use crate::config::{Rgba, data_dir};
@@ -41,6 +43,9 @@ const GLYPH_CONVERT: char = '\u{E90F}';
 const GLYPH_FILE: char = '\u{E7C3}';
 const GLYPH_REMOVE: char = '\u{E711}';
 const GLYPH_ALL: char = '\u{E7C2}';
+const GLYPH_PHONE: char = '\u{E8EA}';
+const GLYPH_COPY: char = '\u{E8C8}';
+const GLYPH_STOP: char = '\u{E71A}';
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum ShelfAction {
@@ -54,6 +59,9 @@ pub enum ShelfAction {
     /// Move what is dragged out, or copy it.
     Moves(bool),
     Clear,
+    /// Start or stop receiving files/text from a phone over local Wi-Fi.
+    TogglePhoneDrop,
+    CopyDropUrl,
 }
 
 #[derive(Default)]
@@ -66,6 +74,11 @@ pub struct ShelfPanel {
     gone: HashSet<String>,
     /// Files are over the island (and can be converted).
     dragged: Option<bool>,
+    /// Active local Wi-Fi drop server and its QR card.
+    drop_server: Option<DropServer>,
+    drop_qr: Option<(String, QrMatrix)>,
+    drop_received: usize,
+    drop_error: Option<String>,
     /// Where the pointer is, and the tab as drawn last.
     at: (f32, f32),
     area: RectF,
@@ -213,6 +226,7 @@ impl ShelfPanel {
         if self.items.len() > 1 {
             pill(p, Some(GLYPH_ALL), tr("Drag all"), ShelfAction::All);
         }
+        pill(p, Some(GLYPH_PHONE), tr("From phone"), ShelfAction::TogglePhoneDrop);
         self.draw_switch(p, RectF { w: right - r.x, ..r }, hits);
         right -= switch_w(p) + GAP;
         let words = trf("{} on the shelf", &[&self.items.len()]);
@@ -262,6 +276,44 @@ impl ShelfPanel {
         hits.push(HitRegion { rect: x, action: Action::Shelf(ShelfAction::Remove(i.path.clone())), drag: false });
     }
 
+    fn draw_phone_drop(&self, p: &mut Painter, area: RectF, url: &str, qr: &QrMatrix, hits: &mut Vec<HitRegion>) {
+        let theme = p.theme.clone();
+        p.round_rect(area, RADIUS, faint(theme.text, 0x10));
+        let pad = 14.0;
+        let qr_side = (area.h - pad * 2.0).max(80.0);
+        let qr_rect = RectF { x: area.x + pad, y: area.y + (area.h - qr_side) / 2.0, w: qr_side, h: qr_side };
+        draw_qr(p, qr_rect, qr);
+
+        let rx = qr_rect.x + qr_rect.w + 16.0;
+        let rw = (area.x + area.w - rx - pad).max(60.0);
+        let title = TextStyle { size: 14.0, weight: 600, color: theme.text, ..TextStyle::default() };
+        let soft = TextStyle { size: 12.0, color: theme.subtext, ..TextStyle::default() };
+        let mono = TextStyle { size: 11.5, color: theme.accent, mono: true, ..TextStyle::default() };
+
+        p.text(tr("Scan with your phone"), RectF { x: rx, y: area.y + pad + 2.0, w: rw, h: 20.0 }, &title);
+        p.text(tr("Same Wi-Fi · max 200 MB · auto-stops in 10m"), RectF { x: rx, y: area.y + pad + 24.0, w: rw, h: 18.0 }, &soft);
+        p.text(url, RectF { x: rx, y: area.y + pad + 46.0, w: rw, h: 18.0 }, &mono);
+        if self.drop_received > 0 {
+            let msg = trf("{} received this session", &[&self.drop_received]);
+            p.text(&msg, RectF { x: rx, y: area.y + pad + 68.0, w: rw, h: 18.0 }, &TextStyle { color: theme.text, ..soft });
+        }
+
+        let by = area.y + area.h - pad - 30.0;
+        let bw = ((rw - GAP) / 2.0).min(120.0);
+        let mut draw_btn = |x: f32, glyph: char, label: &str, act: ShelfAction, bg: Rgba| {
+            let r = RectF { x, y: by, w: bw, h: 30.0 };
+            p.round_rect(r, 15.0, bg);
+            let st = TextStyle { size: 12.0, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
+            let tw = p.text_width(label, &st).ceil() + 1.0;
+            let ix = r.x + (r.w - tw - 18.0) / 2.0;
+            p.icon(glyph, RectF { x: ix, w: 14.0, ..r }, 12.0, theme.text);
+            p.text(label, RectF { x: ix + 18.0, w: tw, ..r }, &st);
+            hits.push(HitRegion { rect: r, action: Action::Shelf(act), drag: false });
+        };
+        draw_btn(rx, GLYPH_COPY, tr("Copy URL"), ShelfAction::CopyDropUrl, faint(theme.text, 0x1E));
+        draw_btn(rx + bw + GAP, GLYPH_STOP, tr("Stop"), ShelfAction::TogglePhoneDrop, faint(theme.accent, 0x45));
+    }
+
     fn draw_tiles(&mut self, p: &mut Painter, r: RectF, hits: &mut Vec<HitRegion>) {
         let across = (((r.w + GAP) / (TILE_MIN + GAP)) as usize).max(1);
         let w = (r.w + GAP) / across as f32 - GAP;
@@ -309,10 +361,23 @@ impl Panel for ShelfPanel {
             self.draw_zones(p, area, convert);
             return;
         }
+        if let Some((url, qr)) = &self.drop_qr {
+            self.draw_phone_drop(p, area, url, qr, hits);
+            return;
+        }
         if self.items.is_empty() {
             let theme = p.theme.clone();
             p.round_rect(area, RADIUS, faint(theme.text, 0x0C));
-            sign(p, area, GLYPH_SHELF, theme.subtext, tr("Drop files here"), tr("Then go to another folder or app and drag them out again"));
+            let detail = self.drop_error.as_deref().unwrap_or(tr("Then go to another folder or app and drag them out again"));
+            sign(p, RectF { h: area.h - 26.0, ..area }, GLYPH_SHELF, theme.subtext, tr("Drop files here"), detail);
+            let label = tr("From phone");
+            let st = TextStyle { size: 12.0, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
+            let bw = p.text_width(label, &st).ceil() + 44.0;
+            let b = RectF { x: area.x + (area.w - bw) / 2.0, y: area.y + area.h - 46.0, w: bw, h: 30.0 };
+            p.round_rect(b, 15.0, faint(theme.text, 0x1C));
+            p.icon(GLYPH_PHONE, RectF { x: b.x + 12.0, w: 14.0, ..b }, 12.0, theme.accent);
+            p.text(label, RectF { x: b.x + 30.0, w: bw - 42.0, ..b }, &st);
+            hits.push(HitRegion { rect: b, action: Action::Shelf(ShelfAction::TogglePhoneDrop), drag: false });
             return;
         }
         self.draw_head(p, RectF { h: HEAD, ..area }, hits);
@@ -344,6 +409,29 @@ impl Panel for ShelfPanel {
                 self.trouble = None;
                 self.set(Vec::new());
             }
+            ShelfAction::TogglePhoneDrop => {
+                if let Some(srv) = self.drop_server.take() {
+                    srv.stop();
+                    self.drop_qr = None;
+                    self.drop_error = None;
+                } else {
+                    self.drop_error = None;
+                    self.drop_received = 0;
+                    match http::start(http::receive_dir(), ctx.tx.clone()) {
+                        Ok(srv) => self.drop_server = Some(srv),
+                        Err(e) => {
+                            log::debug(&format!("shelf drop start failed: {e}"));
+                            self.drop_error = Some(e.clone());
+                            ctx.tx.send(AppEvent::Shelf(News::DropFailed(e)));
+                        }
+                    }
+                }
+            }
+            ShelfAction::CopyDropUrl => {
+                if let Some((url, _)) = &self.drop_qr {
+                    let _ = crate::clipboard::watch::write(ctx.hwnd, crate::clipboard::watch::Payload::Text(url));
+                }
+            }
         }
         true
     }
@@ -374,6 +462,28 @@ impl Panel for ShelfPanel {
                 }
                 Err(e) => log::debug(&format!("shelf picture failed: {e}")),
             },
+            News::DropStarted { url, qr } => {
+                self.drop_qr = Some((url.clone(), qr.clone()));
+                self.drop_error = None;
+            }
+            News::DropStopped => {
+                self.drop_server = None;
+                self.drop_qr = None;
+            }
+            News::DropFailed(e) => {
+                self.drop_server = None;
+                self.drop_qr = None;
+                self.drop_error = Some(e.clone());
+            }
+            News::ReceivedFiles(files) => {
+                self.load(data_dir().join("shelf.json"));
+                self.take(files);
+                self.drop_received += files.len();
+                self.look(Duration::ZERO, ctx.tx);
+            }
+            News::ReceivedText(_) => {
+                self.drop_received += 1;
+            }
         }
         true
     }

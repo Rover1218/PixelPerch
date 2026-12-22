@@ -151,11 +151,22 @@ pub struct General {
     /// Themes that don't choose an accent of their own use Windows' accent
     /// colour, and follow it when it changes. Off: the usual cyan.
     pub windows_accent: bool,
+    /// Global hotkey to cycle active audio output device.
+    pub audio_key: Hotkey,
 }
 
 impl Default for General {
     fn default() -> Self {
-        Self { start_with_windows: true, updates: true, show_tray_icon: true, follow: FollowMode::Follow, fixed_monitor: None, language: crate::i18n::SYSTEM.to_string(), windows_accent: false }
+        Self {
+            start_with_windows: true,
+            updates: true,
+            show_tray_icon: true,
+            follow: FollowMode::Follow,
+            fixed_monitor: None,
+            language: crate::i18n::SYSTEM.to_string(),
+            windows_accent: false,
+            audio_key: Hotkey::parse("alt+shift+a").unwrap_or_default(),
+        }
     }
 }
 
@@ -257,6 +268,9 @@ pub struct Theme {
     /// The user chose how solid it is: used as it is, even without a blur.
     #[serde(skip)]
     pub chosen: bool,
+    /// Draws a frosted specular rim and subtle top sheen (glassmorphism).
+    #[serde(default)]
+    pub glass_edge: bool,
 }
 
 const ACCENT: Rgba = Rgba(0x2B, 0xE4, 0xEA, 0xFF);
@@ -275,6 +289,7 @@ impl Default for Theme {
             subtext: WHITE_DIM,
             accent: ACCENT,
             chosen: false,
+            glass_edge: false,
         }
     }
 }
@@ -337,12 +352,36 @@ fn wallpaper_theme() -> Theme {
 }
 
 /// In the order Settings shows them.
-fn builtin_themes() -> [(&'static str, Theme); 11] {
+fn builtin_themes() -> [(&'static str, Theme); 13] {
     let solid = |tint| Theme { backdrop: Backdrop::Solid, tint, ..Theme::default() };
     let glass = |(r, g, b), accent| Theme { tint: Rgba(r, g, b, 0xB8), accent, ..Theme::default() };
     [
         (WALLPAPER_THEME, wallpaper_theme()),
         ("glass", Theme::default()),
+        (
+            "glassmorphism",
+            Theme {
+                backdrop: Backdrop::Glass,
+                tint: Rgba(0x1E, 0x24, 0x32, 0x5A),
+                text: WHITE,
+                subtext: Rgba(0xFF, 0xFF, 0xFF, 0xB8),
+                accent: Rgba(0x7C, 0xD4, 0xFF, 0xFF),
+                chosen: false,
+                glass_edge: true,
+            },
+        ),
+        (
+            "frost",
+            Theme {
+                backdrop: Backdrop::Glass,
+                tint: Rgba(0xF5, 0xF8, 0xFF, 0x66),
+                text: INK,
+                subtext: INK_DIM,
+                accent: Rgba(0x25, 0x63, 0xEB, 0xFF),
+                chosen: false,
+                glass_edge: true,
+            },
+        ),
         // Glass in greys only: no colour at all.
         ("mono", Theme { tint: Rgba(0x1C, 0x1C, 0x1E, 0xB8), accent: Rgba(0xE5, 0xE5, 0xEA, 0xFF), ..Theme::default() }),
         ("black", solid(Rgba(0x00, 0x00, 0x00, 0xFF))),
@@ -356,6 +395,7 @@ fn builtin_themes() -> [(&'static str, Theme); 11] {
                 subtext: INK_DIM,
                 accent: ACCENT,
                 chosen: false,
+                glass_edge: false,
             },
         ),
         ("ocean", glass((0x0B, 0x25, 0x3B), Rgba(0x66, 0xCC, 0xFF, 0xFF))),
@@ -903,13 +943,19 @@ impl Default for SearchCfg {
 pub struct ScreenshotsCfg {
     /// Takes one from any app.
     pub key: Hotkey,
+    /// Reads text from a picked area into the clipboard from any app.
+    pub ocr_key: Hotkey,
     /// Each one goes on the clipboard too, ready to paste.
     pub copy: bool,
 }
 
 impl Default for ScreenshotsCfg {
     fn default() -> Self {
-        Self { key: Hotkey::parse("ctrl+printscreen").unwrap_or_default(), copy: true }
+        Self {
+            key: Hotkey::parse("ctrl+printscreen").unwrap_or_default(),
+            ocr_key: Hotkey::parse("alt+shift+t").unwrap_or_default(),
+            copy: true,
+        }
     }
 }
 

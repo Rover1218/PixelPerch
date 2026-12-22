@@ -64,6 +64,8 @@ pub enum AppEvent {
     WifiChanged { name: String, connected: bool },
     /// The default audio device changed; re-bind volume watchers.
     AudioDeviceChanged,
+    /// The global audio-switch hotkey switched to the named output device.
+    AudioSwitched(String),
     /// The media session to show changed (None: nothing is playing anywhere).
     Media(Option<crate::music::MediaSnapshot>),
     /// Lyrics for (title, artist); empty when none were found.
@@ -108,9 +110,8 @@ pub enum AppEvent {
     /// For the Tools tab.
     Tool(crate::tools::News),
     Shelf(crate::shelf::News),
-    /// Take a screenshot once the island is out of the way: of the whole
-    /// screen, or of what is picked.
-    Screenshot { whole: bool },
+    /// Take a screenshot or read text once the island is out of the way.
+    Screenshot(crate::tools::ShotKind),
     /// The open tab is done (something was opened from it).
     CloseIsland,
     /// What looking for an update has found.

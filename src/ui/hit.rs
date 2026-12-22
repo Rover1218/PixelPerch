@@ -9,6 +9,8 @@ pub enum Action {
     SelectTab(PanelId),
     /// Put the fetched update in place.
     Update,
+    /// Open PixelPerch Settings from the notch top bar.
+    OpenSettings,
     Music(crate::music::MusicAction),
     /// While dragging a seek bar: the fraction under the pointer.
     SeekPreview(f32),

@@ -9,7 +9,7 @@ use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 use super::capture::{self, SHOWN};
 use super::convert::{self, Kind, Outcome, To};
 use super::documents::{self, Engine};
-use super::{News, choose, libre};
+use super::{News, ShotKind, choose, libre};
 use crate::config::Rgba;
 use crate::controls::system;
 use crate::events::AppEvent;
@@ -36,6 +36,7 @@ const BUTTON_ALPHA: u8 = 0x1C;
 
 const GLYPH_AREA: char = '\u{EF20}';
 const GLYPH_SCREEN: char = '\u{E7F4}';
+const GLYPH_OCR: char = '\u{E8D2}';
 const GLYPH_FOLDER: char = '\u{E838}';
 const GLYPH_FILES: char = '\u{E896}';
 const GLYPH_CLOSE: char = '\u{E711}';
@@ -45,9 +46,10 @@ pub const GLYPH_TROUBLE: char = '\u{E783}';
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum ToolAction {
-    /// A screenshot of an area or window, or of the whole screen.
+    /// A screenshot of an area or window, of the whole screen, or OCR text copy.
     Area,
     Screen,
+    Ocr,
     OpenShot(usize),
     /// The folder the screenshots are in.
     Folder,
@@ -206,7 +208,9 @@ impl ToolsPanel {
         let w = (inner.w - GAP) / 2.0;
         button(p, RectF { x: inner.x, y, w, h: BUTTON_H }, Some(GLYPH_AREA), tr("Area"), ToolAction::Area, hits);
         button(p, RectF { x: inner.x + w + GAP, y, w, h: BUTTON_H }, Some(GLYPH_SCREEN), tr("Screen"), ToolAction::Screen, hits);
-        let row = RectF { y: y + BUTTON_H + 10.0, h: inner.y + inner.h - y - BUTTON_H - 10.0, ..inner };
+        let oy = y + BUTTON_H + 6.0;
+        button(p, RectF { x: inner.x, y: oy, w: inner.w, h: BUTTON_H - 4.0 }, Some(GLYPH_OCR), tr("Copy text (OCR)"), ToolAction::Ocr, hits);
+        let row = RectF { y: oy + (BUTTON_H - 4.0) + 8.0, h: (inner.y + inner.h - oy - (BUTTON_H - 4.0) - 8.0).max(0.0), ..inner };
         if self.shots.is_empty() {
             let st = TextStyle { size: 12.0, align: Align::Center, ..st };
             p.text(tr("The last ones show here"), row, &st);
@@ -354,8 +358,9 @@ impl Panel for ToolsPanel {
     fn on_action(&mut self, a: &Action, ctx: &mut Ctx) -> bool {
         let Action::Tool(a) = a else { return false };
         match a {
-            ToolAction::Area => ctx.tx.send(AppEvent::Screenshot { whole: false }),
-            ToolAction::Screen => ctx.tx.send(AppEvent::Screenshot { whole: true }),
+            ToolAction::Area => ctx.tx.send(AppEvent::Screenshot(ShotKind::Area)),
+            ToolAction::Screen => ctx.tx.send(AppEvent::Screenshot(ShotKind::Whole)),
+            ToolAction::Ocr => ctx.tx.send(AppEvent::Screenshot(ShotKind::Ocr)),
             ToolAction::OpenShot(i) => {
                 if let Some((file, ..)) = self.shots.get(*i) {
                     system::open(&file.to_string_lossy());
@@ -406,6 +411,7 @@ impl Panel for ToolsPanel {
                 }
                 false
             }
+            News::Ocr(_) => false,
             News::Shots(list) => {
                 let load = |t: &capture::Thumb| upload_pbgra(ctx.dev, t.size.0, t.size.1, &t.px).ok().map(|b| (t.file.clone(), b, t.size));
                 self.shots = list.iter().filter_map(load).collect();

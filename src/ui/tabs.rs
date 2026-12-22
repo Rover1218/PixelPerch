@@ -54,6 +54,17 @@ pub fn draw_update(p: &mut Painter, full: RectF, tabs: usize, hits: &mut Vec<Hit
     hits.push(HitRegion { rect: r, action: Action::Update, drag: false });
 }
 
+/// Small gear button in the top-right corner of the expanded island.
+/// Shifts left automatically when the Update button is visible.
+pub fn draw_settings(p: &mut Painter, full: RectF, has_update: bool, hits: &mut Vec<HitRegion>) {
+    let shift = if has_update { UPDATE_W + 6.0 } else { 0.0 };
+    let r = RectF { x: full.x + full.w - 14.0 - 26.0 - shift, y: full.y + 10.0, w: 26.0, h: 26.0 };
+    let theme = p.theme.clone();
+    p.icon('\u{E713}', r, 14.0, theme.subtext);
+    p.light_as(r, 8.0);
+    hits.push(HitRegion { rect: r, action: Action::OpenSettings, drag: false });
+}
+
 const SLIDE_MS: u64 = 180;
 
 /// Position in tab slots, so the marker follows the row at any width.

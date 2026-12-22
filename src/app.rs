@@ -45,7 +45,7 @@ use crate::taskbar::{self, clock};
 use crate::tools::{self, News, capture, picker::{self, Picked, Picker}};
 use crate::ui::hit::{Action, HitRegion, drag_action, drag_out, hit_test};
 use crate::ui::painter::{Align, Painter, TextCache, TextStyle, draw_on};
-use crate::ui::tabs::{TAB_ROW_HEIGHT, TabSlide, TabWheel, draw_tabs, draw_update, step_tab};
+use crate::ui::tabs::{TAB_ROW_HEIGHT, TabSlide, TabWheel, draw_settings, draw_tabs, draw_update, step_tab};
 use crate::ui::touch::{self, Lift, TouchDrag};
 use crate::update::{self, Finished, Status};
 use crate::window::tray::{Tray, TrayCommand};
@@ -236,8 +236,10 @@ pub struct App {
     refused: Refused,
     preview: Option<Preview>,
     picker: Option<Picker>,
-    /// The screenshot waiting for the island to close is of the whole screen.
-    shot_whole: bool,
+    /// What the open picker is for (saving a screenshot or reading text).
+    picker_kind: tools::ShotKind,
+    /// The screenshot/OCR waiting for the island to close.
+    shot_kind: tools::ShotKind,
     /// The wallpaper section a new picture comes from every day.
     daily_from: Option<crate::wallpaper::sources::Section>,
     /// The calendar was opened for want of music, not picked.
@@ -566,7 +568,8 @@ impl App {
             refused: Refused::default(),
             preview: None,
             picker: None,
-            shot_whole: false,
+            picker_kind: tools::ShotKind::Area,
+            shot_kind: tools::ShotKind::Area,
             daily_from: None,
             stood_in: false,
             tray,
@@ -671,6 +674,8 @@ impl App {
             let key = match job {
                 Job::Search if has(PanelId::Search) => self.cfg.current.search.key,
                 Job::Screenshot if has(PanelId::Tools) => self.cfg.current.screenshots.key,
+                Job::Ocr if has(PanelId::Tools) => self.cfg.current.screenshots.ocr_key,
+                Job::CycleAudio => self.cfg.current.general.audio_key,
                 Job::ToggleIsland => self.cfg.current.island.key,
                 _ => Default::default(),
             };
@@ -718,17 +723,19 @@ impl App {
         }
     }
 
-    /// The screenshot key, or the Tools tab once the island has closed.
-    fn take_shot(&mut self, whole: bool) {
+    /// The screenshot/OCR key, or the Tools tab once the island has closed.
+    fn take_shot(&mut self, kind: tools::ShotKind) {
         // Pressed again: never mind.
         if self.picker.take().is_some() {
             return;
         }
+        let whole = kind == tools::ShotKind::Whole;
         let at = if whole { self.monitor.rect } else { capture::whole() };
         let grabbed = capture::grab(at).and_then(|shot| {
             if whole {
                 capture::save(shot, self.tx.clone());
             } else {
+                self.picker_kind = kind;
                 self.picker = Some(Picker::open(shot, self.hwnd(), &self.dev, &self.text, self.cfg.current.active_theme())?);
             }
             Ok(())
@@ -744,7 +751,10 @@ impl App {
         let Some(end) = p.on_signal(s, lparam, &self.dev, &self.text, self.cfg.current.active_theme()) else { return };
         self.picker = None;
         if let Picked::Part(shot) = end {
-            capture::save(shot, self.tx.clone());
+            match self.picker_kind {
+                tools::ShotKind::Ocr => tools::ocr::recognize(shot, self.tx.clone()),
+                _ => capture::save(shot, self.tx.clone()),
+            }
         }
     }
 
@@ -774,13 +784,58 @@ impl App {
                 log::debug(&format!("screenshot not kept: {e}"));
                 self.note(tools::panel::GLYPH_TROUBLE, tr("No screenshot"), tr("It couldn't be saved"));
             }
+            News::Ocr(Ok(text)) => {
+                if text.is_empty() {
+                    self.note(tools::panel::GLYPH_TROUBLE, tr("No text found"), tr("Try picking a clearer area"));
+                } else {
+                    use crate::clipboard::watch::{Payload, write_recorded};
+                    let snippet = tools::ocr::preview(text, 64);
+                    match write_recorded(self.hwnd(), Payload::Text(text)) {
+                        Ok(()) => self.note('\u{E8D2}', tr("Text copied"), &snippet),
+                        Err(e) => {
+                            log::debug(&format!("ocr copy failed: {e}"));
+                            self.note(tools::panel::GLYPH_TROUBLE, tr("No text copied"), tr("Windows didn't allow it just now"));
+                        }
+                    }
+                }
+            }
+            News::Ocr(Err(e)) => {
+                log::debug(&format!("ocr failed: {e}"));
+                self.note(tools::panel::GLYPH_TROUBLE, tr("OCR failed"), tr("No Windows OCR language pack found"));
+            }
             News::Shots(_) | News::Progress { .. } | News::Converted { .. } => {}
         }
     }
 
-    /// Files dragged over the island: the shelf shows where to drop them.
+    /// Files dragged over the island, or received from a phone over Wi-Fi.
     fn on_shelf(&mut self, n: &crate::shelf::News) {
         use crate::shelf::News;
+        match n {
+            News::ReceivedText(text) => {
+                use crate::clipboard::watch::{Payload, write_recorded};
+                let snippet = tools::ocr::preview(text, 64);
+                match write_recorded(self.hwnd(), Payload::Text(text)) {
+                    Ok(()) => self.note('\u{E8EA}', tr("Text from phone"), &snippet),
+                    Err(e) => log::debug(&format!("phone text copy failed: {e}")),
+                }
+                return;
+            }
+            News::ReceivedFiles(files) => {
+                let detail = if files.len() == 1 {
+                    std::path::Path::new(&files[0]).file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
+                } else {
+                    trf("{} files added to shelf", &[&files.len()])
+                };
+                self.note('\u{E8EA}', tr("Received from phone"), &detail);
+                return;
+            }
+            News::DropFailed(e) => {
+                self.note(tools::panel::GLYPH_TROUBLE, tr("Phone drop unavailable"), e);
+                return;
+            }
+            News::Over { .. } | News::Dropped { .. } => {}
+            _ => return,
+        }
         let (News::Over { x, y, .. } | News::Dropped { x, y, .. }) = n else { return };
         if !self.show_tab(PanelId::Shelf) {
             return;
@@ -1101,10 +1156,16 @@ impl App {
                 SizeClass::Expanded => {
                     p.keep_shapes();
                     let area = draw_tabs(p, full, &order, order[active], marker, &mut hits);
-                    if matches!(update::status(), Status::Ready(_)) {
+                    let has_update = matches!(update::status(), Status::Ready(_));
+                    if has_update {
                         draw_update(p, full, order.len(), &mut hits);
                     }
+                    draw_settings(p, full, has_update, &mut hits);
                     panels[active].draw(p, area, &mut hits);
+                    if theme.glass_edge {
+                        let light = theme.text.0 < 0x80;
+                        p.glass_rim(full, self.cfg.current.island.radius_expanded, light);
+                    }
                     shapes = p.take_shapes();
                 }
                 SizeClass::Slim => {
@@ -1116,6 +1177,10 @@ impl App {
                 SizeClass::Idle => {
                     let dot = panels.iter().find_map(|p| p.strip_indicator());
                     draw_idle(p, full, &theme, date, dot, panels.iter().find_map(|p| p.countdown()), clock_scale);
+                    if theme.glass_edge {
+                        let r = self.cfg.current.island.radius_collapsed.min(full.h / 2.0);
+                        p.glass_rim(full, r, theme.text.0 < 0x80);
+                    }
                 }
                 SizeClass::Level | SizeClass::Popup if popup_kind.is_some() => {
                     if let Some(k) = &popup_kind {
@@ -1594,6 +1659,11 @@ impl App {
                 self.install_update();
                 false
             }
+            Action::OpenSettings => {
+                self.collapse();
+                self.open_settings();
+                false
+            }
             #[allow(unreachable_patterns)]
             a => self.with_active(|p, ctx| p.on_action(a, ctx)),
         };
@@ -1628,9 +1698,9 @@ impl App {
                 self.on_shelf(&n);
                 self.route_to_panels(&AppEvent::Shelf(n));
             }
-            AppEvent::Screenshot { whole } => {
+            AppEvent::Screenshot(kind) => {
                 self.collapse();
-                self.shot_whole = whole;
+                self.shot_kind = kind;
                 unsafe {
                     SetTimer(Some(self.hwnd()), TIMER_SHOT, SHOT_WAIT_MS, None);
                 }
@@ -1659,6 +1729,9 @@ impl App {
                 if let Some(a) = &mut self.audio {
                     a.rebind();
                 }
+            }
+            AppEvent::AudioSwitched(name) => {
+                self.note('\u{E767}', tr("Audio output"), &name);
             }
             AppEvent::Volume { level, muted, popup: true } if self.cfg.current.popups.volume => {
                 self.push_popup(PopupKind::Volume { level, muted });
@@ -2426,7 +2499,7 @@ impl App {
                 unsafe {
                     let _ = KillTimer(Some(self.hwnd()), TIMER_SHOT);
                 }
-                self.take_shot(self.shot_whole);
+                self.take_shot(self.shot_kind);
                 Some(LRESULT(0))
             }
             WM_TIMER if wparam.0 == TIMER_PREVIEW => {
@@ -2438,7 +2511,17 @@ impl App {
             WM_HOTKEY => {
                 match Job::from_id(wparam.0) {
                     Some(Job::Search) if self.picker.is_none() => self.toggle_search(),
-                    Some(Job::Screenshot) => self.take_shot(false),
+                    Some(Job::Screenshot) => self.take_shot(tools::ShotKind::Area),
+                    Some(Job::Ocr) => self.take_shot(tools::ShotKind::Ocr),
+                    Some(Job::CycleAudio) => {
+                        let tx = self.tx.clone();
+                        crate::net::spawn("audio-cycle", move || {
+                            if let Some(out) = crate::controls::audio::cycle_output() {
+                                let name = crate::controls::audio::short_device_name(&out.name);
+                                tx.send(AppEvent::AudioSwitched(name));
+                            }
+                        });
+                    }
                     Some(Job::ToggleIsland) if self.picker.is_none() => self.toggle_island(),
                     _ => {}
                 }

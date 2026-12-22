@@ -19,7 +19,9 @@ fn panel_words(id: PanelId) -> &'static str {
 
 const SEARCH_KEYS: &[(&str, &str)] = &[("alt+space", k!("Alt+Space")), ("ctrl+space", k!("Ctrl+Space")), ("off", k!("Off"))];
 const SHOT_KEYS: &[(&str, &str)] = &[("ctrl+printscreen", k!("Ctrl+Print Screen")), ("ctrl+shift+s", k!("Ctrl+Shift+S")), ("off", k!("Off"))];
+const OCR_KEYS: &[(&str, &str)] = &[("alt+shift+t", k!("Alt+Shift+T")), ("ctrl+shift+t", k!("Ctrl+Shift+T")), ("win+shift+t", k!("Win+Shift+T")), ("off", k!("Off"))];
 const ISLAND_KEYS: &[(&str, &str)] = &[("alt+`", k!("Alt+`")), ("ctrl+shift+space", k!("Ctrl+Shift+Space")), ("off", k!("Off"))];
+const AUDIO_KEYS: &[(&str, &str)] = &[("alt+shift+a", k!("Alt+Shift+A")), ("ctrl+shift+a", k!("Ctrl+Shift+A")), ("off", k!("Off"))];
 
 /// Which of `options` is in use; none when config.toml has other keys.
 fn chosen_key(options: &'static [(&'static str, &'static str)], key: Hotkey) -> &'static str {
@@ -540,6 +542,26 @@ pub fn pages() -> Vec<Page> {
                             get: |c| chosen_key(SHOT_KEYS, c.screenshots.key),
                         },
                     ),
+                    row(
+                        k!("OCR key"),
+                        k!("Copy text from an area of the screen, offline"),
+                        Control::Choice {
+                            table: "screenshots",
+                            key: "ocr_key",
+                            options: OCR_KEYS,
+                            get: |c| chosen_key(OCR_KEYS, c.screenshots.ocr_key),
+                        },
+                    ),
+                    row(
+                        k!("Audio output key"),
+                        k!("Switch between speakers and headset from any app"),
+                        Control::Choice {
+                            table: "general",
+                            key: "audio_key",
+                            options: AUDIO_KEYS,
+                            get: |c| chosen_key(AUDIO_KEYS, c.general.audio_key),
+                        },
+                    ),
                     row(k!("Copy screenshots"), k!("Ready to paste; each one is saved in your Screenshots folder too"), toggle("screenshots", "copy", |c| c.screenshots.copy)),
                     row(k!("Preview files with Space"), k!("In Explorer and on the desktop; arrow keys go on, Space or Esc closes"), toggle("preview", "enabled", |c| c.preview.enabled)).apart(),
                     row(k!("New wallpaper every day"), k!("From the section you switch \"Daily\" on for in the Wallpapers tab"), toggle("wallpapers", "daily", |c| c.wallpapers.daily)),
@@ -641,6 +663,48 @@ pub fn pages() -> Vec<Page> {
     ]
 }
 
+/// One matching setting row from the Settings search box.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SearchHit {
+    pub page: usize,
+    pub row: usize,
+}
+
+/// Filters all Settings rows by multi-token case-insensitive matching against
+/// translated and original English labels, descriptions, page titles, and config keys.
+pub fn search_rows(pages: &[Page], query: &str) -> Vec<SearchHit> {
+    let tokens: Vec<String> = query.split_whitespace().map(|t| t.to_ascii_lowercase()).collect();
+    if tokens.is_empty() {
+        return Vec::new();
+    }
+    let mut hits = Vec::new();
+    for (pi, page) in pages.iter().enumerate() {
+        let p_en = page.title.to_ascii_lowercase();
+        let p_tr = crate::i18n::tr(page.title).to_ascii_lowercase();
+        for (ri, r) in page.rows.iter().enumerate() {
+            let key = match r.control {
+                Control::Toggle { key, .. } | Control::Choice { key, .. } | Control::Slider { key, .. } => key,
+                Control::Panel(name) => name,
+                _ => "",
+            };
+            let hay = format!(
+                "{} {} {} {} {} {} {}",
+                r.label.to_ascii_lowercase(),
+                crate::i18n::tr(r.label).to_ascii_lowercase(),
+                r.desc.to_ascii_lowercase(),
+                crate::i18n::tr(r.desc).to_ascii_lowercase(),
+                p_en,
+                p_tr,
+                key.to_ascii_lowercase()
+            );
+            if tokens.iter().all(|tok| hay.contains(tok)) {
+                hits.push(SearchHit { page: pi, row: ri });
+            }
+        }
+    }
+    hits
+}
+
 /// The `panels` list after switching `name` on or off; switched-on tabs go
 /// back to their usual place relative to the others.
 pub fn toggle_panel(current: &[String], name: &str, on: bool) -> Vec<String> {
@@ -684,6 +748,18 @@ pub fn is_glass(b: Backdrop) -> bool {
 mod tests {
     use super::*;
     use crate::settings::edit::{set_value, toml_string};
+
+    #[test]
+    fn search_rows_matches_label_desc_page_and_key() {
+        let all = pages();
+        assert!(search_rows(&all, "   ").is_empty());
+        let ocr = search_rows(&all, "ocr");
+        assert!(!ocr.is_empty());
+        let multi = search_rows(&all, "audio output");
+        assert!(!multi.is_empty());
+        let by_key = search_rows(&all, "ocr_key");
+        assert!(!by_key.is_empty());
+    }
 
     #[test]
     fn every_row_writes_a_key_the_config_accepts() {

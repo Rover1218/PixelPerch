@@ -319,6 +319,16 @@ pub enum Payload<'a> {
 
 /// Replaces the clipboard with `p`, marked as ours so it isn't recorded again.
 pub fn write(hwnd: HWND, p: Payload) -> Result<()> {
+    write_inner(hwnd, p, true)
+}
+
+/// Replaces the clipboard with `p` and lets PixelPerch record it in history
+/// (used for OCR output and text received from a phone).
+pub fn write_recorded(hwnd: HWND, p: Payload) -> Result<()> {
+    write_inner(hwnd, p, false)
+}
+
+fn write_inner(hwnd: HWND, p: Payload, mark_internal: bool) -> Result<()> {
     if !open(hwnd) {
         return Err(windows::core::Error::from_thread());
     }
@@ -335,7 +345,10 @@ pub fn write(hwnd: HWND, p: Payload) -> Result<()> {
                 set(CF_DIB.0 as u32, dib)?;
             }
         }
-        set(format(INTERNAL_FORMAT), &[0])
+        if mark_internal {
+            set(format(INTERNAL_FORMAT), &[0])?;
+        }
+        Ok(())
     })();
     unsafe {
         let _ = CloseClipboard();

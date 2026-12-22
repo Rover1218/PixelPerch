@@ -20,6 +20,8 @@ All
 All apps
 All day
 Allow it in Windows Settings › Privacy & security › Notifications
+Alt+Shift+A
+Alt+Shift+T
 Alt+Space
 Alt+`
 Always
@@ -35,6 +37,8 @@ Apps show up here once they play something.
 Apps, Windows settings and your files, by name
 Area
 Assistants
+Audio output
+Audio output key
 Auto
 Auto-hide
 Automatic
@@ -106,7 +110,10 @@ Convert files
 Converted
 Copied, and kept in the Tools tab
 Copy
+Copy URL
 Copy screenshots
+Copy text (OCR)
+Copy text from an area of the screen, offline
 Copy text, links, pictures or files and they show up here
 Copy the ICS link, then press Paste link.
 Copy the link, then press Paste link.
@@ -117,8 +124,10 @@ Couldn't save the picture
 Couldn't save the picture: {}
 Counts an app's new notifications on its icon
 Ctrl+Print Screen
+Ctrl+Shift+A
 Ctrl+Shift+S
 Ctrl+Shift+Space
+Ctrl+Shift+T
 Ctrl+Space
 DISK
 Daily
@@ -179,8 +188,10 @@ Forest
 Found 1 event in {} ✓
 Found {} events in {} ✓
 Frequent
+From phone
 From the section you switch "Daily" on for in the Wallpapers tab
 From the top
+Frost
 Full over maximised windows
 Full width
 GPU
@@ -194,6 +205,7 @@ Getting today's pictures…
 Ghibli
 GitHub couldn't be asked
 Glass
+Glassmorphism
 Google Calendar, Outlook or Todoist, by their secret link
 Graphite
 Group Policy
@@ -331,10 +343,12 @@ Night light
 Night light can't be changed on this Windows build
 No AI apps found on this PC.
 No Wi-Fi adapter
+No Windows OCR language pack found
 No app is playing sound
 No app matches
 No lyrics for this track
 No matches
+No matching settings
 No more fit
 No networks found
 No output device
@@ -342,6 +356,8 @@ No paired devices
 No place by that name
 No screenshot
 No sound device
+No text copied
+No text found
 No wireless displays found
 None. Use the bell-off button on a notification to mute its app.
 None. Use the button on a clipboard item to skip its app.
@@ -375,6 +391,8 @@ Notifications in the island
 Notifications need your permission
 Notifications: not set up yet: see the Notifications tab
 Notifications: set up
+OCR failed
+OCR key
 Ocean
 Of the words in the island, the dock and Settings
 Off
@@ -423,6 +441,7 @@ Paste on click
 Pause notch
 Paused
 Permission wasn't given
+Phone drop unavailable
 Photos
 Pick an area or a window, from any app
 Pin to taskbar
@@ -462,6 +481,7 @@ Quit
 RAM
 Rain
 Ready to paste; each one is saved in your Screenshots folder too
+Received from phone
 Recent
 Recovery
 Reminder
@@ -476,12 +496,14 @@ Restore
 Restore and restart
 Right
 Rose
+Same Wi-Fi · max 200 MB · auto-stops in 10m
 Same as Windows
 Saved as {}
 Saved just now
 Saved {} ago
 Saved. Anyone who has the file can read the notes in it.
 Say Yes when Windows asks
+Scan with your phone
 Screen
 Screen time
 Screen {}
@@ -493,6 +515,7 @@ Scroll over the dock to turn the volume
 Search
 Search key
 Search on the dock
+Search settings…
 Search the web for “{}”
 Second screen only
 Secured
@@ -541,10 +564,12 @@ Startup apps
 Startup, updates and where the island shows
 Sticky keys
 Sticky keys aren't available
+Stop
 Stopped; the rest wasn't converted
 Storage
 Sunset
 Support PixelPerch
+Switch between speakers and headset from any app
 Synced lyrics
 System properties
 Tabs
@@ -556,6 +581,8 @@ Taskbar settings
 Tasks
 Temperature
 Text
+Text copied
+Text from phone
 Text size
 That PDF can't be read
 That calendar is here already.
@@ -628,6 +655,7 @@ Tray icons
 Troubleshoot
 Try again
 Try another word, or another tab
+Try picking a clearer area
 Turn auto-hide off
 Turn auto-hide on
 Turn off an app's banners in Windows to see it only here
@@ -684,6 +712,7 @@ Wi-Fi is off
 Wi-Fi or cable; a click shows how fast it is
 Wider while music plays, with the title and artist beside the cover
 Widgets
+Win+Shift+T
 Windows
 Windows Security
 Windows Update
@@ -742,6 +771,7 @@ under 1 min
 {} documents
 {} done
 {} events
+{} files added to shelf
 {} files saved
 {} free
 {} h
@@ -749,11 +779,13 @@ under 1 min
 {} is out of range
 {} is ready
 {} is taken by another app. Pick other keys in Settings.
+{} matching settings
 {} min
 {} more, scroll here
 {} on the shelf
 {} pictures
 {} presentations
+{} received this session
 {} sound files
 {} spreadsheets
 {} videos

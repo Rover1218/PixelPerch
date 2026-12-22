@@ -3,7 +3,9 @@
 //! files themselves stay where they were.
 
 pub mod drop;
+pub mod http;
 pub mod panel;
+pub mod qr_drop;
 
 use std::io::ErrorKind;
 use std::path::Path;
@@ -56,6 +58,13 @@ pub enum News {
     /// Those looked for, and whether they are still there.
     Looked(Vec<(String, bool)>),
     Picture { of: String, size: (u32, u32), pixels: Vec<u8> },
+    /// Local Wi-Fi QR drop server started, stopped, or failed.
+    DropStarted { url: String, qr: qr_drop::QrMatrix },
+    DropStopped,
+    DropFailed(String),
+    /// Files or text received from a phone over local Wi-Fi.
+    ReceivedFiles(Vec<String>),
+    ReceivedText(String),
 }
 
 pub fn same(a: &str, b: &str) -> bool {

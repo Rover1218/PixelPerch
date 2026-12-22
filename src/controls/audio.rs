@@ -173,6 +173,54 @@ impl Audio {
             })
             .collect()
     }
+
+    /// True if any non-system app currently has an active microphone session.
+    #[allow(dead_code)]
+    pub fn mic_in_use(&self) -> bool {
+        let check = || -> Result<bool> {
+            let device = unsafe { self.enumerator.GetDefaultAudioEndpoint(eCapture, eConsole)? };
+            let manager: IAudioSessionManager2 = unsafe { device.Activate(CLSCTX_ALL, None)? };
+            let list = unsafe { manager.GetSessionEnumerator()? };
+            let n = unsafe { list.GetCount()? };
+            for i in 0..n {
+                if let Ok(c) = unsafe { list.GetSession(i) }.and_then(|s| s.cast::<IAudioSessionControl2>()) {
+                    let active = unsafe { c.GetState() }.ok() == Some(AudioSessionStateActive);
+                    let sys = unsafe { c.IsSystemSoundsSession() } == S_OK;
+                    if active && !sys {
+                        return Ok(true);
+                    }
+                }
+            }
+            Ok(false)
+        };
+        check().unwrap_or(false)
+    }
+}
+
+/// Shortens Windows friendly names like `"Speakers (Realtek(R) Audio)"` to `"Speakers"`
+/// so inline 1-click chips stay readable.
+pub fn short_device_name(name: &str) -> String {
+    let trimmed = name.trim();
+    let head = trimmed.split(" (").next().unwrap_or(trimmed).trim();
+    if head.is_empty() { trimmed.to_string() } else { head.to_string() }
+}
+
+/// Index of the next active output after the current default (wrapping around).
+pub fn next_output_index(outputs: &[Output]) -> Option<usize> {
+    if outputs.len() < 2 {
+        return None;
+    }
+    let cur = outputs.iter().position(|o| o.default).unwrap_or(0);
+    Some((cur + 1) % outputs.len())
+}
+
+/// Switches default output (Console, Multimedia, Communications) to the next active device.
+pub fn cycle_output() -> Option<Output> {
+    let audio = Audio::new().ok()?;
+    let outputs = audio.list_outputs();
+    let next_idx = next_output_index(&outputs)?;
+    let target = outputs[next_idx].clone();
+    set_default_output(&target.id).ok().map(|()| target)
 }
 
 /// A session with its program and level; None for Windows' own sounds, a
@@ -369,6 +417,19 @@ fn mute_for_level(v: f32, muted: bool) -> Option<bool> {
 #[cfg(test)]
 mod level_tests {
     use super::*;
+
+    #[test]
+    fn short_device_name_and_cycle_output_work() {
+        assert_eq!(short_device_name("Speakers (Realtek(R) Audio)"), "Speakers");
+        assert_eq!(short_device_name("Headphones"), "Headphones");
+        let outs = vec![
+            Output { id: "1".into(), name: "Speakers".into(), default: false },
+            Output { id: "2".into(), name: "Headset".into(), default: true },
+            Output { id: "3".into(), name: "HDMI".into(), default: false },
+        ];
+        assert_eq!(next_output_index(&outs), Some(2));
+        assert_eq!(next_output_index(&outs[..1]), None);
+    }
 
     #[test]
     fn the_slider_at_zero_mutes_and_above_zero_unmutes() {

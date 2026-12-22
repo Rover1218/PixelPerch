@@ -592,14 +592,46 @@ impl ControlsPanel {
         p.round_rect(apps, 12.0, fade(theme.text, 0x10));
         p.icon(GLYPH_APPS, apps, 11.0, theme.subtext);
         hits.push(HitRegion { rect: apps, action: Action::Ctl(CtlAction::ShowApps), drag: false });
-        let name = st.outputs.iter().find(|o| o.default).map_or(tr("No output device"), |o| o.name.as_str());
-        p.round_rect(chip, 12.0, fade(theme.text, 0x10));
-        p.icon(GLYPH_SPEAKERS, RectF { w: 26.0, ..chip }, 11.0, theme.subtext);
-        let t = TextStyle { size: 11.5, color: theme.subtext, ..TextStyle::default() };
-        p.text(name, RectF { x: chip.x + 26.0, w: chip.w - 50.0, ..chip }, &t);
-        if st.outputs.len() > 1 {
-            p.icon(GLYPH_CHEVRON, RectF { x: chip.x + chip.w - 24.0, w: 20.0, ..chip }, 9.0, theme.subtext);
-            hits.push(HitRegion { rect: chip, action: Action::Ctl(CtlAction::ShowOutputs), drag: false });
+        if st.outputs.len() >= 2 && st.outputs.len() <= 3 {
+            // Inline 1-click output switcher chips.
+            let n = st.outputs.len() as f32;
+            let gap = 4.0;
+            let cw = (chip.w - gap * (n - 1.0)) / n;
+            for (i, o) in st.outputs.iter().enumerate() {
+                let c = RectF { x: chip.x + i as f32 * (cw + gap), w: cw, ..chip };
+                let bg = if o.default { fade(theme.accent, 0x38) } else { fade(theme.text, 0x10) };
+                let fg = if o.default { theme.text } else { theme.subtext };
+                p.round_rect(c, 12.0, bg);
+                let label = super::audio::short_device_name(&o.name);
+                let st_txt = TextStyle { size: 11.0, weight: if o.default { 600 } else { 400 }, color: fg, align: Align::Center, ..TextStyle::default() };
+                p.text(&label, c.inset(4.0), &st_txt);
+                hits.push(HitRegion { rect: c, action: Action::Ctl(CtlAction::PickOutput(i)), drag: false });
+            }
+        } else if st.outputs.len() > 3 {
+            // Show up to 2 quick chips + overflow chevron to open the full list.
+            let more_w = 24.0;
+            let gap = 4.0;
+            let cw = (chip.w - more_w - gap * 2.0) / 2.0;
+            for (i, o) in st.outputs.iter().take(2).enumerate() {
+                let c = RectF { x: chip.x + i as f32 * (cw + gap), w: cw, ..chip };
+                let bg = if o.default { fade(theme.accent, 0x38) } else { fade(theme.text, 0x10) };
+                let fg = if o.default { theme.text } else { theme.subtext };
+                p.round_rect(c, 12.0, bg);
+                let label = super::audio::short_device_name(&o.name);
+                let st_txt = TextStyle { size: 11.0, weight: if o.default { 600 } else { 400 }, color: fg, align: Align::Center, ..TextStyle::default() };
+                p.text(&label, c.inset(4.0), &st_txt);
+                hits.push(HitRegion { rect: c, action: Action::Ctl(CtlAction::PickOutput(i)), drag: false });
+            }
+            let more = RectF { x: chip.x + chip.w - more_w, w: more_w, ..chip };
+            p.round_rect(more, 12.0, fade(theme.text, 0x10));
+            p.icon(GLYPH_CHEVRON, more, 9.0, theme.subtext);
+            hits.push(HitRegion { rect: more, action: Action::Ctl(CtlAction::ShowOutputs), drag: false });
+        } else {
+            let name = st.outputs.iter().find(|o| o.default).map_or(tr("No output device"), |o| o.name.as_str());
+            p.round_rect(chip, 12.0, fade(theme.text, 0x10));
+            p.icon(GLYPH_SPEAKERS, RectF { w: 26.0, ..chip }, 11.0, theme.subtext);
+            let t = TextStyle { size: 11.5, color: theme.subtext, ..TextStyle::default() };
+            p.text(name, RectF { x: chip.x + 26.0, w: chip.w - 34.0, ..chip }, &t);
         }
     }
 
@@ -1529,7 +1561,7 @@ mod tests {
         let cfg = crate::config::Config::default();
         for (name, theme) in &cfg.themes {
             assert_eq!(battery_color(false, theme), theme.text, "{name}");
-            let want = if name == "light" { CHARGING_ON_LIGHT } else { CHARGING };
+            let want = if matches!(name.as_str(), "light" | "frost") { CHARGING_ON_LIGHT } else { CHARGING };
             assert_eq!(battery_color(true, theme), want, "{name}");
         }
     }

@@ -269,6 +269,14 @@ impl Painter<'_> {
         unsafe { self.ctx.DrawRoundedRectangle(&rr, &self.brush, width, None) }
     }
 
+    /// Draws a frosted glassmorphism top sheen and luminous 1px specular border.
+    pub fn glass_rim(&mut self, r: RectF, radius: f32, light: bool) {
+        let rim = if light { Rgba(0xFF, 0xFF, 0xFF, 0x99) } else { Rgba(0xFF, 0xFF, 0xFF, 0x44) };
+        let sheen_a = if light { 0x38 } else { 0x1A };
+        self.sheen(r, radius, Rgba(0xFF, 0xFF, 0xFF, 0xFF), sheen_a);
+        self.round_rect_stroke(r.inset(0.5), (radius - 0.5).max(0.0), 1.0, rim);
+    }
+
     /// A rounded rectangle lit from above: `c` at `alpha` at the top fading
     /// to clear at the bottom, as light on glass.
     pub fn sheen(&mut self, r: RectF, radius: f32, c: Rgba, alpha: u8) {
@@ -284,6 +292,17 @@ impl Painter<'_> {
 
     pub fn pop_clip(&mut self) {
         unsafe { self.ctx.PopAxisAlignedClip() }
+    }
+
+    /// Fills an un-antialiased rectangle (for crisp QR modules and pixel grids).
+    pub fn crisp_rect(&mut self, r: RectF, c: Rgba) {
+        self.set(c);
+        unsafe {
+            let prev = self.ctx.GetAntialiasMode();
+            self.ctx.SetAntialiasMode(windows::Win32::Graphics::Direct2D::D2D1_ANTIALIAS_MODE_ALIASED);
+            self.ctx.FillRectangle(&d2d_rect(r), &self.brush);
+            self.ctx.SetAntialiasMode(prev);
+        }
     }
 
     pub fn circle(&mut self, cx: f32, cy: f32, radius: f32, c: Rgba) {
