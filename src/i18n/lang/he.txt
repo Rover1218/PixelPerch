@@ -771,3 +771,11 @@ This replaces your settings, notes, tasks and reminders.	הפעולה מחליפ
 The backup couldn't be saved.	לא ניתן היה לשמור את הגיבוי.
 This is no PixelPerch backup, or it is damaged.	זה אינו גיבוי של PixelPerch, או שהוא פגום.
 The backup couldn't be restored. Nothing was changed.	לא ניתן היה לשחזר את הגיבוי. דבר לא השתנה.
+Alt+Drag	Alt+גרירה
+Alt+Drag key	קיצור ל-Alt+גרירה
+Alt+Drag off	Alt+גרירה כבוי
+Alt+Drag on	Alt+גרירה פעיל
+Ctrl+Alt+D	Ctrl+Alt+D
+Ctrl+Alt+M	Ctrl+Alt+M
+Hold Alt and drag a window to move (left) or resize (right)	החזיקו Alt וגררו חלון להזזה (שמאל) או שינוי גודל (ימין)
+Turns Alt+Drag on or off from any app	מפעיל או מכבה Alt+גרירה מכל אפליקציה

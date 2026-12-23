@@ -770,3 +770,11 @@ This replaces your settings, notes, tasks and reminders.	Cela remplace vos param
 The backup couldn't be saved.	La sauvegarde n’a pas pu être enregistrée.
 This is no PixelPerch backup, or it is damaged.	Ce n’est pas une sauvegarde PixelPerch, ou elle est endommagée.
 The backup couldn't be restored. Nothing was changed.	La sauvegarde n’a pas pu être restaurée. Rien n’a été modifié.
+Alt+Drag	Alt+Glisser
+Alt+Drag key	Raccourci Alt+Glisser
+Alt+Drag off	Alt+Glisser désactivé
+Alt+Drag on	Alt+Glisser activé
+Ctrl+Alt+D	Ctrl+Alt+D
+Ctrl+Alt+M	Ctrl+Alt+M
+Hold Alt and drag a window to move (left) or resize (right)	Maintenez Alt et faites glisser une fenêtre pour la déplacer (gauche) ou la redimensionner (droite)
+Turns Alt+Drag on or off from any app	Active ou désactive Alt+Glisser depuis n'importe quelle app

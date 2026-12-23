@@ -770,3 +770,11 @@ This replaces your settings, notes, tasks and reminders.	यह आपकी स
 The backup couldn't be saved.	बैकअप सहेजा नहीं जा सका।
 This is no PixelPerch backup, or it is damaged.	यह PixelPerch का बैकअप नहीं है, या यह खराब है।
 The backup couldn't be restored. Nothing was changed.	बैकअप पुनर्स्थापित नहीं हो सका। कुछ भी नहीं बदला गया।
+Alt+Drag	Alt+ड्रैग
+Alt+Drag key	Alt+ड्रैग कुंजी
+Alt+Drag off	Alt+ड्रैग बंद
+Alt+Drag on	Alt+ड्रैग चालू
+Ctrl+Alt+D	Ctrl+Alt+D
+Ctrl+Alt+M	Ctrl+Alt+M
+Hold Alt and drag a window to move (left) or resize (right)	विंडो को ले जाने (बाएं) या आकार बदलने (दाएं) के लिए Alt दबाकर खींचें
+Turns Alt+Drag on or off from any app	किसी भी ऐप से Alt+ड्रैग चालू या बंद करता है

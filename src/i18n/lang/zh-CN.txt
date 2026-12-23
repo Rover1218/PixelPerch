@@ -770,3 +770,11 @@ This replaces your settings, notes, tasks and reminders.	这会替换你的设�
 The backup couldn't be saved.	无法保存备份。
 This is no PixelPerch backup, or it is damaged.	这不是 PixelPerch 备份，或者文件已损坏。
 The backup couldn't be restored. Nothing was changed.	无法恢复备份。没有任何更改。
+Alt+Drag	Alt+拖动
+Alt+Drag key	Alt+拖动快捷键
+Alt+Drag off	Alt+拖动已关闭
+Alt+Drag on	Alt+拖动已开启
+Ctrl+Alt+D	Ctrl+Alt+D
+Ctrl+Alt+M	Ctrl+Alt+M
+Hold Alt and drag a window to move (left) or resize (right)	按住 Alt 拖动窗口以移动（左键）或调整大小（右键）
+Turns Alt+Drag on or off from any app	在任意应用中开启或关闭 Alt+拖动

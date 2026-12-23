@@ -770,3 +770,11 @@ This replaces your settings, notes, tasks and reminders.	지금의 설정, 메�
 The backup couldn't be saved.	백업을 저장하지 못했습니다.
 This is no PixelPerch backup, or it is damaged.	PixelPerch 백업이 아니거나 손상된 파일입니다.
 The backup couldn't be restored. Nothing was changed.	백업을 복원하지 못했습니다. 바뀐 것은 없습니다.
+Alt+Drag	Alt+드래그
+Alt+Drag key	Alt+드래그 단축키
+Alt+Drag off	Alt+드래그 꺼짐
+Alt+Drag on	Alt+드래그 켜짐
+Ctrl+Alt+D	Ctrl+Alt+D
+Ctrl+Alt+M	Ctrl+Alt+M
+Hold Alt and drag a window to move (left) or resize (right)	Alt를 누른 채 드래그해 창 이동(왼쪽) 또는 크기 조정(오른쪽)
+Turns Alt+Drag on or off from any app	어느 앱에서나 Alt+드래그를 켜거나 끕니다

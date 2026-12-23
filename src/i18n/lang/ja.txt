@@ -770,3 +770,11 @@ This replaces your settings, notes, tasks and reminders.	現在の設定、メ�
 The backup couldn't be saved.	バックアップを保存できませんでした。
 This is no PixelPerch backup, or it is damaged.	PixelPerch のバックアップではないか、壊れています。
 The backup couldn't be restored. Nothing was changed.	バックアップを復元できませんでした。何も変更されていません。
+Alt+Drag	Alt+ドラッグ
+Alt+Drag key	Alt+ドラッグのキー
+Alt+Drag off	Alt+ドラッグ オフ
+Alt+Drag on	Alt+ドラッグ オン
+Ctrl+Alt+D	Ctrl+Alt+D
+Ctrl+Alt+M	Ctrl+Alt+M
+Hold Alt and drag a window to move (left) or resize (right)	Altを押しながらドラッグしてウィンドウを移動（左）またはサイズ変更（右）
+Turns Alt+Drag on or off from any app	どのアプリからでもAlt+ドラッグを切り替える

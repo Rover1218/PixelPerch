@@ -20,6 +20,7 @@ fn panel_words(id: PanelId) -> &'static str {
 const SEARCH_KEYS: &[(&str, &str)] = &[("alt+space", k!("Alt+Space")), ("ctrl+space", k!("Ctrl+Space")), ("off", k!("Off"))];
 const SHOT_KEYS: &[(&str, &str)] = &[("ctrl+printscreen", k!("Ctrl+Print Screen")), ("ctrl+shift+s", k!("Ctrl+Shift+S")), ("off", k!("Off"))];
 const ISLAND_KEYS: &[(&str, &str)] = &[("alt+`", k!("Alt+`")), ("ctrl+shift+space", k!("Ctrl+Shift+Space")), ("off", k!("Off"))];
+const ALT_DRAG_KEYS: &[(&str, &str)] = &[("ctrl+alt+d", k!("Ctrl+Alt+D")), ("ctrl+alt+m", k!("Ctrl+Alt+M")), ("off", k!("Off"))];
 
 /// Which of `options` is in use; none when config.toml has other keys.
 fn chosen_key(options: &'static [(&'static str, &'static str)], key: Hotkey) -> &'static str {
@@ -300,6 +301,17 @@ pub fn pages() -> Vec<Page> {
                 row(k!("Open after hovering"), k!("How long the pointer rests before it opens"), slider("island", "hover_delay_ms", 0.0, 1000.0, 50.0, " ms", |c| c.island.hover_delay_ms as f32)),
                 row(k!("Close after leaving"), "", slider("island", "collapse_delay_ms", 100.0, 1500.0, 50.0, " ms", |c| c.island.collapse_delay_ms as f32)),
                 row(k!("Popup time"), k!("How long volume, caps lock… popups stay"), slider("popups", "duration_ms", 800.0, 5000.0, 100.0, " ms", |c| c.popups.duration_ms as f32)),
+                row(k!("Alt+Drag"), k!("Hold Alt and drag a window to move (left) or resize (right)"), toggle("alt_drag", "enabled", |c| c.alt_drag.enabled)).apart(),
+                row(
+                    k!("Alt+Drag key"),
+                    k!("Turns Alt+Drag on or off from any app"),
+                    Control::Choice {
+                        table: "alt_drag",
+                        key: "key",
+                        options: ALT_DRAG_KEYS,
+                        get: |c| chosen_key(ALT_DRAG_KEYS, c.alt_drag.key),
+                    },
+                ),
             ],
         },
         Page {
@@ -778,7 +790,7 @@ mod tests {
         // The theme cards stand alone; sizes and corners each have their own card.
         assert_eq!(cards_of("Appearance"), [0..1, 1..5, 5..10, 10..13]);
         let behaviour = cards_of("Behaviour");
-        assert_eq!((behaviour.len(), behaviour[0].clone()), (1, 0..5));
+        assert_eq!((behaviour.len(), behaviour[0].clone(), behaviour[1].clone()), (2, 0..5, 5..7));
         assert_eq!(cards_of("Data & about"), [0..1, 1..2, 2..3]);
         let tabs = cards_of("Tabs");
         assert_eq!(tabs[0], 0..PANELS.len(), "tabs on and off share the first card");

@@ -770,3 +770,11 @@ This replaces your settings, notes, tasks and reminders.	Das ersetzt deine Einst
 The backup couldn't be saved.	Die Sicherung konnte nicht gespeichert werden.
 This is no PixelPerch backup, or it is damaged.	Das ist keine PixelPerch-Sicherung, oder sie ist beschädigt.
 The backup couldn't be restored. Nothing was changed.	Die Sicherung konnte nicht wiederhergestellt werden. Nichts wurde geändert.
+Alt+Drag	Alt+Ziehen
+Alt+Drag key	Taste für Alt+Ziehen
+Alt+Drag off	Alt+Ziehen aus
+Alt+Drag on	Alt+Ziehen an
+Ctrl+Alt+D	Strg+Alt+D
+Ctrl+Alt+M	Strg+Alt+M
+Hold Alt and drag a window to move (left) or resize (right)	Alt halten und Fenster ziehen zum Verschieben (links) oder Ändern der Größe (rechts)
+Turns Alt+Drag on or off from any app	Schaltet Alt+Ziehen aus jeder App ein oder aus

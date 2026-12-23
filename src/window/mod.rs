@@ -1,3 +1,4 @@
+pub mod altdrag;
 pub mod foreground;
 pub mod overlay;
 pub mod tray;

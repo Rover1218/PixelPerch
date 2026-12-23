@@ -770,3 +770,11 @@ This replaces your settings, notes, tasks and reminders.	Thao tác này thay th�
 The backup couldn't be saved.	Không thể lưu bản sao lưu.
 This is no PixelPerch backup, or it is damaged.	Đây không phải bản sao lưu của PixelPerch, hoặc tệp đã hỏng.
 The backup couldn't be restored. Nothing was changed.	Không thể khôi phục bản sao lưu. Chưa có gì thay đổi.
+Alt+Drag	Alt+Kéo
+Alt+Drag key	Phím tắt Alt+Kéo
+Alt+Drag off	Đã tắt Alt+Kéo
+Alt+Drag on	Đã bật Alt+Kéo
+Ctrl+Alt+D	Ctrl+Alt+D
+Ctrl+Alt+M	Ctrl+Alt+M
+Hold Alt and drag a window to move (left) or resize (right)	Giữ Alt và kéo cửa sổ để di chuyển (trái) hoặc đổi kích thước (phải)
+Turns Alt+Drag on or off from any app	Bật hoặc tắt Alt+Kéo từ bất kỳ ứng dụng nào

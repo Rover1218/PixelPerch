@@ -770,3 +770,11 @@ This replaces your settings, notes, tasks and reminders.	Isto substitui suas con
 The backup couldn't be saved.	Não foi possível salvar o backup.
 This is no PixelPerch backup, or it is damaged.	Este não é um backup do PixelPerch, ou está danificado.
 The backup couldn't be restored. Nothing was changed.	Não foi possível restaurar o backup. Nada foi alterado.
+Alt+Drag	Alt+Arrastar
+Alt+Drag key	Tecla do Alt+Arrastar
+Alt+Drag off	Alt+Arrastar desativado
+Alt+Drag on	Alt+Arrastar ativado
+Ctrl+Alt+D	Ctrl+Alt+D
+Ctrl+Alt+M	Ctrl+Alt+M
+Hold Alt and drag a window to move (left) or resize (right)	Segure Alt e arraste uma janela para mover (esquerdo) ou redimensionar (direito)
+Turns Alt+Drag on or off from any app	Ativa ou desativa Alt+Arrastar de qualquer app

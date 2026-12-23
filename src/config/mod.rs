@@ -915,9 +915,25 @@ impl Default for ScreenshotsCfg {
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
+pub struct AltDragCfg {
+    /// Hold Alt and drag a window with left (move) or right (resize) button.
+    pub enabled: bool,
+    /// Global shortcut that toggles Alt+Drag on or off.
+    pub key: Hotkey,
+}
+
+impl Default for AltDragCfg {
+    fn default() -> Self {
+        Self { enabled: false, key: Hotkey::parse("ctrl+alt+d").unwrap_or_default() }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct Config {
     pub general: General,
     pub island: IslandCfg,
+    pub alt_drag: AltDragCfg,
     pub theme: String,
     pub themes: BTreeMap<String, Theme>,
     pub panels: Vec<String>,
@@ -944,6 +960,7 @@ impl Default for Config {
         let mut c = Self {
             general: General::default(),
             island: IslandCfg::default(),
+            alt_drag: AltDragCfg::default(),
             theme: "glass".into(),
             themes: BTreeMap::new(),
             panels: PANELS.map(String::from).to_vec(),

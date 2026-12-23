@@ -770,3 +770,11 @@ This replaces your settings, notes, tasks and reminders.	Ayarlarınızın, notla
 The backup couldn't be saved.	Yedek kaydedilemedi.
 This is no PixelPerch backup, or it is damaged.	Bu bir PixelPerch yedeği değil ya da bozuk.
 The backup couldn't be restored. Nothing was changed.	Yedek geri yüklenemedi. Hiçbir şey değiştirilmedi.
+Alt+Drag	Alt+Sürükle
+Alt+Drag key	Alt+Sürükle kısayolu
+Alt+Drag off	Alt+Sürükle kapalı
+Alt+Drag on	Alt+Sürükle açık
+Ctrl+Alt+D	Ctrl+Alt+D
+Ctrl+Alt+M	Ctrl+Alt+M
+Hold Alt and drag a window to move (left) or resize (right)	Alt basılıyken pencereyi taşımak (sol) veya boyutlandırmak (sağ) için sürükleyin
+Turns Alt+Drag on or off from any app	Herhangi bir uygulamadan Alt+Sürükle özelliğini açar veya kapatır

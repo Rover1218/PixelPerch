@@ -20,6 +20,10 @@ All
 All apps
 All day
 Allow it in Windows Settings › Privacy & security › Notifications
+Alt+Drag
+Alt+Drag key
+Alt+Drag off
+Alt+Drag on
 Alt+Space
 Alt+`
 Always
@@ -116,6 +120,8 @@ Couldn't keep a copy of your own wallpaper, so nothing was changed
 Couldn't save the picture
 Couldn't save the picture: {}
 Counts an app's new notifications on its icon
+Ctrl+Alt+D
+Ctrl+Alt+M
 Ctrl+Print Screen
 Ctrl+Shift+S
 Ctrl+Shift+Space
@@ -207,6 +213,7 @@ Hidden on screen and encrypted for your Windows account
 Hide in fullscreen
 Hide the dock
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.
+Hold Alt and drag a window to move (left) or resize (right)
 Hold it down and drag
 Hover
 How fast the dock moves
@@ -633,6 +640,7 @@ Turn auto-hide on
 Turn off an app's banners in Windows to see it only here
 Turn on location for desktop apps to see networks
 Turn on the color filter shortcut in Settings once
+Turns Alt+Drag on or off from any app
 Type your town to see it here
 Typing
 Under the record: the apps' icons, without their names

@@ -16,9 +16,10 @@ pub enum Job {
     Search = 1,
     Screenshot = 2,
     ToggleIsland = 3,
+    ToggleAltDrag = 4,
 }
 
-pub const JOBS: [Job; 3] = [Job::Search, Job::Screenshot, Job::ToggleIsland];
+pub const JOBS: [Job; 4] = [Job::Search, Job::Screenshot, Job::ToggleIsland, Job::ToggleAltDrag];
 
 impl Job {
     pub fn from_id(id: usize) -> Option<Job> {
@@ -185,6 +186,7 @@ mod tests {
             assert_eq!(Job::from_id(j as usize), Some(j));
         }
         assert_eq!(Job::from_id(3), Some(Job::ToggleIsland));
+        assert_eq!(Job::from_id(4), Some(Job::ToggleAltDrag));
         assert_eq!(Job::from_id(0), None);
     }
 }

@@ -49,6 +49,7 @@ use crate::ui::tabs::{TAB_ROW_HEIGHT, TabSlide, TabWheel, draw_tabs, draw_update
 use crate::ui::touch::{self, Lift, TouchDrag};
 use crate::update::{self, Finished, Status};
 use crate::window::tray::{Tray, TrayCommand};
+use crate::window::altdrag::AltDrag;
 use crate::window::hotkeys::{Hotkeys, JOBS, Job, Refused};
 use crate::window::{foreground, overlay};
 
@@ -234,6 +235,7 @@ pub struct App {
     caps_registered: bool,
     hotkeys: Hotkeys,
     refused: Refused,
+    alt_drag: Option<AltDrag>,
     preview: Option<Preview>,
     picker: Option<Picker>,
     /// The screenshot waiting for the island to close is of the whole screen.
@@ -564,6 +566,7 @@ impl App {
             caps_registered: false,
             hotkeys: Hotkeys::default(),
             refused: Refused::default(),
+            alt_drag: None,
             preview: None,
             picker: None,
             shot_whole: false,
@@ -655,6 +658,7 @@ impl App {
         self.rest_later();
         update::sync(self.cfg.current.general.updates, &self.tx);
         self.update_hotkeys();
+        self.update_alt_drag();
         if !self.cfg.current.preview.enabled {
             self.preview = None;
         } else if self.preview.is_none() {
@@ -672,6 +676,7 @@ impl App {
                 Job::Search if has(PanelId::Search) => self.cfg.current.search.key,
                 Job::Screenshot if has(PanelId::Tools) => self.cfg.current.screenshots.key,
                 Job::ToggleIsland => self.cfg.current.island.key,
+                Job::ToggleAltDrag => self.cfg.current.alt_drag.key,
                 _ => Default::default(),
             };
             if !self.hotkeys.set(hwnd, job, key) {
@@ -691,6 +696,28 @@ impl App {
                 }
             }
         }
+    }
+
+    /// Starts or stops the Alt+Drag mouse hook to match `alt_drag.enabled`.
+    fn update_alt_drag(&mut self) {
+        if !self.cfg.current.alt_drag.enabled {
+            self.alt_drag = None;
+        } else if self.alt_drag.is_none() {
+            self.alt_drag = AltDrag::start().inspect_err(|e| log::debug(e)).ok();
+        }
+    }
+
+    /// Toggles Alt+Drag on or off, saves the choice, and briefly reports it.
+    fn toggle_alt_drag(&mut self) {
+        let next = !self.cfg.current.alt_drag.enabled;
+        self.cfg.current.alt_drag.enabled = next;
+        self.update_alt_drag();
+        if let Err(e) = crate::settings::edit::save_key("alt_drag", "enabled", if next { "true" } else { "false" }) {
+            log::debug(&format!("alt_drag save failed: {e}"));
+        }
+        let title = if next { tr("Alt+Drag on") } else { tr("Alt+Drag off") };
+        let detail = self.cfg.current.alt_drag.key.to_string();
+        self.note('\u{E7C2}', title, &detail);
     }
 
     fn toggle_island(&mut self) {
@@ -2440,6 +2467,7 @@ impl App {
                     Some(Job::Search) if self.picker.is_none() => self.toggle_search(),
                     Some(Job::Screenshot) => self.take_shot(false),
                     Some(Job::ToggleIsland) if self.picker.is_none() => self.toggle_island(),
+                    Some(Job::ToggleAltDrag) => self.toggle_alt_drag(),
                     _ => {}
                 }
                 Some(LRESULT(0))
@@ -2730,6 +2758,7 @@ impl App {
 
 impl Drop for App {
     fn drop(&mut self) {
+        self.alt_drag = None;
         taskbar::shutdown();
         tools::convert::end();
         foreground::stop();
