@@ -770,3 +770,28 @@ This replaces your settings, notes, tasks and reminders.	这会替换你的设�
 The backup couldn't be saved.	无法保存备份。
 This is no PixelPerch backup, or it is damaged.	这不是 PixelPerch 备份，或者文件已损坏。
 The backup couldn't be restored. Nothing was changed.	无法恢复备份。没有任何更改。
+API key	API 密钥
+Assistant	助手
+Chat	聊天
+Check the endpoint and model.	请检查端点和模型。
+Connection	连接
+Connection saved.	连接已保存。
+Copied.	已复制。
+Endpoint	端点
+Launchers	快捷启动
+Model	模型
+Only messages you send go to your chosen provider. Chat stays in memory.	只有你发送的消息会传给所选服务商。聊天仅保留在内存中。
+Receiving a reply…	正在接收回复…
+Save	保存
+Send	发送
+Stop	停止
+Stopped.	已停止。
+The connection could not be saved.	无法保存连接。
+The reply could not be completed.	无法完成回复。
+No text came back. Ask again.	没有返回文字。请再问一次。
+It wanted to use a tool. This chat has none: ask for the answer as text.	它想使用工具。此聊天没有工具：请要求以文字回答。
+The reply stopped at its length limit. Ask for a shorter one.	回答在长度上限处停止了。请要求更短的回答。
+The reply could not be copied.	无法复制回复。
+Waiting for a reply…	正在等待回复…
+Write a message…	输入消息…
+You	你

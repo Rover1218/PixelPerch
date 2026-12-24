@@ -7,6 +7,7 @@ A note before events
 A thin strip at the end of the dock
 AI
 AI apps on this PC, a website, or any program
+API key
 About this PC
 Accent colour
 Accessibility
@@ -34,6 +35,7 @@ Apps on each screen
 Apps show up here once they play something.
 Apps, Windows settings and your files, by name
 Area
+Assistant
 Assistants
 Auto
 Auto-hide
@@ -64,7 +66,9 @@ Cast
 Centred
 Change
 Changing…
+Chat
 Check for updates
+Check the endpoint and model.
 Checking the link…
 Choose files
 City
@@ -101,10 +105,13 @@ Colours of the island
 Connect
 Connected
 Connected, secured
+Connection
+Connection saved.
 Convert
 Convert files
 Converted
 Copied, and kept in the Tools tab
+Copied.
 Copy
 Copy screenshots
 Copy text, links, pictures or files and they show up here
@@ -150,6 +157,7 @@ Dynamic Island and dock
 Empty pill
 End
 End task
+Endpoint
 Energy saver
 Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes
 Environment variables
@@ -241,6 +249,7 @@ It is in the AI tab already.
 It is in {}
 It starts with Windows, for this account only.
 It stays on your PC. Off in Settings, Tabs.
+It wanted to use a tool. This chat has none: ask for the answer as text.
 Items to keep
 Its level; a click opens the volume, the wheel over it turns it
 Its settings and history are gone too.
@@ -257,6 +266,7 @@ Language
 Language and region
 Last: {}
 Last: {} · {}
+Launchers
 Left
 Length
 LibreOffice couldn't convert that file
@@ -294,6 +304,7 @@ Minimal
 Mirror Windows notifications in the island
 Mobile hotspot
 Mobile hotspot isn't available on this connection
+Model
 Mono
 Mono audio
 More Bluetooth settings
@@ -342,6 +353,7 @@ No paired devices
 No place by that name
 No screenshot
 No sound device
+No text came back. Ask again.
 No wireless displays found
 None. Use the bell-off button on a notification to mute its app.
 None. Use the button on a clipboard item to skip its app.
@@ -390,6 +402,7 @@ On the island, 10 minutes before each one starts
 On the left, under “Settings for my calendars”, pick a calendar.
 One moment
 Only icons on the buttons
+Only messages you send go to your chosen provider. Chat stays in memory.
 Only open apps
 Only read: PixelPerch never changes your calendar.
 Only that screen's
@@ -462,6 +475,7 @@ Quit
 RAM
 Rain
 Ready to paste; each one is saved in your Screenshots folder too
+Receiving a reply…
 Recent
 Recovery
 Reminder
@@ -477,6 +491,7 @@ Restore and restart
 Right
 Rose
 Same as Windows
+Save
 Saved as {}
 Saved just now
 Saved {} ago
@@ -496,6 +511,7 @@ Search on the dock
 Search the web for “{}”
 Second screen only
 Secured
+Send
 Set up
 Setting up
 Settings
@@ -541,6 +557,8 @@ Startup apps
 Startup, updates and where the island shows
 Sticky keys
 Sticky keys aren't available
+Stop
+Stopped.
 Stopped; the rest wasn't converted
 Storage
 Sunset
@@ -576,12 +594,16 @@ The backup couldn't be restored. Nothing was changed.
 The backup couldn't be saved.
 The clipboard has no link or program path.
 The closed island stays a thin line; hover it to see the music
+The connection could not be saved.
 The dock sits in the middle of this edge
 The last ones show here
 The link didn't answer: check the internet connection, or copy it again.
 The notch already shows the time when nothing is playing
 The one playing
 The picture service didn't answer
+The reply could not be completed.
+The reply could not be copied.
+The reply stopped at its length limit. Ask for a shorter one.
 The shelf is full
 The update couldn't be put in place. Nothing has changed.
 The update is being fetched again
@@ -659,6 +681,7 @@ Volume per app
 Volume with the wheel
 Volume, Wi-Fi and more in one click
 Wait for this one first
+Waiting for a reply…
 Wallpaper
 Wallpapers
 Weather
@@ -720,9 +743,11 @@ With more than one screen
 Without it, right-click the island for Settings and Quit
 Without it, the strip lights up only under the pointer
 Working on it…
+Write a message…
 Write something down…
 W{}
 Yesterday
+You
 You're all caught up
 Your calendars
 Your info

@@ -1,8 +1,10 @@
-//! The AI tab: the well-known assistants a click away, and the user's own
-//! (#27), apps on this PC or websites. A tile only opens the page or starts
-//! the app; PixelPerch itself sends them nothing.
+//! The AI tab: assistant launchers (#27) and opt-in native chat. Launchers
+//! only open a page or app; chat sends explicit messages to a chosen endpoint.
 
 pub mod panel;
+pub mod chat;
+pub mod request;
+pub mod assistant;
 
 use crate::config::{AiApp, AiCfg};
 use crate::settings::edit::toml_string;

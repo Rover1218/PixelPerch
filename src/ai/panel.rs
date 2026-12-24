@@ -182,6 +182,13 @@ impl AiPanel {
         }
     }
 
+    /// Where the tiles are as drawn, for a test of what presses them.
+    #[cfg(test)]
+    pub fn tiles_at(&self) -> Vec<RectF> {
+        let Some(area) = self.area else { return Vec::new() };
+        (0..self.tiles.len()).map(|i| tile(i, self.tiles.len(), area)).collect()
+    }
+
     fn reset_motion(&mut self) {
         self.floating = None;
         self.motion.clear();

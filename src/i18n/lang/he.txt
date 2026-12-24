@@ -771,3 +771,28 @@ This replaces your settings, notes, tasks and reminders.	הפעולה מחליפ
 The backup couldn't be saved.	לא ניתן היה לשמור את הגיבוי.
 This is no PixelPerch backup, or it is damaged.	זה אינו גיבוי של PixelPerch, או שהוא פגום.
 The backup couldn't be restored. Nothing was changed.	לא ניתן היה לשחזר את הגיבוי. דבר לא השתנה.
+API key	מפתח API
+Assistant	עוזר
+Chat	צ׳אט
+Check the endpoint and model.	יש לבדוק את כתובת השרת ואת המודל.
+Connection	חיבור
+Connection saved.	החיבור נשמר.
+Copied.	הועתק.
+Endpoint	כתובת שרת
+Launchers	קיצורי דרך
+Model	מודל
+Only messages you send go to your chosen provider. Chat stays in memory.	רק הודעות שנשלחות מועברות לספק שנבחר. הצ׳אט נשמר בזיכרון בלבד.
+Receiving a reply…	מתקבלת תשובה…
+Save	שמירה
+Send	שליחה
+Stop	עצירה
+Stopped.	נעצר.
+The connection could not be saved.	לא ניתן היה לשמור את החיבור.
+The reply could not be completed.	לא ניתן היה להשלים את התשובה.
+No text came back. Ask again.	לא הושב טקסט. נסו שוב.
+It wanted to use a tool. This chat has none: ask for the answer as text.	העוזר רצה להשתמש בכלי. לצ'אט הזה אין כלים: בקשו את התשובה כטקסט.
+The reply stopped at its length limit. Ask for a shorter one.	התשובה נעצרה במגבלת האורך. בקשו תשובה קצרה יותר.
+The reply could not be copied.	לא ניתן היה להעתיק את התשובה.
+Waiting for a reply…	בהמתנה לתשובה…
+Write a message…	כתיבת הודעה…
+You	אני

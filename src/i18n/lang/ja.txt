@@ -770,3 +770,28 @@ This replaces your settings, notes, tasks and reminders.	現在の設定、メ�
 The backup couldn't be saved.	バックアップを保存できませんでした。
 This is no PixelPerch backup, or it is damaged.	PixelPerch のバックアップではないか、壊れています。
 The backup couldn't be restored. Nothing was changed.	バックアップを復元できませんでした。何も変更されていません。
+API key	API キー
+Assistant	アシスタント
+Chat	チャット
+Check the endpoint and model.	エンドポイントとモデルを確認してください。
+Connection	接続
+Connection saved.	接続を保存しました。
+Copied.	コピーしました。
+Endpoint	エンドポイント
+Launchers	ランチャー
+Model	モデル
+Only messages you send go to your chosen provider. Chat stays in memory.	送信したメッセージだけが選択したプロバイダーに送られます。チャットはメモリ内にのみ保持されます。
+Receiving a reply…	返信を受信中…
+Save	保存
+Send	送信
+Stop	停止
+Stopped.	停止しました。
+The connection could not be saved.	接続を保存できませんでした。
+The reply could not be completed.	返信を完了できませんでした。
+No text came back. Ask again.	テキストが返ってきませんでした。もう一度聞いてください。
+It wanted to use a tool. This chat has none: ask for the answer as text.	ツールを使おうとしました。このチャットにはツールがありません: 答えをテキストで求めてください。
+The reply stopped at its length limit. Ask for a shorter one.	長さの上限で回答が止まりました。短い回答を求めてください。
+The reply could not be copied.	返信をコピーできませんでした。
+Waiting for a reply…	返信を待っています…
+Write a message…	メッセージを入力…
+You	あなた

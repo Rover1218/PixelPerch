@@ -420,7 +420,7 @@ fn idle_fit_scaled(w: f32, tw: f32, dw: f32, mark: f32, gap: f32, pad: f32) -> (
 fn make_panel(id: PanelId, tx: &EventSender) -> Box<dyn Panel> {
     match id {
         PanelId::Music => Box::new(MusicPanel::new(tx.clone())),
-        PanelId::Ai => Box::new(crate::ai::panel::AiPanel::default()),
+        PanelId::Ai => Box::new(crate::ai::assistant::Assistant::default()),
         PanelId::Calendar => Box::new(crate::calendar::panel::CalendarPanel::new(tx)),
         PanelId::Todo => Box::new(crate::todo::panel::TodoPanel::new()),
         PanelId::Notes => Box::new(crate::notes::panel::NotesPanel::new()),
@@ -1690,7 +1690,8 @@ impl App {
             AppEvent::WifiChanged { name, connected } if self.cfg.current.popups.wifi => {
                 self.push_popup(PopupKind::Wifi { name, connected });
             }
-            AppEvent::Media(_)
+            AppEvent::AiChat(_)
+            | AppEvent::Media(_)
             | AppEvent::Lyrics { .. }
             | AppEvent::Weather { .. }
             | AppEvent::Places { .. }

@@ -770,3 +770,28 @@ This replaces your settings, notes, tasks and reminders.	Das ersetzt deine Einst
 The backup couldn't be saved.	Die Sicherung konnte nicht gespeichert werden.
 This is no PixelPerch backup, or it is damaged.	Das ist keine PixelPerch-Sicherung, oder sie ist beschädigt.
 The backup couldn't be restored. Nothing was changed.	Die Sicherung konnte nicht wiederhergestellt werden. Nichts wurde geändert.
+API key	API-Schlüssel
+Assistant	Assistent
+Chat	Chat
+Check the endpoint and model.	Endpunkt und Modell prüfen.
+Connection	Verbindung
+Connection saved.	Verbindung gespeichert.
+Copied.	Kopiert.
+Endpoint	Endpunkt
+Launchers	Schnellstarter
+Model	Modell
+Only messages you send go to your chosen provider. Chat stays in memory.	Nur gesendete Nachrichten gehen an den gewählten Anbieter. Der Chat bleibt im Arbeitsspeicher.
+Receiving a reply…	Antwort wird empfangen…
+Save	Speichern
+Send	Senden
+Stop	Stoppen
+Stopped.	Gestoppt.
+The connection could not be saved.	Die Verbindung konnte nicht gespeichert werden.
+The reply could not be completed.	Die Antwort konnte nicht abgeschlossen werden.
+No text came back. Ask again.	Es kam kein Text zurück. Frag erneut.
+It wanted to use a tool. This chat has none: ask for the answer as text.	Es wollte ein Werkzeug benutzen. Dieser Chat hat keins: Bitte um die Antwort als Text.
+The reply stopped at its length limit. Ask for a shorter one.	Die Antwort endete an ihrer Längergrenze. Frag nach einer kürzeren.
+The reply could not be copied.	Die Antwort konnte nicht kopiert werden.
+Waiting for a reply…	Warten auf eine Antwort…
+Write a message…	Nachricht schreiben…
+You	Du

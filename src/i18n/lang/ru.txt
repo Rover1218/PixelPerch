@@ -770,3 +770,28 @@ This replaces your settings, notes, tasks and reminders.	Это заменит �
 The backup couldn't be saved.	Не удалось сохранить резервную копию.
 This is no PixelPerch backup, or it is damaged.	Это не резервная копия PixelPerch, или она повреждена.
 The backup couldn't be restored. Nothing was changed.	Не удалось восстановить резервную копию. Ничего не изменено.
+API key	Ключ API
+Assistant	Ассистент
+Chat	Чат
+Check the endpoint and model.	Проверьте адрес API и модель.
+Connection	Подключение
+Connection saved.	Подключение сохранено.
+Copied.	Скопировано.
+Endpoint	Адрес API
+Launchers	Ярлыки
+Model	Модель
+Only messages you send go to your chosen provider. Chat stays in memory.	Выбранному провайдеру передаются только отправленные вами сообщения. Чат хранится только в памяти.
+Receiving a reply…	Получение ответа…
+Save	Сохранить
+Send	Отправить
+Stop	Остановить
+Stopped.	Остановлено.
+The connection could not be saved.	Не удалось сохранить подключение.
+The reply could not be completed.	Не удалось завершить ответ.
+No text came back. Ask again.	Текст не пришёл. Спросите ещё раз.
+It wanted to use a tool. This chat has none: ask for the answer as text.	Он хотел воспользоваться инструментом. В этом чате их нет: попросите ответ текстом.
+The reply stopped at its length limit. Ask for a shorter one.	Ответ остановился на пределе длины. Попросите короче.
+The reply could not be copied.	Не удалось скопировать ответ.
+Waiting for a reply…	Ожидание ответа…
+Write a message…	Напишите сообщение…
+You	Вы

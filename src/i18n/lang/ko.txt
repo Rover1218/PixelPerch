@@ -770,3 +770,28 @@ This replaces your settings, notes, tasks and reminders.	지금의 설정, 메�
 The backup couldn't be saved.	백업을 저장하지 못했습니다.
 This is no PixelPerch backup, or it is damaged.	PixelPerch 백업이 아니거나 손상된 파일입니다.
 The backup couldn't be restored. Nothing was changed.	백업을 복원하지 못했습니다. 바뀐 것은 없습니다.
+API key	API 키
+Assistant	어시스턴트
+Chat	채팅
+Check the endpoint and model.	엔드포인트와 모델을 확인하세요.
+Connection	연결
+Connection saved.	연결을 저장했습니다.
+Copied.	복사했습니다.
+Endpoint	엔드포인트
+Launchers	바로가기
+Model	모델
+Only messages you send go to your chosen provider. Chat stays in memory.	보낸 메시지만 선택한 제공업체로 전송됩니다. 채팅은 메모리에만 유지됩니다.
+Receiving a reply…	답변 수신 중…
+Save	저장
+Send	보내기
+Stop	중지
+Stopped.	중지했습니다.
+The connection could not be saved.	연결을 저장하지 못했습니다.
+The reply could not be completed.	답변을 완료하지 못했습니다.
+No text came back. Ask again.	텍스트가 돌아오지 않았습니다. 다시 물어보세요.
+It wanted to use a tool. This chat has none: ask for the answer as text.	도구를 사용하려 했습니다. 이 채팅에는 도구가 없습니다: 답을 텍스트로 요청하세요.
+The reply stopped at its length limit. Ask for a shorter one.	답변이 길이 제한에서 멈췄습니다. 더 짧은 답변을 요청하세요.
+The reply could not be copied.	답변을 복사하지 못했습니다.
+Waiting for a reply…	답변을 기다리는 중…
+Write a message…	메시지를 입력하세요…
+You	나

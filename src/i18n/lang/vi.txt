@@ -770,3 +770,28 @@ This replaces your settings, notes, tasks and reminders.	Thao tác này thay th�
 The backup couldn't be saved.	Không thể lưu bản sao lưu.
 This is no PixelPerch backup, or it is damaged.	Đây không phải bản sao lưu của PixelPerch, hoặc tệp đã hỏng.
 The backup couldn't be restored. Nothing was changed.	Không thể khôi phục bản sao lưu. Chưa có gì thay đổi.
+API key	Khóa API
+Assistant	Trợ lý
+Chat	Trò chuyện
+Check the endpoint and model.	Kiểm tra điểm cuối và mô hình.
+Connection	Kết nối
+Connection saved.	Đã lưu kết nối.
+Copied.	Đã sao chép.
+Endpoint	Điểm cuối
+Launchers	Lối tắt
+Model	Mô hình
+Only messages you send go to your chosen provider. Chat stays in memory.	Chỉ những tin nhắn bạn gửi mới được chuyển đến nhà cung cấp đã chọn. Trò chuyện chỉ được giữ trong bộ nhớ.
+Receiving a reply…	Đang nhận phản hồi…
+Save	Lưu
+Send	Gửi
+Stop	Dừng
+Stopped.	Đã dừng.
+The connection could not be saved.	Không thể lưu kết nối.
+The reply could not be completed.	Không thể hoàn tất phản hồi.
+No text came back. Ask again.	Không có văn bản nào trả về. Hỏi lại nhé.
+It wanted to use a tool. This chat has none: ask for the answer as text.	Trợ lý muốn dùng một công cụ. Cuộc trò chuyện này không có công cụ nào: hãy yêu cầu câu trả lời dưới dạng văn bản.
+The reply stopped at its length limit. Ask for a shorter one.	Câu trả lời dừng ở giới hạn độ dài. Hãy yêu cầu câu ngắn hơn.
+The reply could not be copied.	Không thể sao chép phản hồi.
+Waiting for a reply…	Đang chờ phản hồi…
+Write a message…	Viết tin nhắn…
+You	Bạn

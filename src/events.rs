@@ -46,6 +46,7 @@ pub const WM_APP_GPU_LOST: u32 = WM_APP + 16;
 
 #[derive(Debug)]
 pub enum AppEvent {
+    AiChat(crate::ai::request::News),
     ConfigChanged,
     /// A bar along a screen edge took, moved or gave back its space.
     WorkArea,

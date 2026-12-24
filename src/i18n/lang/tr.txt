@@ -770,3 +770,28 @@ This replaces your settings, notes, tasks and reminders.	Ayarlarınızın, notla
 The backup couldn't be saved.	Yedek kaydedilemedi.
 This is no PixelPerch backup, or it is damaged.	Bu bir PixelPerch yedeği değil ya da bozuk.
 The backup couldn't be restored. Nothing was changed.	Yedek geri yüklenemedi. Hiçbir şey değiştirilmedi.
+API key	API anahtarı
+Assistant	Asistan
+Chat	Sohbet
+Check the endpoint and model.	Uç noktayı ve modeli kontrol edin.
+Connection	Bağlantı
+Connection saved.	Bağlantı kaydedildi.
+Copied.	Kopyalandı.
+Endpoint	Uç nokta
+Launchers	Kısayollar
+Model	Model
+Only messages you send go to your chosen provider. Chat stays in memory.	Yalnızca gönderdiğiniz mesajlar seçtiğiniz sağlayıcıya iletilir. Sohbet yalnızca bellekte tutulur.
+Receiving a reply…	Yanıt alınıyor…
+Save	Kaydet
+Send	Gönder
+Stop	Durdur
+Stopped.	Durduruldu.
+The connection could not be saved.	Bağlantı kaydedilemedi.
+The reply could not be completed.	Yanıt tamamlanamadı.
+No text came back. Ask again.	Metin gelmedi. Yeniden sorun.
+It wanted to use a tool. This chat has none: ask for the answer as text.	Bir araç kullanmak istedi. Bu sohbette araç yok: yanıtı metin olarak isteyin.
+The reply stopped at its length limit. Ask for a shorter one.	Yanıt uzunluk sınırında durdu. Daha kısasını isteyin.
+The reply could not be copied.	Yanıt kopyalanamadı.
+Waiting for a reply…	Yanıt bekleniyor…
+Write a message…	Bir mesaj yazın…
+You	Siz
