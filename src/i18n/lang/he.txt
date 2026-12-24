@@ -782,3 +782,14 @@ This replaces your settings, notes, tasks and reminders.	הפעולה מחליפ
 The backup couldn't be saved.	לא ניתן היה לשמור את הגיבוי.
 This is no PixelPerch backup, or it is damaged.	זה אינו גיבוי של PixelPerch, או שהוא פגום.
 The backup couldn't be restored. Nothing was changed.	לא ניתן היה לשחזר את הגיבוי. דבר לא השתנה.
+Weather on the dock	מזג האוויר בתחנת העגינה
+The town typed in the Widgets tab, asked every half hour; a click opens that tab	העיר שהוקלדה בלשונית הווידג'טים, נבדקת כל חצי שעה; לחיצה פותחת את הלשונית
+Codex limits on the dock	מגבלות Codex בתחנת העגינה
+How much of its limits is used, as Codex notes it on this PC; a click opens its page	כמה מהמגבלות נוצל, כפי ש-Codex רושם במחשב הזה; לחיצה פותחת את הדף שלו
+{}: {} used	{}: {} נוצלו
+{}: {} used, resets {}	{}: {} נוצלו, מתאפס ב-{}
+Dock widgets	ווידג'טים בתחנת העגינה
+More beside the dock's clock; drag them into the order you like	עוד ליד השעון שבתחנת העגינה; אפשר לגרור אותם לסדר הרצוי
+Mouse and headset batteries	סוללות העכבר והאוזניות
+Logitech and SteelSeries devices with their own USB receiver	התקני Logitech ו-SteelSeries עם מקלט USB משלהם
+{}, charging	{}, בטעינה

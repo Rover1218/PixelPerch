@@ -56,13 +56,18 @@ struct KsProperty {
 
 /// Kernel-streaming audio filter paths (headphones and speakers among them).
 fn audio_filters() -> Vec<String> {
+    interfaces(&KSCATEGORY_AUDIO)
+}
+
+/// The paths of all present devices of a kind.
+pub fn interfaces(kind: &GUID) -> Vec<String> {
     unsafe {
         let mut len = 0u32;
-        if CM_Get_Device_Interface_List_SizeW(&mut len, &KSCATEGORY_AUDIO, PCWSTR::null(), CM_GET_DEVICE_INTERFACE_LIST_PRESENT) != CR_SUCCESS {
+        if CM_Get_Device_Interface_List_SizeW(&mut len, kind, PCWSTR::null(), CM_GET_DEVICE_INTERFACE_LIST_PRESENT) != CR_SUCCESS {
             return Vec::new();
         }
         let mut buf = vec![0u16; len as usize];
-        if CM_Get_Device_Interface_ListW(&KSCATEGORY_AUDIO, PCWSTR::null(), &mut buf, CM_GET_DEVICE_INTERFACE_LIST_PRESENT) != CR_SUCCESS {
+        if CM_Get_Device_Interface_ListW(kind, PCWSTR::null(), &mut buf, CM_GET_DEVICE_INTERFACE_LIST_PRESENT) != CR_SUCCESS {
             return Vec::new();
         }
         buf.split(|c| *c == 0).filter(|s| !s.is_empty()).map(String::from_utf16_lossy).collect()

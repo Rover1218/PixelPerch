@@ -781,3 +781,14 @@ This replaces your settings, notes, tasks and reminders.	这会替换你的设�
 The backup couldn't be saved.	无法保存备份。
 This is no PixelPerch backup, or it is damaged.	这不是 PixelPerch 备份，或者文件已损坏。
 The backup couldn't be restored. Nothing was changed.	无法恢复备份。没有任何更改。
+Weather on the dock	程序坞上的天气
+The town typed in the Widgets tab, asked every half hour; a click opens that tab	小组件标签页中输入的城市，每半小时查询一次；点击打开该标签页
+Codex limits on the dock	程序坞上的 Codex 限额
+How much of its limits is used, as Codex notes it on this PC; a click opens its page	限额已用多少，以 Codex 在这台电脑上的记录为准；点击打开其页面
+{}: {} used	{}：已用 {}
+{}: {} used, resets {}	{}：已用 {}，{} 重置
+Dock widgets	程序坞小组件
+More beside the dock's clock; drag them into the order you like	在程序坞时钟旁显示更多内容；拖动可调整顺序
+Mouse and headset batteries	鼠标和耳机电量
+Logitech and SteelSeries devices with their own USB receiver	使用自带 USB 接收器的 Logitech 和 SteelSeries 设备
+{}, charging	{}，正在充电

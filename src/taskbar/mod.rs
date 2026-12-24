@@ -18,6 +18,8 @@ pub mod badges;
 pub mod bar;
 mod buttons;
 pub mod clock;
+pub mod codex;
+pub mod devices;
 mod drag;
 mod handle;
 pub mod drop;
@@ -25,6 +27,7 @@ pub mod explorer;
 pub mod flyout;
 pub mod geometry;
 pub mod hide;
+pub mod hid;
 pub mod hub;
 pub mod icons;
 pub mod jumplist;
@@ -43,6 +46,7 @@ pub mod tray;
 mod traybar;
 mod tuck;
 pub mod watchdog;
+pub mod weather;
 pub mod winwatch;
 pub mod workarea;
 
@@ -203,6 +207,12 @@ enum Deferred {
     Explorer,
     /// theHUB changed the room it wants on the dock.
     Hub,
+    /// The weather at a place, or why there is none.
+    Weather(String, weather::Answer),
+    /// What wireless devices said of their batteries.
+    Devices(hid::Found),
+    /// Codex noted its limits anew.
+    Codex(codex::News),
     /// Every notification Windows holds.
     Notifications(Vec<NotifItem>),
     /// Win and a digit (the app, and whether for a new window).
@@ -359,6 +369,12 @@ struct Host {
     number_keys: Option<numkeys::NumberKeys>,
     /// theHUB's mini bar at the dock's end, when that is on.
     hub: hub::Link,
+    /// The weather, when that is on.
+    weather: weather::Weather,
+    /// The batteries of wireless devices, when that is on.
+    devices: devices::Devices,
+    /// Codex's limits, when that is on.
+    codex: codex::Codex,
 }
 
 /// Runs `f` on the host unless it is already running; `None` when busy.
@@ -408,6 +424,27 @@ fn run(job: Deferred) {
         Deferred::Pins => slot.iter_mut().for_each(Host::on_windows_pins),
         Deferred::Net => slot.iter_mut().for_each(Host::on_net_changed),
         Deferred::Hub => slot.iter_mut().for_each(Host::refresh_hub),
+        Deferred::Devices(found) => {
+            if let Some(h) = slot.as_mut()
+                && h.devices.take(found)
+            {
+                h.redraw_all();
+            }
+        }
+        Deferred::Codex(news) => {
+            if let Some(h) = slot.as_mut()
+                && h.codex.take(news)
+            {
+                h.redraw_all();
+            }
+        }
+        Deferred::Weather(place, answer) => {
+            if let Some(h) = slot.as_mut()
+                && h.weather.answered(&place, answer)
+            {
+                h.redraw_all();
+            }
+        }
     });
 }
 
@@ -452,6 +489,12 @@ fn sync_in_place(h: &mut Host, cfg: &Config, pins_changed: bool) {
         h.close_flyout();
     }
     h.arm_live_speed();
+    h.weather.follow(&cfg.widgets, cfg.taskbar.weather);
+    h.weather.ask_if_due(&h.tx);
+    h.devices.follow(cfg.taskbar.devices);
+    h.devices.look(&h.tx);
+    h.codex.follow(cfg.taskbar.codex);
+    h.codex.look(&h.tx);
     h.redraw_all();
     h.refresh_hub();
     h.keep_space();
@@ -475,6 +518,9 @@ pub fn on_event(e: &AppEvent) {
             NOTES.with_borrow_mut(|n| *n = all.clone());
             run(Deferred::Notifications(all));
         }
+        AppEvent::Devices(found) => run(Deferred::Devices(found.clone())),
+        AppEvent::Codex(news) => run(Deferred::Codex(news.clone())),
+        AppEvent::Weather { place, answer } => run(Deferred::Weather(place.clone(), answer.clone())),
         _ => {}
     }
 }
@@ -628,7 +674,16 @@ impl Host {
             over: drop::DragOver::default(),
             number_keys: None,
             hub: hub::Link::default(),
+            weather: weather::Weather::default(),
+            devices: devices::Devices::default(),
+            codex: codex::Codex::default(),
         };
+        h.weather.follow(&cfg.widgets, cfg.taskbar.weather);
+        h.weather.ask_if_due(tx);
+        h.devices.follow(cfg.taskbar.devices);
+        h.devices.look(tx);
+        h.codex.follow(cfg.taskbar.codex);
+        h.codex.look(tx);
         if mode == Mode::Real {
             // The watchdog first: from the moment Windows' bar is hidden,
             // something outside this process can put it back.
@@ -877,6 +932,9 @@ impl Host {
             start_logo: self.cfg.start_logo,
             start: self.cfg.start,
             battery: self.battery,
+            weather: self.weather.now(),
+            devices: self.devices.now(),
+            codex: self.codex.now(),
             net: self.cfg.network.then_some(self.net),
             net_rates: self.live.as_ref().map(|l| l.rates),
             sound: self.sound.filter(|_| self.cfg.sound),
@@ -1031,6 +1089,9 @@ impl Host {
         self.read_lang();
         // Signal bars change without a word from Windows.
         self.net = net::link();
+        self.weather.ask_if_due(&self.tx);
+        self.devices.look(&self.tx);
+        self.codex.look(&self.tx);
         self.redraw_all();
         // A theHUB that crashed said nothing: its room goes now.
         self.refresh_hub();
@@ -1636,6 +1697,9 @@ fn click(h: BarHit, tx: &EventSender, battery: BatteryOpens, quick_was_open: boo
         BarHit::Clock => send_keys(&[win, u16::from(b'N')]),
         BarHit::Desktop => send_keys(&[win, u16::from(b'D')]),
         BarHit::Mic => crate::controls::system::open(tray::MIC_SETTINGS),
+        BarHit::Weather => tx.send(AppEvent::OpenWidgets),
+        BarHit::Devices => crate::controls::system::open(devices::PAGE),
+        BarHit::Codex => crate::controls::system::open(codex::PAGE),
         BarHit::Battery | BarHit::Quick | BarHit::Sound => match battery {
             BatteryOpens::Island => tx.send(AppEvent::OpenControls),
             BatteryOpens::Windows => quick::toggle(quick_was_open),

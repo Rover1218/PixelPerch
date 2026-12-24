@@ -781,3 +781,14 @@ This replaces your settings, notes, tasks and reminders.	Ayarlarınızın, notla
 The backup couldn't be saved.	Yedek kaydedilemedi.
 This is no PixelPerch backup, or it is damaged.	Bu bir PixelPerch yedeği değil ya da bozuk.
 The backup couldn't be restored. Nothing was changed.	Yedek geri yüklenemedi. Hiçbir şey değiştirilmedi.
+Weather on the dock	Dock'ta hava durumu
+The town typed in the Widgets tab, asked every half hour; a click opens that tab	Pencere öğeleri sekmesine yazılan şehir, yarım saatte bir sorulur; tıklayınca o sekme açılır
+Codex limits on the dock	Dock'ta Codex kotası
+How much of its limits is used, as Codex notes it on this PC; a click opens its page	Kotanın ne kadarının kullanıldığı, Codex'in bu PC'ye yazdığı kadarıyla; tıklayınca sayfası açılır
+{}: {} used	{}: {} kullanıldı
+{}: {} used, resets {}	{}: {} kullanıldı, sıfırlanma {}
+Dock widgets	Dock öğeleri
+More beside the dock's clock; drag them into the order you like	Dock'taki saatin yanında daha fazlası; sürükleyerek istediğin sıraya koy
+Mouse and headset batteries	Mouse ve kulaklık pili
+Logitech and SteelSeries devices with their own USB receiver	Kendi USB alıcısı olan Logitech ve SteelSeries cihazları
+{}, charging	{}, şarj oluyor

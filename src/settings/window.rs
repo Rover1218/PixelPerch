@@ -72,8 +72,8 @@ const BOTTOM_ROOM: f32 = 28.0;
 const WHEEL_STEP: f32 = 60.0;
 /// The sidebar's pages: where the first is, how far apart, how tall.
 const NAV_TOP: f32 = 82.0;
-const NAV_STEP: f32 = 40.0;
-const NAV_H: f32 = 36.0;
+const NAV_STEP: f32 = 37.0;
+const NAV_H: f32 = 34.0;
 /// From the window's side to a sidebar line.
 const NAV_X: f32 = 8.0;
 /// A sidebar line's icon, and the accent bar of the chosen one.
@@ -1490,6 +1490,7 @@ mod tests {
         language.clamp_scroll();
         drawn("settings-language", &language);
         drawn("settings-appearance", &view("Appearance", at(120.0, 98.0)));
+        drawn("settings-dock-widgets", &view("Dock widgets", Pointer::default()));
         drawn("settings-taskbar", &view("Taskbar", Pointer { at: Some((697.0, 282.0)), down: true }));
         drawn("settings-tabs", &view("Tabs", at(780.0, 190.0)));
         drawn("settings-data", &view("Data & about", at(330.0, 205.0)));

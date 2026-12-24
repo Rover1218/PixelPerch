@@ -781,3 +781,14 @@ This replaces your settings, notes, tasks and reminders.	Isto substitui suas con
 The backup couldn't be saved.	Não foi possível salvar o backup.
 This is no PixelPerch backup, or it is damaged.	Este não é um backup do PixelPerch, ou está danificado.
 The backup couldn't be restored. Nothing was changed.	Não foi possível restaurar o backup. Nada foi alterado.
+Weather on the dock	Clima no dock
+The town typed in the Widgets tab, asked every half hour; a click opens that tab	A cidade digitada na aba Widgets, consultada a cada meia hora; um clique abre essa aba
+Codex limits on the dock	Limites do Codex no dock
+How much of its limits is used, as Codex notes it on this PC; a click opens its page	Quanto dos limites foi usado, como o Codex anota neste PC; um clique abre a página dele
+{}: {} used	{}: {} usado
+{}: {} used, resets {}	{}: {} usado, renova em {}
+Dock widgets	Widgets do dock
+More beside the dock's clock; drag them into the order you like	Mais ao lado do relógio do dock; arraste para a ordem que quiser
+Mouse and headset batteries	Bateria do mouse e do headset
+Logitech and SteelSeries devices with their own USB receiver	Dispositivos Logitech e SteelSeries com receptor USB próprio
+{}, charging	{}, carregando

@@ -1442,20 +1442,35 @@ impl App {
     fn open_controls(&mut self) {
         let tab = self.panels.iter().position(|p| p.id() == PanelId::Controls);
         let can = tab.is_some() && allows_island_action(self.paused, self.presence);
-        let open = self.size == SizeClass::Expanded;
         match (controls_action(can), tab) {
-            // A second click closes it, like Windows' own quick settings.
-            (ControlsAction::Notch, Some(idx)) if open && self.active == idx => self.collapse(),
-            (ControlsAction::Notch, Some(_)) if open => self.select_tab(PanelId::Controls),
-            (ControlsAction::Notch, Some(idx)) => {
-                // Collapsed: open straight onto the tab (expand opens it).
-                self.active = idx;
-                self.expand();
-                if self.size == SizeClass::Expanded {
-                    self.held_until = Some(unsafe { GetTickCount64() } + DOCK_HOLD_MS);
-                }
-            }
+            (ControlsAction::Notch, Some(idx)) => self.open_from_dock(idx),
             _ => crate::controls::system::send_keys(&[VK_LWIN.0, u16::from(b'A')]),
+        }
+    }
+
+    /// The dock's weather was clicked: the Widgets tab, if there is one.
+    fn open_widgets(&mut self) {
+        let tab = self.panels.iter().position(|p| p.id() == PanelId::Widgets);
+        if let Some(idx) = tab.filter(|_| allows_island_action(self.paused, self.presence)) {
+            self.open_from_dock(idx);
+        }
+    }
+
+    /// Opens the island on tab `idx` for a click on the dock.
+    fn open_from_dock(&mut self, idx: usize) {
+        let open = self.size == SizeClass::Expanded;
+        if open && self.active == idx {
+            // A second click closes it, like Windows' own quick settings.
+            self.collapse();
+        } else if open {
+            self.select_tab(self.panels[idx].id());
+        } else {
+            // Collapsed: open straight onto the tab (expand opens it).
+            self.active = idx;
+            self.expand();
+            if self.size == SizeClass::Expanded {
+                self.held_until = Some(unsafe { GetTickCount64() } + DOCK_HOLD_MS);
+            }
         }
     }
 
@@ -1620,6 +1635,9 @@ impl App {
             }
             AppEvent::Run(cmd) => self.run_tray(cmd),
             AppEvent::OpenControls => self.open_controls(),
+            AppEvent::OpenWidgets => self.open_widgets(),
+            // The dock took it already.
+            AppEvent::Codex(_) | AppEvent::Devices(_) => {}
             AppEvent::CloseIsland => self.collapse(),
             AppEvent::Tool(n) => {
                 self.on_tool(&n);

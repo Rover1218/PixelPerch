@@ -781,3 +781,14 @@ This replaces your settings, notes, tasks and reminders.	यह आपकी स
 The backup couldn't be saved.	बैकअप सहेजा नहीं जा सका।
 This is no PixelPerch backup, or it is damaged.	यह PixelPerch का बैकअप नहीं है, या यह खराब है।
 The backup couldn't be restored. Nothing was changed.	बैकअप पुनर्स्थापित नहीं हो सका। कुछ भी नहीं बदला गया।
+Weather on the dock	डॉक पर मौसम
+The town typed in the Widgets tab, asked every half hour; a click opens that tab	विजेट टैब में लिखा शहर, हर आधे घंटे में पूछा जाता है; क्लिक से वह टैब खुलता है
+Codex limits on the dock	डॉक पर Codex की सीमाएँ
+How much of its limits is used, as Codex notes it on this PC; a click opens its page	सीमाओं का कितना हिस्सा इस्तेमाल हुआ, जैसा Codex इस PC पर लिखता है; क्लिक से उसका पेज खुलता है
+{}: {} used	{}: {} इस्तेमाल
+{}: {} used, resets {}	{}: {} इस्तेमाल, {} को रीसेट
+Dock widgets	डॉक विजेट
+More beside the dock's clock; drag them into the order you like	डॉक की घड़ी के पास और चीज़ें; खींचकर मनचाहे क्रम में रखें
+Mouse and headset batteries	माउस और हेडसेट की बैटरी
+Logitech and SteelSeries devices with their own USB receiver	अपने USB रिसीवर वाले Logitech और SteelSeries डिवाइस
+{}, charging	{}, चार्ज हो रहा है
