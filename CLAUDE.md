@@ -495,6 +495,14 @@ When trying things in the running app on somebody's PC:
 - **Not every player can jump or gives a length.** `snapshot` in
   `music/session.rs` asks both: without seeking the time bar can't be dragged
   (#244), without a length it says so (#247).
+- **Two requests, one after the other, crashed the app.** Each `net::spawn`
+  thread joins the multithreaded apartment, and Windows keeps what it made
+  for those threads (the `HttpClient` classes, which `windows-core` keeps for
+  the process) only while one of them is alive. The window's thread is of
+  another kind, so between two requests none was, and the next thread found
+  dead what was kept: an access violation in `HttpBaseProtocolFilter::new()`,
+  in 25 runs out of 25. One request in a process never shows it. The first
+  `spawn` starts a thread that stays in the apartment, asleep (`keep_apartment`).
 - **Merging two branches that add strings** clashes at the end of every language
   file. Keep both sides, then write `keys.txt` again (see "Languages").
 - **Windows answers late in Quick Controls.** It says yes to a radio before it

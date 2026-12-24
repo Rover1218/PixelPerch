@@ -96,6 +96,7 @@ fn read_capped(mut next: impl FnMut() -> Result<Vec<u8>>, most: u32) -> Result<O
 
 /// Runs `job` on a thread of its own, ready for `Net`.
 pub fn spawn(name: &str, job: impl FnOnce() + Send + 'static) {
+    keep_apartment();
     let spawned = std::thread::Builder::new().name(name.into()).spawn(move || {
         unsafe {
             let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
@@ -105,6 +106,26 @@ pub fn spawn(name: &str, job: impl FnOnce() + Send + 'static) {
     if let Err(e) = spawned {
         log::debug(&format!("{name} thread failed: {e}"));
     }
+}
+
+/// Windows keeps what it made for the threads that talk to its web APIs
+/// (HttpClient and the like) only while one of them is alive: when the last one
+/// has ended, the next thread finds dead what was kept for it, and the app
+/// crashes on the second request. The window's thread is of another kind, so
+/// one thread waits here, in that apartment, for as long as the app runs.
+fn keep_apartment() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let parked = std::thread::Builder::new()
+            .stack_size(64 * 1024)
+            .spawn(|| unsafe {
+                let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+                std::thread::park();
+            });
+        if let Err(e) = parked {
+            log::debug(&format!("apartment thread failed: {e}"));
+        }
+    });
 }
 
 pub fn url_encode(s: &str) -> String {
