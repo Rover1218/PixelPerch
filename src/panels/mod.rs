@@ -18,6 +18,7 @@ pub enum PanelId {
     Todo,
     Notes,
     Widgets,
+    Football,
     Wallpapers,
     Search,
     Tools,
@@ -38,6 +39,7 @@ impl PanelId {
             PanelId::Todo => "todo",
             PanelId::Notes => "notes",
             PanelId::Widgets => "widgets",
+            PanelId::Football => "football",
             PanelId::Wallpapers => "wallpapers",
             PanelId::Search => "search",
             PanelId::Tools => "tools",
@@ -58,6 +60,7 @@ impl PanelId {
             "todo" => Some(PanelId::Todo),
             "notes" => Some(PanelId::Notes),
             "widgets" => Some(PanelId::Widgets),
+            "football" => Some(PanelId::Football),
             "wallpapers" => Some(PanelId::Wallpapers),
             "search" => Some(PanelId::Search),
             "tools" => Some(PanelId::Tools),
@@ -80,6 +83,7 @@ impl PanelId {
             PanelId::Todo => k!("Todo"),
             PanelId::Notes => k!("Notes"),
             PanelId::Widgets => k!("Widgets"),
+            PanelId::Football => k!("Football"),
             PanelId::Wallpapers => k!("Wallpapers"),
             PanelId::Search => k!("Search"),
             PanelId::Tools => k!("Tools"),
@@ -101,6 +105,7 @@ impl PanelId {
             PanelId::Todo => '\u{E73A}',
             PanelId::Notes => '\u{E70B}',
             PanelId::Widgets => '\u{ECA5}',
+            PanelId::Football => '\u{E7C1}',
             PanelId::Wallpapers => '\u{E91B}',
             PanelId::Search => '\u{E721}',
             PanelId::Tools => '\u{E90F}',
@@ -229,6 +234,24 @@ pub trait Panel {
     fn live(&self) -> Option<Live> {
         None
     }
+    /// A live football match to show on the closed island.
+    fn live_match(&self) -> Option<LiveMatch> {
+        None
+    }
+}
+
+/// What the closed island shows for a live football match.
+pub struct LiveMatch {
+    pub home_abbr: String,
+    pub away_abbr: String,
+    pub home_score: u32,
+    pub away_score: u32,
+    pub clock: String,
+    pub active_play: bool,
+    pub home_art: Option<windows::Win32::Graphics::Direct2D::ID2D1Bitmap1>,
+    pub away_art: Option<windows::Win32::Graphics::Direct2D::ID2D1Bitmap1>,
+    pub home_color: Option<crate::config::Rgba>,
+    pub away_color: Option<crate::config::Rgba>,
 }
 
 /// What the closed island shows for a live activity.

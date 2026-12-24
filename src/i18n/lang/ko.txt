@@ -770,3 +770,39 @@ This replaces your settings, notes, tasks and reminders.	지금의 설정, 메�
 The backup couldn't be saved.	백업을 저장하지 못했습니다.
 This is no PixelPerch backup, or it is damaged.	PixelPerch 백업이 아니거나 손상된 파일입니다.
 The backup couldn't be restored. Nothing was changed.	백업을 복원하지 못했습니다. 바뀐 것은 없습니다.
+AET	연장종료
+CANC	취소
+ET	연장
+Follow	팔로우
+Following	팔로우 중
+Football	축구
+FT	종료
+Goal! {}	골! {}
+Goal! {} · {}	골! {} · {}
+HT	하프타임
+Live	진행 중
+Loading matches…	경기 불러오는 중…
+Match service didn't answer	경기 서비스가 응답하지 않습니다
+Matches	경기
+No goals recorded	득점 기록 없음
+No goals yet	아직 득점이 없습니다
+No upcoming matches found	예정된 경기가 없습니다
+PEN	승부차기
+PENS	승부차기
+Popular clubs	인기 클럽
+PPD	연기
+Refresh	새로고침
+Search football team…	축구 팀 검색…
+Searching…	검색 중…
+SUSP	중단
+Today {}	오늘 {}
+Tomorrow {}	내일 {}
+Yesterday {}	어제 {}
+Football goals	축구 골
+Live match on the closed island	닫힌 아일랜드에 실시간 경기
+No requests are made until you follow a club.	클럽을 팔로우하기 전에는 어떤 요청도 보내지 않습니다.
+When a goal is scored in a live match you follow	팔로우 중인 실시간 경기에서 골이 나왔을 때
+When nothing is playing, show a live match from the Football tab	재생 중인 음악이 없을 때 축구 탭의 실시간 경기를 표시
+Followed clubs	팔로우 중인 클럽
+Live scores and clubs you follow	실시간 스코어 및 팔로우 중인 클럽
+Search any club worldwide, or pick one below	전 세계 클럽을 검색하거나 아래에서 선택

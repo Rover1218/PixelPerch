@@ -108,6 +108,8 @@ pub enum AppEvent {
     /// For the Tools tab.
     Tool(crate::tools::News),
     Shelf(crate::shelf::News),
+    /// For the Football tab.
+    Football(crate::football::News),
     /// Take a screenshot once the island is out of the way: of the whole
     /// screen, or of what is picked.
     Screenshot { whole: bool },

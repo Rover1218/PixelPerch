@@ -21,6 +21,7 @@ PC.
 | Files you put on the shelf | to drag them out again | only where they are, not the files |
 | Screenshots you take, wallpapers you pick | to show and use them | until you delete them |
 | The last things you opened from Search | to offer them again | the last 10 |
+| The football clubs you follow | to fetch their fixtures and live scores in the Football tab | until you unfollow them |
 
 All of it is in the app's own data folder on your PC, and so are your settings,
 with the place you typed for the weather.
@@ -45,6 +46,7 @@ last five restores.
 | [Wallhaven](https://wallhaven.cc), [Picsum](https://picsum.photos), [Bing](https://www.bing.com) | in the Wallpapers tab, and once a day with "Daily" on | the section you look at |
 | [LRCLIB](https://lrclib.net) | while music plays, with "Synced lyrics" on (off at first) | the song's title and artist |
 | Your calendar's service (Google Calendar, Outlook, Todoist) | every half hour, once you pasted a calendar's link in Settings | a request for that calendar, by its link |
+| [ESPN](https://www.espn.com) | only once you search for or follow a club in the Football tab | the club search or the IDs of clubs you follow |
 | Google | only when you pick "Search the web for …", in your browser | the words you typed |
 | GitHub | only the copy from GitHub: every hour, with "Look for updates" on | a request for the newest version |
 

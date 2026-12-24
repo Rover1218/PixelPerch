@@ -5,6 +5,7 @@
 7 days
 A note before events
 A thin strip at the end of the dock
+AET
 AI
 AI apps on this PC, a website, or any program
 About this PC
@@ -53,6 +54,7 @@ Brightness
 Brightness can't be changed on this screen
 Built-in screen
 Busy
+CANC
 CPU
 Calendar
 Calm
@@ -147,6 +149,7 @@ Drop files here
 Drop pictures, videos or documents here
 Duplicate
 Dynamic Island and dock
+ET
 Empty pill
 End
 End task
@@ -157,6 +160,7 @@ Events from the calendars you use
 Every screen
 Export
 Extend
+FT
 Fetched from LRCLIB using only the song title and artist
 File shelf
 Files
@@ -171,8 +175,13 @@ Folder
 Folder with 1 item
 Folder with 10,000 items or more
 Folder with {} items
+Follow
 Follow mouse
+Followed clubs
+Following
 Fonts
+Football
+Football goals
 For the weather in the Widgets tab
 Force end
 Forest
@@ -194,9 +203,12 @@ Getting today's pictures…
 Ghibli
 GitHub couldn't be asked
 Glass
+Goal! {}
+Goal! {} · {}
 Google Calendar, Outlook or Todoist, by their secret link
 Graphite
 Group Policy
+HT
 Hang from the edge like the notch, or float above it
 Hanging
 Hanging joins the top edge like a laptop notch
@@ -265,8 +277,12 @@ LibreOffice took too long
 Light
 Line on Show desktop
 Links
+Live
 Live captions
+Live match on the closed island
+Live scores and clubs you follow
 Loading controls…
+Loading matches…
 Local Security Policy
 Location
 Lock screen
@@ -282,6 +298,8 @@ Magnifier
 Main screen
 Make it…
 Make them… (one PDF for all)
+Match service didn't answer
+Matches
 Maximised and snapped windows stop below it
 Measuring…
 Memory
@@ -333,6 +351,8 @@ No AI apps found on this PC.
 No Wi-Fi adapter
 No app is playing sound
 No app matches
+No goals recorded
+No goals yet
 No lyrics for this track
 No matches
 No more fit
@@ -340,8 +360,10 @@ No networks found
 No output device
 No paired devices
 No place by that name
+No requests are made until you follow a club.
 No screenshot
 No sound device
+No upcoming matches found
 No wireless displays found
 None. Use the bell-off button on a notification to mute its app.
 None. Use the button on a clipboard item to skip its app.
@@ -416,6 +438,9 @@ Or copy a website's link or a program's path, then press Paste link.
 Other screen
 Over maximised windows
 PC screen only
+PEN
+PENS
+PPD
 Paired
 Partly cloudy
 Paste link
@@ -442,6 +467,7 @@ Player doesn't report progress
 Player to follow
 Point at the closed island, or click it
 Pop up when Windows' banners are off
+Popular clubs
 Popup time
 Popups
 Power and battery
@@ -464,6 +490,7 @@ Rain
 Ready to paste; each one is saved in your Screenshots folder too
 Recent
 Recovery
+Refresh
 Reminder
 Remote Desktop
 Remove
@@ -476,6 +503,7 @@ Restore
 Restore and restart
 Right
 Rose
+SUSP
 Same as Windows
 Saved as {}
 Saved just now
@@ -491,9 +519,12 @@ Screenshot key
 Screenshot taken
 Scroll over the dock to turn the volume
 Search
+Search any club worldwide, or pick one below
+Search football team…
 Search key
 Search on the dock
 Search the web for “{}”
+Searching…
 Second screen only
 Secured
 Set up
@@ -616,10 +647,12 @@ Timer
 To drag out again anywhere
 To {}  ·  {}%
 Today
+Today {}
 Today {} to {}
 Today's
 Todo
 Tomorrow
+Tomorrow {}
 Tools
 Top
 Touchpad
@@ -668,8 +701,10 @@ What drops down from the island
 What the closed island shows
 What you copy, kept for later
 Whatever you start shows up here
+When a goal is scored in a live match you follow
 When a network connects or disconnects
 When nothing is playing
+When nothing is playing, show a live match from the Football tab
 When several apps have music, the island shows this one
 Where PixelPerch goes
 Where things are kept, and the version
@@ -723,6 +758,7 @@ Working on it…
 Write something down…
 W{}
 Yesterday
+Yesterday {}
 You're all caught up
 Your calendars
 Your info

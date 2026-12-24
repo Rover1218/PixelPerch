@@ -770,3 +770,39 @@ This replaces your settings, notes, tasks and reminders.	这会替换你的设�
 The backup couldn't be saved.	无法保存备份。
 This is no PixelPerch backup, or it is damaged.	这不是 PixelPerch 备份，或者文件已损坏。
 The backup couldn't be restored. Nothing was changed.	无法恢复备份。没有任何更改。
+AET	加时完
+CANC	取消
+ET	加时
+Follow	关注
+Following	已关注
+Football	足球
+FT	完场
+Goal! {}	进球！{}
+Goal! {} · {}	进球！{} · {}
+HT	中场
+Live	直播
+Loading matches…	正在加载比赛…
+Match service didn't answer	比赛服务未响应
+Matches	比赛
+No goals recorded	无进球记录
+No goals yet	暂无进球
+No upcoming matches found	未找到即将进行的比赛
+PEN	点球
+PENS	点球完
+Popular clubs	热门球队
+PPD	推迟
+Refresh	刷新
+Search football team…	搜索足球队…
+Searching…	搜索中…
+SUSP	中断
+Today {}	今天 {}
+Tomorrow {}	明天 {}
+Yesterday {}	昨天 {}
+Football goals	足球进球
+Live match on the closed island	在收起的灵动岛上显示实时比赛
+No requests are made until you follow a club.	在您关注球队之前不会发出任何网络请求。
+When a goal is scored in a live match you follow	当您关注的实时比赛有进球时
+When nothing is playing, show a live match from the Football tab	未播放音乐时，显示足球标签页中的实时比赛
+Followed clubs	关注的球队
+Live scores and clubs you follow	实时比分与您关注的球队
+Search any club worldwide, or pick one below	搜索全球任意球队，或在下方选择

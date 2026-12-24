@@ -28,7 +28,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GetSystemMetrics, GetWindowLongPtrW, HICON, IDC_ARROW, IMAGE_ICON, IsIconic, LR_DEFAULTCOLOR, LoadCursorW, LoadIconW, LoadImageW, MINMAXINFO,
     SM_CXSMICON, SM_CYSMICON, RegisterClassExW, SW_RESTORE, SW_SHOWNORMAL,
     SWP_NOACTIVATE, SWP_NOZORDER, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow, WM_ACTIVATE, WM_CAPTURECHANGED,
-    WM_CLOSE, WM_DPICHANGED, WM_GETMINMAXINFO, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCDESTROY,
+    WM_CHAR, WM_CLOSE, WM_DPICHANGED, WM_GETMINMAXINFO, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCDESTROY,
     WM_SIZE, WNDCLASSEXW, WS_EX_NOREDIRECTIONBITMAP, WS_OVERLAPPEDWINDOW,
 };
 use windows::core::{BOOL, HSTRING, Interface, PCWSTR, Result, w};
@@ -36,6 +36,7 @@ use windows::core::{BOOL, HSTRING, Interface, PCWSTR, Result, w};
 use super::apps::{self, AppsHit};
 use super::calendars::{self, CalHit, PROVIDERS};
 use super::edit::{SaveError, toml_array, toml_string};
+use super::football::{self, ClubHit};
 use crate::calendar::feeds::{self, Check};
 use super::model::{Control, Page, Row, cards, chosen_language, languages, needs, pages, slider_toml, slider_value, toggle_panel};
 use super::widgets::{self, INSET, Look, Pointer, R_CARD, R_CONTROL, WHITE, faint, ink, lit};
@@ -72,8 +73,8 @@ const BOTTOM_ROOM: f32 = 28.0;
 const WHEEL_STEP: f32 = 60.0;
 /// The sidebar's pages: where the first is, how far apart, how tall.
 const NAV_TOP: f32 = 82.0;
-const NAV_STEP: f32 = 40.0;
-const NAV_H: f32 = 36.0;
+const NAV_STEP: f32 = 37.0;
+const NAV_H: f32 = 34.0;
 /// From the window's side to a sidebar line.
 const NAV_X: f32 = 8.0;
 /// A sidebar line's icon, and the accent bar of the chosen one.
@@ -121,6 +122,7 @@ enum Hit {
     InstallUpdate,
     Cal(CalHit),
     Apps(AppsHit),
+    Club(ClubHit),
 }
 
 /// Looks again while a calendar link is being checked.
@@ -132,6 +134,8 @@ const CHECK_MS: u32 = 250;
 const TIMER_SLIDE: usize = 3;
 /// Looks again while Windows' dialog for a backup is up.
 const TIMER_BACKUP: usize = 4;
+/// Looks again while a football club search is running.
+const TIMER_FOOTBALL: usize = 5;
 const SLIDE_FRAME_MS: u32 = 15;
 
 struct Win {
@@ -172,6 +176,9 @@ struct View {
     size: (f32, f32),
     /// The switch flipped last: its table, key, the side it went to, and when.
     flip: Option<(&'static str, &'static str, bool, Instant)>,
+    /// Football club search box text and focus state.
+    football_query: String,
+    football_focus: bool,
 }
 
 /// Opens the Settings window, or brings it forward if it is already open.
@@ -350,7 +357,7 @@ impl Win {
             content,
             surface,
             text: TextCache::default(),
-            view: View { pages: pages(), page: 0, cfg: read_config(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr: Pointer::default(), size: (0.0, 0.0), flip: None },
+            view: View { pages: pages(), page: 0, cfg: read_config(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr: Pointer::default(), size: (0.0, 0.0), flip: None, football_query: String::new(), football_focus: false },
             hits: Vec::new(),
             finger: None,
             tracking: false,
@@ -462,6 +469,19 @@ impl Win {
                 if feeds::check() != Check::Checking {
                     unsafe {
                         let _ = KillTimer(Some(self.hwnd), TIMER_CHECK);
+                    }
+                }
+                self.redraw();
+            }
+            WM_CHAR if self.view.football_focus => {
+                if let Some(c) = char::from_u32(wparam.0 as u32) {
+                    self.on_football_char(c);
+                }
+            }
+            WM_TIMER if wparam.0 == TIMER_FOOTBALL => {
+                if !football::is_searching() {
+                    unsafe {
+                        let _ = KillTimer(Some(self.hwnd), TIMER_FOOTBALL);
                     }
                 }
                 self.redraw();
@@ -589,8 +609,15 @@ impl Win {
 
     fn on_down(&mut self, (x, y): (f32, f32)) {
         let Some(hit) = self.hit_at((x, y)) else {
+            if self.view.football_focus {
+                self.view.football_focus = false;
+                self.redraw();
+            }
             return;
         };
+        if !matches!(hit, Hit::Club(ClubHit::FocusSearch | ClubHit::ClearSearch | ClubHit::RunSearch)) {
+            self.view.football_focus = false;
+        }
         match hit {
             Hit::Nav(i) => {
                 self.view.page = i;
@@ -662,8 +689,58 @@ impl Win {
             }
             Hit::Cal(h) => self.on_calendar(h),
             Hit::Apps(h) => self.on_apps(h),
+            Hit::Club(h) => self.on_football_club(h),
         }
         self.redraw();
+    }
+
+    fn on_football_char(&mut self, c: char) {
+        match c {
+            '\r' | '\n' => {
+                football::start_search(self.view.football_query.clone());
+                unsafe {
+                    SetTimer(Some(self.hwnd), TIMER_FOOTBALL, CHECK_MS, None);
+                }
+            }
+            '\u{1b}' => self.view.football_focus = false,
+            '\u{8}' => {
+                self.view.football_query.pop();
+                if self.view.football_query.trim().is_empty() {
+                    football::clear_search();
+                }
+            }
+            '\u{7f}' => {
+                let end = crate::ui::edit::word_start(&self.view.football_query, self.view.football_query.len());
+                self.view.football_query.truncate(end);
+                if self.view.football_query.trim().is_empty() {
+                    football::clear_search();
+                }
+            }
+            c if !c.is_control() && self.view.football_query.chars().count() < 48 => {
+                self.view.football_query.push(c);
+            }
+            _ => return,
+        }
+        self.redraw();
+    }
+
+    fn on_football_club(&mut self, h: ClubHit) {
+        match h {
+            ClubHit::FocusSearch => self.view.football_focus = true,
+            ClubHit::ClearSearch => {
+                self.view.football_query.clear();
+                self.view.football_focus = true;
+                football::clear_search();
+            }
+            ClubHit::RunSearch => {
+                football::start_search(self.view.football_query.clone());
+                unsafe {
+                    SetTimer(Some(self.hwnd), TIMER_FOOTBALL, CHECK_MS, None);
+                }
+            }
+            ClubHit::ToggleClub(id) => football::toggle_club(&id),
+            ClubHit::RemoveClub(id) => football::remove_club(&id),
+        }
     }
 
     fn on_apps(&mut self, h: AppsHit) {
@@ -964,6 +1041,11 @@ impl View {
                 calendars::draw(p, &self.ptr, r, self.provider, &mut cal);
                 hits.extend(cal.into_iter().map(|(r, h)| (r, Hit::Cal(h))));
             }
+            Control::FootballClubs => {
+                let mut got = Vec::new();
+                football::draw(p, &self.ptr, r, &self.football_query, self.football_focus, &mut got);
+                hits.extend(got.into_iter().map(|(r, h)| (r, Hit::Club(h))));
+            }
             Control::AiAssistants | Control::AiAdd | Control::Player => {
                 let mut got = Vec::new();
                 match row.control {
@@ -1203,6 +1285,7 @@ fn row_height(r: &Row, w: f32, cfg: &Config) -> f32 {
             112.0 + rows as f32 * BUTTON_ROW
         }
         Control::Calendars => calendars::height(feeds::feeds().len()),
+        Control::FootballClubs => football::height(),
         Control::Language => language_height(w),
         _ if r.desc.is_empty() => ROW_H,
         _ => ROW_DESC_H,
@@ -1406,7 +1489,7 @@ mod tests {
     fn view(title: &str, ptr: Pointer) -> View {
         let pages = pages();
         let page = pages.iter().position(|p| p.title == title).expect("page");
-        let mut v = View { pages, page, cfg: Config::default(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr, size: (W, H), flip: None };
+        let mut v = View { pages, page, cfg: Config::default(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr, size: (W, H), flip: None, football_query: String::new(), football_focus: false };
         v.clamp_scroll();
         v
     }

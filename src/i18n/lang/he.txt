@@ -771,3 +771,39 @@ This replaces your settings, notes, tasks and reminders.	הפעולה מחליפ
 The backup couldn't be saved.	לא ניתן היה לשמור את הגיבוי.
 This is no PixelPerch backup, or it is damaged.	זה אינו גיבוי של PixelPerch, או שהוא פגום.
 The backup couldn't be restored. Nothing was changed.	לא ניתן היה לשחזר את הגיבוי. דבר לא השתנה.
+AET	הארכה
+CANC	בוטל
+ET	הארכה
+Follow	עקוב
+Following	עוקב
+Football	כדורגל
+FT	סיום
+Goal! {}	שער! {}
+Goal! {} · {}	שער! {} · {}
+HT	מחצית
+Live	חי
+Loading matches…	טוען משחקים…
+Match service didn't answer	שירות המשחקים לא הגיב
+Matches	משחקים
+No goals recorded	לא נרשמו שערים
+No goals yet	עדיין אין שערים
+No upcoming matches found	לא נמצאו משחקים קרובים
+PEN	פנדלים
+PENS	פנדלים
+Popular clubs	מועדונים פופולריים
+PPD	נדחה
+Refresh	רענן
+Search football team…	חיפוש קבוצת כדורגל…
+Searching…	מחפש…
+SUSP	הופסק
+Today {}	היום {}
+Tomorrow {}	מחר {}
+Yesterday {}	אתמול {}
+Football goals	שערים בכדורגל
+Live match on the closed island	משחק חי באי הסגור
+No requests are made until you follow a club.	לא נשלחות בקשות עד שתעקוב אחר מועדון.
+When a goal is scored in a live match you follow	כשמובקע שער במשחק חי שאתה עוקב אחריו
+When nothing is playing, show a live match from the Football tab	כשאין מוזיקה מתנגנת, הצג משחק חי מלשונית כדורגל
+Followed clubs	מועדונים במעקב
+Live scores and clubs you follow	תוצאות חיות ומועדונים שאתה עוקב אחריהם
+Search any club worldwide, or pick one below	חפש כל מועדון בעולם, או בחר אחד למטה

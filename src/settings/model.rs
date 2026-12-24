@@ -13,6 +13,7 @@ use crate::window::hotkeys::Hotkey;
 fn panel_words(id: PanelId) -> &'static str {
     match id {
         PanelId::ScreenTime => k!("Off: nothing is counted. It never leaves your PC."),
+        PanelId::Football => k!("No requests are made until you follow a club."),
         _ => "",
     }
 }
@@ -54,6 +55,8 @@ pub enum Control {
     Player,
     /// The languages as chips (`general.language`).
     Language,
+    /// Football clubs followed in the Football tab, with club search.
+    FootballClubs,
 }
 
 pub struct Row {
@@ -92,6 +95,7 @@ impl Control {
                 | Control::AiAssistants
                 | Control::AiAdd
                 | Control::Player
+                | Control::FootballClubs
         )
     }
 }
@@ -607,6 +611,29 @@ pub fn pages() -> Vec<Page> {
             rows: vec![
                 row(k!("Your calendars"), k!("Google Calendar, Outlook or Todoist, by their secret link"), Control::Calendars),
                 row(k!("A note before events"), k!("On the island, 10 minutes before each one starts"), toggle("calendar", "notes", |c| c.calendar.notes)),
+            ],
+        },
+        Page {
+            title: k!("Football"),
+            glyph: '\u{E7C1}',
+            subtitle: k!("Live scores and clubs you follow"),
+            colour: Rgba(0x16, 0xA3, 0x4A, 0xFF),
+            rows: vec![
+                row(
+                    k!("Live match on the closed island"),
+                    k!("When nothing is playing, show a live match from the Football tab"),
+                    toggle("football", "closed_pill", |c| c.football.closed_pill),
+                ),
+                row(
+                    k!("Football goals"),
+                    k!("When a goal is scored in a live match you follow"),
+                    toggle("football", "goal_popups", |c| c.football.goal_popups),
+                ),
+                row(
+                    k!("Followed clubs"),
+                    k!("Search any club worldwide, or pick one below"),
+                    Control::FootballClubs,
+                ),
             ],
         },
         Page {

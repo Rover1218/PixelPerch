@@ -15,6 +15,7 @@ mod notes;
 mod notifications;
 mod config;
 mod events;
+mod football;
 mod kept;
 mod launch;
 mod layout;

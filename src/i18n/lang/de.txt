@@ -770,3 +770,39 @@ This replaces your settings, notes, tasks and reminders.	Das ersetzt deine Einst
 The backup couldn't be saved.	Die Sicherung konnte nicht gespeichert werden.
 This is no PixelPerch backup, or it is damaged.	Das ist keine PixelPerch-Sicherung, oder sie ist beschädigt.
 The backup couldn't be restored. Nothing was changed.	Die Sicherung konnte nicht wiederhergestellt werden. Nichts wurde geändert.
+AET	n.V.
+CANC	ABG
+ET	VRL
+Follow	Folgen
+Following	Folge ich
+Football	Fußball
+FT	ENDE
+Goal! {}	Tor! {}
+Goal! {} · {}	Tor! {} · {}
+HT	HZ
+Live	Live
+Loading matches…	Spiele werden geladen…
+Match service didn't answer	Spieldienst antwortet nicht
+Matches	Spiele
+No goals recorded	Keine Tore erfasst
+No goals yet	Noch keine Tore
+No upcoming matches found	Keine kommenden Spiele gefunden
+PEN	ELF
+PENS	i.E.
+Popular clubs	Beliebte Vereine
+PPD	VERL
+Refresh	Aktualisieren
+Search football team…	Fußballverein suchen…
+Searching…	Suche…
+SUSP	UNTR
+Today {}	Heute {}
+Tomorrow {}	Morgen {}
+Yesterday {}	Gestern {}
+Football goals	Fußballtore
+Live match on the closed island	Live-Spiel auf der geschlossenen Insel
+No requests are made until you follow a club.	Es werden keine Anfragen gesendet, bis du einem Verein folgst.
+When a goal is scored in a live match you follow	Wenn in einem verfolgten Live-Spiel ein Tor fällt
+When nothing is playing, show a live match from the Football tab	Wenn nichts läuft, ein Live-Spiel aus dem Fußball-Tab anzeigen
+Followed clubs	Verfolgte Vereine
+Live scores and clubs you follow	Live-Ergebnisse und verfolgte Vereine
+Search any club worldwide, or pick one below	Suche weltweit nach einem Verein oder wähle unten einen aus

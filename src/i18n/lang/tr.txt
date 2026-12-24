@@ -770,3 +770,39 @@ This replaces your settings, notes, tasks and reminders.	Ayarlarınızın, notla
 The backup couldn't be saved.	Yedek kaydedilemedi.
 This is no PixelPerch backup, or it is damaged.	Bu bir PixelPerch yedeği değil ya da bozuk.
 The backup couldn't be restored. Nothing was changed.	Yedek geri yüklenemedi. Hiçbir şey değiştirilmedi.
+AET	UZ
+CANC	İPT
+ET	UZ
+Follow	Takip et
+Following	Takip ediliyor
+Football	Futbol
+FT	MS
+Goal! {}	Gol! {}
+Goal! {} · {}	Gol! {} · {}
+HT	İY
+Live	Canlı
+Loading matches…	Maçlar yükleniyor…
+Match service didn't answer	Maç servisi yanıt vermedi
+Matches	Maçlar
+No goals recorded	Gol kaydı yok
+No goals yet	Henüz gol yok
+No upcoming matches found	Yaklaşan maç bulunamadı
+PEN	PEN
+PENS	PEN
+Popular clubs	Popüler kulüpler
+PPD	ERT
+Refresh	Yenile
+Search football team…	Futbol takımı ara…
+Searching…	Aranıyor…
+SUSP	DUR
+Today {}	Bugün {}
+Tomorrow {}	Yarın {}
+Yesterday {}	Dün {}
+Football goals	Futbol golleri
+Live match on the closed island	Kapalı adada canlı maç
+No requests are made until you follow a club.	Bir kulübü takip edene kadar hiçbir istek yapılmaz.
+When a goal is scored in a live match you follow	Takip ettiğin canlı maçta gol olduğunda
+When nothing is playing, show a live match from the Football tab	Müzik çalmıyorken Futbol sekmesindeki canlı maçı göster
+Followed clubs	Takip edilen kulüpler
+Live scores and clubs you follow	Canlı skorlar ve takip ettiğin kulüpler
+Search any club worldwide, or pick one below	Dünyadan herhangi bir kulübü ara veya aşağıdan seç

@@ -150,6 +150,8 @@ in **Settings, General**.
 
 **Todo**: tasks to tick off. Write "pay rent friday" and it gets that day; overdue ones turn red, and done ones fold away under "3 done".
 
+**Football**: follow football clubs to see live scores, goal scorers, red cards and upcoming fixtures. When nothing is playing, a live match shows on the closed island, with optional goal popups (both can be switched off in Settings). No requests are made until you follow a club.
+
 **Popups**: volume, brightness, microphone, Caps Lock, Bluetooth devices,
 reminders and new notifications show in the island for a moment. A Wi-Fi
 network joined or left, and a Bluetooth device going away, can too: both are
@@ -331,6 +333,7 @@ files is sent.
 | Wallhaven, Picsum, Bing | in the Wallpapers tab, and once a day with "Daily" on | the section you look at |
 | LRCLIB | while music plays, with "Synced lyrics" on (off at first) | the song's title and artist |
 | Your calendar's service (Google Calendar, Outlook, Todoist) | every half hour, once you pasted its link in Settings, Calendar | a request for that calendar, by its link |
+| ESPN | in the Football tab, only once you follow a club (or search for one) | the club search or the IDs of clubs you follow |
 | Google | only when you pick "Search the web for …" | the words you typed |
 
 As with any website, these services see your internet address. The whole
@@ -358,6 +361,7 @@ the Store has a folder of its own, which **Settings, Data & about** opens.
 | Notes | `notes.json` |
 | Reminders, until a week after their time | `reminders.json` |
 | The links of the calendars you follow, always encrypted (their events are not kept) | `calendars.json` |
+| The football clubs you follow | `football.json` |
 | Where the files on the shelf are, not the files themselves | `shelf.json` |
 | How long each app was in front and in the background, for at most 14 days | `screentime.json` |
 

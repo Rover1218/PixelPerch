@@ -770,3 +770,39 @@ This replaces your settings, notes, tasks and reminders.	Cela remplace vos param
 The backup couldn't be saved.	La sauvegarde n’a pas pu être enregistrée.
 This is no PixelPerch backup, or it is damaged.	Ce n’est pas une sauvegarde PixelPerch, ou elle est endommagée.
 The backup couldn't be restored. Nothing was changed.	La sauvegarde n’a pas pu être restaurée. Rien n’a été modifié.
+AET	a.p.
+CANC	ANN
+ET	PRL
+Follow	Suivre
+Following	Suivi
+Football	Football
+FT	FIN
+Goal! {}	But ! {}
+Goal! {} · {}	But ! {} · {}
+HT	MT
+Live	Direct
+Loading matches…	Chargement des matchs…
+Match service didn't answer	Le service de matchs n'a pas répondu
+Matches	Matchs
+No goals recorded	Aucun but enregistré
+No goals yet	Aucun but pour l'instant
+No upcoming matches found	Aucun match à venir
+PEN	TAB
+PENS	TAB
+Popular clubs	Clubs populaires
+PPD	REP
+Refresh	Actualiser
+Search football team…	Rechercher un club…
+Searching…	Recherche…
+SUSP	SUSP
+Today {}	Aujourd'hui {}
+Tomorrow {}	Demain {}
+Yesterday {}	Hier {}
+Football goals	Buts de football
+Live match on the closed island	Match en direct sur l'îlot fermé
+No requests are made until you follow a club.	Aucune requête n'est envoyée tant que vous ne suivez pas un club.
+When a goal is scored in a live match you follow	Lorsqu'un but est marqué dans un match en direct suivi
+When nothing is playing, show a live match from the Football tab	Quand rien ne joue, afficher un match en direct de l'onglet Football
+Followed clubs	Clubs suivis
+Live scores and clubs you follow	Scores en direct et clubs suivis
+Search any club worldwide, or pick one below	Recherchez n'importe quel club ou choisissez-en un ci-dessous

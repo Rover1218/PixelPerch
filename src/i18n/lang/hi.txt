@@ -770,3 +770,39 @@ This replaces your settings, notes, tasks and reminders.	यह आपकी स
 The backup couldn't be saved.	बैकअप सहेजा नहीं जा सका।
 This is no PixelPerch backup, or it is damaged.	यह PixelPerch का बैकअप नहीं है, या यह खराब है।
 The backup couldn't be restored. Nothing was changed.	बैकअप पुनर्स्थापित नहीं हो सका। कुछ भी नहीं बदला गया।
+AET	अति.
+CANC	रद्द
+ET	अति.
+Follow	फ़ॉलो करें
+Following	फ़ॉलो किया
+Football	फ़ुटबॉल
+FT	समाप्त
+Goal! {}	गोल! {}
+Goal! {} · {}	गोल! {} · {}
+HT	हाफ़
+Live	लाइव
+Loading matches…	मैच लोड हो रहे हैं…
+Match service didn't answer	मैच सेवा ने उत्तर नहीं दिया
+Matches	मैच
+No goals recorded	कोई गोल दर्ज नहीं
+No goals yet	अभी कोई गोल नहीं
+No upcoming matches found	कोई आगामी मैच नहीं मिला
+PEN	पेन
+PENS	पेन
+Popular clubs	लोकप्रिय क्लब
+PPD	स्थगित
+Refresh	रिफ़्रेश करें
+Search football team…	फ़ुटबॉल टीम खोजें…
+Searching…	खोज रहे हैं…
+SUSP	निलंबित
+Today {}	आज {}
+Tomorrow {}	कल {}
+Yesterday {}	बीता कल {}
+Football goals	फ़ुटबॉल गोल
+Live match on the closed island	बंद आइलैंड पर लाइव मैच
+No requests are made until you follow a club.	जब तक आप किसी क्लब को फ़ॉलो नहीं करते, कोई अनुरोध नहीं भेजा जाता।
+When a goal is scored in a live match you follow	जब आपके फ़ॉलो किए गए लाइव मैच में गोल हो
+When nothing is playing, show a live match from the Football tab	जब कुछ न चल रहा हो, फ़ुटबॉल टैब से लाइव मैच दिखाएं
+Followed clubs	फ़ॉलो किए गए क्लब
+Live scores and clubs you follow	लाइव स्कोर और आपके फ़ॉलो किए गए क्लब
+Search any club worldwide, or pick one below	दुनिया भर के किसी भी क्लब को खोजें या नीचे से चुनें

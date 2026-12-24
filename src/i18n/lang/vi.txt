@@ -770,3 +770,39 @@ This replaces your settings, notes, tasks and reminders.	Thao tác này thay th�
 The backup couldn't be saved.	Không thể lưu bản sao lưu.
 This is no PixelPerch backup, or it is damaged.	Đây không phải bản sao lưu của PixelPerch, hoặc tệp đã hỏng.
 The backup couldn't be restored. Nothing was changed.	Không thể khôi phục bản sao lưu. Chưa có gì thay đổi.
+AET	HP
+CANC	HỦY
+ET	HP
+Follow	Theo dõi
+Following	Đang theo dõi
+Football	Bóng đá
+FT	KT
+Goal! {}	Vào! {}
+Goal! {} · {}	Vào! {} · {}
+HT	HT
+Live	Trực tiếp
+Loading matches…	Đang tải trận đấu…
+Match service didn't answer	Dịch vụ trận đấu không phản hồi
+Matches	Trận đấu
+No goals recorded	Chưa có bàn thắng được ghi nhận
+No goals yet	Chưa có bàn thắng
+No upcoming matches found	Không có trận sắp tới
+PEN	PEN
+PENS	PEN
+Popular clubs	Câu lạc bộ phổ biến
+PPD	HOÃN
+Refresh	Làm mới
+Search football team…	Tìm đội bóng…
+Searching…	Đang tìm…
+SUSP	TẠM DỪNG
+Today {}	Hôm nay {}
+Tomorrow {}	Ngày mai {}
+Yesterday {}	Hôm qua {}
+Football goals	Bàn thắng bóng đá
+Live match on the closed island	Trận trực tiếp trên đảo đóng
+No requests are made until you follow a club.	Không có yêu cầu mạng nào được gửi cho đến khi bạn theo dõi một đội.
+When a goal is scored in a live match you follow	Khi có bàn thắng trong trận trực tiếp bạn theo dõi
+When nothing is playing, show a live match from the Football tab	Khi không phát nhạc, hiển thị trận trực tiếp từ thẻ Bóng đá
+Followed clubs	Câu lạc bộ đang theo dõi
+Live scores and clubs you follow	Tỉ số trực tiếp và các đội bạn theo dõi
+Search any club worldwide, or pick one below	Tìm bất kỳ câu lạc bộ nào trên thế giới hoặc chọn bên dưới

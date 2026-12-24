@@ -770,3 +770,39 @@ This replaces your settings, notes, tasks and reminders.	Это заменит �
 The backup couldn't be saved.	Не удалось сохранить резервную копию.
 This is no PixelPerch backup, or it is damaged.	Это не резервная копия PixelPerch, или она повреждена.
 The backup couldn't be restored. Nothing was changed.	Не удалось восстановить резервную копию. Ничего не изменено.
+AET	ДВ
+CANC	ОТМ
+ET	ДВ
+Follow	Следить
+Following	В списке
+Football	Футбол
+FT	КОН
+Goal! {}	Гол! {}
+Goal! {} · {}	Гол! {} · {}
+HT	ПЕР
+Live	Идёт
+Loading matches…	Загрузка матчей…
+Match service didn't answer	Сервис матчей не ответил
+Matches	Матчи
+No goals recorded	Голов не зафиксировано
+No goals yet	Голов пока нет
+No upcoming matches found	Ближайшие матчи не найдены
+PEN	ПЕН
+PENS	ПЕН
+Popular clubs	Популярные клубы
+PPD	ПЕР
+Refresh	Обновить
+Search football team…	Поиск футбольного клуба…
+Searching…	Поиск…
+SUSP	ПРВ
+Today {}	Сегодня {}
+Tomorrow {}	Завтра {}
+Yesterday {}	Вчера {}
+Football goals	Голы в футболе
+Live match on the closed island	Матч на закрытом островке
+No requests are made until you follow a club.	Запросы не отправляются, пока вы не подпишетесь на клуб.
+When a goal is scored in a live match you follow	Когда в отслеживаемом матче забивают гол
+When nothing is playing, show a live match from the Football tab	Когда музыка не играет, показывать текущий матч из вкладки «Футбол»
+Followed clubs	Отслеживаемые клубы
+Live scores and clubs you follow	Счёт в реальном времени и ваши клубы
+Search any club worldwide, or pick one below	Найдите любой клуб мира или выберите ниже

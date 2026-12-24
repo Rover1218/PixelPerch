@@ -331,6 +331,61 @@ fn draw_live_title(p: &mut Painter, area: RectF, l: &crate::panels::Live, theme:
     p.text(sub, RectF { y: mid, h: 14.0, ..area }, &artist);
 }
 
+/// Draws a club crest on the closed island, falling back to a tinted abbr badge while loading.
+fn draw_pill_crest(p: &mut Painter, bmp: Option<&windows::Win32::Graphics::Direct2D::ID2D1Bitmap1>, abbr: &str, color: Option<crate::config::Rgba>, r: RectF, theme: &crate::config::Theme) {
+    if let Some(bmp) = bmp {
+        p.scaled_image(bmp, r);
+        return;
+    }
+    let bg = color
+        .map(|c| crate::config::Rgba(c.0, c.1, c.2, 0x55))
+        .unwrap_or(crate::config::Rgba(theme.text.0, theme.text.1, theme.text.2, 0x26));
+    p.circle(r.x + r.w / 2.0, r.y + r.h / 2.0, r.w.min(r.h) / 2.0, bg);
+    let short: String = abbr.chars().take(3).collect();
+    let st = TextStyle { size: 7.5, weight: 700, color: theme.text, align: Align::Center, ..TextStyle::default() };
+    p.text(&short, r, &st);
+}
+
+/// Live football score on the closed island: `[home logo] [2–1] [away logo] ● 67'`.
+fn draw_live_match(p: &mut Painter, area: RectF, m: &crate::panels::LiveMatch, theme: &crate::config::Theme) {
+    let mid_y = area.y + area.h / 2.0;
+    let live_c = if m.active_play { crate::football::panel::LIVE_GREEN } else { crate::config::Rgba(0xFB, 0xBF, 0x24, 0xFF) };
+    let score_str = format!("{}–{}", m.home_score, m.away_score);
+    let score_st = TextStyle { size: 12.0, weight: 700, color: theme.text, align: Align::Center, mono: true, ..TextStyle::default() };
+    let clock_st = TextStyle { size: 11.0, weight: 700, color: live_c, mono: true, ..TextStyle::default() };
+
+    let crest_sz = (area.h - 12.0).clamp(16.0, 22.0);
+    let score_w = (p.text_width(&score_str, &score_st).ceil() + 12.0).max(32.0);
+    let clock_w = p.text_width(&m.clock, &clock_st).ceil();
+    let dot_w = if m.active_play { 8.0 } else { 0.0 };
+    let clock_block = if m.clock.is_empty() { 0.0 } else { 8.0 + dot_w + clock_w };
+
+    let total_w = crest_sz + 6.0 + score_w + 6.0 + crest_sz + clock_block;
+    let mut x = area.x + ((area.w - total_w) / 2.0).max(6.0);
+
+    let home_r = RectF { x, y: mid_y - crest_sz / 2.0, w: crest_sz, h: crest_sz };
+    draw_pill_crest(p, m.home_art.as_ref(), &m.home_abbr, m.home_color, home_r, theme);
+    x += crest_sz + 6.0;
+
+    let pill = RectF { x, y: mid_y - 10.5, w: score_w, h: 21.0 };
+    p.round_rect(pill, 6.5, crate::config::Rgba(theme.text.0, theme.text.1, theme.text.2, 0x1E));
+    p.text(&score_str, pill, &score_st);
+    x += score_w + 6.0;
+
+    let away_r = RectF { x, y: mid_y - crest_sz / 2.0, w: crest_sz, h: crest_sz };
+    draw_pill_crest(p, m.away_art.as_ref(), &m.away_abbr, m.away_color, away_r, theme);
+    x += crest_sz;
+
+    if !m.clock.is_empty() {
+        x += 8.0;
+        if m.active_play {
+            p.circle(x + 2.5, mid_y, 2.5, live_c);
+            x += dot_w;
+        }
+        p.text(&m.clock, RectF { x, y: area.y, w: (area.x + area.w - x - 4.0).max(clock_w + 1.0), h: area.h }, &clock_st);
+    }
+}
+
 /// The unread count on the closed island (#73): small, in the accent colour.
 const STRIP_BADGE_H: f32 = 13.0;
 const STRIP_BADGE_TEXT: f32 = 8.5;
@@ -423,7 +478,7 @@ fn idle_fit_scaled(w: f32, tw: f32, dw: f32, mark: f32, gap: f32, pad: f32) -> (
     ((room / (tw + mark)).min(1.0), false)
 }
 
-fn make_panel(id: PanelId, tx: &EventSender) -> Box<dyn Panel> {
+fn make_panel(id: PanelId, tx: &EventSender, cfg: &Config) -> Box<dyn Panel> {
     match id {
         PanelId::Music => Box::new(MusicPanel::new(tx.clone())),
         PanelId::Ai => Box::new(crate::ai::panel::AiPanel::default()),
@@ -433,6 +488,7 @@ fn make_panel(id: PanelId, tx: &EventSender) -> Box<dyn Panel> {
         PanelId::Shelf => Box::new(crate::shelf::panel::ShelfPanel::new()),
         PanelId::ScreenTime => Box::new(crate::screentime::panel::TimePanel::new()),
         PanelId::Widgets => Box::new(crate::widgets::panel::WidgetsPanel::new()),
+        PanelId::Football => Box::new(crate::football::panel::FootballPanel::new(tx, &cfg.football)),
         PanelId::Wallpapers => Box::new(crate::wallpaper::panel::WallPanel::new()),
         PanelId::Search => Box::new(crate::search::panel::SearchPanel::new()),
         PanelId::Tools => Box::new(tools::panel::ToolsPanel::new()),
@@ -443,10 +499,11 @@ fn make_panel(id: PanelId, tx: &EventSender) -> Box<dyn Panel> {
     }
 }
 
-/// The tab the island opens on: a notification's own while one shows.
+/// The tab the island opens on: a notification's or goal's own while one shows.
 fn tab_on_open(popup: Option<&PopupKind>, ids: &[PanelId], active: usize) -> usize {
     match popup {
         Some(PopupKind::Notification { .. }) => ids.iter().position(|i| *i == PanelId::Notifications).unwrap_or(active),
+        Some(PopupKind::Goal { .. }) => ids.iter().position(|i| *i == PanelId::Football).unwrap_or(active),
         _ => active,
     }
 }
@@ -477,11 +534,11 @@ fn tray_visible(cfg: &Config) -> bool {
 
 /// Builds panels in config order, reusing existing ones (they keep their
 /// state and background services).
-fn arrange_panels(ids: &[PanelId], mut old: Vec<Box<dyn Panel>>, tx: &EventSender) -> Vec<Box<dyn Panel>> {
+fn arrange_panels(ids: &[PanelId], mut old: Vec<Box<dyn Panel>>, tx: &EventSender, cfg: &Config) -> Vec<Box<dyn Panel>> {
     ids.iter()
         .map(|id| match old.iter().position(|p| p.id() == *id) {
             Some(i) => old.swap_remove(i),
-            None => make_panel(*id, tx),
+            None => make_panel(*id, tx, cfg),
         })
         .collect()
 }
@@ -507,7 +564,7 @@ impl App {
         let taskbar_created = unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) };
         crate::calendar::feeds::set_notes(cfg.calendar.notes);
         crate::music::session::set_player(&cfg.music.player);
-        let panels = arrange_panels(&panel_ids(&cfg), Vec::new(), &tx);
+        let panels = arrange_panels(&panel_ids(&cfg), Vec::new(), &tx, &cfg);
         config::watch::spawn(config::data_dir(), tx.clone());
         crate::render::lost::tell(hwnd);
         let mut app = App {
@@ -921,16 +978,16 @@ impl App {
         self.tx.hwnd()
     }
 
-    /// Whether something (music) is going on.
+    /// Whether something (music or a live football match) is going on.
     fn is_live(&self) -> bool {
-        self.panels.iter().any(|p| p.live().is_some())
+        self.panels.iter().any(|p| p.live().is_some() || p.live_match().is_some())
     }
 
     /// The size the island takes while closed.
     fn rest_size(&self) -> SizeClass {
-        let island = &self.cfg.current.island;
-        let wide_music = island.music_title || (self.cfg.current.music.lyrics && self.cfg.current.music.closed_lyrics);
-        rest_size(self.presence, self.is_live(), island.idle, island.music_line, wide_music)
+        let has_music = self.panels.iter().any(|p| p.live().is_some());
+        let has_match = self.panels.iter().any(|p| p.live_match().is_some());
+        closed_rest_size(self.presence, has_music, has_match, &self.cfg.current.island, &self.cfg.current.music)
     }
 
     /// Whether music started or ended while closed, for another size, or to
@@ -1110,7 +1167,11 @@ impl App {
         let order: Vec<PanelId> = self.panels.iter().map(|p| p.id()).collect();
         let popup_kind = self.popups.current(Self::now_ms()).cloned();
         let live = self.panels.iter().find_map(|p| p.live());
-        let glow = slim_glow(live.as_ref().map(|l| l.color), self.cfg.current.music.tint);
+        let live_match = self.panels.iter().find_map(|p| p.live_match());
+        let glow = slim_glow(
+            live.as_ref().map(|l| l.color).or_else(|| live_match.as_ref().map(|_| crate::football::panel::LIVE_GREEN)),
+            self.cfg.current.music.tint,
+        );
         // Without a picture there is no colour of its own to take.
         self.follow_music_colour(live.as_ref().filter(|l| l.art.is_some()).map(|l| l.color));
         let clock_on = self.cfg.current.music.clock;
@@ -1163,6 +1224,11 @@ impl App {
                             }
                             LiveMiddle::Empty => {}
                         }
+                    }
+                }
+                SizeClass::Collapsed | SizeClass::Music if live_match.is_some() => {
+                    if let Some(m) = &live_match {
+                        draw_live_match(p, full, m, &theme);
                     }
                 }
                 // A popup on its way out has nothing left to show.
@@ -1395,6 +1461,10 @@ impl App {
     fn open_from_closed(&mut self) {
         self.pick_first_tab();
         let ids: Vec<PanelId> = self.panels.iter().map(|p| p.id()).collect();
+        let has_music = self.panels.iter().any(|p| p.live().is_some());
+        let has_match = self.panels.iter().any(|p| p.live_match().is_some());
+        let football = ids.iter().position(|i| *i == PanelId::Football);
+        self.active = open_tab_for_live_match(self.active, football, has_music, has_match);
         self.active = tab_on_open(self.popups.current(Self::now_ms()), &ids, self.active);
         self.expand();
     }
@@ -1727,7 +1797,8 @@ impl App {
             | AppEvent::ClipboardChanged
             | AppEvent::Notifications(_)
             | AppEvent::NotificationAccess(_)
-            | AppEvent::Controls(_) => self.route_to_panels(&e),
+            | AppEvent::Controls(_)
+            | AppEvent::Football(_) => self.route_to_panels(&e),
             AppEvent::Volume { .. }
             | AppEvent::MicMuted(_)
             | AppEvent::CapsLock(_)
@@ -1839,7 +1910,7 @@ impl App {
             self.tab_slide = TabSlide::default();
             let active_id = old_order.get(self.active).copied();
             let old = std::mem::take(&mut self.panels);
-            self.panels = arrange_panels(&new_order, old, &self.tx);
+            self.panels = arrange_panels(&new_order, old, &self.tx, cfg);
             self.active = active_id.and_then(|id| self.panels.iter().position(|p| p.id() == id)).unwrap_or(0);
         }
         self.update_foreground_watch();
@@ -2897,6 +2968,32 @@ fn first_tab(active: usize, music: Option<usize>, calendar: Option<usize>, playi
     }
 }
 
+/// The closed island's size when music and/or a live football match is active.
+/// Music takes priority when playing; when music is off, a live match shows
+/// as a collapsed pill unless hidden or dodged over a maximised window.
+fn closed_rest_size(
+    presence: Presence,
+    has_music: bool,
+    has_match: bool,
+    island: &crate::config::IslandCfg,
+    music: &crate::config::MusicCfg,
+) -> SizeClass {
+    let live = has_music || has_match;
+    let music_line = has_music && island.music_line;
+    let wide_music = has_music && (island.music_title || (music.lyrics && music.closed_lyrics));
+    rest_size(presence, live, island.idle, music_line, wide_music)
+}
+
+/// Opening the island while it is showing a live football match (with no music
+/// playing) lands directly on the Football tab.
+fn open_tab_for_live_match(active: usize, football: Option<usize>, has_music: bool, has_match: bool) -> usize {
+    if !has_music && has_match {
+        football.unwrap_or(active)
+    } else {
+        active
+    }
+}
+
 /// What a click on the dock's battery opens.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum ControlsAction {
@@ -3288,6 +3385,32 @@ mod tests {
         assert_eq!(first_tab(1, m, c, true, false), (1, false));
         assert_eq!(first_tab(4, m, c, false, false), (4, false));
         assert_eq!(first_tab(0, m, None, false, false), (0, false));
+    }
+
+    #[test]
+    fn closed_island_shows_live_match_only_when_music_is_off() {
+        let island = crate::config::IslandCfg { music_title: true, music_line: false, ..Default::default() };
+        let music = crate::config::MusicCfg::default();
+        // Music playing + match live: music keeps its wide title pill.
+        assert_eq!(closed_rest_size(Presence::Normal, true, true, &island, &music), SizeClass::Music);
+        // Music off + match live: compact collapsed pill for the match.
+        assert_eq!(closed_rest_size(Presence::Normal, false, true, &island, &music), SizeClass::Collapsed);
+        // Music off + no match (or closed_pill disabled): normal idle clock.
+        assert_eq!(closed_rest_size(Presence::Normal, false, false, &island, &music), SizeClass::Idle);
+        // `music_line` only affects music, not a live football match.
+        let line = crate::config::IslandCfg { music_line: true, ..Default::default() };
+        assert_eq!(closed_rest_size(Presence::Normal, true, true, &line, &music), SizeClass::Slim);
+        assert_eq!(closed_rest_size(Presence::Normal, false, true, &line, &music), SizeClass::Collapsed);
+        // Maximised window still shrinks to the thin line.
+        assert_eq!(closed_rest_size(Presence::Slim, false, true, &island, &music), SizeClass::Slim);
+    }
+
+    #[test]
+    fn opening_the_island_during_a_live_match_opens_football_when_silent() {
+        assert_eq!(open_tab_for_live_match(0, Some(7), false, true), 7);
+        assert_eq!(open_tab_for_live_match(0, Some(7), true, true), 0);
+        assert_eq!(open_tab_for_live_match(3, Some(7), false, false), 3);
+        assert_eq!(open_tab_for_live_match(3, None, false, true), 3);
     }
 
     #[test]

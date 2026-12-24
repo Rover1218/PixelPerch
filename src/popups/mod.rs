@@ -34,6 +34,8 @@ pub enum PopupKind {
     Notification { app: String, title: String, body: String, aumid: String },
     /// Something the Tools tab has done (or couldn't do).
     Note { glyph: char, title: String, detail: String },
+    /// A goal scored in a followed live football match.
+    Goal { score: String, detail: String },
 }
 
 const ERROR_MS: u64 = 5000;
@@ -45,7 +47,7 @@ impl PopupKind {
     /// How long this kind shows; `configured` is `popups.duration_ms`.
     fn duration(&self, configured: u64) -> u64 {
         match self {
-            PopupKind::Error(_) => ERROR_MS,
+            PopupKind::Error(_) | PopupKind::Goal { .. } => ERROR_MS,
             PopupKind::Timer { .. } => TIMER_MS,
             PopupKind::Reminder { .. } => REMINDER_MS,
             PopupKind::Bluetooth { .. } | PopupKind::BluetoothGone { .. } | PopupKind::Wifi { .. } | PopupKind::Notification { .. } | PopupKind::Note { .. } => LONG_MS,
@@ -57,7 +59,7 @@ impl PopupKind {
     pub fn size(&self) -> SizeClass {
         match self {
             PopupKind::Volume { .. } | PopupKind::Brightness(_) | PopupKind::Mic(_) | PopupKind::Caps(_) => SizeClass::Level,
-            PopupKind::Bluetooth { .. } | PopupKind::BluetoothGone { .. } | PopupKind::Wifi { .. } | PopupKind::Error(_) | PopupKind::Timer { .. } | PopupKind::Reminder { .. } | PopupKind::Notification { .. } | PopupKind::Note { .. } => {
+            PopupKind::Bluetooth { .. } | PopupKind::BluetoothGone { .. } | PopupKind::Wifi { .. } | PopupKind::Error(_) | PopupKind::Timer { .. } | PopupKind::Reminder { .. } | PopupKind::Notification { .. } | PopupKind::Note { .. } | PopupKind::Goal { .. } => {
                 SizeClass::Popup
             },
         }
@@ -196,6 +198,7 @@ pub fn popup_content(k: &PopupKind) -> PopupContent {
             ('\u{EA8F}', head, line, None)
         }
         PopupKind::Note { glyph, title, detail } => (*glyph, title.clone(), detail.clone(), None),
+        PopupKind::Goal { score, detail } => ('\u{E7C1}', score.clone(), detail.clone(), None),
     };
     let muted = matches!(k, PopupKind::Volume { muted: true, .. });
     PopupContent { glyph, title, detail, level, muted }
@@ -228,7 +231,11 @@ pub fn draw(p: &mut Painter, r: RectF, k: &PopupKind) {
         return draw_small(p, r, &c);
     }
     let theme = p.theme.clone();
-    let accent = if matches!(k, PopupKind::Error(_)) { Rgba(0xFF, 0x6B, 0x6B, 0xFF) } else { theme.accent };
+    let accent = match k {
+        PopupKind::Error(_) => Rgba(0xFF, 0x6B, 0x6B, 0xFF),
+        PopupKind::Goal { .. } => crate::football::panel::LIVE_GREEN,
+        _ => theme.accent,
+    };
     let tile = RectF { x: r.x + 12.0, y: r.y + (r.h - 40.0) / 2.0, w: 40.0, h: 40.0 };
     // A notification shows its app's own picture once it is ready (#24).
     let app = match k {

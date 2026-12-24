@@ -770,3 +770,39 @@ This replaces your settings, notes, tasks and reminders.	現在の設定、メ�
 The backup couldn't be saved.	バックアップを保存できませんでした。
 This is no PixelPerch backup, or it is damaged.	PixelPerch のバックアップではないか、壊れています。
 The backup couldn't be restored. Nothing was changed.	バックアップを復元できませんでした。何も変更されていません。
+AET	延長終了
+CANC	中止
+ET	延長
+Follow	フォロー
+Following	フォロー中
+Football	サッカー
+FT	終了
+Goal! {}	ゴール！{}
+Goal! {} · {}	ゴール！{} · {}
+HT	前半終了
+Live	試合中
+Loading matches…	試合を読み込み中…
+Match service didn't answer	試合サービスから応答がありません
+Matches	試合
+No goals recorded	得点記録なし
+No goals yet	まだ得点はありません
+No upcoming matches found	予定された試合がありません
+PEN	PK
+PENS	PK終了
+Popular clubs	人気クラブ
+PPD	延期
+Refresh	更新
+Search football team…	サッカーチームを検索…
+Searching…	検索中…
+SUSP	中断
+Today {}	今日 {}
+Tomorrow {}	明日 {}
+Yesterday {}	昨日 {}
+Football goals	サッカーのゴール
+Live match on the closed island	閉じた島にライブ試合
+No requests are made until you follow a club.	クラブをフォローするまで通信は行われません。
+When a goal is scored in a live match you follow	フォロー中のライブ試合でゴールが決まったとき
+When nothing is playing, show a live match from the Football tab	音楽が再生されていないときにサッカータブのライブ試合を表示
+Followed clubs	フォロー中のクラブ
+Live scores and clubs you follow	ライブスコアとフォロー中のクラブ
+Search any club worldwide, or pick one below	世界中のクラブを検索するか下から選択
