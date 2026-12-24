@@ -9,8 +9,9 @@ use windows::Win32::UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow
 use super::index::Files;
 use super::recent::Recent;
 use super::shell::{Shell, show_in_folder};
-use super::{AppItem, Found, News, Target, rank};
-use crate::clipboard::watch::{Payload, write};
+use super::running::{Open, Opening, app_keys, launch_in_background, opening, windows_of};
+use super::{AppItem, Found, News, Target, pages, rank, with_windows};
+use crate::clipboard::watch::{Payload, read_text, write};
 use crate::config::{Rgba, data_dir};
 use crate::controls::system;
 use crate::events::AppEvent;
@@ -20,7 +21,7 @@ use crate::log;
 use crate::net::url_encode;
 use crate::panels::{Ctx, Panel, PanelId};
 use crate::render::image::upload_pbgra;
-use crate::taskbar::pins;
+use crate::taskbar::{pins, winwatch};
 use crate::ui::field::Field;
 use crate::ui::hit::{Action, HitRegion};
 use crate::ui::painter::{Align, Painter, TextStyle};
@@ -41,6 +42,10 @@ const ICON_PX: i32 = 32;
 const MOST_ICONS: usize = 300;
 const DETAIL_W: f32 = 190.0;
 const SHOW_W: f32 = 26.0;
+/// Room in the field for a long path.
+const MOST_TYPED: usize = 1024;
+/// What Windows types for Ctrl+V.
+const CTRL_V: char = '\u{16}';
 const WEB: &str = "https://www.google.com/search?q=";
 
 const GLYPH_SEARCH: char = '\u{E721}';
@@ -51,13 +56,17 @@ const GLYPH_WEB: char = '\u{E774}';
 const GLYPH_FORGET: char = '\u{E711}';
 const GLYPH_FOLDER: char = '\u{E838}';
 const GLYPH_SUM: char = '\u{E8EF}';
+const GLYPH_WINDOW: char = '\u{E737}';
+const GLYPH_NEW: char = '\u{E710}';
+/// An app's windows stand in from it.
+const WINDOW_IN: f32 = 28.0;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum SearchAction {
     /// Type here.
     Focus,
     Open(usize),
-    /// Open the folder a file is in.
+    /// Open the folder a file is in, or a new window of an app.
     Show(usize),
     /// Take one, or all, off what was opened before.
     Forget(usize),
@@ -81,11 +90,19 @@ pub struct SearchPanel {
     web_meant: bool,
     /// The selected result couldn't be opened.
     failed: bool,
-    /// The first row on view.
-    top: usize,
+    /// How far the list is scrolled (DIP), the room it has, and the row that
+    /// was selected when it was last drawn.
+    scroll: f32,
+    room: f32,
+    seen: usize,
     rows: usize,
     icons: HashMap<String, ID2D1Bitmap1>,
     icons_asked: HashSet<String>,
+    /// The open windows of the apps found, by app id, while Search is open.
+    windows: HashMap<String, Open>,
+    windows_asked: HashSet<String>,
+    /// Programs the settings file adds to those with many windows.
+    many: Vec<String>,
     shell: Option<Shell>,
     index: Option<Files>,
 }
@@ -101,10 +118,27 @@ fn recent_fit(room: f32) -> (usize, f32) {
     (rows, room.max(RECENT_ROW) / rows as f32)
 }
 
-/// The first row on view so that `selected` shows among `rows`.
-fn scrolled(top: usize, selected: usize, rows: usize, count: usize) -> usize {
-    let top = top.min(selected).max((selected + 1).saturating_sub(rows));
-    top.min(count.saturating_sub(rows))
+/// A notch of the wheel: two rows.
+const WHEEL_STEP: f32 = ROW_H * 2.0;
+
+/// The scroll (DIP) that shows row `selected` whole among `room`, moving the
+/// list no further than it must.
+fn scroll_to_show(scroll: f32, selected: usize, room: f32) -> f32 {
+    let (top, bottom) = (selected as f32 * ROW_H, (selected + 1) as f32 * ROW_H);
+    if top < scroll {
+        top
+    } else if bottom > scroll + room {
+        bottom - room
+    } else {
+        scroll
+    }
+}
+
+/// The rows that show whole at `scroll`, as first and last.
+fn whole_rows(scroll: f32, room: f32) -> (usize, usize) {
+    let first = (scroll / ROW_H - 0.001).ceil().max(0.0) as usize;
+    let end = ((scroll + room) / ROW_H + 0.001).floor() as usize;
+    (first, end.saturating_sub(1).max(first))
 }
 
 /// Where an arrow or page key moves the selection.
@@ -133,7 +167,7 @@ fn icon_of(t: &Target) -> Option<String> {
     match t {
         Target::App(id) => Some(format!("shell:AppsFolder\\{id}")),
         Target::File(path) => Some(path.clone()),
-        Target::Page(_) | Target::Web(_) | Target::Answer(_) => None,
+        Target::Page(_) | Target::Web(_) | Target::Answer(_) | Target::Window(_) => None,
     }
 }
 
@@ -144,19 +178,45 @@ fn glyph_of(t: &Target) -> char {
         Target::File(_) => GLYPH_FILE,
         Target::Web(_) => GLYPH_WEB,
         Target::Answer(_) => GLYPH_SUM,
+        Target::Window(_) => GLYPH_WINDOW,
     }
 }
 
+/// Brings an already-running window of `id` to the front, or launches it
+/// when it isn't running, is an app of many windows, or a `new` one is asked
+/// for; all on a worker thread so pressing Enter never blocks the UI thread.
+fn open_app(id: &str, name: &str, new: bool, many: &[String]) -> bool {
+    if !pins::valid_app_id(id) {
+        return false;
+    }
+    let (id, name, many) = (id.to_string(), name.to_string(), many.to_vec());
+    launch_in_background(move || {
+        let running = if new { Vec::new() } else { winwatch::enum_tasks() };
+        match opening(&windows_of(&running, &app_keys(&id), &name), new, &many) {
+            Opening::Activate(hwnd) => winwatch::activate(hwnd),
+            Opening::Launch if !pins::launch_app(&id) => log::debug(&format!("search app launch failed: {id}")),
+            Opening::Launch => {}
+        }
+    })
+}
+
 /// False when it couldn't be opened.
-fn open(t: &Target) -> bool {
+fn open(t: &Target, name: &str, new: bool, many: &[String]) -> bool {
     unsafe {
         // What opens may come to the front.
         let _ = AllowSetForegroundWindow(ASFW_ANY);
     }
     match t {
-        Target::App(id) => return pins::launch_app(id),
+        Target::App(id) => return open_app(id, name, new, many),
+        Target::Window(h) => {
+            // It may have closed since it was listed.
+            if !winwatch::is_open(*h) {
+                return false;
+            }
+            winwatch::activate(*h);
+        }
         Target::File(path) => return pins::launch(path),
-        Target::Page(address) => system::open(address),
+        Target::Page(address) => system::open(&pages::tool_path(address).unwrap_or_else(|| address.to_string())),
         Target::Web(words) => system::open(&format!("{WEB}{}", url_encode(words))),
         // Copied by `run`, which has the window the clipboard needs.
         Target::Answer(_) => return false,
@@ -177,7 +237,7 @@ fn copy_answer(answer: &str, hwnd: windows::Win32::Foundation::HWND) -> bool {
 
 impl SearchPanel {
     pub fn new() -> Self {
-        Self::default()
+        Self { field: Field::with_room(MOST_TYPED), ..Self::default() }
     }
 
     fn look(&mut self) {
@@ -197,10 +257,38 @@ impl SearchPanel {
         self.failed = false;
         // The same result stays selected when better ones come in above it.
         let was = self.found.get(self.selected).filter(|_| self.selected > 0).cloned();
-        self.found = if self.shows_recent() { self.recent.list().to_vec() } else { rank(&self.apps, &self.files, &self.field.text) };
+        self.found = if self.shows_recent() { self.recent.list().to_vec() } else { with_windows(rank(&self.apps, &self.files, &self.field.text), &self.windows) };
         self.selected = was.and_then(|w| self.found.iter().position(|f| *f == w)).unwrap_or(0);
-        self.top = scrolled(0, self.selected, self.rows.max(1), self.found.len());
+        // Draw brings the selected one into view.
+        self.seen = usize::MAX;
+        self.want_windows();
         self.want_icons();
+    }
+
+    /// Asks which windows the apps found have open, once for each app while
+    /// Search is open.
+    fn want_windows(&mut self) {
+        let Some(shell) = self.shell.as_ref().filter(|_| !self.shows_recent()) else { return };
+        let mut ask = Vec::new();
+        for f in &self.found {
+            if let Target::App(id) = &f.target
+                && self.windows_asked.insert(id.clone())
+            {
+                ask.push(AppItem { name: f.name.clone(), id: id.clone() });
+            }
+        }
+        if !ask.is_empty() {
+            shell.windows(ask, &self.many);
+        }
+    }
+
+    fn forget_windows(&mut self) {
+        self.windows.clear();
+        self.windows_asked.clear();
+    }
+
+    fn is_running(&self, t: &Target) -> bool {
+        matches!(t, Target::App(id) if self.windows.get(id).is_some_and(|o| o.running))
     }
 
     /// Nothing is typed.
@@ -229,12 +317,15 @@ impl SearchPanel {
                 true
             }
             Target::Answer(answer) => copy_answer(answer, ctx.hwnd),
-            t => open(t),
+            t => open(t, &f.name, show, &self.many),
         };
         self.selected = i;
         self.failed = !opened;
         if opened {
-            self.recent.add(&f);
+            // A window is gone by the next time: its app is kept.
+            if let Some(kept) = self.found[..=i].iter().rev().find(|f| !matches!(f.target, Target::Window(_))) {
+                self.recent.add(kept);
+            }
             // The keyboard goes to what opens, not back to the window before.
             self.field.let_go();
             ctx.tx.send(AppEvent::CloseIsland);
@@ -264,12 +355,17 @@ impl SearchPanel {
         if here {
             p.round_rect(r, 9.0, faint(theme.text, 0x1C));
         }
-        let x = self.draw_icon(p, r, f);
+        let inner = if matches!(f.target, Target::Window(_)) { RectF { x: r.x + WINDOW_IN, w: r.w - WINDOW_IN, ..r } } else { r };
+        let x = self.draw_icon(p, inner, f);
         hits.push(HitRegion { rect: r, action: Action::Search(SearchAction::Open(i)), drag: false });
         let mut right = r.x + r.w - 10.0;
-        if here && matches!(f.target, Target::File(_)) {
+        let button = match f.target {
+            Target::File(_) if here => Some((GLYPH_FOLDER, 13.0)),
+            _ => self.is_running(&f.target).then_some((GLYPH_NEW, 11.0)),
+        };
+        if let Some((glyph, size)) = button {
             let b = RectF { x: right - SHOW_W + 4.0, y: r.y, w: SHOW_W, h: r.h };
-            p.icon(GLYPH_FOLDER, b, 13.0, theme.text);
+            p.icon(glyph, b, size, theme.text);
             hits.push(HitRegion { rect: b, action: Action::Search(SearchAction::Show(i)), drag: false });
             right = b.x - 4.0;
         }
@@ -349,6 +445,8 @@ impl Panel for SearchPanel {
         let shell = self.shell.get_or_insert_with(|| Shell::start(ctx.tx.clone()));
         // Apps may have been installed since; the old list serves meanwhile.
         shell.apps();
+        self.many = ctx.cfg.search.new_window.clone();
+        self.forget_windows();
         self.index.get_or_insert_with(|| Files::start(ctx.tx.clone()));
         if !self.recent.is_loaded() {
             self.recent = Recent::load(data_dir().join("search.json"));
@@ -361,8 +459,10 @@ impl Panel for SearchPanel {
         self.field.text.clear();
         self.files.clear();
         self.found.clear();
+        self.forget_windows();
         self.selected = 0;
-        self.top = 0;
+        self.scroll = 0.0;
+        self.seen = 0;
         // Answers still on their way are for a search that is over.
         self.asked += 1;
     }
@@ -381,14 +481,32 @@ impl Panel for SearchPanel {
             return;
         }
         self.rows = ((list.h / ROW_H).floor() as usize).max(1);
-        self.top = scrolled(self.top, self.selected, self.rows, self.found.len());
         if self.found.is_empty() {
             self.draw_hint(p, list);
             return;
         }
-        for (k, i) in (self.top..self.found.len()).take(self.rows).enumerate() {
-            self.draw_row(p, RectF { y: list.y + k as f32 * ROW_H, h: ROW_H, ..list }, i, hits);
+        let content = self.found.len() as f32 * ROW_H;
+        self.room = list.h;
+        if self.seen != self.selected {
+            self.scroll = scroll_to_show(self.scroll, self.selected, list.h);
+            self.seen = self.selected;
         }
+        self.scroll = self.scroll.clamp(0.0, (content - list.h).max(0.0));
+        crate::ui::scroll::report(list, self.scroll, content, false, WHEEL_STEP);
+        let first = (self.scroll / ROW_H) as usize;
+        let into = self.scroll - first as f32 * ROW_H;
+        // A row half scrolled out is drawn and clicked only where it shows.
+        p.push_clip(list);
+        for (k, i) in (first..self.found.len()).take(self.rows + 2).enumerate() {
+            let at = RectF { y: list.y + k as f32 * ROW_H - into, h: ROW_H, ..list };
+            let before = hits.len();
+            self.draw_row(p, at, i, hits);
+            for h in &mut hits[before..] {
+                let (top, bottom) = (h.rect.y.max(list.y), (h.rect.y + h.rect.h).min(list.y + list.h));
+                h.rect = RectF { y: top, h: (bottom - top).max(0.0), ..h.rect };
+            }
+        }
+        p.pop_clip();
     }
 
     fn on_action(&mut self, a: &Action, ctx: &mut Ctx) -> bool {
@@ -416,6 +534,12 @@ impl Panel for SearchPanel {
             '\r' => self.enter(false, ctx),
             // Ctrl+Enter.
             '\n' => self.enter(true, ctx),
+            CTRL_V => {
+                if !read_text(ctx.hwnd).is_some_and(|t| self.field.paste(&t)) {
+                    return false;
+                }
+                self.look();
+            }
             '\u{1b}' if self.field.text.is_empty() => ctx.tx.send(AppEvent::CloseIsland),
             _ => {
                 let (before, chosen) = (self.field.text.clone(), self.field.all_selected());
@@ -438,8 +562,27 @@ impl Panel for SearchPanel {
         true
     }
 
+    fn smooth_wheel(&self) -> bool {
+        true
+    }
+
+    /// The list glides, and the selection stays among the rows on view.
+    fn set_scroll(&mut self, offset: f32) {
+        self.scroll = offset;
+        if self.found.is_empty() {
+            return;
+        }
+        let (first, last) = whole_rows(offset, self.room);
+        let to = self.selected.clamp(first, last.min(self.found.len() - 1));
+        if to != self.selected {
+            self.selected = to;
+            (self.web_meant, self.failed) = (true, false);
+        }
+        self.seen = self.selected;
+    }
+
     fn on_wheel(&mut self, delta: i32) -> bool {
-        // The wheel moves the selection, a row a notch.
+        // Without animations the wheel moves the selection, a row a notch.
         let key = if delta > 0 { VK_UP } else { VK_DOWN };
         let to = moved(self.selected, key, self.rows, self.found.len());
         let changed = to.is_some_and(|t| t != self.selected);
@@ -469,6 +612,11 @@ impl Panel for SearchPanel {
                 self.files = paths.clone().unwrap_or_default();
                 self.refresh();
             }
+            News::Windows(list) => {
+                // Ones asked for before Search closed are out of date.
+                self.windows.extend(list.iter().filter(|(id, _)| self.windows_asked.contains(id)).cloned());
+                self.refresh();
+            }
             News::Icon { of, size, pixels } => match upload_pbgra(ctx.dev, size.0, size.1, pixels) {
                 Ok(bmp) => {
                     self.icons.insert(of.clone(), bmp);
@@ -485,6 +633,14 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_long_path_fits_in_the_field_whole() {
+        let path = format!("C:/{}report.pdf", "a long folder name/".repeat(12));
+        let mut s = SearchPanel::new();
+        assert!(s.field.paste(&path));
+        assert_eq!(s.field.text, path);
+    }
+
+    #[test]
     fn recent_fits_five_rows_at_the_default_height_and_fills_the_list() {
         // The island's default open height (260) less the tabs, margins,
         // search field and the "Recent" line.
@@ -497,11 +653,14 @@ mod tests {
 
     #[test]
     fn the_selected_row_is_always_on_view() {
-        assert_eq!(scrolled(0, 0, 5, 12), 0);
-        assert_eq!(scrolled(0, 5, 5, 12), 1);
-        assert_eq!(scrolled(4, 2, 5, 12), 2);
-        // A shorter list never leaves empty rows below it.
-        assert_eq!(scrolled(7, 2, 5, 3), 0);
+        // Rows are 30 high and the list shows 90 (three rows).
+        assert_eq!(scroll_to_show(0.0, 0, 90.0), 0.0);
+        assert_eq!(scroll_to_show(0.0, 2, 90.0), 0.0);
+        assert_eq!(scroll_to_show(0.0, 5, 90.0), 90.0);
+        assert_eq!(scroll_to_show(120.0, 1, 90.0), 30.0);
+        assert_eq!(scroll_to_show(30.0, 2, 90.0), 30.0);
+        assert_eq!(whole_rows(0.0, 90.0), (0, 2));
+        assert_eq!(whole_rows(45.0, 90.0), (2, 3));
     }
 
     #[test]
@@ -583,6 +742,23 @@ mod tests {
         s.look();
         assert_eq!(s.files, ["D:\\notes.txt"]);
         assert_eq!(s.asked, 2);
+    }
+
+    /// Run with NP_SHOTS set to look at it.
+    #[test]
+    fn a_running_app_lists_its_windows_and_offers_a_new_one() {
+        let mut s = SearchPanel::new();
+        s.apps = vec![AppItem { name: "Visual Studio Code".into(), id: "code".into() }, AppItem { name: "Visual Studio".into(), id: "vs".into() }];
+        s.windows.insert("code".into(), Open { running: true, listed: vec![(7, "main.rs - PixelPerch".into()), (8, String::new())] });
+        s.field.text = "visual".into();
+        s.look();
+        let at = s.found.iter().position(|f| f.target == Target::App("code".into())).unwrap();
+        assert_eq!(s.found[at + 1].target, Target::Window(7));
+        assert_eq!((s.selected, s.found.len()), (0, 5), "two apps, two windows and the web");
+        let mut hits = Vec::new();
+        crate::ui::painter::shot::take("search-windows", 528, 198, |p| s.draw(p, RectF { x: 0.0, y: 0.0, w: 528.0, h: 198.0 }, &mut hits));
+        let plus = |i| hits.iter().any(|h| matches!(h.action, Action::Search(SearchAction::Show(n)) if n == i));
+        assert!(plus(at) && !plus(at + 1) && !plus(if at == 0 { 3 } else { 0 }), "only the app that runs");
     }
 
     #[test]

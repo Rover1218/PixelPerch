@@ -2,6 +2,8 @@
 //! scroll sideways.
 
 use std::collections::HashMap;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 use windows::Win32::System::SystemInformation::GetTickCount64;
@@ -112,7 +114,8 @@ pub struct WallPanel {
     /// The section a new picture comes from every day, if that is on.
     daily: Option<Section>,
     size: (u32, u32),
-    open: bool,
+    /// One for each time it opens, so the reading for an earlier one stops.
+    open: Arc<AtomicBool>,
 }
 
 fn now_ms() -> u64 {
@@ -202,6 +205,7 @@ impl WallPanel {
             let w = p.text_width(name, &st).ceil() + 2.0 * pad;
             let chip = RectF { x, y: r.y + (r.h - CHIP_H) / 2.0, w, h: CHIP_H };
             let here = section == self.section;
+            p.light_as(chip, CHIP_H / 2.0);
             if here {
                 p.round_rect(chip, CHIP_H / 2.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x28));
             }
@@ -290,7 +294,7 @@ impl WallPanel {
         let shelf = self.shelf();
         let refresh = !shelf.looking && stale(shelf.looked, now_ms(), today);
         shelf.looking |= refresh;
-        look(ctx.tx.clone(), self.section, refresh);
+        look(ctx.tx.clone(), self.section, refresh, self.open.clone());
     }
 
     fn see_to_daily(&mut self, ctx: &Ctx) {
@@ -321,7 +325,7 @@ impl WallPanel {
                     self.start_daily(ctx, s);
                 }
             }
-            Err(e) => self.trouble = Some(e),
+            Err(e) => self.trouble = Some(e.to_string()),
         }
     }
 
@@ -329,7 +333,7 @@ impl WallPanel {
         match n {
             News::Pictures(s, p) => self.shelves.entry(*s).or_default().pictures = p.clone(),
             News::Current(c) => self.current = Some(c.clone()),
-            News::Thumb(..) if !self.open => {}
+            News::Thumb(..) if !self.open.load(Ordering::Relaxed) => {}
             News::Thumb(pick, b) => match upload_pbgra(ctx.dev, b.w, b.h, &b.px) {
                 Ok(bmp) => {
                     self.thumbs.insert(pick.clone(), bmp);
@@ -368,7 +372,7 @@ impl Panel for WallPanel {
     }
 
     fn on_open(&mut self, ctx: &mut Ctx) {
-        self.open = true;
+        self.open = Arc::new(AtomicBool::new(true));
         self.daily = ctx.cfg.wallpapers.section();
         if !self.section_picked {
             self.section = ctx.cfg.wallpapers.from;
@@ -381,7 +385,7 @@ impl Panel for WallPanel {
 
     fn on_close(&mut self, _ctx: &mut Ctx) {
         // The pictures are read again when next opened.
-        self.open = false;
+        self.open.store(false, Ordering::Relaxed);
         self.thumbs = HashMap::new();
     }
 
@@ -399,6 +403,7 @@ impl Panel for WallPanel {
         }
         let cards = cards(&shelf.pictures);
         shelf.scroll = shelf.scroll.clamp(0.0, max_scroll(cards.len(), strip));
+        crate::ui::scroll::report(strip, shelf.scroll, strip.w + max_scroll(cards.len(), strip), true, WHEEL_STEP);
         let scroll = shelf.scroll;
         p.push_clip(strip);
         for (i, pick) in cards.iter().enumerate() {
@@ -458,6 +463,14 @@ impl Panel for WallPanel {
             }
             _ => false,
         }
+    }
+
+    fn smooth_wheel(&self) -> bool {
+        true
+    }
+
+    fn set_scroll(&mut self, v: f32) {
+        self.shelf().scroll = v;
     }
 
     fn on_wheel(&mut self, delta: i32) -> bool {

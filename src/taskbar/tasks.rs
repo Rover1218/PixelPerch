@@ -70,12 +70,24 @@ fn same(a: &str, b: &str) -> bool {
     !a.is_empty() && a.to_lowercase() == b.to_lowercase()
 }
 
+/// The pin a window goes under: the one with its own app id, else the first
+/// of its program.
+fn pin_of(w: &TaskWindow, pins: &[PinKeys]) -> Option<usize> {
+    let by_id = |p: &PinKeys| matches!((p.aumid.as_deref(), w.aumid.as_deref()), (Some(a), Some(b)) if same(a, b));
+    pins.iter().position(by_id).or_else(|| pins.iter().position(|p| matches_pin(w, p)))
+}
+
 pub fn matches_pin(w: &TaskWindow, p: &PinKeys) -> bool {
-    let by_id = matches!((p.aumid.as_deref(), w.aumid.as_deref()), (Some(a), Some(b)) if same(a, b));
-    // A browser's installed web app runs from the browser's program but is
-    // an app of its own (#54): only its id joins it to a pin.
-    let web_app = w.aumid.as_deref().is_some_and(is_web_app);
-    by_id || (!web_app && p.exe.as_deref().is_some_and(|e| same_program(e, &w.exe)))
+    let named = |id: &Option<String>| id.clone().filter(|s| !s.is_empty());
+    match (named(&p.aumid), named(&w.aumid)) {
+        // Both name an app: as on Windows, that alone decides. A browser's
+        // profiles each name their own, so each has its own button (#173).
+        (Some(pin), Some(win)) => same(&pin, &win),
+        // A browser's installed web app runs from the browser's program but
+        // is an app of its own (#54): only its id joins it to a pin.
+        (None, Some(win)) if is_web_app(&win) => false,
+        _ => p.exe.as_deref().is_some_and(|e| same_program(e, &w.exe)),
+    }
 }
 
 /// A website installed as an app from Chrome, Edge or another Chromium
@@ -86,26 +98,39 @@ pub fn is_web_app(aumid: &str) -> bool {
 
 /// `<root>\app-<version>\<name>`, lowercased: an app that updates itself
 /// into version folders, with its updater in `<root>` (Discord, Slack...).
+/// Some name the folders after their program: `Zalo-<version>\Zalo.exe`.
 /// Its windows name no app id of their own, so the program is all there is.
 fn versioned(exe: &str) -> Option<(String, String)> {
     let lower = exe.to_lowercase();
     let mut parts = lower.rsplitn(3, '\\');
     let (name, dir, root) = (parts.next()?, parts.next()?, parts.next()?);
-    let version = dir.strip_prefix("app-")?;
+    let own = || dir.strip_prefix(name.strip_suffix(".exe")?)?.strip_prefix('-');
+    let version = dir.strip_prefix("app-").or_else(own)?;
     (version.starts_with(|c: char| c.is_ascii_digit()) && !root.is_empty()).then(|| (root.to_string(), name.to_string()))
 }
 
+/// Whether `win` draws the windows of `pin`: `steamwebhelper.exe`, somewhere
+/// in the folder of `steam.exe` (#143). The whole name counts: the games
+/// in that folder are apps of their own.
+fn is_web_helper(pin: &str, win: &str) -> bool {
+    let (pin, win) = (pin.to_lowercase(), win.to_lowercase());
+    let Some((root, name)) = pin.rsplit_once('\\').and_then(|(root, file)| Some((root, file.strip_suffix(".exe")?))) else { return false };
+    let inside = win.strip_prefix(root).is_some_and(|rest| rest.starts_with('\\'));
+    inside && win.rsplit('\\').next().and_then(|f| f.strip_suffix("webhelper.exe")).is_some_and(|f| f == name)
+}
+
 /// Whether a pin's program `pin` is the window's program `win`: the same
-/// file, or the same self-updating app in another version folder, or its
-/// updater (what its shortcuts start).
+/// file, or the one that draws its windows, or the same self-updating app in
+/// another version folder, or what its shortcuts start beside those folders:
+/// its updater, or a launcher with the program's own name.
 fn same_program(pin: &str, win: &str) -> bool {
-    if same(pin, win) {
+    if same(pin, win) || is_web_helper(pin, win) {
         return true;
     }
     let Some((root, name)) = versioned(win) else { return false };
     match versioned(pin) {
         Some((r, n)) => r == root && n == name,
-        None => pin.to_lowercase().rsplit_once('\\').is_some_and(|(r, file)| file == "update.exe" && r == root),
+        None => pin.to_lowercase().rsplit_once('\\').is_some_and(|(r, file)| (file == "update.exe" || file == name) && r == root),
     }
 }
 
@@ -164,6 +189,12 @@ impl TaskList {
 
     pub fn set_pins(&mut self, pins: Vec<PinKeys>) {
         self.pins = pins;
+        self.rebuild();
+    }
+
+    /// Puts the pin in slot `from` in slot `to`, the others making way.
+    pub fn move_pin(&mut self, from: usize, to: usize) {
+        self.pins = super::drag::moved(&self.pins, from, to);
         self.rebuild();
     }
 
@@ -289,7 +320,7 @@ impl TaskList {
             .map(|(i, p)| Group { key: pin_key(i, p), pin: Some(i), windows: Vec::new(), flashing: false })
             .collect();
         for w in &self.windows {
-            if let Some(i) = self.pins.iter().position(|p| matches_pin(w, p)) {
+            if let Some(i) = pin_of(w, &self.pins) {
                 groups[i].windows.push(w.hwnd);
                 continue;
             }
@@ -332,12 +363,12 @@ impl TaskList {
 }
 
 /// `groups` as the dock of one screen shows them: only windows `here`, and
-/// only apps pinned or with such a window.
-pub fn on_screen(groups: &[Group], here: impl Fn(isize) -> bool) -> Vec<Group> {
+/// only apps with such a window or, with `pins`, pinned.
+pub fn on_screen(groups: &[Group], pins: bool, here: impl Fn(isize) -> bool) -> Vec<Group> {
     groups
         .iter()
         .map(|g| Group { windows: g.windows.iter().copied().filter(|w| here(*w)).collect(), ..g.clone() })
-        .filter(|g| g.pin.is_some() || !g.windows.is_empty())
+        .filter(|g| (pins && g.pin.is_some()) || !g.windows.is_empty())
         .collect()
 }
 
@@ -423,6 +454,19 @@ mod tests {
     }
 
     #[test]
+    fn steams_windows_join_steams_pin_and_its_games_do_not() {
+        let pin = r"C:\Program Files (x86)\Steam\steam.exe";
+        assert!(same_program(pin, r"C:\Program Files (x86)\Steam\bin\cef\cef.win64\steamwebhelper.exe"));
+        assert!(same_program(&pin.to_uppercase(), r"c:\program files (x86)\steam\bin\cef\cef.win7\steamwebhelper.exe"));
+        // A game in Steam's folder, whatever its name, is its own app.
+        assert!(!same_program(pin, r"C:\Program Files (x86)\Steam\steamapps\common\Game\game.exe"));
+        assert!(!same_program(pin, r"C:\Program Files (x86)\Steam\steamapps\common\SteamWorld\steamworld.exe"));
+        // Another program's helper, or one in a folder that only starts alike.
+        assert!(!same_program(pin, r"C:\Program Files (x86)\Steam\bin\otherwebhelper.exe"));
+        assert!(!same_program(pin, r"C:\Program Files (x86)\Steam2\bin\steamwebhelper.exe"));
+    }
+
+    #[test]
     fn a_web_app_gets_its_own_button_beside_its_browser_pin() {
         let chrome = r"C:\Program Files\Google\Chrome\Application\chrome.exe";
         let pin = PinKeys { aumid: Some("Chrome".into()), exe: Some(chrome.into()) };
@@ -433,6 +477,45 @@ mod tests {
         assert!(!matches_pin(&w(3, edge, Some("MSEdge._crx_abcdefghijklmnop")), &pin_exe(edge)));
         assert!(matches_pin(&w(4, edge, None), &pin_exe(edge)));
         assert!(is_web_app("Chrome._crx_abc") && !is_web_app("Chrome"));
+    }
+
+    #[test]
+    fn each_pinned_browser_profile_has_its_own_windows() {
+        let edge = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe";
+        let pin = |id: &str| PinKeys { aumid: Some(id.into()), exe: Some(edge.into()) };
+        let (main, work, home) = ("MSEdge", "MSEdge.UserData.Profile1", "MSEdge.UserData.Profile2");
+        let windows = |pins: Vec<PinKeys>| {
+            let mut t = TaskList::new();
+            t.set_pins(pins);
+            t.upsert(w(1, edge, Some(work)));
+            t.upsert(w(2, edge, Some(main)));
+            t.upsert(w(3, edge, Some(home)));
+            t.groups().iter().map(|g| (g.pin.is_some(), g.windows.clone())).collect::<Vec<_>>()
+        };
+        assert_eq!(windows(vec![pin(main), pin(work), pin(home)]), [(true, vec![2]), (true, vec![1]), (true, vec![3])]);
+        // One profile pinned: the others aren't its windows.
+        assert_eq!(windows(vec![pin(work)]), [(true, vec![1]), (false, vec![2]), (false, vec![3])]);
+        // Only the browser pinned: the other profiles still have their own (#173).
+        assert_eq!(windows(vec![pin(main)]), [(true, vec![2]), (false, vec![1]), (false, vec![3])]);
+    }
+
+    #[test]
+    fn without_an_app_id_on_both_sides_the_program_groups_them() {
+        let chrome = r"C:\Program Files\Google\Chrome\Application\chrome.exe";
+        let windows = |pin: PinKeys, ids: [Option<&str>; 3]| {
+            let mut t = TaskList::new();
+            t.set_pins(vec![pin]);
+            for (h, id) in (1..).zip(ids) {
+                t.upsert(w(h, chrome, id));
+            }
+            t.groups().iter().map(|g| g.windows.clone()).collect::<Vec<_>>()
+        };
+        // Pinned as a program, with no profile named: it takes every one's.
+        assert_eq!(windows(pin_exe(chrome), [Some("Chrome"), Some("Chrome.UserData.Profile1"), None]), [vec![1, 2, 3]]);
+        // Windows that name no app id stay with their program's pin.
+        let named = PinKeys { aumid: Some("Chrome".into()), exe: Some(chrome.into()) };
+        assert_eq!(windows(named.clone(), [None, None, Some("Chrome")]), [vec![1, 2, 3]]);
+        assert_eq!(windows(named, [None, Some(""), Some("Chrome.UserData.Profile1")]), [vec![1, 2], vec![3]]);
     }
 
     fn keys(t: &TaskList) -> Vec<String> {
@@ -495,6 +578,22 @@ mod tests {
     }
 
     #[test]
+    fn version_folders_named_after_the_program_join_its_launcher() {
+        let win = |exe: &str| w(1, exe, None);
+        let zalo = r"C:\Users\u\AppData\Local\Programs\Zalo\Zalo-26.12.10\Zalo.exe";
+        // Its shortcut starts a launcher beside the version folders.
+        assert!(matches_pin(&win(zalo), &pin_exe(r"C:\Users\u\AppData\Local\Programs\Zalo\Zalo.exe")));
+        // A pin made from an older version's window.
+        assert!(matches_pin(&win(zalo), &pin_exe(r"C:\Users\u\AppData\Local\Programs\Zalo\Zalo-26.9.10\Zalo.exe")));
+        // Another program there, or one of the same name elsewhere, is not it.
+        assert!(!matches_pin(&win(zalo), &pin_exe(r"C:\Users\u\AppData\Local\Programs\Zalo\sl.exe")));
+        assert!(!matches_pin(&win(zalo), &pin_exe(r"C:\Other\Zalo.exe")));
+        // A folder that isn't a version, or is named after something else.
+        assert!(!matches_pin(&win(r"C:\Tools\Zalo-old\Zalo.exe"), &pin_exe(r"C:\Tools\Zalo.exe")));
+        assert!(!matches_pin(&win(r"C:\Tools\Other-2.0\Zalo.exe"), &pin_exe(r"C:\Tools\Zalo.exe")));
+    }
+
+    #[test]
     fn alt_tab_rules_decide_which_windows_are_tasks() {
         let base = WinFacts { visible: true, class: "X".into(), ..WinFacts::default() };
         assert!(counts_as_task(&base));
@@ -530,6 +629,16 @@ mod tests {
     }
 
     #[test]
+    fn a_pin_dragged_along_takes_its_windows_with_it() {
+        let mut t = TaskList::new();
+        t.set_pins(vec![pin_exe(r"C:\a.exe"), pin_exe(r"C:\b.exe"), pin_exe(r"C:\c.exe")]);
+        t.upsert(w(1, r"c:\a.exe", None));
+        t.move_pin(0, 2);
+        let order: Vec<_> = t.groups().iter().map(|g| (g.pin, g.windows.clone())).collect();
+        assert_eq!(order, vec![(Some(0), vec![]), (Some(1), vec![]), (Some(2), vec![1])]);
+    }
+
+    #[test]
     fn unpinned_apps_keep_the_order_they_are_dragged_into() {
         let mut t = TaskList::new();
         t.set_pins(vec![pin_exe(r"C:\p.exe")]);
@@ -547,8 +656,15 @@ mod tests {
     fn a_screens_dock_shows_its_own_windows_and_every_pin() {
         let g = |key: &str, pin, windows: &[isize]| Group { key: key.into(), pin, windows: windows.to_vec(), flashing: false };
         let all = [g("p", Some(0), &[1]), g("a", None, &[2, 3]), g("b", None, &[4])];
-        let here = on_screen(&all, |w| w == 3);
+        let here = on_screen(&all, true, |w| w == 3);
         assert_eq!(here, vec![g("p", Some(0), &[]), g("a", None, &[3])]);
+    }
+
+    #[test]
+    fn a_screens_dock_can_leave_out_pins_not_open_there() {
+        let g = |key: &str, pin, windows: &[isize]| Group { key: key.into(), pin, windows: windows.to_vec(), flashing: false };
+        let all = [g("p", Some(0), &[1]), g("q", Some(1), &[3]), g("r", Some(2), &[]), g("a", None, &[4])];
+        assert_eq!(on_screen(&all, false, |w| w == 3), vec![g("q", Some(1), &[3])]);
     }
 
     #[test]

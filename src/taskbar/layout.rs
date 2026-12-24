@@ -1,11 +1,12 @@
 //! Pure layout of one dock: Start and the app icons, a divider, then the
-//! "^" button, tray icons, battery and clock.
+//! status items in the chosen order and the Show desktop strip.
 //!
 //! A dock lays out along its length: left to right on a bottom or top
 //! dock, top to bottom on a left or right one. Below, "along" sizes are
 //! measured that way; every cell spans the dock's full thickness, and
 //! positions are relative to the dock's own corner.
 
+use crate::config::{DEFAULT_STATUS_ORDER, StatusItem};
 use crate::layout::RectF;
 
 /// Space before the first cell and after the last.
@@ -31,7 +32,7 @@ pub const SPEED_LEN_V: f32 = 34.0;
 /// The speed on its own, with the network icon turned off.
 pub const SPEED_ALONE_LEN: f32 = 52.0;
 /// The strip that shows the desktop, at the very end.
-pub const DESKTOP_W: f32 = 16.0;
+pub const DESKTOP_W: f32 = 22.0;
 
 /// Where everything on one dock goes (DIPs, from the dock's corner).
 #[derive(Clone, Debug, PartialEq, Default)]
@@ -68,103 +69,29 @@ pub struct DockParts {
     pub desktop: Option<RectF>,
 }
 
-/// A system button after the tray icons; their order can be dragged.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SysItem {
-    Mic,
-    Lang,
-    Net,
-    Sound,
-    Quick,
-    Battery,
-    Clock,
-}
-
-impl SysItem {
-    /// As Windows' taskbar has them; a dragged order starts from this.
-    pub const ALL: [SysItem; 7] = [SysItem::Mic, SysItem::Lang, SysItem::Net, SysItem::Sound, SysItem::Quick, SysItem::Battery, SysItem::Clock];
-
-    /// Its name in `[taskbar] system_order`, the same as its switch's key.
-    pub fn name(self) -> &'static str {
-        match self {
-            SysItem::Mic => "mic",
-            SysItem::Lang => "language",
-            SysItem::Net => "network",
-            SysItem::Sound => "sound",
-            SysItem::Quick => "quick",
-            SysItem::Battery => "battery",
-            SysItem::Clock => "clock",
-        }
-    }
-
-    pub fn from_name(name: &str) -> Option<SysItem> {
-        SysItem::ALL.into_iter().find(|s| s.name() == name)
-    }
-}
-
-/// The system buttons in the order they go along the dock.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SysOrder(pub [SysItem; 7]);
-
-impl Default for SysOrder {
-    fn default() -> Self {
-        SysOrder(SysItem::ALL)
-    }
-}
-
-impl SysOrder {
-    /// The order the config names; unknown names and repeats are skipped,
-    /// and buttons it leaves out follow in their usual order.
-    pub fn from_names(names: &[String]) -> SysOrder {
-        let mut v: Vec<SysItem> = Vec::with_capacity(7);
-        for s in names.iter().filter_map(|n| SysItem::from_name(n)).chain(SysItem::ALL) {
-            if !v.contains(&s) {
-                v.push(s);
-            }
-        }
-        let mut out = SysItem::ALL;
-        out.copy_from_slice(&v);
-        SysOrder(out)
-    }
-
-    pub fn names(&self) -> Vec<String> {
-        self.0.iter().map(|s| s.name().to_string()).collect()
-    }
-
-    /// The order after `from` was dragged onto `to`: it takes `to`'s place
-    /// and the others make way, hidden ones keeping theirs among them.
-    pub fn moved(&self, from: SysItem, to: SysItem) -> SysOrder {
-        let at = |x: SysItem| self.0.iter().position(|s| *s == x).unwrap_or(0);
-        let mut v = self.0.to_vec();
-        let item = v.remove(at(from));
-        v.insert(at(to), item);
-        let mut out = self.0;
-        out.copy_from_slice(&v);
-        SysOrder(out)
-    }
-}
-
 impl DockParts {
-    /// The system buttons on the dock, in their order along it.
-    pub fn sys_cells(&self, order: SysOrder) -> Vec<(SysItem, RectF)> {
-        order.0.iter().filter_map(|s| self.sys_cell(*s).map(|r| (*s, r))).collect()
+    /// The system buttons on the dock, in their order along it. The tray
+    /// icons are no button of their own: they are dragged among themselves.
+    pub fn sys_cells(&self, order: &[StatusItem]) -> Vec<(StatusItem, RectF)> {
+        order.iter().filter_map(|s| self.sys_cell(*s).map(|r| (*s, r))).collect()
     }
 
-    fn sys_cell(&self, s: SysItem) -> Option<RectF> {
+    fn sys_cell(&self, s: StatusItem) -> Option<RectF> {
         match s {
-            SysItem::Mic => self.mic,
-            SysItem::Lang => self.lang,
-            SysItem::Net => self.net,
-            SysItem::Sound => self.sound,
-            SysItem::Quick => self.quick,
-            SysItem::Battery => self.battery,
-            SysItem::Clock => self.clock,
+            StatusItem::Tray => None,
+            StatusItem::Mic => self.mic,
+            StatusItem::Language => self.lang,
+            StatusItem::Network => self.net,
+            StatusItem::Sound => self.sound,
+            StatusItem::Quick => self.quick,
+            StatusItem::Battery => self.battery,
+            StatusItem::Clock => self.clock,
         }
     }
 }
 
 /// What a dock holds besides Start.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct Contents {
     /// Start's button switched off: it takes no room (#40).
     pub no_start: bool,
@@ -185,14 +112,28 @@ pub struct Contents {
     /// Room for theHUB's mini bar (DIP along the dock); 0 for none.
     pub hub: f32,
     pub desktop: bool,
-    /// The order of mic, language, network, sound, quick, battery and clock.
-    pub order: SysOrder,
+    pub status_order: [StatusItem; 8],
+}
+
+impl Contents {
+    const EMPTY: Self = Self {
+        no_start: false, search: false, tasks: 0, tray: 0, chevron: false,
+        mic: false, lang: false, net: false, net_speed: false, sound: false,
+        quick: false, battery: false, clock: false, hub: 0.0, desktop: false,
+        status_order: DEFAULT_STATUS_ORDER,
+    };
+}
+
+impl Default for Contents {
+    fn default() -> Self {
+        Self::EMPTY
+    }
 }
 
 /// Lays out a dock `thick` DIPs thick that may be at most `max_len` long,
 /// with Start's and the apps' buttons `button` long.
 pub fn layout_dock(thick: f32, max_len: f32, vertical: bool, contents: Contents, button: f32) -> DockParts {
-    let Contents { no_start, search, tasks, tray, chevron, mic, lang, net, net_speed, sound, quick, battery, clock, hub, desktop, order } = contents;
+    let Contents { no_start, search, tasks, tray, chevron, mic, lang, net, net_speed, sound, quick, battery, clock, hub, desktop, status_order } = contents;
     let cell = |at: f32, size: f32| {
         if vertical { RectF { x: 0.0, y: at, w: thick, h: size } } else { RectF { x: at, y: 0.0, w: size, h: thick } }
     };
@@ -241,30 +182,34 @@ pub fn layout_dock(thick: f32, max_len: f32, vertical: bool, contents: Contents,
     let task_cells = (0..shown).map(|_| take(button)).collect();
     let more = more.then(|| take(button));
     let divider = take(divider_len);
-    let chevron = chevron.then(|| take(CHEVRON_W));
-    let tray_cells = (0..tray).map(|_| take(TRAY_W)).collect();
-    let (mut mic_r, mut lang_r, mut net_r, mut sound_r, mut quick_r, mut battery_r, mut clock_r) = (None, None, None, None, None, None, None);
-    for s in order.0 {
-        match s {
-            SysItem::Mic => mic_r = mic.then(|| take(mic_len)),
-            SysItem::Lang => lang_r = lang.then(|| take(lang_len)),
-            SysItem::Net => net_r = net.then(|| take(net_len)),
-            SysItem::Sound => sound_r = sound.then(|| take(TRAY_W)),
-            SysItem::Quick => quick_r = quick.then(|| take(TRAY_W)),
-            SysItem::Battery => battery_r = battery.then(|| take(battery_len)),
-            SysItem::Clock => clock_r = clock.then(|| take(clock_len)),
+    let mut parts = DockParts { start, search, tasks: task_cells, more, divider, ..DockParts::default() };
+    for item in status_order {
+        match item {
+            StatusItem::Tray => {
+                parts.chevron = chevron.then(|| take(CHEVRON_W));
+                parts.tray = (0..tray).map(|_| take(TRAY_W)).collect();
+            }
+            StatusItem::Mic => parts.mic = mic.then(|| take(mic_len)),
+            StatusItem::Language => parts.lang = lang.then(|| take(lang_len)),
+            StatusItem::Network => parts.net = net.then(|| take(net_len)),
+            StatusItem::Sound => parts.sound = sound.then(|| take(TRAY_W)),
+            StatusItem::Quick => parts.quick = quick.then(|| take(TRAY_W)),
+            StatusItem::Battery => parts.battery = battery.then(|| take(battery_len)),
+            StatusItem::Clock => parts.clock = clock.then(|| take(clock_len)),
         }
     }
-    let (mic, lang, net, sound, quick, battery, clock) = (mic_r, lang_r, net_r, sound_r, quick_r, battery_r, clock_r);
-    let hub = (hub_len > 0.0).then(|| take(hub_len));
-    let desktop = desktop.then(|| take(desktop_len));
-    DockParts { len: at + DOCK_PAD, start, search, tasks: task_cells, more, divider, chevron, tray: tray_cells, mic, lang, net, sound, quick, battery, clock, hub, desktop }
+    parts.hub = (hub_len > 0.0).then(|| take(hub_len));
+    parts.desktop = desktop.then(|| take(desktop_len));
+    parts.len = at + DOCK_PAD;
+    parts
 }
 
 /// The same dock stretched to `span` (DIP): Start and the apps
 /// centred on it, and from the divider on at its far end, as Windows'
 /// taskbar has them. Apps that can't be centred stop before the divider.
-pub fn stretch(parts: &DockParts, span: f32, vertical: bool) -> DockParts {
+/// Down a side dock with `top`, Start and the apps stay at the top instead,
+/// and new apps are added below the last one, so no gap opens above them.
+pub fn stretch(parts: &DockParts, span: f32, vertical: bool, top: bool) -> DockParts {
     let room = span - parts.len;
     if room <= 0.0 {
         return parts.clone();
@@ -273,7 +218,7 @@ pub fn stretch(parts: &DockParts, span: f32, vertical: bool) -> DockParts {
     let last = parts.more.or(parts.tasks.last().copied()).unwrap_or(parts.start);
     let (from, _) = along(&parts.start);
     let (at, len) = along(&last);
-    let head = ((span - from - (at + len)) / 2.0).clamp(0.0, room);
+    let head = if vertical && top { 0.0 } else { ((span - from - (at + len)) / 2.0).clamp(0.0, room) };
     let shift = |by: f32| move |r: RectF| if vertical { RectF { y: r.y + by, ..r } } else { RectF { x: r.x + by, ..r } };
     let (h, t) = (shift(head), shift(room));
     DockParts {
@@ -327,13 +272,116 @@ impl DockParts {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::taskbar::bar::{BarHit, hit_at, hits_of};
 
     /// Just the battery and the clock.
-    const ENDS: Contents = Contents { no_start: false, search: false, tasks: 0, tray: 0, chevron: false, mic: false, lang: false, net: false, sound: false, net_speed: false, quick: false, battery: true, clock: true, hub: 0.0, desktop: false, order: SysOrder(SysItem::ALL) };
+    const ENDS: Contents = Contents { battery: true, clock: true, ..Contents::EMPTY };
+
+    fn all_status_items() -> Contents {
+        Contents {
+            tray: 2, chevron: true, mic: true, lang: true, net: true, net_speed: true,
+            sound: true, quick: true, battery: true, clock: true, desktop: true, ..Contents::default()
+        }
+    }
+
+    #[test]
+    fn the_default_order_keeps_every_status_item_in_its_old_place() {
+        let all = all_status_items();
+        for vertical in [false, true] {
+            let p = layout_dock(48.0, 900.0, vertical, all, BUTTON_W);
+            let empty = Contents { status_order: crate::config::resolved_status_order(&[]), ..all };
+            assert_eq!(layout_dock(48.0, 900.0, vertical, empty, BUTTON_W), p);
+            let cells = [
+                p.start, p.divider, p.chevron.unwrap(), p.tray[0], p.tray[1], p.mic.unwrap(),
+                p.lang.unwrap(), p.net.unwrap(), p.sound.unwrap(), p.quick.unwrap(),
+                p.battery.unwrap(), p.clock.unwrap(), p.desktop.unwrap(),
+            ];
+            if vertical {
+                assert_eq!(cells.map(|r| r.y), [6.0, 42.0, 55.0, 81.0, 111.0, 141.0, 171.0, 207.0, 271.0, 301.0, 331.0, 371.0, 411.0]);
+                assert_eq!(p.len, 439.0);
+            } else {
+                assert_eq!(cells.map(|r| r.x), [6.0, 42.0, 55.0, 81.0, 111.0, 141.0, 171.0, 219.0, 295.0, 325.0, 355.0, 417.0, 491.0]);
+                assert_eq!(p.len, 519.0);
+            }
+        }
+    }
+
+    fn reordered_dock(vertical: bool) -> DockParts {
+        use StatusItem::*;
+        let status_order = [Clock, Quick, Battery, Sound, Tray, Network, Language, Mic];
+        layout_dock(48.0, 900.0, vertical, Contents { status_order, ..all_status_items() }, BUTTON_W)
+    }
+
+    fn reordered_cells(p: &DockParts) -> [(RectF, BarHit); 11] {
+        [
+            (p.clock.unwrap(), BarHit::Clock),
+            (p.quick.unwrap(), BarHit::Quick),
+            (p.battery.unwrap(), BarHit::Battery),
+            (p.sound.unwrap(), BarHit::Sound),
+            (p.chevron.unwrap(), BarHit::Chevron),
+            (p.tray[0], BarHit::Tray(0)),
+            (p.tray[1], BarHit::Tray(1)),
+            (p.net.unwrap(), BarHit::Net),
+            (p.lang.unwrap(), BarHit::Lang),
+            (p.mic.unwrap(), BarHit::Mic),
+            (p.desktop.unwrap(), BarHit::Desktop),
+        ]
+    }
+
+    #[test]
+    fn reordered_cells_fit_together_from_the_divider_to_the_desktop_strip() {
+        for vertical in [false, true] {
+            let p = reordered_dock(vertical);
+            let lengths = if vertical {
+                [40.0, 30.0, 40.0, 30.0, 26.0, 30.0, 30.0, 64.0, 36.0, 30.0, 22.0]
+            } else {
+                [74.0, 30.0, 62.0, 30.0, 26.0, 30.0, 30.0, 76.0, 48.0, 30.0, 22.0]
+            };
+            let mut at = if vertical { p.divider.y + p.divider.h } else { p.divider.x + p.divider.w };
+            for ((r, hit), len) in reordered_cells(&p).into_iter().zip(lengths) {
+                let expected = if vertical {
+                    RectF { x: 0.0, y: at, w: 48.0, h: len }
+                } else {
+                    RectF { x: at, y: 0.0, w: len, h: 48.0 }
+                };
+                assert_eq!(r, expected, "{hit:?}");
+                at += len;
+            }
+            assert_eq!(p.len, at + DOCK_PAD);
+            assert_eq!(p.len, if vertical { 439.0 } else { 519.0 });
+        }
+    }
+
+    #[test]
+    fn stretching_moves_every_reordered_cell_with_the_divider() {
+        for vertical in [false, true] {
+            let fit = reordered_dock(vertical);
+            let full = stretch(&fit, fit.len + 100.0, vertical, false);
+            let shifted = if vertical { fit.moved(0.0, 100.0) } else { fit.moved(100.0, 0.0) };
+            assert_eq!(full.len, fit.len + 100.0);
+            assert_eq!(full.divider, shifted.divider);
+            assert_eq!(reordered_cells(&full), reordered_cells(&shifted));
+        }
+    }
+
+    #[test]
+    fn clicks_follow_each_reordered_status_item_on_either_axis() {
+        for vertical in [false, true] {
+            let p = reordered_dock(vertical);
+            let hits = hits_of(&p);
+            for (r, hit) in reordered_cells(&p) {
+                assert_eq!(hit_at(&hits, r.x, r.y), Some(hit));
+                assert_eq!(hit_at(&hits, r.x + r.w / 2.0, r.y + r.h / 2.0), Some(hit));
+            }
+            let end = p.len - 0.5;
+            let (x, y) = if vertical { (24.0, end) } else { (end, 24.0) };
+            assert_eq!(hit_at(&hits, x, y), Some(BarHit::Desktop));
+        }
+    }
 
     #[test]
     fn the_show_desktop_strip_ends_the_dock() {
-        let all = Contents { no_start: false, search: false, tasks: 3, tray: 1, chevron: true, mic: true, lang: false, net: false, sound: false, net_speed: false, quick: false, battery: true, clock: true, hub: 0.0, desktop: false, order: SysOrder(SysItem::ALL) };
+        let all = Contents { tasks: 3, tray: 1, chevron: true, mic: true, ..ENDS };
         let without = layout_dock(48.0, 1536.0, false, all, BUTTON_W);
         let with = layout_dock(48.0, 1536.0, false, Contents { desktop: true, ..all }, BUTTON_W);
         let d = with.desktop.expect("the strip");
@@ -359,7 +407,7 @@ mod tests {
         assert_eq!(desktop.x, hub.x + hub.w);
         assert_eq!(without.hub, None);
         // It stays at the far end of a full-width dock, and moves with it.
-        let full = stretch(&with, 1536.0, false);
+        let full = stretch(&with, 1536.0, false, false);
         assert_eq!(full.hub.map(|h| h.x), Some(hub.x + 1536.0 - with.len));
         assert_eq!(with.moved(10.0, 0.0).hub.map(|h| h.x), Some(hub.x + 10.0));
         // On its own it still has a divider before it.
@@ -369,7 +417,7 @@ mod tests {
 
     #[test]
     fn the_keyboard_language_sits_between_the_microphone_and_the_battery() {
-        let all = Contents { no_start: false, search: false, tasks: 3, tray: 1, chevron: true, mic: true, lang: false, net: false, sound: false, net_speed: false, quick: false, battery: true, clock: true, hub: 0.0, desktop: false, order: SysOrder(SysItem::ALL) };
+        let all = Contents { tasks: 3, tray: 1, chevron: true, mic: true, ..ENDS };
         let without = layout_dock(48.0, 1536.0, false, all, BUTTON_W);
         let with = layout_dock(48.0, 1536.0, false, Contents { lang: true, ..all }, BUTTON_W);
         let l = with.lang.expect("the language");
@@ -384,9 +432,9 @@ mod tests {
 
     #[test]
     fn a_full_width_dock_keeps_its_apps_centred_and_the_rest_at_the_end() {
-        let all = Contents { no_start: false, search: false, tasks: 3, tray: 1, chevron: true, mic: true, lang: true, net: false, sound: false, net_speed: false, quick: false, battery: true, clock: true, hub: 0.0, desktop: true, order: SysOrder(SysItem::ALL) };
+        let all = Contents { tasks: 3, tray: 1, chevron: true, mic: true, lang: true, desktop: true, ..ENDS };
         let fit = layout_dock(48.0, 1536.0, false, all, BUTTON_W);
-        let full = stretch(&fit, 1536.0, false);
+        let full = stretch(&fit, 1536.0, false, true);
         assert_eq!(full.len, 1536.0);
         // Start and the apps, centred on the dock.
         let (head_start, head_end) = (full.start.x, full.tasks[2].x + full.tasks[2].w);
@@ -396,20 +444,38 @@ mod tests {
         let end = full.desktop.unwrap();
         assert_eq!(end.x + end.w, 1536.0 - DOCK_PAD);
         assert_eq!(full.clock.unwrap().x - full.divider.x, fit.clock.unwrap().x - fit.divider.x);
-        // Down a side, the same along its length.
-        let v = stretch(&layout_dock(48.0, 900.0, true, all, BUTTON_W), 900.0, true);
+        // Down a side, the same along its length, with Start at the top.
+        let fit_v = layout_dock(48.0, 900.0, true, all, BUTTON_W);
+        let v = stretch(&fit_v, 900.0, true, true);
         assert_eq!(v.desktop.map(|d| d.y + d.h), Some(900.0 - DOCK_PAD));
         assert_eq!(v.start.x, 0.0);
+        assert_eq!(v.start.y, DOCK_PAD);
+        assert_eq!(v.tasks[2].y, fit_v.tasks[2].y);
+        // Centred instead, when asked: the same block, moved to the middle.
+        let c = stretch(&fit_v, 900.0, true, false);
+        assert!(c.start.y > DOCK_PAD);
+        assert_eq!(c.desktop.map(|d| d.y + d.h), Some(900.0 - DOCK_PAD));
+    }
+
+    #[test]
+    fn centred_down_a_side_the_block_stays_in_the_middle_as_apps_are_added() {
+        for tasks in 1..=12 {
+            let fit = layout_dock(48.0, 900.0, true, Contents { tasks, ..ENDS }, BUTTON_W);
+            let full = stretch(&fit, 900.0, true, false);
+            let last = full.more.or(full.tasks.last().copied()).unwrap();
+            let centre = (full.start.y + last.y + last.h) / 2.0;
+            assert!((centre - 450.0).abs() < 0.01, "{tasks} apps: centre at {centre}");
+        }
     }
 
     #[test]
     fn a_dock_with_no_room_to_stretch_stays_as_it_is() {
         let fit = layout_dock(48.0, 1536.0, false, Contents { search: false, tasks: 30, ..ENDS }, BUTTON_W);
-        assert_eq!(stretch(&fit, fit.len, false), fit);
-        assert_eq!(stretch(&fit, fit.len - 50.0, false), fit);
+        assert_eq!(stretch(&fit, fit.len, false, true), fit);
+        assert_eq!(stretch(&fit, fit.len - 50.0, false, true), fit);
         // Apps too many to centre: they stop before the tray, never on it.
         let crowded = layout_dock(48.0, 400.0, false, Contents { search: false, tasks: 7, ..ENDS }, BUTTON_W);
-        let full = stretch(&crowded, crowded.len + 10.0, false);
+        let full = stretch(&crowded, crowded.len + 10.0, false, true);
         let last = full.tasks.last().unwrap();
         assert!(last.x + last.w <= full.divider.x + 0.01);
     }
@@ -421,7 +487,7 @@ mod tests {
         assert_eq!((net.w, quick.w), (TRAY_W, TRAY_W));
         assert_eq!((net.x + net.w, quick.x + quick.w), (quick.x, battery.x));
         assert_eq!(p.len, layout_dock(48.0, 1536.0, false, ENDS, BUTTON_W).len + 2.0 * TRAY_W);
-        let moved = stretch(&p, p.len + 100.0, false);
+        let moved = stretch(&p, p.len + 100.0, false, true);
         assert_eq!(moved.net.map(|r| r.x), Some(net.x + 100.0));
     }
 
@@ -453,13 +519,13 @@ mod tests {
         assert_eq!((without.sound, without.len), (None, p.len - TRAY_W));
         let alone = layout_dock(48.0, 1536.0, false, Contents { sound: true, ..Contents::default() }, BUTTON_W);
         assert_eq!(alone.divider.w, DIVIDER, "it needs the divider before it");
-        assert_eq!(stretch(&p, p.len + 100.0, false).sound.map(|r| r.x), Some(sound.x + 100.0));
+        assert_eq!(stretch(&p, p.len + 100.0, false, true).sound.map(|r| r.x), Some(sound.x + 100.0));
         assert_eq!(p.moved(5.0, 0.0).sound.map(|r| r.x), Some(sound.x + 5.0));
     }
 
     #[test]
     fn dock_is_as_long_as_its_contents() {
-        let all = Contents { no_start: false, search: false, tasks: 3, tray: 1, chevron: true, mic: true, lang: false, net: false, sound: false, net_speed: false, quick: false, battery: true, clock: true, hub: 0.0, desktop: false, order: SysOrder(SysItem::ALL) };
+        let all = Contents { tasks: 3, tray: 1, chevron: true, mic: true, ..ENDS };
         let p = layout_dock(48.0, 1536.0, false, all, BUTTON_W);
         assert_eq!(p.len, 391.0);
         assert_eq!((p.start.x, p.tasks[2].x, p.divider.x, p.clock.map(|c| c.x)), (6.0, 114.0, 150.0, Some(311.0)));
@@ -532,38 +598,20 @@ mod tests {
 
     #[test]
     fn the_system_buttons_follow_the_dragged_order() {
-        let all = Contents { net: true, sound: true, ..ENDS };
+        use StatusItem::*;
+        let all = Contents { net: true, sound: true, tray: 1, ..ENDS };
         let usual = layout_dock(48.0, 1536.0, false, all, BUTTON_W);
-        let order = SysOrder::from_names(&["clock".into(), "battery".into()]);
-        let mine = layout_dock(48.0, 1536.0, false, Contents { order, ..all }, BUTTON_W);
+        let status_order = crate::config::resolved_status_order(&[Tray, Clock, Battery]);
+        let mine = layout_dock(48.0, 1536.0, false, Contents { status_order, ..all }, BUTTON_W);
         assert_eq!(mine.len, usual.len);
-        let along = |p: &DockParts| p.sys_cells(order).iter().map(|(s, _)| *s).collect::<Vec<_>>();
-        assert_eq!(along(&mine), [SysItem::Clock, SysItem::Battery, SysItem::Net, SysItem::Sound]);
+        let along: Vec<_> = mine.sys_cells(&status_order).iter().map(|(s, _)| *s).collect();
+        assert_eq!(along, [Clock, Battery, Network, Sound]);
         let (clock, battery, net) = (mine.clock.unwrap(), mine.battery.unwrap(), mine.net.unwrap());
         assert_eq!(clock.x, usual.net.unwrap().x);
         assert_eq!(battery.x, clock.x + clock.w);
         assert_eq!(net.x, battery.x + battery.w);
         // theHUB's room still comes after all of them.
-        let hub = layout_dock(48.0, 1536.0, false, Contents { order, hub: 48.0, ..all }, BUTTON_W).hub.unwrap();
+        let hub = layout_dock(48.0, 1536.0, false, Contents { status_order, hub: 48.0, ..all }, BUTTON_W).hub.unwrap();
         assert_eq!(hub.x, mine.sound.unwrap().x + TRAY_W);
-    }
-
-    #[test]
-    fn a_system_order_skips_unknown_names_and_keeps_every_button() {
-        let names = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-        let o = SysOrder::from_names(&names(&["clock", "wifi", "clock", "mic"]));
-        assert_eq!(o.names(), names(&["clock", "mic", "language", "network", "sound", "quick", "battery"]));
-        assert_eq!(SysOrder::from_names(&[]), SysOrder::default());
-    }
-
-    #[test]
-    fn a_dragged_system_button_takes_the_place_of_the_one_it_is_dropped_on() {
-        let o = SysOrder::default();
-        // To the right: after the clock, past the hidden ones between.
-        assert_eq!(o.moved(SysItem::Net, SysItem::Clock).0[6], SysItem::Net);
-        // To the left: before the network.
-        let back = o.moved(SysItem::Clock, SysItem::Net);
-        assert_eq!(&back.0[..4], [SysItem::Mic, SysItem::Lang, SysItem::Clock, SysItem::Net]);
-        assert_eq!(o.moved(SysItem::Sound, SysItem::Sound), o);
     }
 }

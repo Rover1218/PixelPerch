@@ -54,7 +54,7 @@ fn menu_sized(r: RectI, screen: RectI) -> bool {
     (r.right - r.left) * 2 <= screen.right - screen.left && (r.bottom - r.top) * 4 <= (screen.bottom - screen.top) * 3
 }
 
-fn rect_of(hwnd: HWND) -> Option<RectI> {
+pub(super) fn rect_of(hwnd: HWND) -> Option<RectI> {
     let mut r = RECT::default();
     unsafe { GetWindowRect(hwnd, &mut r) }.ok()?;
     Some(RectI { left: r.left, top: r.top, right: r.right, bottom: r.bottom })
@@ -63,7 +63,7 @@ fn rect_of(hwnd: HWND) -> Option<RectI> {
 /// A menu is open on or against the dock at `dock` (#53): one of Windows'
 /// own menus, or another app's own small popup in front (many tray icons
 /// draw their menus themselves). Windows' taskbar stays while one is.
-fn menu_against(dock: RectI, screen: RectI) -> bool {
+pub(super) fn menu_against(dock: RectI, screen: RectI) -> bool {
     let near = |h: HWND| unsafe { IsWindowVisible(h) }.as_bool() && rect_of(h).is_some_and(|r| touches(dock, r) && menu_sized(r, screen));
     let mut after = None;
     while let Ok(m) = unsafe { FindWindowExW(None, after, w!("#32768"), None) } {
@@ -171,6 +171,7 @@ impl Host {
             }
         }
         if reshaped {
+            self.raise_later();
             self.keep_space();
         }
     }
@@ -196,7 +197,7 @@ impl Host {
         let out = b.hiding.place() == Place::Out;
         (out && pointer_in(b.rect))
             || b.handle.as_ref().is_some_and(|h| pointer_in(h.rect))
-            || (b.hiding.watching() && pointer_in(b.strip()))
+            || (out && pointer_in(b.keep_open_strip()))
             || self.flyout.as_ref().is_some_and(|f| f.bar == i)
             || self.peek.as_ref().is_some_and(|p| p.bar == i)
             || (out && menu_against(b.rect, b.monitor.rect))
@@ -217,6 +218,7 @@ impl Host {
         if was.place() == next.place() {
             return;
         }
+        self.raise_later();
         let done = if next.place() == Place::Out {
             // Drawn before it slides in: it may be out of date.
             let ready = self.bars[i].open_up();
@@ -263,6 +265,20 @@ impl Host {
     pub(super) fn call_out(&mut self, i: usize) {
         let next = self.bars[i].hiding.call();
         self.apply_hiding(i, next);
+    }
+
+    /// Window `w` began to flash: the tucked docks with its button come out
+    /// for a moment. The one in front needs no showing.
+    pub(super) fn show_flash(&mut self, w: isize) {
+        if self.tasks.active() == Some(w) {
+            return;
+        }
+        for i in 0..self.bars.len() {
+            if self.bar_groups(i).iter().any(|g| g.windows.contains(&w)) {
+                let next = self.bars[i].hiding.flash();
+                self.apply_hiding(i, next);
+            }
+        }
     }
 
     pub(super) fn on_away_timer(&mut self, i: usize) {

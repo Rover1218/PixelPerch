@@ -4,6 +4,7 @@
 //! an empty file means "all defaults". Unknown keys are errors so typos are
 //! reported instead of silently ignored.
 
+pub mod accent;
 pub mod watch;
 
 use std::collections::BTreeMap;
@@ -50,6 +51,8 @@ pub enum FollowMode {
     #[default]
     Follow,
     Primary,
+    /// The first screen that isn't the main one.
+    Other,
     Fixed,
 }
 
@@ -60,6 +63,14 @@ pub enum Shape {
     /// Flush with the top edge, with curved shoulders (like a laptop notch).
     #[default]
     Hanging,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum OpenOn {
+    #[default]
+    Hover,
+    Click,
 }
 
 /// What the closed island shows while nothing is going on.
@@ -73,6 +84,26 @@ pub enum Idle {
     Line,
     /// The empty pill.
     Pill,
+    /// Nothing at all, over maximised windows too: no part of the screen
+    /// stays lit (OLED, #136). The pointer at the top still opens it.
+    Hidden,
+}
+
+/// What stands beside the time on the closed island's clock (#163).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum ClockDate {
+    /// Only the time.
+    None,
+    /// "Wed"
+    Weekday,
+    /// "Wed 16 Dec"
+    #[default]
+    Day,
+    /// The short date as Windows writes it.
+    Short,
+    /// "2026-12-16"
+    Iso,
 }
 
 /// What the collapsed island does when a maximized window is under it.
@@ -122,6 +153,9 @@ pub struct General {
     pub date_format: String,
     /// `system` (Windows' own), `24h` or `12h`.
     pub time_format: TimeFormat,
+    /// Themes that don't choose an accent of their own use Windows' accent
+    /// colour, and follow it when it changes. Off: the usual cyan.
+    pub windows_accent: bool,
 }
 
 impl Default for General {
@@ -135,6 +169,7 @@ impl Default for General {
             language: crate::i18n::SYSTEM.to_string(),
             date_format: SYSTEM_FORMAT.to_string(),
             time_format: TimeFormat::System,
+            windows_accent: false,
         }
     }
 }
@@ -168,16 +203,24 @@ pub struct IslandCfg {
     /// Gap from the top edge; ignored when `shape = "hanging"`.
     pub top_offset: f32,
     pub collapse_delay_ms: u32,
+    pub open_on: OpenOn,
+    pub key: Hotkey,
     /// How long the pointer must rest on the closed island before it opens.
     pub hover_delay_ms: u32,
     pub hide_in_fullscreen: bool,
+    /// Keeps the clock pill visible even when a fullscreen app is open.
+    pub fullscreen_clock: bool,
     pub dodge: Dodge,
     pub idle: Idle,
+    pub clock_date: ClockDate,
     pub slim_w: f32,
     pub slim_h: f32,
     /// The closed island in its theme's colour, solid: what is behind it
     /// doesn't show through (the music's colour still does).
     pub solid: bool,
+    /// How solid the island and the dock are, in percent, whatever the theme
+    /// says (#150). Not there: as the theme has it.
+    pub opacity: Option<f32>,
     /// The closed island stays a thin line while music plays too.
     pub music_line: bool,
     /// While music plays, the closed island is wider and shows the song's
@@ -186,6 +229,19 @@ pub struct IslandCfg {
     /// Windows keeps a strip at the top free for the island, so maximised
     /// and snapped windows stop below it (#28).
     pub reserve: bool,
+    /// Size of the closed idle clock, in percent (`100..=150`) (#62).
+    pub clock_size: f32,
+}
+
+/// Bounds for `[island] clock_size` (percent).
+pub const CLOCK_SIZE_MIN: f32 = 100.0;
+pub const CLOCK_SIZE_MAX: f32 = 150.0;
+
+impl IslandCfg {
+    /// Scale factor for the closed idle clock pill (`1.0..=1.5`).
+    pub fn clock_scale(&self) -> f32 {
+        self.clock_size.clamp(CLOCK_SIZE_MIN, CLOCK_SIZE_MAX) / 100.0
+    }
 }
 
 impl Default for IslandCfg {
@@ -200,16 +256,22 @@ impl Default for IslandCfg {
             radius_expanded: 28.0,
             top_offset: 8.0,
             collapse_delay_ms: 350,
+            open_on: OpenOn::Hover,
+            key: Hotkey::default(),
             hover_delay_ms: 250,
             hide_in_fullscreen: true,
+            fullscreen_clock: false,
             dodge: Dodge::Slim,
             idle: Idle::Clock,
+            clock_date: ClockDate::Day,
             slim_w: 120.0,
             slim_h: 6.0,
             solid: false,
+            opacity: None,
             music_line: false,
             music_title: false,
             reserve: false,
+            clock_size: CLOCK_SIZE_MIN,
         }
     }
 }
@@ -222,6 +284,9 @@ pub struct Theme {
     pub text: Rgba,
     pub subtext: Rgba,
     pub accent: Rgba,
+    /// The user chose how solid it is: used as it is, even without a blur.
+    #[serde(skip)]
+    pub chosen: bool,
 }
 
 const ACCENT: Rgba = Rgba(0x2B, 0xE4, 0xEA, 0xFF);
@@ -239,7 +304,26 @@ impl Default for Theme {
             text: WHITE,
             subtext: WHITE_DIM,
             accent: ACCENT,
+            chosen: false,
         }
+    }
+}
+
+/// The least of `[island] opacity`: below it words get hard to read.
+pub const OPACITY_MIN: f32 = 20.0;
+
+impl Theme {
+    /// How solid it is, in percent.
+    pub fn opacity(&self) -> f32 {
+        (f32::from(self.tint.3) / 2.55).round()
+    }
+
+    /// The same colours, `percent` solid: all of it is one plain colour, less
+    /// is glass, also for a theme that was plain.
+    fn with_opacity(&self, percent: f32) -> Theme {
+        let a = (percent.clamp(OPACITY_MIN, 100.0) * 2.55).round() as u8;
+        let backdrop = if a == 0xFF { Backdrop::Solid } else { Backdrop::Glass };
+        Theme { backdrop, tint: Rgba(self.tint.0, self.tint.1, self.tint.2, a), chosen: true, ..self.clone() }
     }
 }
 
@@ -301,6 +385,7 @@ fn builtin_themes() -> [(&'static str, Theme); 11] {
                 text: INK,
                 subtext: INK_DIM,
                 accent: ACCENT,
+                chosen: false,
             },
         ),
         ("ocean", glass((0x0B, 0x25, 0x3B), Rgba(0x66, 0xCC, 0xFF, 0xFF))),
@@ -340,6 +425,8 @@ impl Default for PopupsCfg {
 pub struct MusicCfg {
     /// Synced lyrics from LRCLIB. The only network feature; off by default.
     pub lyrics: bool,
+    /// Show the current synced lyric line on the closed island while playing.
+    pub closed_lyrics: bool,
     /// The island takes on the music's colour while it plays.
     pub tint: bool,
     /// The player the island follows when several have music: its
@@ -359,6 +446,8 @@ pub struct MusicCfg {
 pub struct AiCfg {
     /// Built-in assistants left out, by their id (`crate::ai::Link::id`).
     pub hidden: Vec<String>,
+    /// Display order of tiles, by key (`Link::id` or `app:<target>`).
+    pub order: Vec<String>,
     /// Added ones, after the built-in ones.
     pub apps: Vec<AiApp>,
 }
@@ -419,7 +508,18 @@ impl Default for NotificationsCfg {
     }
 }
 
-/// Which monitors get a taskbar.
+/// Where a dock down a side starts its icons (its length is the same).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum VerticalAlign {
+    /// Centred along the side, as a floating dock is.
+    #[default]
+    Centre,
+    /// From the top: new apps are added below the last one.
+    Top,
+}
+
+/// Which monitors get a taskbar (or its tray icons).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum BarMonitors {
@@ -540,6 +640,8 @@ pub enum BarApps {
     All,
     /// Only those with a window on that screen (and the pinned ones).
     Screen,
+    /// Only those with a window on that screen, pinned or not.
+    Open,
 }
 
 /// How the dock meets its screen edge.
@@ -551,6 +653,56 @@ pub enum BarShape {
     Notch,
     /// A rounded pill floating `gap` away from the edge.
     Island,
+}
+
+/// The tray icons and their "^" button move together.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum StatusItem {
+    Tray,
+    Mic,
+    Network,
+    Sound,
+    Language,
+    Battery,
+    Quick,
+    Clock,
+}
+
+pub const DEFAULT_STATUS_ORDER: [StatusItem; 8] = [
+    StatusItem::Tray, StatusItem::Mic, StatusItem::Language, StatusItem::Network,
+    StatusItem::Sound, StatusItem::Quick, StatusItem::Battery, StatusItem::Clock,
+];
+
+impl StatusItem {
+    /// Its name in `status_order`.
+    pub fn name(self) -> &'static str {
+        match self {
+            StatusItem::Tray => "tray",
+            StatusItem::Mic => "mic",
+            StatusItem::Network => "network",
+            StatusItem::Sound => "sound",
+            StatusItem::Language => "language",
+            StatusItem::Battery => "battery",
+            StatusItem::Quick => "quick",
+            StatusItem::Clock => "clock",
+        }
+    }
+}
+
+/// Keep the first mention of each item, then fill in any left out.
+pub fn normalize_status_order(configured: &[StatusItem]) -> Vec<StatusItem> {
+    let mut order = Vec::with_capacity(DEFAULT_STATUS_ORDER.len());
+    for &item in configured.iter().chain(&DEFAULT_STATUS_ORDER) {
+        if !order.contains(&item) {
+            order.push(item);
+        }
+    }
+    order
+}
+
+pub fn resolved_status_order(configured: &[StatusItem]) -> [StatusItem; 8] {
+    normalize_status_order(configured).try_into().expect("each status item appears once")
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -579,12 +731,16 @@ pub struct TaskbarCfg {
     /// brings it back (see `taskbar/handle.rs`).
     pub handle: bool,
     pub apps: BarApps,
+    /// Which screens show the tray icons and "^" button (#112).
+    pub tray: BarMonitors,
     /// Unread notifications counted on the app icons.
     pub badges: bool,
     /// Icons grow under the pointer.
     pub zoom: bool,
     /// How fast it moves.
     pub speed: BarSpeed,
+    /// On a dock down a side: start its icons at the top or centre them.
+    pub vertical_align: VerticalAlign,
     /// A thin strip at the end that shows the desktop.
     pub desktop: bool,
     /// The short line on that strip; it lights up under the pointer either way.
@@ -608,6 +764,9 @@ pub struct TaskbarCfg {
     pub battery: BatteryOpens,
     /// The keyboard language, when there is more than one (#21).
     pub language: bool,
+    /// What a Chinese, Japanese or Korean keyboard types now: its own
+    /// letters or English (#274).
+    pub ime: bool,
     /// The Start button's colours.
     pub start_logo: StartLogo,
     /// The Start button on the dock; off, the Windows key still opens Start (#40).
@@ -632,8 +791,10 @@ pub struct TaskbarCfg {
     pub windows_pins: Option<Vec<String>>,
     /// The tray icons on the dock in the order they were dragged into (#34).
     pub tray_order: Vec<String>,
-    /// The system buttons (mic, language, network, sound, quick, battery,
-    /// clock) in the order they were dragged into; those left out follow.
+    /// Items after the divider, before the Show desktop strip (#70).
+    pub status_order: Vec<StatusItem>,
+    /// Where the fork kept its dragged order before `status_order` came (1.4.0):
+    /// read only while that one is empty, never written.
     pub system_order: Vec<String>,
 }
 
@@ -651,9 +812,11 @@ impl Default for TaskbarCfg {
             hide: BarHide::Maximized,
             handle: true,
             apps: BarApps::All,
+            tray: BarMonitors::Primary,
             badges: true,
             zoom: true,
             speed: BarSpeed::Normal,
+            vertical_align: VerticalAlign::Centre,
             desktop: false,
             desktop_line: true,
             thehub: false,
@@ -665,6 +828,7 @@ impl Default for TaskbarCfg {
             quick: QuickButton::Auto,
             battery: BatteryOpens::Island,
             language: true,
+            ime: false,
             start_logo: StartLogo::Accent,
             start: true,
             width: BarWidth::Fit,
@@ -676,6 +840,7 @@ impl Default for TaskbarCfg {
             pinned: None,
             windows_pins: None,
             tray_order: Vec::new(),
+            status_order: Vec::new(),
             system_order: Vec::new(),
         }
     }
@@ -686,6 +851,18 @@ impl TaskbarCfg {
     /// floated over them.
     pub fn keeps_room(&self) -> bool {
         self.tucking() == BarHide::Off && !self.under
+    }
+
+    /// The order of the items after the divider, also one dragged before
+    /// `status_order` came: the tray icons were first then, and names it
+    /// doesn't know were skipped.
+    pub fn order(&self) -> [StatusItem; 8] {
+        if self.status_order.is_empty() && !self.system_order.is_empty() {
+            let known = |n: &String| DEFAULT_STATUS_ORDER.into_iter().find(|s| s.name() == n);
+            let old: Vec<StatusItem> = [StatusItem::Tray].into_iter().chain(self.system_order.iter().filter_map(known)).collect();
+            return resolved_status_order(&old);
+        }
+        resolved_status_order(&self.status_order)
     }
 
     /// When the dock tucks itself away. Kept room means maximised windows
@@ -794,11 +971,14 @@ impl Default for PreviewCfg {
 pub struct SearchCfg {
     /// Opens the Search tab from any app.
     pub key: Hotkey,
+    /// Programs that open a new window from Search while they run, besides
+    /// the well-known ones: `["notepad.exe"]`.
+    pub new_window: Vec<String>,
 }
 
 impl Default for SearchCfg {
     fn default() -> Self {
-        Self { key: Hotkey::parse("alt+space").unwrap_or_default() }
+        Self { key: Hotkey::parse("alt+space").unwrap_or_default(), new_window: Vec::new() }
     }
 }
 
@@ -930,6 +1110,10 @@ pub fn parse(text: &str) -> Result<Config, ConfigError> {
         message: e.message().to_string(),
     })?;
     cfg.add_builtin_themes();
+    accent::apply(&mut cfg, text);
+    if let Some(percent) = cfg.island.opacity {
+        cfg.themes = cfg.themes.iter().map(|(name, t)| (name.clone(), t.with_opacity(percent))).collect();
+    }
     cfg.add_later_panels();
     Ok(cfg)
 }
@@ -968,10 +1152,79 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_chosen_opacity_goes_for_every_theme_and_keeps_its_colours() {
+        let plain = parse("theme = \"black\"").unwrap();
+        assert_eq!((plain.active_theme().opacity(), plain.active_theme().chosen), (100.0, false));
+        let c = parse("theme = \"black\"\n[island]\nopacity = 60").unwrap();
+        // A plain theme becomes see-through; its colour stays.
+        assert_eq!((c.active_theme().backdrop, c.active_theme().tint), (Backdrop::Glass, Rgba(0, 0, 0, 153)));
+        assert!(c.themes.values().all(|t| t.opacity() == 60.0 && t.chosen));
+        // All of it: one plain colour, with nothing to blur behind it.
+        assert_eq!(parse("[island]\nopacity = 100").unwrap().active_theme().backdrop, Backdrop::Solid);
+        // Never so little that the words can't be read.
+        assert_eq!(parse("[island]\nopacity = 0").unwrap().active_theme().opacity(), OPACITY_MIN);
+    }
+
+    #[test]
     fn taskbar_defaults_off_48_all_monitors_not_imported() {
         let t = Config::default().taskbar;
         assert!(!t.enabled && !t.preview);
         assert_eq!((t.monitors, t.edge, t.height, t.pinned.clone()), (BarMonitors::All, BarEdge::Auto, 48.0, None));
+    }
+
+    #[test]
+    fn an_empty_status_order_keeps_the_usual_dock_order() {
+        for text in ["", "[taskbar]\nstatus_order = []"] {
+            let order = parse(text).unwrap().taskbar.status_order;
+            assert!(order.is_empty());
+            assert_eq!(resolved_status_order(&order), DEFAULT_STATUS_ORDER);
+        }
+    }
+
+    #[test]
+    fn the_dock_accepts_a_new_order_for_all_its_status_items() {
+        use StatusItem::*;
+        let t = parse("[taskbar]\nstatus_order = ['clock', 'sound', 'network', 'battery', 'mic', 'tray', 'quick', 'language']").unwrap().taskbar;
+        let order = [Clock, Sound, Network, Battery, Mic, Tray, Quick, Language];
+        assert_eq!(t.status_order, order);
+        assert_eq!(resolved_status_order(&t.status_order), order);
+    }
+
+    #[test]
+    fn a_repeated_status_item_keeps_its_first_place() {
+        use StatusItem::*;
+        let t = parse("[taskbar]\nstatus_order = ['sound', 'clock', 'sound', 'tray', 'clock']").unwrap().taskbar;
+        assert_eq!(normalize_status_order(&t.status_order), [Sound, Clock, Tray, Mic, Language, Network, Quick, Battery]);
+    }
+
+    #[test]
+    fn missing_status_items_follow_in_their_usual_order() {
+        use StatusItem::*;
+        let t = parse("[taskbar]\nstatus_order = ['battery', 'network']").unwrap().taskbar;
+        assert_eq!(normalize_status_order(&t.status_order), [Battery, Network, Tray, Mic, Language, Sound, Quick, Clock]);
+    }
+
+    #[test]
+    fn an_order_dragged_before_status_order_came_stays() {
+        use StatusItem::*;
+        let order = |text: &str| parse(text).unwrap().taskbar.order();
+        let old = "[taskbar]\nsystem_order = ['clock', 'wifi', 'clock', 'mic']";
+        assert_eq!(order(old), [Tray, Clock, Mic, Language, Network, Sound, Quick, Battery]);
+        // The new key wins once there is one.
+        assert_eq!(order(&format!("{old}\nstatus_order = ['sound']"))[..2], [Sound, Tray]);
+        assert_eq!(order(""), DEFAULT_STATUS_ORDER);
+    }
+
+    #[test]
+    fn a_saved_status_order_reads_back_the_same() {
+        let names = DEFAULT_STATUS_ORDER.map(|s| s.name().to_string());
+        let text = format!("[taskbar]\nstatus_order = {}", crate::settings::edit::toml_array(&names));
+        assert_eq!(parse(&text).unwrap().taskbar.status_order, DEFAULT_STATUS_ORDER);
+    }
+
+    #[test]
+    fn an_unknown_status_item_is_rejected() {
+        assert!(parse("[taskbar]\nstatus_order = ['clock', 'unknown']").is_err());
     }
 
     #[test]
@@ -1126,6 +1379,19 @@ speed = \"quick\"
     }
 
     #[test]
+    fn taskbar_vertical_align_defaults_to_centre_and_parses_top() {
+        assert_eq!(parse("").unwrap().taskbar.vertical_align, VerticalAlign::Centre);
+        assert_eq!(parse("[taskbar]\nvertical_align = \"top\"\n").unwrap().taskbar.vertical_align, VerticalAlign::Top);
+    }
+
+    #[test]
+    fn taskbar_tray_defaults_to_primary_and_parses_all() {
+        assert_eq!(parse("").unwrap().taskbar.tray, BarMonitors::Primary);
+        assert_eq!(parse("[taskbar]\ntray = \"all\"\n").unwrap().taskbar.tray, BarMonitors::All);
+        assert_eq!(parse("[taskbar]\ntray = \"primary\"\n").unwrap().taskbar.tray, BarMonitors::Primary);
+    }
+
+    #[test]
     fn the_language_follows_windows_unless_chosen() {
         assert_eq!(parse("").unwrap().general.language, "system");
         assert_eq!(parse("[general]\nlanguage = \"pt-BR\"").unwrap().general.language, "pt-BR");
@@ -1190,6 +1456,28 @@ speed = \"quick\"
     }
 
     #[test]
+    fn the_island_opens_on_hover_without_a_key_by_default() {
+        let island = parse("").unwrap().island;
+        assert_eq!(island.open_on, OpenOn::Hover);
+        assert!(island.key.is("off"));
+        assert_eq!(parse("[island]\nopen_on = \"hover\"\nkey = \"off\"").unwrap().island, island);
+    }
+
+    #[test]
+    fn the_island_can_open_with_a_click_or_a_key() {
+        let island = parse("[island]\nopen_on = \"click\"\nkey = \"alt+`\"").unwrap().island;
+        assert_eq!(island.open_on, OpenOn::Click);
+        assert!(island.key.is("alt+`"));
+    }
+
+    #[test]
+    fn the_island_rejects_unknown_ways_to_open() {
+        for value in ["double", "Click", ""] {
+            assert!(parse(&format!("[island]\nopen_on = \"{value}\"")).is_err());
+        }
+    }
+
+    #[test]
     fn island_defaults_include_hover_dwell_and_slim_dodge() {
         let i = parse("").unwrap().island;
         assert_eq!(i.hover_delay_ms, 250);
@@ -1208,5 +1496,21 @@ dodge = \"off\"").unwrap().island.dodge, Dodge::Off);
     fn unknown_theme_name_falls_back_to_glass() {
         let c = parse("theme=\"nope\"").unwrap();
         assert_eq!(c.active_theme().backdrop, Backdrop::Glass);
+    }
+
+    #[test]
+    fn clock_size_defaults_to_100_and_clamps_to_100_150() {
+        let def = parse("").unwrap().island;
+        assert_eq!(def.clock_size, 100.0);
+        assert_eq!(def.clock_scale(), 1.0);
+        assert_eq!(parse("[island]\nclock_size = 135").unwrap().island.clock_scale(), 1.35);
+        assert_eq!(parse("[island]\nclock_size = 50").unwrap().island.clock_scale(), 1.0);
+        assert_eq!(parse("[island]\nclock_size = 250").unwrap().island.clock_scale(), 1.5);
+    }
+
+    #[test]
+    fn closed_lyrics_defaults_off_and_parses() {
+        assert!(!parse("").unwrap().music.closed_lyrics);
+        assert!(parse("[music]\nclosed_lyrics = true\n").unwrap().music.closed_lyrics);
     }
 }

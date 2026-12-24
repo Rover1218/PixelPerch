@@ -3,11 +3,13 @@
 use std::sync::RwLock;
 
 use windows::Win32::Foundation::SYSTEMTIME;
-use windows::Win32::Globalization::{DATE_LONGDATE, DATE_SHORTDATE, ENUM_DATE_FORMATS_FLAGS, GetDateFormatEx, GetTimeFormatEx, TIME_FORMAT_FLAGS, TIME_NOSECONDS, TIME_NOTIMEMARKER};
+use windows::Win32::Globalization::{DATE_LONGDATE, DATE_SHORTDATE, ENUM_DATE_FORMATS_FLAGS, GetDateFormatEx, GetTimeFormatEx, GetUserDefaultLocaleName, TIME_FORMAT_FLAGS, TIME_NOSECONDS, TIME_NOTIMEMARKER};
 use windows::Win32::System::SystemInformation::GetLocalTime;
 use windows::core::{HSTRING, PCWSTR, w};
 
 use crate::config::{SYSTEM_FORMAT, TimeFormat};
+
+use crate::config::ClockDate;
 
 const MINUTE_MS: u32 = 60_000;
 
@@ -19,7 +21,7 @@ static TIME_FORMAT: RwLock<TimeFormat> = RwLock::new(TimeFormat::System);
 /// next redraw.
 pub fn set_formats(date: &str, time: TimeFormat) {
     if let Ok(mut d) = DATE_PICTURE.write() {
-        *d = date_picture(date).unwrap_or_default().to_string();
+        *d = own_picture(date).unwrap_or_default().to_string();
     }
     if let Ok(mut t) = TIME_FORMAT.write() {
         *t = time;
@@ -27,7 +29,7 @@ pub fn set_formats(date: &str, time: TimeFormat) {
 }
 
 /// The user's own picture for dates, if not Windows' own.
-fn date_picture(setting: &str) -> Option<&str> {
+fn own_picture(setting: &str) -> Option<&str> {
     let s = setting.trim();
     (!s.is_empty() && !s.eq_ignore_ascii_case(SYSTEM_FORMAT)).then_some(s)
 }
@@ -100,10 +102,39 @@ fn date_text() -> String {
     wide_to_string(&buf, n)
 }
 
-/// Today in short, with its weekday ("Mon 7 Dec").
-pub fn day_text() -> String {
+/// Today as the closed island's clock shows it ("Mon 7 Dec"); empty when
+/// only the time is wanted.
+pub fn day_text(style: ClockDate) -> String {
+    match style {
+        ClockDate::None => String::new(),
+        ClockDate::Weekday => date_picture(None, w!("ddd")),
+        ClockDate::Day => date_picture(None, day_order(&user_locale())),
+        ClockDate::Short => date_text(),
+        ClockDate::Iso => date_picture(None, w!("yyyy-MM-dd")),
+    }
+}
+
+/// The weekday, day and month in the order the language writes them: the dates
+/// are in Windows' own language, so its locale decides.
+fn day_order(locale: &str) -> PCWSTR {
+    match locale.split('-').next().unwrap_or_default().to_ascii_lowercase().as_str() {
+        "zh" | "ja" => w!("M'月'd'日' ddd"),
+        "ko" => w!("M'월' d'일' ddd"),
+        _ => w!("ddd d MMM"),
+    }
+}
+
+fn user_locale() -> String {
+    let mut buf = [0u16; 85];
+    let n = unsafe { GetUserDefaultLocaleName(&mut buf) };
+    wide_to_string(&buf, n)
+}
+
+/// `day` (today if none) written after `picture`, in the user's language.
+fn date_picture(day: Option<&SYSTEMTIME>, picture: PCWSTR) -> String {
     let mut buf = [0u16; 64];
-    let n = unsafe { GetDateFormatEx(PCWSTR::null(), ENUM_DATE_FORMATS_FLAGS(0), None, w!("ddd d MMM"), Some(&mut buf), PCWSTR::null()) };
+    let day = day.map(std::ptr::from_ref);
+    let n = unsafe { GetDateFormatEx(PCWSTR::null(), ENUM_DATE_FORMATS_FLAGS(0), day, picture, Some(&mut buf), PCWSTR::null()) };
     wide_to_string(&buf, n)
 }
 
@@ -148,6 +179,28 @@ mod tests {
     }
 
     #[test]
+    fn the_islands_day_follows_the_chosen_format() {
+        assert_eq!(day_text(ClockDate::None), "", "only the time");
+        assert_eq!(day_text(ClockDate::Short), date_text());
+        let iso = day_text(ClockDate::Iso);
+        assert!(iso.len() == 10 && iso.chars().filter(|c| *c == '-').count() == 2, "{iso}");
+        let (weekday, day) = (day_text(ClockDate::Weekday), day_text(ClockDate::Day));
+        assert!(!weekday.is_empty() && day.starts_with(&weekday) && day.len() > weekday.len(), "{weekday} / {day}");
+    }
+
+    #[test]
+    fn the_month_comes_first_where_it_is_written_so() {
+        let day = SYSTEMTIME { wYear: 2026, wMonth: 12, wDay: 19, wDayOfWeek: 6, ..Default::default() };
+        let shown = |l| date_picture(Some(&day), day_order(l));
+        assert!(shown("zh-CN").starts_with("12月19日 "), "{}", shown("zh-CN"));
+        assert!(shown("ja-JP").starts_with("12月19日 "));
+        assert!(shown("ko-KR").starts_with("12월 19일 "));
+        assert_eq!(shown("en-US"), shown("de-DE"));
+        assert!(!shown("en-US").starts_with("12"));
+        assert!(!user_locale().is_empty());
+    }
+
+    #[test]
     fn short_date_drops_the_year_in_any_order() {
         assert_eq!(strip_year("12/6/2026", 2026), "12/6");
         assert_eq!(strip_year("06-12-2026", 2026), "06-12");
@@ -157,10 +210,10 @@ mod tests {
 
     #[test]
     fn system_or_nothing_keeps_windows_date() {
-        assert_eq!(date_picture("system"), None);
-        assert_eq!(date_picture(" System "), None);
-        assert_eq!(date_picture(""), None);
-        assert_eq!(date_picture("dd/MM/yyyy"), Some("dd/MM/yyyy"));
+        assert_eq!(own_picture("system"), None);
+        assert_eq!(own_picture(" System "), None);
+        assert_eq!(own_picture(""), None);
+        assert_eq!(own_picture("dd/MM/yyyy"), Some("dd/MM/yyyy"));
     }
 
     #[test]
