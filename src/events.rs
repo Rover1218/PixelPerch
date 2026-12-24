@@ -103,6 +103,8 @@ pub enum AppEvent {
     OpenControls,
     /// The dock's weather was clicked: open the notch's Widgets tab.
     OpenWidgets,
+    /// The batteries of wireless devices, for the dock.
+    Devices(crate::taskbar::hid::Found),
     /// Codex's limits, for the dock.
     Codex(crate::taskbar::codex::News),
     /// Found by the Search tab's background threads.

@@ -789,3 +789,6 @@ How much of its limits is used, as Codex notes it on this PC; a click opens its 
 {}: {} used, resets {}	{}: {} 使用、{} にリセット
 Dock widgets	ドックのウィジェット
 More beside the dock's clock; drag them into the order you like	ドックの時計の横に表示します。ドラッグで並べ替えられます
+Mouse and headset batteries	マウスとヘッドセットのバッテリー
+Logitech and SteelSeries devices with their own USB receiver	専用 USB レシーバーを使う Logitech と SteelSeries の機器
+{}, charging	{}、充電中

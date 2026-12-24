@@ -789,3 +789,6 @@ How much of its limits is used, as Codex notes it on this PC; a click opens its 
 {}: {} used, resets {}	{} : {} utilisés, remis à zéro le {}
 Dock widgets	Widgets du dock
 More beside the dock's clock; drag them into the order you like	Plus à côté de l'horloge du dock ; faites-les glisser dans l'ordre voulu
+Mouse and headset batteries	Batterie de la souris et du casque
+Logitech and SteelSeries devices with their own USB receiver	Appareils Logitech et SteelSeries avec leur propre récepteur USB
+{}, charging	{}, en charge

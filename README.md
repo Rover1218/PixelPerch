@@ -288,6 +288,11 @@ is on; with the dock off the icon stays, since it is then the way to Settings
 and Quit. If PixelPerch
 ever stops unexpectedly, Windows' taskbar comes back by itself.
 
+**Mouse and headset batteries** (off at first) shows the battery of wireless
+Logitech mice and keyboards and SteelSeries Arctis Nova 7 headsets that use their
+own USB receiver. What is switched off doesn't show; a mouse that sleeps keeps its
+last level for an hour.
+
 **Codex limits on the dock** (off at first) shows how much of Codex's limits is
 used, from the notes Codex keeps on this PC: nothing is asked online. A click opens
 Codex's own page about it.

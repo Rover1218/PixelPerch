@@ -279,6 +279,7 @@ Loading controls…
 Local Security Policy
 Location
 Lock screen
+Logitech and SteelSeries devices with their own USB receiver
 Look for updates
 Looking for apps on this PC…
 Looking outside…
@@ -315,6 +316,7 @@ More display settings
 More files
 Mostly clear
 Mouse
+Mouse and headset batteries
 Move
 Multitasking
 Music
@@ -775,6 +777,7 @@ under 1 min
 {} spreadsheets
 {} videos
 {} — {} windows
+{}, charging
 {}, feels like {}
 {}: open the island and click Update
 {}: {} used

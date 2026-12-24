@@ -238,6 +238,7 @@ fn sys_item(h: BarHit) -> Option<StatusItem> {
         BarHit::Sound => StatusItem::Sound,
         BarHit::Quick => StatusItem::Quick,
         BarHit::Battery => StatusItem::Battery,
+        BarHit::Devices => StatusItem::Devices,
         BarHit::Codex => StatusItem::Codex,
         BarHit::Weather => StatusItem::Weather,
         BarHit::Clock => StatusItem::Clock,
@@ -254,6 +255,7 @@ fn sys_hit(s: StatusItem) -> BarHit {
         StatusItem::Sound => BarHit::Sound,
         StatusItem::Quick => BarHit::Quick,
         StatusItem::Battery => BarHit::Battery,
+        StatusItem::Devices => BarHit::Devices,
         StatusItem::Codex => BarHit::Codex,
         StatusItem::Weather => BarHit::Weather,
         StatusItem::Clock => BarHit::Clock,
@@ -269,7 +271,7 @@ mod tests {
         use StatusItem::*;
         let o = crate::config::DEFAULT_STATUS_ORDER;
         // To the right: after the clock, past the hidden ones between.
-        assert_eq!(item_moved(&o, Network, Clock)[9], Network);
+        assert_eq!(item_moved(&o, Network, Clock)[10], Network);
         // To the left: before the network.
         assert_eq!(item_moved(&o, Clock, Network)[..5], [Tray, Mic, Language, Clock, Network]);
         assert_eq!(item_moved(&o, Sound, Sound), o);

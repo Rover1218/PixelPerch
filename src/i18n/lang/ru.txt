@@ -789,3 +789,6 @@ How much of its limits is used, as Codex notes it on this PC; a click opens its 
 {}: {} used, resets {}	{}: использовано {}, сброс {}
 Dock widgets	Виджеты дока
 More beside the dock's clock; drag them into the order you like	Дополнения рядом с часами дока; перетащите их в нужном порядке
+Mouse and headset batteries	Заряд мыши и гарнитуры
+Logitech and SteelSeries devices with their own USB receiver	Устройства Logitech и SteelSeries со своим USB-приёмником
+{}, charging	{}, заряжается

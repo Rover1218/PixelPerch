@@ -241,6 +241,12 @@ copies ask the newest release for `update-arm64.json`.
   written to a private place, so there theHUB can't see `slot.json`.
 - **What the fork adds beside the clock** has a Settings page of its own, Dock
   widgets, as the owner asked: not among the Taskbar page's rows.
+- **Batteries on the dock** (`devices.rs`, `hid.rs`, `[taskbar] devices`, off at
+  first): Logitech by HID++ 2.0 and SteelSeries' Arctis Nova 7 family, asked every
+  other minute on a thread. Only devices of these two makers are ever opened, only
+  questions are sent, and never to Logitech's webcams, which can hang. The
+  protocols were learned from OpenTaskbar (MIT): keep its notice in `hid.rs`.
+  `cargo test live_batteries -- --ignored --nocapture` asks the real ones.
 - **Codex limits on the dock** (`codex.rs`, `[taskbar] codex`, off at first): read
   from the last `token_count` line of Codex's session files (`~\.codex\sessions`),
   on a thread at the minute tick and only when a file changed. Never from its

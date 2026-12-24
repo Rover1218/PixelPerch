@@ -789,3 +789,6 @@ How much of its limits is used, as Codex notes it on this PC; a click opens its 
 {}: {} used, resets {}	{}：已用 {}，{} 重置
 Dock widgets	程序坞小组件
 More beside the dock's clock; drag them into the order you like	在程序坞时钟旁显示更多内容；拖动可调整顺序
+Mouse and headset batteries	鼠标和耳机电量
+Logitech and SteelSeries devices with their own USB receiver	使用自带 USB 接收器的 Logitech 和 SteelSeries 设备
+{}, charging	{}，正在充电

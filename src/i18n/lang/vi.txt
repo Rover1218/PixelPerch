@@ -789,3 +789,6 @@ How much of its limits is used, as Codex notes it on this PC; a click opens its 
 {}: {} used, resets {}	{}: đã dùng {}, đặt lại lúc {}
 Dock widgets	Tiện ích trên dock
 More beside the dock's clock; drag them into the order you like	Thêm mục cạnh đồng hồ trên dock; kéo để sắp xếp theo ý bạn
+Mouse and headset batteries	Pin chuột và tai nghe
+Logitech and SteelSeries devices with their own USB receiver	Thiết bị Logitech và SteelSeries có đầu thu USB riêng
+{}, charging	{}, đang sạc

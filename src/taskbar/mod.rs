@@ -19,6 +19,7 @@ pub mod bar;
 mod buttons;
 pub mod clock;
 pub mod codex;
+pub mod devices;
 mod drag;
 mod handle;
 pub mod drop;
@@ -26,6 +27,7 @@ pub mod explorer;
 pub mod flyout;
 pub mod geometry;
 pub mod hide;
+pub mod hid;
 pub mod hub;
 pub mod icons;
 pub mod jumplist;
@@ -207,6 +209,8 @@ enum Deferred {
     Hub,
     /// The weather at a place, or why there is none.
     Weather(String, weather::Answer),
+    /// What wireless devices said of their batteries.
+    Devices(hid::Found),
     /// Codex noted its limits anew.
     Codex(codex::News),
     /// Every notification Windows holds.
@@ -367,6 +371,8 @@ struct Host {
     hub: hub::Link,
     /// The weather, when that is on.
     weather: weather::Weather,
+    /// The batteries of wireless devices, when that is on.
+    devices: devices::Devices,
     /// Codex's limits, when that is on.
     codex: codex::Codex,
 }
@@ -418,6 +424,13 @@ fn run(job: Deferred) {
         Deferred::Pins => slot.iter_mut().for_each(Host::on_windows_pins),
         Deferred::Net => slot.iter_mut().for_each(Host::on_net_changed),
         Deferred::Hub => slot.iter_mut().for_each(Host::refresh_hub),
+        Deferred::Devices(found) => {
+            if let Some(h) = slot.as_mut()
+                && h.devices.take(found)
+            {
+                h.redraw_all();
+            }
+        }
         Deferred::Codex(news) => {
             if let Some(h) = slot.as_mut()
                 && h.codex.take(news)
@@ -478,6 +491,8 @@ fn sync_in_place(h: &mut Host, cfg: &Config, pins_changed: bool) {
     h.arm_live_speed();
     h.weather.follow(&cfg.widgets, cfg.taskbar.weather);
     h.weather.ask_if_due(&h.tx);
+    h.devices.follow(cfg.taskbar.devices);
+    h.devices.look(&h.tx);
     h.codex.follow(cfg.taskbar.codex);
     h.codex.look(&h.tx);
     h.redraw_all();
@@ -503,6 +518,7 @@ pub fn on_event(e: &AppEvent) {
             NOTES.with_borrow_mut(|n| *n = all.clone());
             run(Deferred::Notifications(all));
         }
+        AppEvent::Devices(found) => run(Deferred::Devices(found.clone())),
         AppEvent::Codex(news) => run(Deferred::Codex(news.clone())),
         AppEvent::Weather { place, answer } => run(Deferred::Weather(place.clone(), answer.clone())),
         _ => {}
@@ -659,10 +675,13 @@ impl Host {
             number_keys: None,
             hub: hub::Link::default(),
             weather: weather::Weather::default(),
+            devices: devices::Devices::default(),
             codex: codex::Codex::default(),
         };
         h.weather.follow(&cfg.widgets, cfg.taskbar.weather);
         h.weather.ask_if_due(tx);
+        h.devices.follow(cfg.taskbar.devices);
+        h.devices.look(tx);
         h.codex.follow(cfg.taskbar.codex);
         h.codex.look(tx);
         if mode == Mode::Real {
@@ -914,6 +933,7 @@ impl Host {
             start: self.cfg.start,
             battery: self.battery,
             weather: self.weather.now(),
+            devices: self.devices.now(),
             codex: self.codex.now(),
             net: self.cfg.network.then_some(self.net),
             net_rates: self.live.as_ref().map(|l| l.rates),
@@ -1070,6 +1090,7 @@ impl Host {
         // Signal bars change without a word from Windows.
         self.net = net::link();
         self.weather.ask_if_due(&self.tx);
+        self.devices.look(&self.tx);
         self.codex.look(&self.tx);
         self.redraw_all();
         // A theHUB that crashed said nothing: its room goes now.
@@ -1677,6 +1698,7 @@ fn click(h: BarHit, tx: &EventSender, battery: BatteryOpens, quick_was_open: boo
         BarHit::Desktop => send_keys(&[win, u16::from(b'D')]),
         BarHit::Mic => crate::controls::system::open(tray::MIC_SETTINGS),
         BarHit::Weather => tx.send(AppEvent::OpenWidgets),
+        BarHit::Devices => crate::controls::system::open(devices::PAGE),
         BarHit::Codex => crate::controls::system::open(codex::PAGE),
         BarHit::Battery | BarHit::Quick | BarHit::Sound => match battery {
             BatteryOpens::Island => tx.send(AppEvent::OpenControls),
