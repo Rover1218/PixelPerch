@@ -781,3 +781,5 @@ This replaces your settings, notes, tasks and reminders.	Thao tác này thay th�
 The backup couldn't be saved.	Không thể lưu bản sao lưu.
 This is no PixelPerch backup, or it is damaged.	Đây không phải bản sao lưu của PixelPerch, hoặc tệp đã hỏng.
 The backup couldn't be restored. Nothing was changed.	Không thể khôi phục bản sao lưu. Chưa có gì thay đổi.
+Weather on the dock	Thời tiết trên dock
+The town typed in the Widgets tab, asked every half hour; a click opens that tab	Thành phố đã nhập trong thẻ Tiện ích, hỏi lại mỗi nửa giờ; nhấp để mở thẻ đó

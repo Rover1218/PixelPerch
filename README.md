@@ -288,6 +288,9 @@ is on; with the dock off the icon stays, since it is then the way to Settings
 and Quit. If PixelPerch
 ever stops unexpectedly, Windows' taskbar comes back by itself.
 
+**Weather on the dock** (off at first) shows the sky, the degrees and today's high
+and low for the town typed in the Widgets tab. A click opens that tab.
+
 With **theHUB on the dock** switched on, the mini layout of
 [theHUB](https://github.com/isoplease/theHUB) sits at the dock's right end, after
 the clock, while theHUB runs: its arrow opens the whole bar there. The two apps
@@ -338,7 +341,7 @@ files is sent.
 | Service | When | What it gets |
 |---|---|---|
 | GitHub | only with the setup file's copy: every hour, with "Look for updates" on | a request for the newest version |
-| Open-Meteo | in the Widgets tab, once you typed a place | that place |
+| Open-Meteo | in the Widgets tab, once you typed a place; every half hour with "Weather on the dock" on (off at first) | that place |
 | Wallhaven, Picsum, Bing | in the Wallpapers tab, and once a day with "Daily" on | the section you look at |
 | LRCLIB | while music plays, with "Synced lyrics" on (off at first) | the song's title and artist |
 | Your calendar's service (Google Calendar, Outlook, Todoist) | every half hour, once you pasted its link in Settings, Calendar | a request for that calendar, by its link |

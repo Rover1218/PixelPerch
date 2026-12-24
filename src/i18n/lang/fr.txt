@@ -781,3 +781,5 @@ This replaces your settings, notes, tasks and reminders.	Cela remplace vos param
 The backup couldn't be saved.	La sauvegarde n’a pas pu être enregistrée.
 This is no PixelPerch backup, or it is damaged.	Ce n’est pas une sauvegarde PixelPerch, ou elle est endommagée.
 The backup couldn't be restored. Nothing was changed.	La sauvegarde n’a pas pu être restaurée. Rien n’a été modifié.
+Weather on the dock	Météo dans le dock
+The town typed in the Widgets tab, asked every half hour; a click opens that tab	La ville saisie dans l'onglet Widgets, demandée toutes les demi-heures ; un clic ouvre cet onglet

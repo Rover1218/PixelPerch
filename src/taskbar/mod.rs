@@ -43,6 +43,7 @@ pub mod tray;
 mod traybar;
 mod tuck;
 pub mod watchdog;
+pub mod weather;
 pub mod winwatch;
 pub mod workarea;
 
@@ -203,6 +204,8 @@ enum Deferred {
     Explorer,
     /// theHUB changed the room it wants on the dock.
     Hub,
+    /// The weather at a place, or why there is none.
+    Weather(String, weather::Answer),
     /// Every notification Windows holds.
     Notifications(Vec<NotifItem>),
     /// Win and a digit (the app, and whether for a new window).
@@ -359,6 +362,8 @@ struct Host {
     number_keys: Option<numkeys::NumberKeys>,
     /// theHUB's mini bar at the dock's end, when that is on.
     hub: hub::Link,
+    /// The weather, when that is on.
+    weather: weather::Weather,
 }
 
 /// Runs `f` on the host unless it is already running; `None` when busy.
@@ -408,6 +413,13 @@ fn run(job: Deferred) {
         Deferred::Pins => slot.iter_mut().for_each(Host::on_windows_pins),
         Deferred::Net => slot.iter_mut().for_each(Host::on_net_changed),
         Deferred::Hub => slot.iter_mut().for_each(Host::refresh_hub),
+        Deferred::Weather(place, answer) => {
+            if let Some(h) = slot.as_mut()
+                && h.weather.answered(&place, answer)
+            {
+                h.redraw_all();
+            }
+        }
     });
 }
 
@@ -452,6 +464,8 @@ fn sync_in_place(h: &mut Host, cfg: &Config, pins_changed: bool) {
         h.close_flyout();
     }
     h.arm_live_speed();
+    h.weather.follow(&cfg.widgets, cfg.taskbar.weather);
+    h.weather.ask_if_due(&h.tx);
     h.redraw_all();
     h.refresh_hub();
     h.keep_space();
@@ -475,6 +489,7 @@ pub fn on_event(e: &AppEvent) {
             NOTES.with_borrow_mut(|n| *n = all.clone());
             run(Deferred::Notifications(all));
         }
+        AppEvent::Weather { place, answer } => run(Deferred::Weather(place.clone(), answer.clone())),
         _ => {}
     }
 }
@@ -628,7 +643,10 @@ impl Host {
             over: drop::DragOver::default(),
             number_keys: None,
             hub: hub::Link::default(),
+            weather: weather::Weather::default(),
         };
+        h.weather.follow(&cfg.widgets, cfg.taskbar.weather);
+        h.weather.ask_if_due(tx);
         if mode == Mode::Real {
             // The watchdog first: from the moment Windows' bar is hidden,
             // something outside this process can put it back.
@@ -877,6 +895,7 @@ impl Host {
             start_logo: self.cfg.start_logo,
             start: self.cfg.start,
             battery: self.battery,
+            weather: self.weather.now(),
             net: self.cfg.network.then_some(self.net),
             net_rates: self.live.as_ref().map(|l| l.rates),
             sound: self.sound.filter(|_| self.cfg.sound),
@@ -1031,6 +1050,7 @@ impl Host {
         self.read_lang();
         // Signal bars change without a word from Windows.
         self.net = net::link();
+        self.weather.ask_if_due(&self.tx);
         self.redraw_all();
         // A theHUB that crashed said nothing: its room goes now.
         self.refresh_hub();
@@ -1636,6 +1656,7 @@ fn click(h: BarHit, tx: &EventSender, battery: BatteryOpens, quick_was_open: boo
         BarHit::Clock => send_keys(&[win, u16::from(b'N')]),
         BarHit::Desktop => send_keys(&[win, u16::from(b'D')]),
         BarHit::Mic => crate::controls::system::open(tray::MIC_SETTINGS),
+        BarHit::Weather => tx.send(AppEvent::OpenWidgets),
         BarHit::Battery | BarHit::Quick | BarHit::Sound => match battery {
             BatteryOpens::Island => tx.send(AppEvent::OpenControls),
             BatteryOpens::Windows => quick::toggle(quick_was_open),

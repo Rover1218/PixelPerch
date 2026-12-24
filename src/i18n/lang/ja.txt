@@ -781,3 +781,5 @@ This replaces your settings, notes, tasks and reminders.	現在の設定、メ�
 The backup couldn't be saved.	バックアップを保存できませんでした。
 This is no PixelPerch backup, or it is damaged.	PixelPerch のバックアップではないか、壊れています。
 The backup couldn't be restored. Nothing was changed.	バックアップを復元できませんでした。何も変更されていません。
+Weather on the dock	ドックに天気
+The town typed in the Widgets tab, asked every half hour; a click opens that tab	ウィジェットタブに入力した街の天気を30分ごとに取得します。クリックでそのタブを開きます

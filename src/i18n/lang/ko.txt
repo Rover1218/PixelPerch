@@ -781,3 +781,5 @@ This replaces your settings, notes, tasks and reminders.	지금의 설정, 메�
 The backup couldn't be saved.	백업을 저장하지 못했습니다.
 This is no PixelPerch backup, or it is damaged.	PixelPerch 백업이 아니거나 손상된 파일입니다.
 The backup couldn't be restored. Nothing was changed.	백업을 복원하지 못했습니다. 바뀐 것은 없습니다.
+Weather on the dock	독에 날씨 표시
+The town typed in the Widgets tab, asked every half hour; a click opens that tab	위젯 탭에 입력한 도시의 날씨를 30분마다 확인합니다. 클릭하면 그 탭이 열립니다

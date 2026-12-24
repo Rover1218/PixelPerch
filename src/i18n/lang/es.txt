@@ -781,3 +781,5 @@ This replaces your settings, notes, tasks and reminders.	Esto reemplaza tu confi
 The backup couldn't be saved.	No se pudo guardar la copia de seguridad.
 This is no PixelPerch backup, or it is damaged.	No es una copia de seguridad de PixelPerch, o está dañada.
 The backup couldn't be restored. Nothing was changed.	No se pudo restaurar la copia de seguridad. No se ha cambiado nada.
+Weather on the dock	El tiempo en el dock
+The town typed in the Widgets tab, asked every half hour; a click opens that tab	La ciudad escrita en la pestaña Widgets, consultada cada media hora; un clic abre esa pestaña

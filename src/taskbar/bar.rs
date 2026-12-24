@@ -33,6 +33,7 @@ use super::layout::{BUTTON_W, Contents, DOCK_PAD, DockParts, TRAY_W, layout_dock
 use super::lens::{GROWTH, Lens};
 use crate::config::{BarShape, Rgba, StartLogo, StatusItem, TaskbarCfg, Theme, VerticalAlign, resolved_status_order};
 use crate::controls::panel::{battery_color, battery_glyph};
+use crate::widgets::sky;
 use crate::layout::{RectF, RectI};
 use crate::log;
 use windows::Win32::Graphics::Gdi::{CreateRectRgn, SetWindowRgn};
@@ -84,6 +85,9 @@ const SPEED_GAP: f32 = 5.0;
 const BATTERY_ICON: f32 = 16.0;
 /// Between the battery's icon and its percentage.
 const BATTERY_GAP: f32 = 3.0;
+/// The weather's picture, and the space beside it.
+const WEATHER_ICON: f32 = 20.0;
+const WEATHER_GAP: f32 = 6.0;
 /// App icons (DIP).
 pub const ICON: f32 = 20.0;
 /// Space between a larger icon and the edge of its highlight, together.
@@ -145,6 +149,8 @@ pub enum BarHit {
     /// Quick settings, on a PC without a battery.
     Quick,
     Battery,
+    /// The weather; a click opens the Widgets tab.
+    Weather,
     Clock,
     /// The strip that shows the desktop.
     Desktop,
@@ -210,6 +216,8 @@ pub struct BarScene {
     pub start: bool,
     /// (percent, charging); `None` on a PC without a battery.
     pub battery: Option<(u8, bool)>,
+    /// `None` when it is off, or not known yet.
+    pub weather: Option<super::weather::Now>,
     /// `None` when its button is off.
     pub net: Option<Net>,
     /// The speed each way (bytes a second), when it always shows.
@@ -243,6 +251,7 @@ impl BarScene {
             self.mic = None;
             self.lang = None;
             self.battery = None;
+            self.weather = None;
             self.net = None;
             self.net_rates = None;
             self.sound = None;
@@ -328,7 +337,7 @@ pub struct Bar {
     pub full: bool,
     /// Down a side: icons start at the top rather than being centred.
     top: bool,
-    status_order: [StatusItem; 8],
+    status_order: [StatusItem; 9],
     /// The hide tab beside its end (`handle`), while that is on.
     pub handle: Option<super::handle::Handle>,
 }
@@ -776,6 +785,7 @@ impl Bar {
             sound: scene.sound.is_some(),
             quick: scene.quick,
             battery: scene.battery.is_some(),
+            weather: scene.weather.is_some(),
             clock: scene.clock.is_some(),
             // theHUB's bar is a row: it fits only a dock that lies along it.
             hub: if vertical { 0.0 } else { scene.hub },
@@ -855,7 +865,7 @@ impl Bar {
             let grows = app && full.is_some();
             let r = match hit {
                 BarHit::Tray(_) | BarHit::Chevron | BarHit::Mic | BarHit::Sound | BarHit::Quick
-                | BarHit::Battery | BarHit::Clock | BarHit::Lang | BarHit::Net => tray_highlight(cell, self.side),
+                | BarHit::Battery | BarHit::Weather | BarHit::Clock | BarHit::Lang | BarHit::Net => tray_highlight(cell, self.side),
                 BarHit::Desktop => wide_highlight(without_the_end(cell, self.side), self.side, self.thick - 2.0 * WIDE_INSET),
                 _ => {
                     highlight_rect(cell, self.side, if grows { 1.0 + GROWTH } else { 1.0 } * if app { self.icons } else { 1.0 })
@@ -994,6 +1004,7 @@ pub(super) fn hits_of(p: &DockParts) -> Vec<(RectF, BarHit)> {
     v.extend(p.quick.map(|r| (r, BarHit::Quick)));
     v.extend(p.lang.map(|r| (r, BarHit::Lang)));
     v.extend(p.battery.map(|r| (r, BarHit::Battery)));
+    v.extend(p.weather.map(|r| (r, BarHit::Weather)));
     v.extend(p.clock.map(|r| (r, BarHit::Clock)));
     v.extend(p.desktop.map(|r| (to_the_end(r), BarHit::Desktop)));
     v
@@ -1113,6 +1124,9 @@ fn paint(p: &mut Painter, parts: &DockParts, body: RectF, scene: &BarScene, look
     }
     if let (Some(cell), Some(level)) = (parts.battery, scene.battery) {
         battery(p, cell, level, theme, side.is_vertical());
+    }
+    if let (Some(cell), Some(now)) = (parts.weather, &scene.weather) {
+        weather(p, cell, now, theme, side.is_vertical());
     }
     if let (Some(cell), Some(now)) = (parts.clock, &scene.clock) {
         clock(p, cell, theme, now);
@@ -1296,6 +1310,30 @@ fn battery(p: &mut Painter, cell: RectF, (pct, charging): (u8, bool), theme: &Th
         let (icon, x) = battery_spots(cell, p.text_width(&label, &st));
         p.icon(glyph, icon, BATTERY_ICON, color);
         p.text(&label, RectF { x, y: mid - LINE_H / 2.0, w: cell.x + cell.w - x, h: LINE_H }, &st);
+    }
+}
+
+/// The sky's picture beside the degrees over today's high and low, centred
+/// together; down a side, the picture over the degrees.
+fn weather(p: &mut Painter, cell: RectF, now: &super::weather::Now, theme: &Theme, narrow: bool) {
+    let mid = cell.y + cell.h / 2.0;
+    let st = TextStyle { size: TEXT_SIZE, color: theme.text, align: Align::Center, ..TextStyle::default() };
+    if narrow {
+        sky::draw(p, RectF { y: mid - WEATHER_ICON, h: WEATHER_ICON, ..cell }, now.sky, now.is_day);
+        p.text(&now.degrees, RectF { y: mid + 1.0, h: LINE_H, ..cell }, &st);
+        return;
+    }
+    let st = TextStyle { align: Align::Left, ..st };
+    let sub = TextStyle { color: theme.subtext, ..st.clone() };
+    let text_w = p.text_width(&now.degrees, &st).max(p.text_width(&now.today, &sub)).ceil();
+    let x = cell.x + ((cell.w - WEATHER_ICON - WEATHER_GAP - text_w) / 2.0).max(0.0);
+    sky::draw(p, RectF { x, w: WEATHER_ICON, ..cell }, now.sky, now.is_day);
+    let lines = RectF { x: x + WEATHER_ICON + WEATHER_GAP, w: text_w + 1.0, h: LINE_H, ..cell };
+    if now.today.is_empty() {
+        p.text(&now.degrees, RectF { y: mid - LINE_H / 2.0, ..lines }, &st);
+    } else {
+        p.text(&now.degrees, RectF { y: mid - LINE_H, ..lines }, &st);
+        p.text(&now.today, RectF { y: mid, ..lines }, &sub);
     }
 }
 
@@ -1497,7 +1535,7 @@ mod tests {
             accent: Theme::default().accent, hover: None, search: true, start: true, start_logo: StartLogo::Accent,
             mic: Some(Mic { muted: false, in_use: false }),
             lang: Some(super::super::lang::LangLabel { lang: "ZHO".into(), region: "CN".into() }),
-            battery: Some((80, true)), net: Some(Net::Wired), net_rates: Some((1.0, 2.0)),
+            battery: Some((80, true)), weather: Some(super::super::weather::sample()), net: Some(Net::Wired), net_rates: Some((1.0, 2.0)),
             sound: Some(Sound::of(0.5, false)), quick: true, tray: vec![None], chevron: Some(false),
             desktop: true, desktop_line: true, hub: 0.0,
             tasks: vec![TaskCell { icon: None, large: None, running: true, active: false, flashing: false, badge: None }],
@@ -1508,7 +1546,7 @@ mod tests {
         assert_eq!(second.clock, main.clock);
         assert!(second.start && second.search && second.tasks.len() == 1);
         assert!(second.tray.is_empty() && second.chevron.is_none());
-        assert!(second.mic.is_none() && second.lang.is_none() && second.battery.is_none());
+        assert!(second.mic.is_none() && second.lang.is_none() && second.battery.is_none() && second.weather.is_none());
         assert!(second.net.is_none() && second.net_rates.is_none() && second.sound.is_none());
         assert!(!second.quick && !second.desktop && !second.desktop_line);
     }
@@ -1684,7 +1722,7 @@ mod tests {
         };
         let contents = Contents {
             search: true, tasks: 8, chevron: true, mic: true, lang: true, net: true,
-            net_speed: true, battery: true, clock: true, desktop: true, ..Contents::default()
+            net_speed: true, battery: true, weather: name.contains("weather"), clock: true, desktop: true, ..Contents::default()
         };
         let w = layout_dock(THICK, 1200.0, false, contents, BUTTON_W).len.ceil();
         let lens = lens(w);
@@ -1712,6 +1750,7 @@ mod tests {
                 start_logo: StartLogo::Accent,
                 start: true,
                 battery: Some((84, false)),
+                weather: name.contains("weather").then(super::super::weather::sample),
                 net: Some(Net::Wifi(Some(3))),
                 net_rates: Some((250.0, 125.0)),
                 sound: Some(Sound::of(0.5, false)),
@@ -1732,6 +1771,12 @@ mod tests {
     #[ignore = "a picture for the README"]
     fn picture_dock() {
         picture("dock", THICK, |_| Lens::default());
+    }
+
+    #[test]
+    #[ignore = "a picture to check the weather with"]
+    fn picture_dock_weather() {
+        picture("dock-weather", THICK, |_| Lens::default());
     }
 
     /// The pointer going along the dock: from 0.08 to 0.68 of it.

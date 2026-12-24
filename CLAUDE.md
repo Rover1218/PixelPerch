@@ -239,6 +239,10 @@ copies ask the newest release for `update-arm64.json`.
   never move them. Each side writes its pid, so a crashed side is ignored (the
   minute tick notices a crashed theHUB). The Store's copy has its AppData
   written to a private place, so there theHUB can't see `slot.json`.
+- **Weather on the dock** (`weather.rs`, `[taskbar] weather`, off at first): for
+  `[widgets] place`, asked by the minute tick once half an hour has passed. The
+  answer is the Widgets tab's own `AppEvent::Weather`, so either one's request
+  serves both. It goes after three hours without a newer answer.
 - **The hide tab** (`handle.rs`, `[taskbar] handle`): a small window of its
   own above the dock's end, over theHUB's room. A click only writes
   `autohide` and `hide`, as Settings does. While the dock is tucked it lies

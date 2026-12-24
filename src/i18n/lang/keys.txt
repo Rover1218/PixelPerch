@@ -590,6 +590,7 @@ The notch already shows the time when nothing is playing
 The one playing
 The picture service didn't answer
 The shelf is full
+The town typed in the Widgets tab, asked every half hour; a click opens that tab
 The update couldn't be put in place. Nothing has changed.
 The update is being fetched again
 The weather service didn't answer
@@ -671,6 +672,7 @@ Wait for this one first
 Wallpaper
 Wallpapers
 Weather
+Weather on the dock
 Website
 Weekday
 What drops down from the island
