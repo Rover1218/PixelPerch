@@ -783,3 +783,9 @@ This is no PixelPerch backup, or it is damaged.	Đây không phải bản sao l�
 The backup couldn't be restored. Nothing was changed.	Không thể khôi phục bản sao lưu. Chưa có gì thay đổi.
 Weather on the dock	Thời tiết trên dock
 The town typed in the Widgets tab, asked every half hour; a click opens that tab	Thành phố đã nhập trong thẻ Tiện ích, hỏi lại mỗi nửa giờ; nhấp để mở thẻ đó
+Codex limits on the dock	Giới hạn Codex trên dock
+How much of its limits is used, as Codex notes it on this PC; a click opens its page	Đã dùng bao nhiêu giới hạn, theo ghi chép của Codex trên PC này; nhấp để mở trang của nó
+{}: {} used	{}: đã dùng {}
+{}: {} used, resets {}	{}: đã dùng {}, đặt lại lúc {}
+Dock widgets	Tiện ích trên dock
+More beside the dock's clock; drag them into the order you like	Thêm mục cạnh đồng hồ trên dock; kéo để sắp xếp theo ý bạn

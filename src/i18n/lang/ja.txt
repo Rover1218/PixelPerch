@@ -783,3 +783,9 @@ This is no PixelPerch backup, or it is damaged.	PixelPerch のバックアップ
 The backup couldn't be restored. Nothing was changed.	バックアップを復元できませんでした。何も変更されていません。
 Weather on the dock	ドックに天気
 The town typed in the Widgets tab, asked every half hour; a click opens that tab	ウィジェットタブに入力した街の天気を30分ごとに取得します。クリックでそのタブを開きます
+Codex limits on the dock	ドックに Codex の上限
+How much of its limits is used, as Codex notes it on this PC; a click opens its page	Codex がこの PC に記録した上限の使用率です。クリックでそのページを開きます
+{}: {} used	{}: {} 使用
+{}: {} used, resets {}	{}: {} 使用、{} にリセット
+Dock widgets	ドックのウィジェット
+More beside the dock's clock; drag them into the order you like	ドックの時計の横に表示します。ドラッグで並べ替えられます

@@ -97,6 +97,7 @@ Closed height
 Closed width
 Closing…
 Cloudy
+Codex limits on the dock
 Color filters
 Colors
 Colours of the island
@@ -140,6 +141,7 @@ Disconnect
 Disconnected
 Disk Management
 Display
+Dock widgets
 Down and up beside the icon, every second
 Drag all
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc
@@ -218,6 +220,7 @@ How fast the dock moves
 How large the app icons are
 How long the pointer rests before it opens
 How long volume, caps lock… popups stay
+How much of its limits is used, as Codex notes it on this PC; a click opens its page
 How quickly the island opens and closes
 How thick the dock is
 How thick the line is over maximised windows
@@ -307,6 +310,7 @@ More Bluetooth settings
 More Wi-Fi settings
 More accessibility settings
 More apps
+More beside the dock's clock; drag them into the order you like
 More display settings
 More files
 Mostly clear
@@ -773,6 +777,8 @@ under 1 min
 {} — {} windows
 {}, feels like {}
 {}: open the island and click Update
+{}: {} used
+{}: {} used, resets {}
 {}d
 {}h
 {}m

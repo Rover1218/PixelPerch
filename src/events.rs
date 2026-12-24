@@ -103,6 +103,8 @@ pub enum AppEvent {
     OpenControls,
     /// The dock's weather was clicked: open the notch's Widgets tab.
     OpenWidgets,
+    /// Codex's limits, for the dock.
+    Codex(crate::taskbar::codex::News),
     /// Found by the Search tab's background threads.
     Search(crate::search::News),
     /// A file was loaded for the preview.

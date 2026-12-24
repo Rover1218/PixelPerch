@@ -783,3 +783,9 @@ This is no PixelPerch backup, or it is damaged.	Это не резервная �
 The backup couldn't be restored. Nothing was changed.	Не удалось восстановить резервную копию. Ничего не изменено.
 Weather on the dock	Погода в доке
 The town typed in the Widgets tab, asked every half hour; a click opens that tab	Город из вкладки «Виджеты», запрос каждые полчаса; щелчок открывает эту вкладку
+Codex limits on the dock	Лимиты Codex в доке
+How much of its limits is used, as Codex notes it on this PC; a click opens its page	Сколько лимитов израсходовано, по записям Codex на этом ПК; щелчок открывает его страницу
+{}: {} used	{}: использовано {}
+{}: {} used, resets {}	{}: использовано {}, сброс {}
+Dock widgets	Виджеты дока
+More beside the dock's clock; drag them into the order you like	Дополнения рядом с часами дока; перетащите их в нужном порядке

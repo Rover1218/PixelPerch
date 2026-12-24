@@ -288,6 +288,10 @@ is on; with the dock off the icon stays, since it is then the way to Settings
 and Quit. If PixelPerch
 ever stops unexpectedly, Windows' taskbar comes back by itself.
 
+**Codex limits on the dock** (off at first) shows how much of Codex's limits is
+used, from the notes Codex keeps on this PC: nothing is asked online. A click opens
+Codex's own page about it.
+
 **Weather on the dock** (off at first) shows the sky, the degrees and today's high
 and low for the town typed in the Widgets tab. A click opens that tab.
 

@@ -784,3 +784,9 @@ This is no PixelPerch backup, or it is damaged.	זה אינו גיבוי של Pi
 The backup couldn't be restored. Nothing was changed.	לא ניתן היה לשחזר את הגיבוי. דבר לא השתנה.
 Weather on the dock	מזג האוויר בתחנת העגינה
 The town typed in the Widgets tab, asked every half hour; a click opens that tab	העיר שהוקלדה בלשונית הווידג'טים, נבדקת כל חצי שעה; לחיצה פותחת את הלשונית
+Codex limits on the dock	מגבלות Codex בתחנת העגינה
+How much of its limits is used, as Codex notes it on this PC; a click opens its page	כמה מהמגבלות נוצל, כפי ש-Codex רושם במחשב הזה; לחיצה פותחת את הדף שלו
+{}: {} used	{}: {} נוצלו
+{}: {} used, resets {}	{}: {} נוצלו, מתאפס ב-{}
+Dock widgets	ווידג'טים בתחנת העגינה
+More beside the dock's clock; drag them into the order you like	עוד ליד השעון שבתחנת העגינה; אפשר לגרור אותם לסדר הרצוי

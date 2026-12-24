@@ -22,6 +22,9 @@ pub const BATTERY_LEN_V: f32 = 40.0;
 /// Time over date (the short two-line clock on a vertical dock).
 pub const CLOCK_LEN: f32 = 74.0;
 pub const CLOCK_LEN_V: f32 = 40.0;
+/// Codex's logo and a bar for each limit (over a percentage down a side).
+pub const CODEX_LEN: f32 = 132.0;
+pub const CODEX_LEN_V: f32 = 44.0;
 /// The weather: its picture beside the degrees over today's high and low
 /// (just the degrees, under it, down a side).
 pub const WEATHER_LEN: f32 = 96.0;
@@ -67,6 +70,8 @@ pub struct DockParts {
     pub battery: Option<RectF>,
     /// Only when it's switched on and its place is known.
     pub weather: Option<RectF>,
+    /// Only when it's switched on and Codex has noted its limits.
+    pub codex: Option<RectF>,
     /// Only when it's switched on (the notch shows the time too).
     pub clock: Option<RectF>,
     /// Room kept for theHUB's mini bar, which draws itself over it.
@@ -92,6 +97,7 @@ impl DockParts {
             StatusItem::Quick => self.quick,
             StatusItem::Battery => self.battery,
             StatusItem::Weather => self.weather,
+            StatusItem::Codex => self.codex,
             StatusItem::Clock => self.clock,
         }
     }
@@ -116,18 +122,19 @@ pub struct Contents {
     pub quick: bool,
     pub battery: bool,
     pub weather: bool,
+    pub codex: bool,
     pub clock: bool,
     /// Room for theHUB's mini bar (DIP along the dock); 0 for none.
     pub hub: f32,
     pub desktop: bool,
-    pub status_order: [StatusItem; 9],
+    pub status_order: [StatusItem; 10],
 }
 
 impl Contents {
     const EMPTY: Self = Self {
         no_start: false, search: false, tasks: 0, tray: 0, chevron: false,
         mic: false, lang: false, net: false, net_speed: false, sound: false,
-        quick: false, battery: false, weather: false, clock: false, hub: 0.0, desktop: false,
+        quick: false, battery: false, weather: false, codex: false, clock: false, hub: 0.0, desktop: false,
         status_order: DEFAULT_STATUS_ORDER,
     };
 }
@@ -141,7 +148,7 @@ impl Default for Contents {
 /// Lays out a dock `thick` DIPs thick that may be at most `max_len` long,
 /// with Start's and the apps' buttons `button` long.
 pub fn layout_dock(thick: f32, max_len: f32, vertical: bool, contents: Contents, button: f32) -> DockParts {
-    let Contents { no_start, search, tasks, tray, chevron, mic, lang, net, net_speed, sound, quick, battery, weather, clock, hub, desktop, status_order } = contents;
+    let Contents { no_start, search, tasks, tray, chevron, mic, lang, net, net_speed, sound, quick, battery, weather, codex, clock, hub, desktop, status_order } = contents;
     let cell = |at: f32, size: f32| {
         if vertical { RectF { x: 0.0, y: at, w: thick, h: size } } else { RectF { x: at, y: 0.0, w: size, h: thick } }
     };
@@ -153,9 +160,14 @@ pub fn layout_dock(thick: f32, max_len: f32, vertical: bool, contents: Contents,
         (true, false) => WEATHER_LEN,
         (true, true) => WEATHER_LEN_V,
     };
+    let codex_len = match (codex, vertical) {
+        (false, _) => 0.0,
+        (true, false) => CODEX_LEN,
+        (true, true) => CODEX_LEN_V,
+    };
     // With nothing after it, there is nothing to divide.
     let hub_len = hub.max(0.0);
-    let divider_len = if tray > 0 || chevron || mic || lang || net || sound || quick || battery || weather || clock || hub_len > 0.0 || desktop { DIVIDER } else { 0.0 };
+    let divider_len = if tray > 0 || chevron || mic || lang || net || sound || quick || battery || weather || codex || clock || hub_len > 0.0 || desktop { DIVIDER } else { 0.0 };
     let desktop_len = if desktop { DESKTOP_W } else { 0.0 };
     let mic_len = if mic { TRAY_W } else { 0.0 };
     let net_len = match (net, net_speed, vertical) {
@@ -172,7 +184,7 @@ pub fn layout_dock(thick: f32, max_len: f32, vertical: bool, contents: Contents,
         (true, false) => LANG_LEN,
         (true, true) => LANG_LEN_V,
     };
-    let tail = divider_len + if chevron { CHEVRON_W } else { 0.0 } + TRAY_W * tray as f32 + mic_len + lang_len + icons_len + battery_len + weather_len + clock_len + hub_len + desktop_len;
+    let tail = divider_len + if chevron { CHEVRON_W } else { 0.0 } + TRAY_W * tray as f32 + mic_len + lang_len + icons_len + battery_len + weather_len + codex_len + clock_len + hub_len + desktop_len;
     let search_len = if search { button } else { 0.0 };
     let start_len = if no_start { 0.0 } else { button };
     let fixed = DOCK_PAD + start_len + search_len + tail + DOCK_PAD;
@@ -208,6 +220,7 @@ pub fn layout_dock(thick: f32, max_len: f32, vertical: bool, contents: Contents,
             StatusItem::Sound => parts.sound = sound.then(|| take(TRAY_W)),
             StatusItem::Quick => parts.quick = quick.then(|| take(TRAY_W)),
             StatusItem::Battery => parts.battery = battery.then(|| take(battery_len)),
+            StatusItem::Codex => parts.codex = codex.then(|| take(codex_len)),
             StatusItem::Weather => parts.weather = weather.then(|| take(weather_len)),
             StatusItem::Clock => parts.clock = clock.then(|| take(clock_len)),
         }
@@ -251,6 +264,7 @@ pub fn stretch(parts: &DockParts, span: f32, vertical: bool, top: bool) -> DockP
         quick: parts.quick.map(t),
         battery: parts.battery.map(t),
         weather: parts.weather.map(t),
+        codex: parts.codex.map(t),
         clock: parts.clock.map(t),
         hub: parts.hub.map(t),
         desktop: parts.desktop.map(t),
@@ -278,6 +292,7 @@ impl DockParts {
             quick: self.quick.map(m),
             battery: self.battery.map(m),
             weather: self.weather.map(m),
+            codex: self.codex.map(m),
             clock: self.clock.map(m),
             hub: self.hub.map(m),
             desktop: self.desktop.map(m),
@@ -324,7 +339,7 @@ mod tests {
 
     fn reordered_dock(vertical: bool) -> DockParts {
         use StatusItem::*;
-        let status_order = [Clock, Quick, Battery, Sound, Tray, Network, Language, Mic, Weather];
+        let status_order = [Clock, Quick, Battery, Sound, Tray, Network, Language, Mic, Codex, Weather];
         layout_dock(48.0, 900.0, vertical, Contents { status_order, ..all_status_items() }, BUTTON_W)
     }
 
@@ -429,6 +444,22 @@ mod tests {
         // On its own it still has a divider before it.
         let alone = layout_dock(48.0, 1536.0, false, Contents { hub: 400.0, ..Contents::default() }, BUTTON_W);
         assert_eq!(alone.divider.w, DIVIDER);
+    }
+
+    #[test]
+    fn codex_sits_before_the_weather_and_moves_with_the_docks_end() {
+        let all = Contents { codex: true, weather: true, ..ENDS };
+        for (vertical, len) in [(false, CODEX_LEN), (true, CODEX_LEN_V)] {
+            let along = |r: RectF| if vertical { (r.y, r.h) } else { (r.x, r.w) };
+            let with = layout_dock(48.0, 1536.0, vertical, all, BUTTON_W);
+            let without = layout_dock(48.0, 1536.0, vertical, Contents { codex: false, ..all }, BUTTON_W);
+            let (at, size) = along(with.codex.expect("codex"));
+            assert_eq!((size, at + size, with.len), (len, along(with.weather.unwrap()).0, without.len + len));
+            assert_eq!(without.codex, None);
+        }
+        let alone = layout_dock(48.0, 1536.0, false, Contents { codex: true, ..Contents::default() }, BUTTON_W);
+        assert_eq!(alone.divider.w, DIVIDER);
+        assert_eq!(stretch(&alone, alone.len + 100.0, false, true).codex.map(|r| r.x), alone.codex.map(|r| r.x + 100.0));
     }
 
     #[test]

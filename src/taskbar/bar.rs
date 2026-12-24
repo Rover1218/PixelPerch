@@ -151,6 +151,8 @@ pub enum BarHit {
     Battery,
     /// The weather; a click opens the Widgets tab.
     Weather,
+    /// Codex's limits; a click opens its page about them.
+    Codex,
     Clock,
     /// The strip that shows the desktop.
     Desktop,
@@ -218,6 +220,8 @@ pub struct BarScene {
     pub battery: Option<(u8, bool)>,
     /// `None` when it is off, or not known yet.
     pub weather: Option<super::weather::Now>,
+    /// `None` when it is off, or Codex has noted nothing.
+    pub codex: Option<Vec<super::codex::Limit>>,
     /// `None` when its button is off.
     pub net: Option<Net>,
     /// The speed each way (bytes a second), when it always shows.
@@ -252,6 +256,7 @@ impl BarScene {
             self.lang = None;
             self.battery = None;
             self.weather = None;
+            self.codex = None;
             self.net = None;
             self.net_rates = None;
             self.sound = None;
@@ -337,7 +342,7 @@ pub struct Bar {
     pub full: bool,
     /// Down a side: icons start at the top rather than being centred.
     top: bool,
-    status_order: [StatusItem; 9],
+    status_order: [StatusItem; 10],
     /// The hide tab beside its end (`handle`), while that is on.
     pub handle: Option<super::handle::Handle>,
 }
@@ -786,6 +791,7 @@ impl Bar {
             quick: scene.quick,
             battery: scene.battery.is_some(),
             weather: scene.weather.is_some(),
+            codex: scene.codex.is_some(),
             clock: scene.clock.is_some(),
             // theHUB's bar is a row: it fits only a dock that lies along it.
             hub: if vertical { 0.0 } else { scene.hub },
@@ -865,7 +871,7 @@ impl Bar {
             let grows = app && full.is_some();
             let r = match hit {
                 BarHit::Tray(_) | BarHit::Chevron | BarHit::Mic | BarHit::Sound | BarHit::Quick
-                | BarHit::Battery | BarHit::Weather | BarHit::Clock | BarHit::Lang | BarHit::Net => tray_highlight(cell, self.side),
+                | BarHit::Battery | BarHit::Weather | BarHit::Codex | BarHit::Clock | BarHit::Lang | BarHit::Net => tray_highlight(cell, self.side),
                 BarHit::Desktop => wide_highlight(without_the_end(cell, self.side), self.side, self.thick - 2.0 * WIDE_INSET),
                 _ => {
                     highlight_rect(cell, self.side, if grows { 1.0 + GROWTH } else { 1.0 } * if app { self.icons } else { 1.0 })
@@ -1004,6 +1010,7 @@ pub(super) fn hits_of(p: &DockParts) -> Vec<(RectF, BarHit)> {
     v.extend(p.quick.map(|r| (r, BarHit::Quick)));
     v.extend(p.lang.map(|r| (r, BarHit::Lang)));
     v.extend(p.battery.map(|r| (r, BarHit::Battery)));
+    v.extend(p.codex.map(|r| (r, BarHit::Codex)));
     v.extend(p.weather.map(|r| (r, BarHit::Weather)));
     v.extend(p.clock.map(|r| (r, BarHit::Clock)));
     v.extend(p.desktop.map(|r| (to_the_end(r), BarHit::Desktop)));
@@ -1124,6 +1131,9 @@ fn paint(p: &mut Painter, parts: &DockParts, body: RectF, scene: &BarScene, look
     }
     if let (Some(cell), Some(level)) = (parts.battery, scene.battery) {
         battery(p, cell, level, theme, side.is_vertical());
+    }
+    if let (Some(cell), Some(limits)) = (parts.codex, &scene.codex) {
+        super::codex::draw(p, cell, limits, theme, side.is_vertical());
     }
     if let (Some(cell), Some(now)) = (parts.weather, &scene.weather) {
         weather(p, cell, now, theme, side.is_vertical());
@@ -1535,7 +1545,7 @@ mod tests {
             accent: Theme::default().accent, hover: None, search: true, start: true, start_logo: StartLogo::Accent,
             mic: Some(Mic { muted: false, in_use: false }),
             lang: Some(super::super::lang::LangLabel { lang: "ZHO".into(), region: "CN".into() }),
-            battery: Some((80, true)), weather: Some(super::super::weather::sample()), net: Some(Net::Wired), net_rates: Some((1.0, 2.0)),
+            battery: Some((80, true)), weather: Some(super::super::weather::sample()), codex: Some(super::super::codex::sample()), net: Some(Net::Wired), net_rates: Some((1.0, 2.0)),
             sound: Some(Sound::of(0.5, false)), quick: true, tray: vec![None], chevron: Some(false),
             desktop: true, desktop_line: true, hub: 0.0,
             tasks: vec![TaskCell { icon: None, large: None, running: true, active: false, flashing: false, badge: None }],
@@ -1546,7 +1556,7 @@ mod tests {
         assert_eq!(second.clock, main.clock);
         assert!(second.start && second.search && second.tasks.len() == 1);
         assert!(second.tray.is_empty() && second.chevron.is_none());
-        assert!(second.mic.is_none() && second.lang.is_none() && second.battery.is_none() && second.weather.is_none());
+        assert!(second.mic.is_none() && second.lang.is_none() && second.battery.is_none() && second.weather.is_none() && second.codex.is_none());
         assert!(second.net.is_none() && second.net_rates.is_none() && second.sound.is_none());
         assert!(!second.quick && !second.desktop && !second.desktop_line);
     }
@@ -1722,7 +1732,7 @@ mod tests {
         };
         let contents = Contents {
             search: true, tasks: 8, chevron: true, mic: true, lang: true, net: true,
-            net_speed: true, battery: true, weather: name.contains("weather"), clock: true, desktop: true, ..Contents::default()
+            net_speed: true, battery: true, weather: name.contains("weather"), codex: name.contains("codex"), clock: true, desktop: true, ..Contents::default()
         };
         let w = layout_dock(THICK, 1200.0, false, contents, BUTTON_W).len.ceil();
         let lens = lens(w);
@@ -1751,6 +1761,7 @@ mod tests {
                 start: true,
                 battery: Some((84, false)),
                 weather: name.contains("weather").then(super::super::weather::sample),
+                codex: name.contains("codex").then(super::super::codex::sample),
                 net: Some(Net::Wifi(Some(3))),
                 net_rates: Some((250.0, 125.0)),
                 sound: Some(Sound::of(0.5, false)),
@@ -1774,9 +1785,9 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "a picture to check the weather with"]
+    #[ignore = "a picture to check the weather and Codex with"]
     fn picture_dock_weather() {
-        picture("dock-weather", THICK, |_| Lens::default());
+        picture("dock-codex-weather", THICK, |_| Lens::default());
     }
 
     /// The pointer going along the dock: from 0.08 to 0.68 of it.

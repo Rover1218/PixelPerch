@@ -783,3 +783,9 @@ This is no PixelPerch backup, or it is damaged.	PixelPerch 백업이 아니거�
 The backup couldn't be restored. Nothing was changed.	백업을 복원하지 못했습니다. 바뀐 것은 없습니다.
 Weather on the dock	독에 날씨 표시
 The town typed in the Widgets tab, asked every half hour; a click opens that tab	위젯 탭에 입력한 도시의 날씨를 30분마다 확인합니다. 클릭하면 그 탭이 열립니다
+Codex limits on the dock	독에 Codex 한도 표시
+How much of its limits is used, as Codex notes it on this PC; a click opens its page	Codex가 이 PC에 기록한 한도 사용량입니다. 클릭하면 해당 페이지가 열립니다
+{}: {} used	{}: {} 사용
+{}: {} used, resets {}	{}: {} 사용, {}에 초기화
+Dock widgets	독 위젯
+More beside the dock's clock; drag them into the order you like	독의 시계 옆에 더 표시합니다. 끌어서 순서를 바꿀 수 있습니다

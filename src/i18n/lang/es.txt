@@ -783,3 +783,9 @@ This is no PixelPerch backup, or it is damaged.	No es una copia de seguridad de 
 The backup couldn't be restored. Nothing was changed.	No se pudo restaurar la copia de seguridad. No se ha cambiado nada.
 Weather on the dock	El tiempo en el dock
 The town typed in the Widgets tab, asked every half hour; a click opens that tab	La ciudad escrita en la pestaña Widgets, consultada cada media hora; un clic abre esa pestaña
+Codex limits on the dock	Límites de Codex en el dock
+How much of its limits is used, as Codex notes it on this PC; a click opens its page	Cuánto se ha usado de los límites, según lo anota Codex en este PC; un clic abre su página
+{}: {} used	{}: {} usado
+{}: {} used, resets {}	{}: {} usado, se renueva el {}
+Dock widgets	Widgets del dock
+More beside the dock's clock; drag them into the order you like	Más junto al reloj del dock; arrástralos al orden que quieras
