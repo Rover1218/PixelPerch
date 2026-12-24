@@ -14,7 +14,8 @@ use windows::Win32::Graphics::Imaging::{
 };
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::UI::Shell::{ExtractIconExW, IShellItem, IShellItemImageFactory, SHCreateItemFromParsingName, SIGDN_NORMALDISPLAY, SIIGBF, SIIGBF_ICONONLY, SIIGBF_THUMBNAILONLY};
+use windows::Win32::UI::Shell::Common::ITEMIDLIST;
+use windows::Win32::UI::Shell::{ExtractIconExW, IShellItem, IShellItemImageFactory, SHCreateItemFromIDList, SHCreateItemFromParsingName, SHDefExtractIconW, SIGDN_NORMALDISPLAY, SIIGBF, SIIGBF_ICONONLY, SIIGBF_THUMBNAILONLY};
 use windows::Win32::UI::WindowsAndMessaging::{
     DestroyIcon, GCLP_HICON, GCLP_HICONSM, GetClassLongPtrW, HICON, IDI_APPLICATION, IMAGE_ICON, LR_DEFAULTCOLOR, LoadIconW, LoadImageW, SMTO_ABORTIFHUNG,
     SendMessageTimeoutW, WM_GETICON,
@@ -26,6 +27,9 @@ use crate::render::image::{icon_bitmap, upload_pbgra};
 
 /// How a running window's own icon is named among an app's icon sources.
 const WINDOW_PREFIX: &str = "window:";
+/// An icon inside a file, by index: `iconfile:<index>|<path>` (what a
+/// browser profile's window asks for).
+const FILE_PREFIX: &str = "iconfile:";
 /// How long a window gets to hand over its icon.
 const WINDOW_ASK_MS: u32 = 50;
 /// A window with no icon yet (an app sets it a moment after it opens) is
@@ -38,6 +42,32 @@ const ICON_SIZES: [usize; 3] = [1, 0, 2];
 /// The icon source that is window `hwnd`'s own icon.
 pub fn window_source(hwnd: isize) -> String {
     format!("{WINDOW_PREFIX}{hwnd}")
+}
+
+/// The icon source for icon `index` of `path` (an .exe, .dll or .ico).
+pub fn file_icon_source(path: &str, index: i32) -> String {
+    format!("{FILE_PREFIX}{index}|{path}")
+}
+
+/// The file and index an icon source names, if it names one.
+fn file_of(source: &str) -> Option<(i32, &str)> {
+    let (index, path) = source.strip_prefix(FILE_PREFIX)?.split_once('|')?;
+    Some((index.parse().ok()?, path))
+}
+
+/// Icon `index` of `path`, `px` square.
+fn file_icon(dev: &RenderDevice, path: &str, index: i32, px: i32) -> Result<ID2D1Bitmap1> {
+    let mut icon = HICON::default();
+    let side = px.max(1) as u32;
+    unsafe { SHDefExtractIconW(&HSTRING::from(path), index, 0, Some(&mut icon), None, side) }.ok()?;
+    if icon.is_invalid() {
+        return Err(windows::core::Error::from_hresult(E_FAIL));
+    }
+    let bmp = icon_bitmap(dev, icon, side);
+    unsafe {
+        let _ = DestroyIcon(icon);
+    }
+    bmp
 }
 
 /// The icon source for icon `icon` that window `hwnd` set for itself: it
@@ -288,11 +318,57 @@ fn own_icon(wic: &IWICImagingFactory, px: i32) -> Result<(u32, u32, Vec<u8>)> {
     }
 }
 
+/// Converts a borrowed `HICON` into a crisp, premultiplied `px`-square D2D bitmap.
+pub(super) fn hicon_bitmap(dev: &RenderDevice, icon: HICON, px: i32) -> Result<ID2D1Bitmap1> {
+    let side = px.max(1) as u32;
+    unsafe {
+        let wic: IWICImagingFactory = CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER)?;
+        let src = wic.CreateBitmapFromHICON(icon)?;
+        let conv = wic.CreateFormatConverter()?;
+        conv.Initialize(&src, &GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, None, 0.0, WICBitmapPaletteTypeMedianCut)?;
+        let (w, h, buf) = pixels_of(&conv.cast()?)?;
+        let (w, h, buf) = resized(&wic, (w, h, premultiplied(buf)), side)?;
+        upload_pbgra(dev, w, h, &buf)
+    }
+}
+
+/// Decodes an image file (`.png`, `.jpg`, etc.) into a `px`-square D2D bitmap.
+pub(super) fn image_file_bitmap(dev: &RenderDevice, path: &str, px: i32) -> Result<ID2D1Bitmap1> {
+    let side = px.max(1) as u32;
+    // An icon is small; anything larger isn't one and would hold up the menu.
+    const MOST: u64 = 4 << 20;
+    let fail = || windows::core::Error::from_hresult(E_FAIL);
+    if std::fs::metadata(path).map_err(|_| fail())?.len() > MOST {
+        return Err(fail());
+    }
+    let bytes = std::fs::read(path).map_err(|_| fail())?;
+    let (w, h, buf) = crate::render::image::decode_pixels(&bytes, side)?;
+    let wic: IWICImagingFactory = unsafe { CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER)? };
+    let (w, h, buf) = resized(&wic, (w, h, buf), side)?;
+    upload_pbgra(dev, w, h, &buf)
+}
+
+/// Loads the shell icon for a serialized PIDL using `IShellItemImageFactory`.
+pub(super) fn pidl_icon(dev: &RenderDevice, pidl: &[u8], px: i32) -> Result<ID2D1Bitmap1> {
+    let side = px.max(1) as u32;
+    let mut aligned = vec![0u16; pidl.len() / 2 + 2];
+    unsafe { std::ptr::copy_nonoverlapping(pidl.as_ptr(), aligned.as_mut_ptr().cast::<u8>(), pidl.len()) };
+    let factory: IShellItemImageFactory = unsafe { SHCreateItemFromIDList(aligned.as_ptr().cast::<ITEMIDLIST>()) }?;
+    let wic: IWICImagingFactory = unsafe { CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER)? };
+    let (w, h, buf) = factory_pixels(&wic, &factory, px, SIIGBF_ICONONLY)?;
+    let (w, h, buf) = resized(&wic, (w, h, buf), side)?;
+    upload_pbgra(dev, w, h, &buf)
+}
+
 /// The shell's icon, asked for at exactly `px` (the app's own image of that
 /// size when it has one), as premultiplied pixels.
 fn shell_pixels(wic: &IWICImagingFactory, source: &str, px: i32, what: SIIGBF) -> Result<(u32, u32, Vec<u8>)> {
+    let factory: IShellItemImageFactory = unsafe { SHCreateItemFromParsingName(&HSTRING::from(source), None)? };
+    factory_pixels(wic, &factory, px, what)
+}
+
+fn factory_pixels(wic: &IWICImagingFactory, factory: &IShellItemImageFactory, px: i32, what: SIIGBF) -> Result<(u32, u32, Vec<u8>)> {
     unsafe {
-        let factory: IShellItemImageFactory = SHCreateItemFromParsingName(&HSTRING::from(source), None)?;
         let hbm = factory.GetImage(SIZE { cx: px, cy: px }, what)?;
         // The bytes exactly as the shell made them.
         let bmp = wic.CreateBitmapFromHBITMAP(hbm, HPALETTE::default(), WICBitmapUsePremultipliedAlpha);
@@ -389,6 +465,13 @@ mod tests {
         assert_eq!(shape_distance(&px(&[255, 0, 255, 0]), &px(&[255, 0, 255, 0])), 0.0);
         assert_eq!(shape_distance(&px(&[255, 0, 255, 0]), &px(&[0, 255, 255, 0])), 127.5);
         assert!(shape_distance(&px(&[200, 0, 0, 0]), &px(&[210, 0, 0, 0])) <= SAME_SHAPE, "a little apart is the same drawing");
+    }
+
+    #[test]
+    fn a_file_source_names_its_file_and_index() {
+        assert_eq!(file_of(&file_icon_source(r"C:\Windows\explorer.exe", -3)), Some((-3, r"C:\Windows\explorer.exe")));
+        assert_eq!(file_of(r"C:\x.exe"), None);
+        assert_eq!(file_of("iconfile:x|a"), None);
     }
 
     #[test]
@@ -560,7 +643,10 @@ impl IconCache {
                 no_window_icon = icon.is_none();
                 icon
             }
-            None => shell_icon(dev, s, px).ok(),
+            None => match file_of(s) {
+                Some((index, path)) => file_icon(dev, path, index, px).ok(),
+                None => shell_icon(dev, s, px).ok(),
+            },
         });
         if no_window_icon {
             let tries = self.waiting.get(&k).map_or(0, |&(_, t)| t + 1);
@@ -584,7 +670,7 @@ impl IconCache {
         // Only the shell's icons come in sizes of their own; a window's
         // icon, the other kinds, are what `get` gives.
         let first = sources.iter().find(|s| !s.is_empty())?;
-        if window_of(first).is_some() {
+        if window_of(first).is_some() || file_of(first).is_some() {
             return self.get(dev, key, sources, large);
         }
         match zoom_pixels(first, small, large).and_then(|(w, h, px)| upload_pbgra(dev, w, h, &px)) {

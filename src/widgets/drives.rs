@@ -13,6 +13,8 @@ const ONE_COLUMN: usize = 5;
 /// Fewer rows than this are spaced as if there were this many.
 const ROWS_SPREAD: usize = 4;
 const COLUMN_GAP: f32 = 12.0;
+/// The room between two drives' cards, where there is some to spare.
+const CARD_GAP: f32 = 5.0;
 /// What a drive's name and bar need.
 pub const LINE_H: f32 = 24.0;
 
@@ -45,6 +47,17 @@ pub fn cells(n: usize, area: RectF) -> Vec<RectF> {
     let w = (area.w - (cols - 1) as f32 * COLUMN_GAP) / cols as f32;
     let h = area.h / n.div_ceil(cols).max(ROWS_SPREAD) as f32;
     (0..n).map(|i| RectF { x: area.x + (i % cols) as f32 * (w + COLUMN_GAP), y: area.y + (i / cols) as f32 * h, w, h }).collect()
+}
+
+/// The card in a drive's cell. Many drives sit closer together.
+pub fn card(cell: RectF) -> RectF {
+    let gap = (cell.h - LINE_H).clamp(0.0, CARD_GAP);
+    RectF { y: cell.y + gap / 2.0, h: cell.h - gap, ..cell }
+}
+
+/// What File Explorer opens to show a drive.
+pub fn root(letter: char) -> String {
+    format!("{letter}:\\")
 }
 
 /// The built-in drives, and those plugged in that Windows counts as such.
@@ -102,6 +115,11 @@ mod tests {
                 assert!(c[..i].iter().all(|b| a.x >= b.x + b.w || a.y >= b.y + b.h - 0.01), "{n}");
             }
         }
+        // Its card has room for the drive's name and bar, and stays inside.
+        for n in 1..=MOST {
+            assert!(cells(n, area).iter().all(|c| card(*c).h >= LINE_H && card(*c).y >= c.y && card(*c).y + card(*c).h <= c.y + c.h + 0.01), "{n}");
+        }
+        assert_eq!(root('D'), "D:\\");
         // The usual few have the whole width.
         assert_eq!((cells(4, area)[0].w, cells(5, area)[4].w), (120.0, 120.0));
     }

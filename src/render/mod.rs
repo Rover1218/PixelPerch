@@ -1,6 +1,7 @@
 pub mod device;
 pub mod image;
 pub mod island;
+pub mod lost;
 pub mod shoulder;
 
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
@@ -13,7 +14,11 @@ const GLASS_NO_BLUR_ALPHA: u8 = 0xAC;
 
 /// Windows' "Transparency effects" switch (Settings > Personalisation >
 /// Colours). When it is off, Windows draws every blur as a flat colour.
+/// Windows 10 has no blur for windows like ours.
 pub fn transparency_enabled() -> bool {
+    if !crate::winver::is_11() {
+        return false;
+    }
     let mut v = 1u32;
     let mut len = size_of::<u32>() as u32;
     let r = unsafe {
@@ -31,9 +36,10 @@ pub fn transparency_enabled() -> bool {
 }
 
 /// The glass tint to use. With Windows' transparency effects off there is no
-/// blur behind it, so the tint gets denser to keep text readable.
-pub fn glass_tint(tint: Rgba, blur: bool) -> Rgba {
-    if blur { tint } else { Rgba(tint.0, tint.1, tint.2, tint.3.max(GLASS_NO_BLUR_ALPHA)) }
+/// blur behind it, so the tint gets denser to keep text readable, unless the
+/// user chose how dense it is.
+pub fn glass_tint(tint: Rgba, as_is: bool) -> Rgba {
+    if as_is { tint } else { Rgba(tint.0, tint.1, tint.2, tint.3.max(GLASS_NO_BLUR_ALPHA)) }
 }
 
 /// How far the island's tint leans towards the music's colour.

@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use crate::config::{Backdrop, Rgba, BarApps, BatteryOpens, QuickButton, StartLogo, BarEdge, BarHide, BarMonitors, BarShape, BarSpeed, BarWidth, Config, Dodge, FollowMode, Idle, PANELS, Shape, SortBy, TimeFormat, with_panel};
+use crate::config::{Backdrop, Rgba, BarApps, BatteryOpens, QuickButton, StartLogo, BarEdge, BarHide, BarMonitors, BarShape, BarSpeed, BarWidth, ClockDate, Config, Dodge, FollowMode, Idle, OpenOn, PANELS, Shape, SortBy, TimeFormat, VerticalAlign, with_panel};
 use crate::i18n::Lang;
 use crate::layout::{OPEN_WIDTH_MIN, SLIM_H_MAX, SLIM_H_MIN};
 use crate::panels::PanelId;
@@ -22,6 +22,7 @@ const SEARCH_KEYS: &[(&str, &str)] = &[("alt+space", k!("Alt+Space")), ("ctrl+sp
 /// pictures' own words need no translating.
 const DATE_FORMATS: &[(&str, &str)] = &[("system", k!("Windows")), ("dd/MM/yyyy", "31/12/2026"), ("dd.MM.yyyy", "31.12.2026"), ("yyyy-MM-dd", "2026-12-31")];
 const SHOT_KEYS: &[(&str, &str)] = &[("ctrl+printscreen", k!("Ctrl+Print Screen")), ("ctrl+shift+s", k!("Ctrl+Shift+S")), ("off", k!("Off"))];
+const ISLAND_KEYS: &[(&str, &str)] = &[("alt+`", k!("Alt+`")), ("ctrl+shift+space", k!("Ctrl+Shift+Space")), ("off", k!("Off"))];
 
 /// Which of `options` is in use; none when config.toml has other keys.
 fn chosen_key(options: &'static [(&'static str, &'static str)], key: Hotkey) -> &'static str {
@@ -42,6 +43,8 @@ pub enum Control {
     Muted,
     /// Data folder path and buttons.
     DataFolder,
+    /// Settings, notes, tasks and reminders into a file and back (#154).
+    Backup,
     /// The version, whether there is a newer one, and a button.
     Updates,
     /// Calendars followed by their link, and how to add one.
@@ -85,6 +88,7 @@ impl Control {
                 | Control::Muted
                 | Control::Skipped
                 | Control::DataFolder
+                | Control::Backup
                 | Control::Updates
                 | Control::Calendars
                 | Control::Language
@@ -145,7 +149,7 @@ pub fn pages() -> Vec<Page> {
             colour: Rgba(0x8A, 0x8F, 0x98, 0xFF),
             rows: vec![
                 row(k!("Start with Windows"), k!("Open PixelPerch when you sign in"), toggle("general", "start_with_windows", |c| c.general.start_with_windows)),
-                row(k!("Look for updates"), k!("On GitHub, every 10 minutes; they are installed when you say so"), toggle("general", "updates", |c| c.general.updates)),
+                row(k!("Look for updates"), k!("On GitHub, every hour; they are installed when you say so"), toggle("general", "updates", |c| c.general.updates)),
                 row(
                     k!("Show tray icon"),
                     k!("Without it, right-click the island for Settings and Quit"),
@@ -157,14 +161,16 @@ pub fn pages() -> Vec<Page> {
                     Control::Choice {
                         table: "general",
                         key: "follow",
-                        options: &[("follow", k!("Follow mouse")), ("primary", k!("Main screen"))],
+                        options: &[("follow", k!("Follow mouse")), ("primary", k!("Main screen")), ("other", k!("Other screen"))],
                         get: |c| match c.general.follow {
                             FollowMode::Primary => "primary",
+                            FollowMode::Other => "other",
                             _ => "follow",
                         },
                     },
                 ).apart(),
                 row(k!("Hide in fullscreen"), k!("Games and videos get the whole screen"), toggle("island", "hide_in_fullscreen", |c| c.island.hide_in_fullscreen)),
+                row(k!("Always show clock in fullscreen"), k!("Keeps the clock pill visible even when a fullscreen app is open"), toggle("island", "fullscreen_clock", |c| c.island.fullscreen_clock)),
                 row(
                     k!("Over maximised windows"),
                     k!("Shrink to a thin line so it never covers tabs"),
@@ -183,14 +189,37 @@ pub fn pages() -> Vec<Page> {
                     Control::Choice {
                         table: "island",
                         key: "idle",
-                        options: &[("clock", k!("Clock")), ("line", k!("Thin line")), ("pill", k!("Empty pill"))],
+                        options: &[("clock", k!("Clock")), ("line", k!("Thin line")), ("pill", k!("Empty pill")), ("hidden", k!("Hidden"))],
                         get: |c| match c.island.idle {
                             Idle::Clock => "clock",
                             Idle::Line => "line",
                             Idle::Pill => "pill",
+                            Idle::Hidden => "hidden",
                         },
                     },
                 ).apart(),
+                row(
+                    k!("Date on the island's clock"),
+                    k!("Shown beside the time; Windows means your short date"),
+                    Control::Choice {
+                        table: "island",
+                        key: "clock_date",
+                        options: &[
+                            ("none", k!("Off")),
+                            ("weekday", k!("Weekday")),
+                            ("day", k!("Day and month")),
+                            ("short", k!("Windows")),
+                            ("iso", "2026-12-31"),
+                        ],
+                        get: |c| match c.island.clock_date {
+                            ClockDate::None => "none",
+                            ClockDate::Weekday => "weekday",
+                            ClockDate::Day => "day",
+                            ClockDate::Short => "short",
+                            ClockDate::Iso => "iso",
+                        },
+                    },
+                ),
                 row(
                     k!("Thin line while music plays"),
                     k!("The closed island stays a thin line; hover it to see the music"),
@@ -235,6 +264,16 @@ pub fn pages() -> Vec<Page> {
             colour: Rgba(0xC9, 0x4F, 0xE0, 0xFF),
             rows: vec![
                 row(k!("Theme"), k!("Colours of the island"), Control::Themes),
+                row(
+                    k!("Windows accent colour"),
+                    k!("Themes without an accent of their own use it, and follow when it changes"),
+                    toggle("general", "windows_accent", |c| c.general.windows_accent),
+                ),
+                row(
+                    k!("Opacity"),
+                    k!("Lower shows more of what is behind the island and the dock"),
+                    slider("island", "opacity", crate::config::OPACITY_MIN, 100.0, 5.0, "%", |c| c.active_theme().opacity()),
+                ),
                 row(k!("Solid when closed"), k!("Windows behind don't show through; music colours still do"), toggle("island", "solid", |c| c.island.solid)),
                 row(
                     k!("Shape"),
@@ -248,6 +287,7 @@ pub fn pages() -> Vec<Page> {
                 ),
                 row(k!("Closed width"), "", slider("island", "collapsed_w", 140.0, 320.0, 2.0, "", |c| c.island.collapsed_w)).apart(),
                 row(k!("Closed height"), "", slider("island", "collapsed_h", 26.0, 44.0, 1.0, "", |c| c.island.collapsed_h)),
+                row(k!("Clock size"), "", slider("island", "clock_size", crate::config::CLOCK_SIZE_MIN, crate::config::CLOCK_SIZE_MAX, 5.0, "%", |c| c.island.clock_size)),
                 row(k!("Open width"), "", slider("island", "expanded_w", OPEN_WIDTH_MIN, 800.0, 10.0, "", |c| c.island.expanded_w)),
                 row(k!("Open height"), "", slider("island", "expanded_h", 200.0, 400.0, 10.0, "", |c| c.island.expanded_h)),
                 row(k!("Closed corners"), "", slider("island", "radius_collapsed", 4.0, 22.0, 1.0, "", |c| c.island.radius_collapsed)).apart(),
@@ -261,6 +301,29 @@ pub fn pages() -> Vec<Page> {
             subtitle: k!("How quickly the island opens and closes"),
             colour: Rgba(0xF5, 0x82, 0x2A, 0xFF),
             rows: vec![
+                row(
+                    k!("Open island"),
+                    k!("Point at the closed island, or click it"),
+                    Control::Choice {
+                        table: "island",
+                        key: "open_on",
+                        options: &[("hover", k!("Hover")), ("click", k!("Click"))],
+                        get: |c| match c.island.open_on {
+                            OpenOn::Hover => "hover",
+                            OpenOn::Click => "click",
+                        },
+                    },
+                ),
+                row(
+                    k!("Open island key"),
+                    k!("Opens or closes the island from any app"),
+                    Control::Choice {
+                        table: "island",
+                        key: "key",
+                        options: ISLAND_KEYS,
+                        get: |c| chosen_key(ISLAND_KEYS, c.island.key),
+                    },
+                ),
                 row(k!("Open after hovering"), k!("How long the pointer rests before it opens"), slider("island", "hover_delay_ms", 0.0, 1000.0, 50.0, " ms", |c| c.island.hover_delay_ms as f32)),
                 row(k!("Close after leaving"), "", slider("island", "collapse_delay_ms", 100.0, 1500.0, 50.0, " ms", |c| c.island.collapse_delay_ms as f32)),
                 row(k!("Popup time"), k!("How long volume, caps lock… popups stay"), slider("popups", "duration_ms", 800.0, 5000.0, 100.0, " ms", |c| c.popups.duration_ms as f32)),
@@ -337,6 +400,19 @@ pub fn pages() -> Vec<Page> {
                     },
                 ),
                 row(
+                    k!("Icons on a side dock"),
+                    k!("Start at the top and add below, or centred along the side"),
+                    Control::Choice {
+                        table: "taskbar",
+                        key: "vertical_align",
+                        options: &[("centre", k!("Centred")), ("top", k!("From the top"))],
+                        get: |c| match c.taskbar.vertical_align {
+                            VerticalAlign::Top => "top",
+                            VerticalAlign::Centre => "centre",
+                        },
+                    },
+                ),
+                row(
                     k!("Auto-hide"),
                     k!("Push the pointer against the edge to bring the dock back"),
                     toggle("taskbar", "autohide", |c| c.taskbar.hiding() != BarHide::Off),
@@ -384,10 +460,24 @@ pub fn pages() -> Vec<Page> {
                     Control::Choice {
                         table: "taskbar",
                         key: "apps",
-                        options: &[("all", k!("All apps")), ("screen", k!("Only that screen's"))],
+                        options: &[("all", k!("All apps")), ("screen", k!("Only that screen's")), ("open", k!("Only open apps"))],
                         get: |c| match c.taskbar.apps {
                             BarApps::All => "all",
                             BarApps::Screen => "screen",
+                            BarApps::Open => "open",
+                        },
+                    },
+                ),
+                row(
+                    k!("Tray icons"),
+                    k!("With more than one screen"),
+                    Control::Choice {
+                        table: "taskbar",
+                        key: "tray",
+                        options: &[("primary", k!("Main screen")), ("all", k!("Every screen"))],
+                        get: |c| match c.taskbar.tray {
+                            BarMonitors::Primary => "primary",
+                            BarMonitors::All => "all",
                         },
                     },
                 ),
@@ -409,6 +499,7 @@ pub fn pages() -> Vec<Page> {
                 row(k!("Network speed always shown"), k!("Down and up beside the icon, every second"), toggle("taskbar", "net_speed", |c| c.taskbar.net_speed)),
                 row(k!("Sound on the dock"), k!("Its level; a click opens the volume, the wheel over it turns it"), toggle("taskbar", "sound", |c| c.taskbar.sound)),
                 row(k!("Keyboard language"), k!("Shown when you have more than one; a click switches"), toggle("taskbar", "language", |c| c.taskbar.language)),
+                row(k!("IME mode"), k!("Whether a Chinese, Japanese or Korean keyboard types its own letters or English"), toggle("taskbar", "ime", |c| c.taskbar.ime)),
                 row(
                     k!("Battery opens"),
                     k!("PixelPerch's controls on the island, or Windows' quick settings"),
@@ -436,7 +527,7 @@ pub fn pages() -> Vec<Page> {
                 row(k!("Clock on the dock"), k!("The notch already shows the time when nothing is playing"), toggle("taskbar", "clock", |c| c.taskbar.clock)),
                 row(k!("Volume with the wheel"), k!("Scroll over the dock to turn the volume"), toggle("taskbar", "wheel_volume", |c| c.taskbar.wheel_volume)),
                 row(k!("Show desktop"), k!("A thin strip at the end of the dock"), toggle("taskbar", "desktop", |c| c.taskbar.desktop)),
-                row(k!("Line on Show desktop"), k!("Without it, the strip lights up only under the pointer"), toggle("taskbar", "desktop_line", |c| c.taskbar.desktop_line)),
+                row(k!("Line on Show desktop"), k!("Without it, the strip lights up only under the pointer"), toggle("taskbar", "desktop_line", |c| c.taskbar.desktop && c.taskbar.desktop_line)),
                 row(k!("theHUB on the dock"), k!("While theHUB runs in its mini layout, its bar sits at the dock's end"), toggle("taskbar", "thehub", |c| c.taskbar.thehub)),
                 row(k!("Icon zoom"), k!("Icons grow under the pointer"), toggle("taskbar", "zoom", |c| c.taskbar.zoom)).apart(),
                 row(
@@ -535,6 +626,11 @@ pub fn pages() -> Vec<Page> {
                     k!("Fetched from LRCLIB using only the song title and artist"),
                     toggle("music", "lyrics", |c| c.music.lyrics),
                 ),
+                row(
+                    k!("Lyrics on closed island"),
+                    k!("Show the current line on the closed island while playing"),
+                    toggle("music", "closed_lyrics", |c| c.music.closed_lyrics),
+                ),
                 row(k!("Island in the music's colour"), k!("While something plays"), toggle("music", "tint", |c| c.music.tint)),
                 row(k!("Clock while music plays"), k!("On the closed island, between the cover and the bars"), toggle("music", "clock", |c| c.music.clock)),
                 row(k!("Only icons on the buttons"), k!("Under the record: the apps' icons, without their names"), toggle("music", "icons_only", |c| c.music.icons_only)),
@@ -579,7 +675,7 @@ pub fn pages() -> Vec<Page> {
                 row(k!("Muted apps"), k!("These never pop up"), Control::Muted),
             ],
         },
-        Page { title: k!("Data & about"), glyph: '\u{E946}', subtitle: k!("Where things are kept, and the version"), colour: Rgba(0xA0, 0x71, 0x4F, 0xFF), rows: vec![row(k!("Data folder"), k!("Settings and clipboard history live here"), Control::DataFolder), row(k!("Updates"), "", Control::Updates)] },
+        Page { title: k!("Data & about"), glyph: '\u{E946}', subtitle: k!("Where things are kept, and the version"), colour: Rgba(0xA0, 0x71, 0x4F, 0xFF), rows: vec![row(k!("Data folder"), k!("Settings and clipboard history live here"), Control::DataFolder), row(k!("Backup"), k!("Settings, notes, tasks and reminders in one file"), Control::Backup), row(k!("Updates"), "", Control::Updates)] },
     ]
 }
 
@@ -612,6 +708,11 @@ pub fn chosen_language(value: &str) -> &'static str {
     Lang::from_code(value).map_or(crate::i18n::SYSTEM, Lang::code)
 }
 
+/// What a switch turned `on` needs on too: the line is on the Show desktop strip.
+pub fn needs(table: &str, key: &str, on: bool) -> Option<&'static str> {
+    (on && (table, key) == ("taskbar", "desktop_line")).then_some("desktop")
+}
+
 /// Is this theme a glass (see-through) one, for its preview card.
 pub fn is_glass(b: Backdrop) -> bool {
     b == Backdrop::Glass
@@ -636,9 +737,33 @@ mod tests {
                 let text = set_value("", table, key, &value);
                 let parsed = crate::config::parse(&text);
                 assert!(parsed.is_ok(), "{table}.{key} = {value}: {:?}", parsed.err());
+                // Until it is moved, the opacity shown is the theme's own.
+                if key == "opacity" {
+                    assert_eq!(parsed.unwrap().active_theme().tint, c.active_theme().tint);
+                    continue;
+                }
+                // Off while Show desktop is, whatever it is set to.
+                if key == "desktop_line" {
+                    continue;
+                }
                 assert_eq!(parsed.unwrap(), c, "{table}.{key} default must round-trip");
             }
         }
+    }
+
+    #[test]
+    fn the_line_brings_the_show_desktop_strip_with_it() {
+        let line = pages().into_iter().flat_map(|p| p.rows).find_map(|r| match r.control {
+            Control::Toggle { key: "desktop_line", get, .. } => Some(get),
+            _ => None,
+        });
+        let line = line.expect("its row");
+        let mut c = Config::default();
+        assert!(!c.taskbar.desktop && !line(&c), "no strip, no line");
+        c.taskbar.desktop = true;
+        assert!(line(&c));
+        assert_eq!(needs("taskbar", "desktop_line", true), Some("desktop"));
+        assert_eq!((needs("taskbar", "desktop_line", false), needs("taskbar", "clock", true)), (None, None));
     }
 
     #[test]
@@ -656,7 +781,7 @@ mod tests {
             .collect();
         assert_eq!(
             keys,
-            ["enabled", "shape", "width", "edge", "autohide", "hide", "handle", "room", "under", "monitors", "apps", "badges", "start_logo", "start", "search", "mic", "network", "net_speed", "sound", "language", "battery", "quick", "clock", "wheel_volume", "desktop", "desktop_line", "thehub", "zoom", "speed", "height", "icons", "gap"]
+            ["enabled", "shape", "width", "edge", "vertical_align", "autohide", "hide", "handle", "room", "under", "monitors", "apps", "tray", "badges", "start_logo", "start", "search", "mic", "network", "net_speed", "sound", "language", "ime", "battery", "quick", "clock", "wheel_volume", "desktop", "desktop_line", "thehub", "zoom", "speed", "height", "icons", "gap"]
         );
     }
 
@@ -687,12 +812,12 @@ mod tests {
 
     #[test]
     fn rows_are_grouped_into_cards() {
-        assert_eq!(cards_of("General"), [0..3, 3..8, 8..11, 11..12]);
+        assert_eq!(cards_of("General"), [0..3, 3..9, 9..13, 13..15, 15..16]);
         // The theme cards stand alone; sizes and corners each have their own card.
-        assert_eq!(cards_of("Appearance"), [0..1, 1..3, 3..7, 7..10]);
+        assert_eq!(cards_of("Appearance"), [0..1, 1..5, 5..10, 10..13]);
         let behaviour = cards_of("Behaviour");
-        assert_eq!((behaviour.len(), behaviour[0].clone()), (1, 0..3));
-        assert_eq!(cards_of("Data & about"), [0..1, 1..2]);
+        assert_eq!((behaviour.len(), behaviour[0].clone()), (1, 0..5));
+        assert_eq!(cards_of("Data & about"), [0..1, 1..2, 2..3]);
         let tabs = cards_of("Tabs");
         assert_eq!(tabs[0], 0..PANELS.len(), "tabs on and off share the first card");
     }
@@ -720,7 +845,8 @@ mod tests {
     #[test]
     fn every_language_is_offered_after_following_windows() {
         let all = languages();
-        assert_eq!(all.len(), 13);
+        assert_eq!(all.len(), 14);
+        assert!(all.iter().any(|&(v, name)| v == "he" && name == "עברית"));
         assert_eq!(all[0], ("system", "Same as Windows"));
         assert!(all.iter().any(|&(v, name)| v == "zh-CN" && name == "简体中文"));
         for (v, _) in &all {

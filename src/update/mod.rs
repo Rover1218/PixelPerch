@@ -22,14 +22,18 @@ use offer::{Found, Offer};
 
 /// This fork's page. Its copies are built from git, so it has no releases.
 pub const PAGE: &str = "https://github.com/isoplease/PixelPerch";
+/// The videos about PixelPerch.
+pub const CHANNEL: &str = "https://www.youtube.com/@Rover_Op";
 /// Where people can support the project with a coffee or a monthly amount.
 pub const SPONSOR: &str = "https://github.com/sponsors/Rover1218";
 /// Where the newest release keeps its files: only when set while building.
 /// The fork never looks at the original project's releases, whose setup
 /// would replace it and drop the fork's own features.
 const FEED: Option<&str> = option_env!("PIXELPERCH_FEED");
-const SETUP: &str = "PixelPerch-Setup.exe";
-const EVERY: Duration = Duration::from_secs(10 * 60);
+/// Each kind of PC fetches its own; x64's names are the ones there always were.
+const SETUP: &str = if cfg!(target_arch = "aarch64") { "PixelPerch-Setup-arm64.exe" } else { "PixelPerch-Setup.exe" };
+const OFFER: &str = if cfg!(target_arch = "aarch64") { "update-arm64.json" } else { "update.json" };
+const EVERY: Duration = Duration::from_secs(60 * 60);
 /// After signing in, the network takes a moment.
 const FIRST: Duration = Duration::from_secs(20);
 
@@ -57,10 +61,11 @@ fn folder() -> PathBuf {
 
 /// UI thread: starts looking, or only when asked to (`by_itself` off).
 pub fn sync(by_itself: bool, tx: &EventSender) {
+    // Copies that don't look for updates need it too, to start again after a restore.
+    TO_APP.set(Some(tx.clone()));
     if STORE || FEED.is_none() {
         return;
     }
-    TO_APP.set(Some(tx.clone()));
     THREAD.with_borrow_mut(|t| {
         if t.as_ref().is_some_and(|(b, _)| *b == by_itself) {
             return;
@@ -99,9 +104,18 @@ pub fn check_now() {
 
 /// From the Settings window: the app is to do it.
 pub fn ask_install() {
+    ask(TrayCommand::Update);
+}
+
+/// The same for starting again (a backup is put in place then).
+pub fn ask_restart() {
+    ask(TrayCommand::Restart);
+}
+
+fn ask(what: TrayCommand) {
     TO_APP.with_borrow(|t| {
         if let Some(tx) = t {
-            tx.send(AppEvent::Run(TrayCommand::Update));
+            tx.send(AppEvent::Run(what));
         }
     });
 }
@@ -149,7 +163,7 @@ fn fetched(offer: &Offer) -> Option<Vec<u8>> {
 fn look(ready: &Option<Offer>) -> Result<Status, String> {
     let feed = FEED.ok_or("no feed")?;
     let net = Net::new().map_err(|e| e.to_string())?;
-    let json = net.json(&format!("{feed}update.json")).map_err(|e| e.to_string())?.ok_or("no release to be found")?;
+    let json = net.json(&format!("{feed}{OFFER}")).map_err(|e| e.to_string())?.ok_or("no release to be found")?;
     let offer = match offer::read(json, offer::current()) {
         Found::Latest => return Ok(Status::Latest),
         Found::Refused => return Err("the release isn't signed by the project".into()),

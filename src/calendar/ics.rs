@@ -1,25 +1,24 @@
 //! Reads a calendar file (iCalendar, RFC 5545) as served by Google Calendar,
 //! Outlook or Todoist: its events between two times, repeating ones laid out
-//! by the `rrule` crate. Times come out in local minutes since 1970, as
+//! by `repeat`. Times come out in local minutes since 1970, as
 //! reminders count them (see `remind::now`).
 
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use chrono::{DateTime, Datelike, NaiveDate, NaiveDateTime, TimeZone, Utc};
-use rrule::{RRule, RRuleSet, Tz, Unvalidated};
+
+use super::repeat::Rule;
+use super::zone::Named;
 
 /// The most times one repeating event is laid out.
-const MOST_TIMES: u16 = 1000;
+const MOST_TIMES: usize = 1000;
 /// The most events read from one file, and kept from it.
 const MOST_EVENTS: usize = 20_000;
-/// The longest a title is kept.
-const TITLE_MOST: usize = 200;
 /// Years outside these are taken for "never" or a mistake, and left out.
 const YEARS: std::ops::RangeInclusive<i32> = 1900..=2200;
 /// The longest an event is taken to last (minutes): a year.
 const LONGEST: i64 = 366 * DAY_MIN;
-/// Rules repeating more often than daily show their event once.
-const TOO_OFTEN: [&str; 3] = ["FREQ=SECONDLY", "FREQ=MINUTELY", "FREQ=HOURLY"];
 const DAY_MIN: i64 = 24 * 60;
 /// The title of an event that has none (a "busy" block).
 const NAMELESS: &str = k!("Busy");
@@ -27,7 +26,7 @@ const NAMELESS: &str = k!("Busy");
 /// One event, or one time of a repeating one.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Event {
-    pub title: String,
+    pub title: Arc<str>,
     /// Local minutes since 1970.
     pub start: i64,
     pub end: i64,
@@ -116,7 +115,7 @@ impl Prop {
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Zone {
     Utc,
-    Named(chrono_tz::Tz),
+    Named(Named),
     Local,
 }
 
@@ -147,33 +146,24 @@ impl When {
         let t = match self.zone {
             Zone::Local => self.at,
             Zone::Utc => local(Utc.from_utc_datetime(&self.at)),
-            Zone::Named(z) => local(in_zone(&z, self.at)?.with_timezone(&Utc)),
+            Zone::Named(z) => local(z.utc(self.at)?),
         };
         Some(t.and_utc().timestamp().div_euclid(60))
     }
 
-    /// The same time for `rrule`, told in `zone` (a time as written is told
-    /// as if in UTC, and read back the same way).
-    fn for_rule(self, zone: Zone) -> Option<DateTime<Tz>> {
-        let tz = rule_zone(zone);
-        match self.zone {
-            Zone::Local => in_zone(&tz, self.at),
-            Zone::Utc => Some(Utc.from_utc_datetime(&self.at).with_timezone(&tz)),
-            Zone::Named(z) => Some(in_zone(&z, self.at)?.with_timezone(&tz)),
+    /// What the clocks of `zone` show then. A time as written stays as it is,
+    /// and one in UTC does for an event that is told as written.
+    fn on_clocks_of(self, zone: Zone) -> Option<NaiveDateTime> {
+        let utc = match self.zone {
+            Zone::Local => return Some(self.at),
+            z if z == zone => return Some(self.at),
+            Zone::Utc => self.at,
+            Zone::Named(z) => z.utc(self.at)?.naive_utc(),
+        };
+        match zone {
+            Zone::Named(z) => z.clock(utc),
+            Zone::Utc | Zone::Local => Some(utc),
         }
-    }
-}
-
-/// The time `at` on the clocks of `zone`; one the clocks skip (the hour
-/// they go forward) is taken an hour later, as they show then.
-fn in_zone<Z: TimeZone>(zone: &Z, at: NaiveDateTime) -> Option<DateTime<Z>> {
-    zone.from_local_datetime(&at).earliest().or_else(|| zone.from_local_datetime(&(at + chrono::Duration::hours(1))).earliest())
-}
-
-fn rule_zone(z: Zone) -> Tz {
-    match z {
-        Zone::Named(t) => Tz::Tz(t),
-        Zone::Utc | Zone::Local => Tz::UTC,
     }
 }
 
@@ -182,25 +172,13 @@ fn rule_zone(z: Zone) -> Tz {
 fn zone_named(name: &str) -> Zone {
     // Some write a path before the name: "/mozilla.org/20050126_1/Europe/Berlin".
     let tails = std::iter::once(name).chain(name.match_indices('/').map(|(i, _)| &name[i + 1..]));
-    let iana = tails.filter(|t| !t.is_empty()).find_map(|t| t.parse::<chrono_tz::Tz>().ok());
-    iana.or_else(|| windows_zone(name)?.parse().ok()).map_or(Zone::Local, Zone::Named)
-}
-
-/// The IANA name of a Windows zone ("India Standard Time"), from the ICU
-/// that comes with Windows.
-fn windows_zone(name: &str) -> Option<String> {
-    use windows::Win32::Globalization::{U_ZERO_ERROR, ucal_getTimeZoneIDForWindowsID};
-    let wide: Vec<u16> = name.encode_utf16().collect();
-    let mut out = [0u16; 64];
-    let mut status = U_ZERO_ERROR;
-    let n = unsafe { ucal_getTimeZoneIDForWindowsID(wide.as_ptr(), wide.len() as i32, windows::core::PCSTR::null(), out.as_mut_ptr(), out.len() as i32, &mut status) };
-    (status.0 <= 0 && n > 0).then(|| String::from_utf16_lossy(&out[..(n as usize).min(out.len())]))
+    tails.filter(|t| !t.is_empty()).find_map(Named::iana).or_else(|| Named::windows(name)).map_or(Zone::Local, Zone::Named)
 }
 
 /// An event as written in the file.
 struct Raw {
     uid: String,
-    title: String,
+    title: Arc<str>,
     start: When,
     end: Option<When>,
     /// Minutes, from DURATION.
@@ -242,7 +220,7 @@ impl Raw {
         let first = |name: &str| find(name).and_then(|p| p.times().into_iter().next());
         Some(Raw {
             uid: find("UID").map(|p| p.value.clone()).unwrap_or_default(),
-            title: find("SUMMARY").map(|p| unescape(&p.value).chars().take(TITLE_MOST).collect::<String>()).filter(|t| !t.trim().is_empty()).unwrap_or_else(|| crate::i18n::tr(NAMELESS).into()),
+            title: find("SUMMARY").map(|p| unescape(&p.value)).filter(|t| !t.trim().is_empty()).map(Arc::from).unwrap_or_else(|| crate::i18n::tr(NAMELESS).into()),
             start: first("DTSTART")?,
             end: first("DTEND"),
             duration: find("DURATION").and_then(|p| duration(&p.value)),
@@ -269,43 +247,25 @@ impl Raw {
         let starts = self.rule.as_deref().filter(|_| self.recurrence_id.is_none()).and_then(|r| self.repeats(r, from - length, to));
         match starts {
             Some(list) => list.into_iter().filter_map(event).collect(),
-            // Once (or a rule `rrule` can't follow).
+            // Once (or a rule `repeat` can't follow).
             None => event(self.start).into_iter().collect(),
         }
     }
 
     /// The times a repeating event starts between `from` and `to`.
     fn repeats(&self, rule: &str, from: i64, to: i64) -> Option<Vec<When>> {
-        if TOO_OFTEN.iter().any(|f| rule.to_ascii_uppercase().contains(f)) {
-            return None;
-        }
+        let rule = Rule::of(rule)?;
         let zone = self.start.zone;
-        let start = self.start.for_rule(zone)?;
-        let rule: RRule<Unvalidated> = until_in_utc(rule, zone).parse().ok()?;
-        let set = self.skipped.iter().filter_map(|s| s.for_rule(zone)).fold(RRuleSet::new(start).rrule(rule.validate(start).ok()?), RRuleSet::exdate);
-        // Wide of the window: local time is at most a day from UTC.
-        let edge = |m: i64| Some(Utc.timestamp_opt(m * 60, 0).single()?.with_timezone(&rule_zone(zone)));
-        let set = set.after(edge(from - DAY_MIN)?).before(edge(to + DAY_MIN)?);
-        Some(set.all(MOST_TIMES).dates.into_iter().map(|d| When { at: d.naive_local(), zone, date: self.start.date }).collect())
-    }
-}
-
-/// The rule with its UNTIL in UTC, as `rrule` wants it: a day's end for a
-/// date, and a time as written or in a zone moved to UTC.
-fn until_in_utc(rule: &str, zone: Zone) -> String {
-    let part = |p: &str| {
-        let Some(v) = p.strip_prefix("UNTIL=").or_else(|| p.strip_prefix("until=")) else { return p.to_string() };
-        if v.ends_with(['Z', 'z']) {
-            return p.to_string();
-        }
-        let at = match NaiveDate::parse_from_str(v, "%Y%m%d") {
-            Ok(d) => d.and_hms_opt(23, 59, 59),
-            Err(_) => NaiveDateTime::parse_from_str(v, "%Y%m%dT%H%M%S").ok(),
+        let skipped: HashSet<NaiveDateTime> = self.skipped.iter().filter_map(|s| s.on_clocks_of(zone)).collect();
+        let in_utc = |at: NaiveDateTime| match zone {
+            Zone::Named(z) => z.utc(at).map(|t| t.naive_utc()),
+            Zone::Utc | Zone::Local => Some(at),
         };
-        let utc = at.and_then(|at| When { at, zone, date: false }.for_rule(Zone::Utc));
-        utc.map_or_else(|| p.to_string(), |u| format!("UNTIL={}", u.format("%Y%m%dT%H%M%SZ")))
-    };
-    rule.split(';').map(part).collect::<Vec<_>>().join(";")
+        // Wide of the window: local time is at most a day from UTC.
+        let edge = |m: i64| Some(Utc.timestamp_opt(m * 60, 0).single()?.naive_utc());
+        let times = rule.times(self.start.at, edge(from - DAY_MIN)?, edge(to + DAY_MIN)?, MOST_TIMES, &in_utc);
+        Some(times.into_iter().filter(|at| !skipped.contains(at)).map(|at| When { at, zone, date: self.start.date }).collect())
+    }
 }
 
 /// Minutes in a DURATION such as `PT1H30M` or `P1D`; `None` for one that
@@ -435,7 +395,7 @@ mod tests {
         ));
         let starts: Vec<i64> = e.iter().map(|e| e.start).collect();
         assert_eq!(starts, [1, 15, 22].map(|d| day(2026, 12, d) + 18 * 60));
-        assert!(e.iter().all(|e| e.end - e.start == 60 && e.title == "Gym"));
+        assert!(e.iter().all(|e| e.end - e.start == 60 && e.title.as_ref() == "Gym"));
     }
 
     #[test]
@@ -453,7 +413,7 @@ mod tests {
             "BEGIN:VEVENT\r\nUID:m\r\nSUMMARY:Sync\r\nDTSTART:20261201T100000Z\r\nRRULE:FREQ=DAILY;COUNT=3\r\nEND:VEVENT\r\n\
              BEGIN:VEVENT\r\nUID:m\r\nRECURRENCE-ID:20261202T100000Z\r\nSUMMARY:Sync (moved)\r\nDTSTART:20261202T150000Z\r\nEND:VEVENT\r\n",
         ));
-        let got: Vec<(i64, &str)> = e.iter().map(|e| (e.start, e.title.as_str())).collect();
+        let got: Vec<(i64, &str)> = e.iter().map(|e| (e.start, e.title.as_ref())).collect();
         assert_eq!(got, [(day(2026, 12, 1) + 600, "Sync"), (day(2026, 12, 2) + 900, "Sync (moved)"), (day(2026, 12, 3) + 600, "Sync")]);
     }
 
@@ -464,13 +424,21 @@ mod tests {
              BEGIN:VEVENT\r\nUID:t\r\nSUMMARY:Lunch\\, with Sam\\; then a ve\r\n ry long walk\r\nDTSTART:20261210T120000Z\r\nEND:VEVENT\r\n",
         ));
         assert_eq!(e.len(), 1);
-        assert_eq!(e[0].title, "Lunch, with Sam; then a very long walk");
+        assert_eq!(e[0].title.as_ref(), "Lunch, with Sam; then a very long walk");
+    }
+
+    #[test]
+    fn a_long_title_is_kept_whole() {
+        let long = "Quarterly planning, ".repeat(20);
+        let e = all(&cal(&format!("BEGIN:VEVENT\r\nUID:l\r\nSUMMARY:{}\r\nDTSTART:20261210T120000Z\r\nEND:VEVENT\r\n", long.replace(',', "\\,"))));
+        assert!(long.chars().count() > 200);
+        assert_eq!(e[0].title.as_ref(), long);
     }
 
     #[test]
     fn a_duration_gives_the_end_and_a_nameless_event_has_a_title() {
         let e = all(&cal("BEGIN:VEVENT\r\nUID:a\r\nDTSTART:20261210T090000Z\r\nDURATION:PT1H30M\r\nEND:VEVENT\r\n"));
-        assert_eq!((e[0].end - e[0].start, e[0].title.as_str()), (90, "Busy"));
+        assert_eq!((e[0].end - e[0].start, e[0].title.as_ref()), (90, "Busy"));
     }
 
     #[test]
@@ -483,7 +451,7 @@ mod tests {
              BEGIN:VEVENT\r\nUID:d\r\nRECURRENCE-ID:99991231T235959Z\r\nSUMMARY:x\r\nDTSTART:20261211T090000Z\r\nEND:VEVENT\r\n",
         );
         let e = read(&odd, 0, day(2030, 1, 1), &ist).unwrap();
-        let titles: Vec<&str> = e.iter().map(|e| e.title.as_str()).collect();
+        let titles: Vec<&str> = e.iter().map(|e| e.title.as_ref()).collect();
         assert_eq!(titles, ["long", "x"]);
     }
 
@@ -514,7 +482,7 @@ mod tests {
     }
 
     #[test]
-    fn a_huge_calendar_is_cut_short_and_long_titles_too() {
+    fn the_event_count_is_bounded_and_full_titles_are_kept() {
         let many: String = (0..MOST_EVENTS + 50)
             .map(|i| format!("BEGIN:VEVENT\r\nUID:{i}\r\nSUMMARY:x\r\nDTSTART:20261210T{:02}{:02}00Z\r\nEND:VEVENT\r\n", (i / 60) % 24, i % 60))
             .collect();
@@ -523,7 +491,7 @@ mod tests {
         let daily: String = (0..30).map(|i| format!("BEGIN:VEVENT\r\nUID:{i}\r\nSUMMARY:x\r\nDTSTART:20260101T0900{:02}Z\r\nRRULE:FREQ=MINUTELY\r\nEND:VEVENT\r\n", i)).collect();
         assert!(all(&cal(&daily)).len() <= MOST_EVENTS);
         let long = all(&cal(&format!("BEGIN:VEVENT\r\nUID:a\r\nSUMMARY:{}\r\nDTSTART:20261210T090000Z\r\nEND:VEVENT\r\n", "y".repeat(5000))));
-        assert_eq!(long[0].title.chars().count(), TITLE_MOST);
+        assert_eq!(long[0].title.chars().count(), 5000);
     }
 
     #[test]

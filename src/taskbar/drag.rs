@@ -9,8 +9,8 @@ use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXDRAG};
 
 use super::Host;
 use super::bar::BarHit;
-use super::layout::{SysItem, SysOrder};
 use super::tray::order_key;
+use crate::config::StatusItem;
 use crate::layout::RectF;
 
 /// A button held down, and dragged once the pointer has moved enough.
@@ -23,7 +23,7 @@ pub(super) struct Press {
     /// A tray icon, `key` its order key.
     tray: bool,
     /// A system button.
-    sys: Option<SysItem>,
+    sys: Option<StatusItem>,
 }
 
 /// The button a pointer at `pos` (along the dock) is on, the ends reaching
@@ -159,7 +159,9 @@ impl Host {
                 if groups.iter().any(|g| g.key.starts_with("pin:")) {
                     self.icons.clear();
                 }
-                self.load_pins();
+                // The same pins in another order: nothing to read again, which
+                // could hold up the drag at every step (#183).
+                self.tasks.move_pin(a, b);
             }
             (None, None) => self.tasks.move_group(&key, &target.key),
             // Pinned apps stay in front of the rest.
@@ -176,20 +178,21 @@ impl Host {
             return;
         }
         self.move_tray_icon(false, from, to);
-        self.redraw(i);
+        self.redraw_tray_bars();
         self.set_hover(i, Some(BarHit::Tray(to)));
     }
 
-    fn drag_sys_to(&mut self, i: usize, item: SysItem, pos: f32, vertical: bool) {
-        let order = SysOrder::from_names(&self.cfg.system_order);
-        let cells = self.bars[i].parts.sys_cells(order);
+    fn drag_sys_to(&mut self, i: usize, item: StatusItem, pos: f32, vertical: bool) {
+        let order = self.cfg.order();
+        let cells = self.bars[i].parts.sys_cells(&order);
         let rects: Vec<RectF> = cells.iter().map(|(_, r)| *r).collect();
         let Some(to) = slot_at(&rects, pos, vertical) else { return };
         let target = cells[to].0;
         if target == item {
             return;
         }
-        self.cfg.system_order = order.moved(item, target).names();
+        self.cfg.status_order = item_moved(&order, item, target);
+        self.bars.iter_mut().for_each(|b| b.set_status_order(&self.cfg.status_order));
         self.redraw_all();
         self.set_hover(i, Some(sys_hit(target)));
     }
@@ -206,7 +209,8 @@ impl Host {
             return true;
         }
         if p.sys.is_some() {
-            self.save("system_order", &crate::settings::edit::toml_array(&self.cfg.system_order));
+            let names: Vec<String> = self.cfg.order().iter().map(|s| s.name().to_string()).collect();
+            self.save("status_order", &crate::settings::edit::toml_array(&names));
             return true;
         }
         if self.tasks.groups().iter().any(|g| g.key == p.key && g.pin.is_some())
@@ -218,35 +222,54 @@ impl Host {
     }
 }
 
+/// The order after `from` was dragged onto `to`: it takes `to`'s place and
+/// the others make way, hidden ones keeping theirs among them.
+fn item_moved(order: &[StatusItem], from: StatusItem, to: StatusItem) -> Vec<StatusItem> {
+    let at = |x: StatusItem| order.iter().position(|s| *s == x).unwrap_or(0);
+    moved(order, at(from), at(to))
+}
+
 /// The system button a part of the dock is, if it is one.
-fn sys_item(h: BarHit) -> Option<SysItem> {
+fn sys_item(h: BarHit) -> Option<StatusItem> {
     Some(match h {
-        BarHit::Mic => SysItem::Mic,
-        BarHit::Lang => SysItem::Lang,
-        BarHit::Net => SysItem::Net,
-        BarHit::Sound => SysItem::Sound,
-        BarHit::Quick => SysItem::Quick,
-        BarHit::Battery => SysItem::Battery,
-        BarHit::Clock => SysItem::Clock,
+        BarHit::Mic => StatusItem::Mic,
+        BarHit::Lang => StatusItem::Language,
+        BarHit::Net => StatusItem::Network,
+        BarHit::Sound => StatusItem::Sound,
+        BarHit::Quick => StatusItem::Quick,
+        BarHit::Battery => StatusItem::Battery,
+        BarHit::Clock => StatusItem::Clock,
         _ => return None,
     })
 }
 
-fn sys_hit(s: SysItem) -> BarHit {
+fn sys_hit(s: StatusItem) -> BarHit {
     match s {
-        SysItem::Mic => BarHit::Mic,
-        SysItem::Lang => BarHit::Lang,
-        SysItem::Net => BarHit::Net,
-        SysItem::Sound => BarHit::Sound,
-        SysItem::Quick => BarHit::Quick,
-        SysItem::Battery => BarHit::Battery,
-        SysItem::Clock => BarHit::Clock,
+        StatusItem::Tray => BarHit::Chevron,
+        StatusItem::Mic => BarHit::Mic,
+        StatusItem::Language => BarHit::Lang,
+        StatusItem::Network => BarHit::Net,
+        StatusItem::Sound => BarHit::Sound,
+        StatusItem::Quick => BarHit::Quick,
+        StatusItem::Battery => BarHit::Battery,
+        StatusItem::Clock => BarHit::Clock,
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_dragged_system_button_takes_the_place_of_the_one_it_is_dropped_on() {
+        use StatusItem::*;
+        let o = crate::config::DEFAULT_STATUS_ORDER;
+        // To the right: after the clock, past the hidden ones between.
+        assert_eq!(item_moved(&o, Network, Clock)[7], Network);
+        // To the left: before the network.
+        assert_eq!(item_moved(&o, Clock, Network)[..5], [Tray, Mic, Language, Clock, Network]);
+        assert_eq!(item_moved(&o, Sound, Sound), o);
+    }
 
     #[test]
     fn the_pointer_is_always_over_some_button() {

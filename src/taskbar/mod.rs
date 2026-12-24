@@ -13,6 +13,7 @@
 
 pub mod appbar;
 mod net;
+mod ontop;
 pub mod badges;
 pub mod bar;
 mod buttons;
@@ -26,6 +27,7 @@ pub mod geometry;
 pub mod hide;
 pub mod hub;
 pub mod icons;
+pub mod jumplist;
 pub mod layout;
 pub mod lang;
 pub mod lens;
@@ -34,6 +36,7 @@ pub mod peek;
 mod peekbar;
 mod quick;
 pub mod pins;
+mod relaunch;
 pub mod tasks;
 mod tip;
 pub mod tray;
@@ -113,6 +116,12 @@ const LANG_WATCH_MS: u32 = 300;
 const NET_MS: u32 = 1000;
 /// Each second, the network's speed that always shows.
 const TIMER_NET_LIVE: usize = 16;
+/// On the "^" flyout: looks whether an icon's menu is still open.
+const TIMER_TRAY_MENU: usize = 17;
+/// The docks come above other topmost windows once the windows have settled.
+const TIMER_RAISE: usize = 18;
+/// Longer than Windows takes to bring every window back after Win+D.
+const RAISE_MS: u32 = 700;
 const LANG_MS: u32 = 300;
 const DEAD_MS: u32 = 1000;
 /// How many looks: a big app can take a few seconds to end.
@@ -151,7 +160,14 @@ fn mode_of(t: &TaskbarCfg) -> Option<Mode> {
 
 /// Whether a config change needs the bars re-created (rather than redrawn).
 fn same_bars(a: &TaskbarCfg, b: &TaskbarCfg) -> bool {
-    a.monitors == b.monitors && a.shape == b.shape && a.edge == b.edge && a.height_dip() == b.height_dip() && a.gap_dip() == b.gap_dip() && a.icon_scale() == b.icon_scale()
+    a.monitors == b.monitors
+        && a.shape == b.shape
+        && a.edge == b.edge
+        && a.vertical_align == b.vertical_align
+        && a.width == b.width
+        && a.height_dip() == b.height_dip()
+        && a.gap_dip() == b.gap_dip()
+        && a.icon_scale() == b.icon_scale()
 }
 
 /// Work queued while the host was busy.
@@ -178,6 +194,7 @@ enum Deferred {
     Shell(usize, isize),
     /// A window was cloaked or uncloaked.
     Window(isize),
+    PeekClick(isize, u32, isize),
     /// A flyout asked to close (its raw HWND).
     Close(isize),
     /// An app added, changed or removed a tray icon.
@@ -244,8 +261,9 @@ fn is_explorer_news(msg: u32, wp: WPARAM) -> bool {
 
 struct Host {
     mode: Mode,
-    /// Resolved once per start, before Windows' bar is hidden.
     side: Side,
+    /// Where Windows' bar was before it was hidden: later it can't be asked.
+    windows_side: Option<Side>,
     cfg: TaskbarCfg,
     theme: Theme,
     dev: RenderDevice,
@@ -277,10 +295,18 @@ struct Host {
     sound: Option<Sound>,
     /// The keyboard language as last drawn; `None` with only one.
     lang: Option<lang::LangLabel>,
+    /// The layout `lang` is for, so looking again is only a question.
+    lang_of: isize,
+    /// The input method's mode last read, when that is on (#274).
+    ime: Option<&'static str>,
     /// (percent, charging) as last drawn; `None` without a battery.
     battery: Option<(u8, bool)>,
     /// Windows' quick settings had focus as the battery was pressed.
     quick_was_open: bool,
+    /// Whether Windows' Start was open when its button was pressed.
+    start_was_open: bool,
+    /// Whether Windows' Search was open when its button was pressed.
+    search_was_open: bool,
     /// The network as its button last showed it.
     net: Net,
     /// The network's speed, while its popup shows.
@@ -293,14 +319,19 @@ struct Host {
     tasks: TaskList,
     /// The window in front when last looked at.
     front: Option<isize>,
+    /// Windows that Show desktop leaves on top by mistake.
+    ontop: ontop::OnTop,
     /// The app a language picked on the dock goes to.
     lang_target: isize,
     /// The bar (raw HWND) the shell hook reports to.
     watching: Option<isize>,
     icons: icons::IconCache,
     flyout: Option<buttons::OpenFlyout>,
-    /// The last flyout to close, and when (ms since boot).
-    last_close: Option<(flyout::FlyoutKind, u64)>,
+    /// The last flyout to close, which bar it was on, and when (ms since boot).
+    last_close: Option<(flyout::FlyoutKind, usize, u64)>,
+    /// When a right click went to an icon in the "^" flyout (ms since boot):
+    /// its menu is coming.
+    tray_menu: Option<u64>,
     /// Closed flyouts still fading out.
     fading: Vec<flyout::Flyout>,
     /// Receives apps' tray icons while ours replaces Windows' bar.
@@ -362,6 +393,13 @@ fn run(job: Deferred) {
         Deferred::Sound(now) => slot.iter_mut().for_each(|h| h.refresh_sound(now)),
         Deferred::Shell(code, lp) => slot.iter_mut().for_each(|h| h.on_shell(code, lp)),
         Deferred::Window(w) => slot.iter_mut().for_each(|h| h.on_window(w)),
+        Deferred::PeekClick(w, msg, lp) => {
+            if let Some(h) = slot.as_mut()
+                && h.peek.as_ref().is_some_and(|p| p.hwnd.0 as isize == w)
+            {
+                h.on_peek(msg, LPARAM(lp));
+            }
+        }
         Deferred::Close(w) => slot.iter_mut().for_each(|h| h.on_close(w)),
         Deferred::Tray => slot.iter_mut().for_each(Host::on_tray_changed),
         Deferred::Explorer => slot.iter_mut().for_each(Host::check_explorer),
@@ -382,28 +420,42 @@ fn sync_slot(slot: &mut Option<Host>, cfg: &Config, dev: &RenderDevice, tx: &Eve
     let want = mode_of(&cfg.taskbar);
     if let Some(h) = slot.as_mut()
         && Some(h.mode) == want
-        && same_bars(&h.cfg, &cfg.taskbar)
     {
         let pins_changed = h.cfg.pinned != cfg.taskbar.pinned;
-        h.cfg = cfg.taskbar.clone();
-        PACE.with(|p| p.set(h.cfg.speed.pace()));
-        h.bars.iter_mut().for_each(|b| b.visual.set_pace(h.cfg.speed.pace()));
-        if pins_changed {
-            h.load_pins();
+        // A change to the bars themselves only makes them again, in place:
+        // taking the host down would give Windows' bar back for a moment.
+        if same_bars(&h.cfg, &cfg.taskbar) || h.remake_bars(cfg) {
+            sync_in_place(h, cfg, pins_changed);
+            return;
         }
-        h.set_theme(cfg.active_theme());
-        h.lang = shown_lang(h.cfg.language);
-        h.refresh_tray();
-        h.arm_live_speed();
-        h.redraw_all();
-        h.refresh_hub();
-        h.keep_space();
-        h.refresh_hiding();
-        return;
     }
     // Dropping the old host takes its bars down and gives Windows' bar back.
     drop(slot.take());
     *slot = want.and_then(|mode| Host::start(mode, cfg, dev, tx));
+}
+
+/// Applies a changed config to a running host whose bars are in place.
+fn sync_in_place(h: &mut Host, cfg: &Config, pins_changed: bool) {
+    h.cfg = cfg.taskbar.clone();
+    PACE.with(|p| p.set(h.cfg.speed.pace()));
+    for b in &mut h.bars {
+        b.visual.set_pace(h.cfg.speed.pace());
+        b.set_status_order(&h.cfg.order());
+    }
+    if pins_changed {
+        h.load_pins();
+    }
+    h.set_theme(cfg.active_theme());
+    h.read_lang();
+    h.refresh_tray();
+    if h.flyout.as_ref().is_some_and(|f| f.flyout.kind == flyout::FlyoutKind::TrayOverflow && !h.bar_has_tray(f.bar)) {
+        h.close_flyout();
+    }
+    h.arm_live_speed();
+    h.redraw_all();
+    h.refresh_hub();
+    h.keep_space();
+    h.refresh_hiding();
 }
 
 /// Events the bar reacts to.
@@ -415,7 +467,7 @@ pub fn on_event(e: &AppEvent) {
             run(Deferred::Mic);
             run(Deferred::Sound(None));
         }
-        AppEvent::Volume { level, muted } => run(Deferred::Sound(Some((*level, *muted)))),
+        AppEvent::Volume { level, muted, .. } => run(Deferred::Sound(Some((*level, *muted)))),
         AppEvent::Notifications(all) => {
             // An app turned off in Windows gets no badge either.
             use crate::notifications::windows_settings::{Allowed, for_app};
@@ -519,9 +571,11 @@ impl Host {
     /// Windows' bar given back) when no bar could be made.
     fn start(mode: Mode, cfg: &Config, dev: &RenderDevice, tx: &EventSender) -> Option<Host> {
         PACE.with(|p| p.set(cfg.taskbar.speed.pace()));
+        let windows_side = explorer::windows_side();
         let mut h = Host {
             mode,
-            side: geometry::resolve_side(cfg.taskbar.edge, explorer::windows_side()),
+            side: geometry::resolve_side(cfg.taskbar.edge, windows_side),
+            windows_side,
             cfg: cfg.taskbar.clone(),
             theme: cfg.active_theme().clone(),
             dev: dev.clone(),
@@ -541,19 +595,25 @@ impl Host {
             mic: mic_muted(),
             sound: speaker(),
             lang: shown_lang(cfg.taskbar.language),
+            lang_of: lang::current_hkl(),
+            ime: None,
             battery: crate::controls::system::battery(),
             quick_was_open: false,
+            start_was_open: false,
+            search_was_open: false,
             net: net::link(),
             speed: None,
             live: None,
             power: Vec::new(),
             tasks: TaskList::new(),
             front: None,
+            ontop: ontop::OnTop::default(),
             lang_target: 0,
             watching: None,
             icons: icons::IconCache::default(),
             flyout: None,
             last_close: None,
+            tray_menu: None,
             fading: Vec::new(),
             tray: None,
             tray_view: traybar::TrayView::default(),
@@ -638,9 +698,41 @@ impl Host {
             // On every screen's dock.
             return self.redraw_all();
         }
-        if let Some(i) = self.tray_bar() {
-            self.redraw(i);
-        }
+        self.redraw_tray_bars();
+    }
+
+    /// Makes the bars again for `cfg`, with Windows' bar left as it is.
+    /// False when none could be made: the host then starts afresh.
+    fn remake_bars(&mut self, cfg: &Config) -> bool {
+        self.cfg = cfg.taskbar.clone();
+        self.side = geometry::resolve_side(self.cfg.edge, self.windows_side);
+        self.close_flyout();
+        // Previews and the wait before them name a dock by its index, which
+        // may be gone (or another one) after the bars are made again.
+        self.peek = None;
+        self.aim_wait = None;
+        self.hover = None;
+        self.press = None;
+        self.flyout_press = None;
+        self.stop_speed();
+        self.fading.clear();
+        // Another size needs other icons.
+        self.icons.clear();
+        self.unwatch_power();
+        self.unwatch_tasks();
+        self.bars.clear();
+        self.add_bars(geometry::wanted_monitors(&monitors::enumerate(), self.cfg.monitors));
+        self.report_to_first_bar();
+        !self.bars.is_empty()
+    }
+
+    /// What Windows tells the dock goes to its first bar, and that may be a
+    /// new one: without this, a dock made again hears of no new window.
+    fn report_to_first_bar(&mut self) {
+        self.arm_clock();
+        self.watch_power();
+        self.watch_tasks();
+        self.place_tray();
     }
 
     fn add_bars(&mut self, mons: Vec<MonitorInfo>) {
@@ -795,8 +887,7 @@ impl Host {
             desktop: self.cfg.desktop,
             desktop_line: self.cfg.desktop_line,
             hub: self.hub.width,
-            order: layout::SysOrder::from_names(&self.cfg.system_order),
-        }
+        }.with_tray(self.bar_has_tray(i))
     }
 
     /// Draws dock `i`; one that is tucked away is drawn when it comes out.
@@ -806,8 +897,8 @@ impl Host {
         }
         let scene = self.scene(i);
         self.bars[i].draw(&self.dev, &self.text, &self.theme, scene);
-        if self.tray_bar() == Some(i) {
-            self.publish_tray_rects();
+        if self.main_bar() == Some(i) {
+            self.publish_tray_rects_for(Some(i));
         }
         self.publish_hub();
     }
@@ -914,18 +1005,30 @@ impl Host {
 
     /// The keyboard language may have changed: draw it again if so.
     fn refresh_lang(&mut self) {
-        let now = shown_lang(self.cfg.language);
-        if now != self.lang {
-            self.lang = now;
+        if self.read_lang() {
             self.redraw_all();
         }
+    }
+
+    /// Reads the keyboard language and the input method's mode; true when
+    /// what the dock shows changed.
+    fn read_lang(&mut self) -> bool {
+        let hkl = lang::current_hkl();
+        // An app that can't be asked (one run as administrator) keeps the mode last seen.
+        let last = self.ime.filter(|_| hkl == self.lang_of);
+        self.ime = if self.cfg.ime { lang::ime_mode().or(last) } else { None };
+        self.lang_of = hkl;
+        let now = lang::with_mode(shown_lang(self.cfg.language), self.ime);
+        let changed = now != self.lang;
+        self.lang = now;
+        changed
     }
 
     fn tick(&mut self) {
         // Explorer may have taken its strip back without a word.
         self.keep_space();
         self.battery = crate::controls::system::battery();
-        self.lang = shown_lang(self.cfg.language);
+        self.read_lang();
         // Signal bars change without a word from Windows.
         self.net = net::link();
         self.redraw_all();
@@ -939,8 +1042,9 @@ impl Host {
         if self.mode == Mode::Real {
             explorer::rehide();
         }
-        if let Some(t) = &self.tray {
-            t.ensure_first();
+        self.keep_ordinary();
+        if self.tray.as_ref().is_some_and(|t| t.ensure_first()) {
+            self.bars.iter_mut().for_each(Bar::raise_again);
         }
         self.check_explorer();
         self.refresh_hiding();
@@ -949,11 +1053,29 @@ impl Host {
         let front = winwatch::foreground();
         if front != self.front {
             self.front = front;
-            self.bars.iter().for_each(Bar::raise_strip);
+            self.raise_later();
             self.recheck_tray_settings();
             // Each app can keep its own language.
             self.refresh_lang();
         }
+    }
+
+    /// A window that Show desktop brought back on top of all others by
+    /// mistake becomes an ordinary one again (see `ontop`).
+    fn keep_ordinary(&mut self) {
+        // Between two windows there is none in front for a moment.
+        let Some(front) = winwatch::foreground() else { return };
+        let desktop = monitors::is_desktop(&winwatch::class_of(HWND(front as *mut _)));
+        let windows: Vec<ontop::Now> =
+            self.tasks.handles().map(|h| ontop::Now { hwnd: h, topmost: ontop::is_topmost(h), minimised: winwatch::is_minimised(h) }).collect();
+        let marked = self.ontop.look(unsafe { windows::Win32::System::SystemInformation::GetTickCount64() }, desktop, &windows);
+        if marked.is_empty() {
+            return;
+        }
+        log::debug(&format!("taskbar: {} window(s) left on top by Show desktop", marked.len()));
+        // The frontmost first.
+        let marked: Vec<isize> = winwatch::task_handles().into_iter().filter(|h| marked.contains(h)).collect();
+        ontop::clear(&marked, Some(front));
     }
 
     /// Windows' Search, placed for Windows' hidden taskbar, would cover the
@@ -965,7 +1087,7 @@ impl Host {
                 panel.left < m.right && m.left < panel.right && panel.top < m.bottom && m.top < panel.bottom
             })?;
             let gap = (SEARCH_GAP_DIP * bar.monitor.scale).round() as i32;
-            geometry::clear_of(panel, bar.area, bar.side, gap)
+            geometry::clear_of(panel, bar.area, bar.monitor.rect, bar.side, gap)
         });
     }
 
@@ -993,12 +1115,8 @@ impl Host {
         self.fading.clear();
         self.redraw_all();
         self.refresh_hiding();
-        self.arm_clock();
-        // The first bar may be a new one.
         self.arm_live_speed();
-        self.watch_power();
-        self.watch_tasks();
-        self.place_tray();
+        self.report_to_first_bar();
     }
 
     /// Windows' own pins changed: picks up new ones, drops unpinned ones.
@@ -1014,7 +1132,10 @@ impl Host {
     /// it (#38). Both are saved to the config.
     fn load_pins(&mut self) {
         use crate::settings::edit::{save_key, toml_array};
+        let started = std::time::Instant::now();
         let windows = pins::import_windows_pins();
+        let known = pins::Known::new(pins::keys_for);
+        let same = |a: &str, b: &str| known.same_app(a, b);
         let entries = match &self.cfg.pinned {
             None => windows.clone(),
             Some(list) => {
@@ -1022,10 +1143,10 @@ impl Host {
                 // Only against what Windows really had, and not on an empty
                 // read: that may be a failed one.
                 let kept = match &self.cfg.windows_pins {
-                    Some(before) if !windows.is_empty() => pins::drop_unpinned(list, &windows, before, pins::same_app),
+                    Some(before) if !windows.is_empty() => pins::drop_unpinned(list, &windows, before, same),
                     _ => list.clone(),
                 };
-                pins::merge_new_pins(&kept, &windows, seen, pins::same_app)
+                pins::merge_new_pins(&kept, &windows, seen, same)
             }
         };
         log::debug(&format!(
@@ -1049,7 +1170,17 @@ impl Host {
             }
             self.cfg.windows_pins = Some(windows);
         }
-        self.tasks.set_pins(entries.iter().map(|e| pins::keys_for(e)).collect());
+        self.tasks.set_pins(entries.iter().map(|e| known.keys(e)).collect());
+        log::debug(&format!("taskbar: pins took {} ms", started.elapsed().as_millis()));
+    }
+
+    fn unwatch_tasks(&mut self) {
+        if let Some(old) = self.watching.take() {
+            winwatch::stop(HWND(old as *mut _));
+            SHELL_MSG.set(0);
+            pins::watch_windows_pins(0);
+            net::watch(0);
+        }
     }
 
     /// Window events go to the first bar; moves them when it changes.
@@ -1058,12 +1189,7 @@ impl Host {
         if first == self.watching {
             return;
         }
-        if let Some(old) = self.watching.take() {
-            winwatch::stop(HWND(old as *mut _));
-            SHELL_MSG.set(0);
-            pins::watch_windows_pins(0);
-            net::watch(0);
-        }
+        self.unwatch_tasks();
         if let Some(f) = first {
             SHELL_MSG.set(winwatch::start(HWND(f as *mut _)));
             pins::watch_windows_pins(f);
@@ -1157,18 +1283,26 @@ impl Host {
             // Our own dock, menus and flyouts coming forward change nothing.
             Some(ShellEvent::Activated(Some(h))) if self.is_ours(h) => {}
             Some(ShellEvent::Activated(w)) => {
-                // A window can gain focus before Windows reported it created.
-                if let Some(h) = w
-                    && self.tasks.window(h).is_none()
-                {
-                    self.on_window(h);
+                if let Some(h) = w {
+                    winwatch::on_front(h);
                 }
+                self.read_if_new(&ShellEvent::Activated(w));
                 self.update_tasks(|t| t.set_active(w));
                 self.saw_active();
                 self.redraw_all();
                 self.look_again();
             }
-            Some(ShellEvent::Flash(w)) => self.update_tasks(|t| t.flash(w)),
+            Some(ShellEvent::Flash(w)) => {
+                self.read_if_new(&ShellEvent::Flash(w));
+                let mut began = false;
+                self.update_tasks(|t| {
+                    began = t.flash(w);
+                    began
+                });
+                if began {
+                    self.show_flash(w);
+                }
+            }
             Some(ShellEvent::Language) => {
                 // The front app may take its new language a moment later.
                 self.refresh_lang();
@@ -1182,6 +1316,13 @@ impl Host {
         }
     }
 
+    /// Reads the window `e` tells of when it has no button yet.
+    fn read_if_new(&mut self, e: &ShellEvent) {
+        if let Some(w) = unheard_of(e, |h| self.tasks.window(h).is_some()) {
+            self.on_window(w);
+        }
+    }
+
     /// Re-reads one window: it gains, keeps or loses its button.
     fn on_window(&mut self, w: isize) {
         let task = winwatch::task(HWND(w as *mut _));
@@ -1189,6 +1330,15 @@ impl Host {
             Some(tw) => t.upsert(tw),
             None => t.remove(w),
         });
+    }
+
+    /// The docks come in front a moment from now; asked again, later still.
+    fn raise_later(&self) {
+        if let Some(b) = self.bars.first() {
+            unsafe {
+                SetTimer(Some(b.hwnd), TIMER_RAISE, RAISE_MS, None);
+            }
+        }
     }
 
     /// Some apps (Discord, when opened from the tray) show a window first and
@@ -1228,7 +1378,7 @@ impl Host {
     /// A flyout asked to close (while the host was busy).
     fn on_close(&mut self, w: isize) {
         if self.flyout.as_ref().is_some_and(|f| f.flyout.hwnd.0 as isize == w) {
-            self.close_flyout();
+            self.on_flyout_left();
         }
     }
 
@@ -1259,9 +1409,11 @@ impl Host {
             return Some(LRESULT(0));
         }
         // A click leaves the previews to what it opens.
-        if matches!(msg, WM_LBUTTONUP | WM_MBUTTONUP | WM_RBUTTONUP) {
+        let clicked = matches!(msg, WM_LBUTTONUP | WM_MBUTTONUP | WM_RBUTTONUP);
+        if clicked {
             self.close_peek();
         }
+        let open_before = self.open_flyout();
         match msg {
             WM_TIMER if wp.0 == peekbar::TIMER_PEEK => self.on_peek_timer(i),
             WM_TIMER if wp.0 == peekbar::TIMER_AIM => self.on_aim_timer(i),
@@ -1277,9 +1429,22 @@ impl Host {
                 self.end_press();
             }
             WM_TIMER if wp.0 == TIMER_LOOK => self.on_look_timer(hwnd),
+            WM_TIMER if wp.0 == TIMER_RAISE => {
+                unsafe {
+                    let _ = KillTimer(Some(hwnd), TIMER_RAISE);
+                }
+                self.keep_ordinary();
+                self.bars.iter_mut().for_each(Bar::raise);
+            }
             WM_TIMER if wp.0 == TIMER_EXPLORER => self.on_explorer_timer(hwnd),
             WM_TIMER if wp.0 == TIMER_DEAD => self.on_dead_timer(hwnd),
-            WM_TIMER if wp.0 == TIMER_LANG_WATCH => self.refresh_lang(),
+            // The clock looks for layouts added or removed each minute.
+            WM_TIMER if wp.0 == TIMER_LANG_WATCH => {
+                // An input method changes its mode without a word.
+                if lang::current_hkl() != self.lang_of || (self.cfg.ime && lang::types_with_ime(self.lang_of as u16)) {
+                    self.refresh_lang();
+                }
+            }
             WM_TIMER if wp.0 == TIMER_LANG => {
                 unsafe {
                     let _ = KillTimer(Some(hwnd), TIMER_LANG);
@@ -1299,7 +1464,10 @@ impl Host {
             WM_LBUTTONUP | WM_LBUTTONDBLCLK | WM_MBUTTONUP | WM_RBUTTONUP if self.bars[i].hiding.place() != Place::Out => {}
             WM_LBUTTONDOWN => {
                 let (x, y) = point(lp);
-                self.quick_was_open = matches!(self.bars[i].hit(x, y), Some(BarHit::Battery | BarHit::Quick | BarHit::Sound)) && quick::is_open();
+                let hit = self.bars[i].hit(x, y);
+                self.quick_was_open = matches!(hit, Some(BarHit::Battery | BarHit::Quick | BarHit::Sound)) && quick::is_open();
+                self.start_was_open = hit == Some(BarHit::Start) && winwatch::start_is_open();
+                self.search_was_open = hit == Some(BarHit::Search) && winwatch::search_is_open();
                 self.on_press(i, x, y);
             }
             WM_MOUSEMOVE => {
@@ -1320,14 +1488,14 @@ impl Host {
             WM_LBUTTONDBLCLK => {
                 let (x, y) = point(lp);
                 if let Some(BarHit::Tray(k)) = self.bars[i].hit(x, y) {
-                    self.click_tray(k, msg);
+                    self.click_tray(i, k, msg);
                 }
             }
             WM_LBUTTONUP => {
                 self.tip.hide();
                 let (x, y) = point(lp);
                 match self.bars[i].hit(x, y) {
-                    Some(BarHit::Tray(k)) => self.click_tray(k, msg),
+                    Some(BarHit::Tray(k)) => self.click_tray(i, k, msg),
                     Some(BarHit::Chevron) => self.toggle_overflow(i),
                     Some(h @ BarHit::Task(g)) => {
                         let anchor = self.bars[i].part_on_screen(h);
@@ -1336,6 +1504,8 @@ impl Host {
                     Some(BarHit::More) => self.more_menu(i),
                     Some(BarHit::Lang) => self.lang_menu(i),
                     Some(BarHit::Net) => self.toggle_speed(i),
+                    Some(BarHit::Start) if self.start_was_open => winwatch::close_start(),
+                    Some(BarHit::Search) if self.search_was_open => winwatch::close_search(),
                     Some(h) => click(h, &self.tx, self.cfg.battery, self.quick_was_open),
                     None => {}
                 }
@@ -1356,7 +1526,7 @@ impl Host {
                 match right_menu(self.bars[i].hit(x, y)) {
                     RightMenu::WinX => send_keys(&WIN_X),
                     RightMenu::Task(g) => self.task_menu(i, g),
-                    RightMenu::Tray(k) => self.click_tray(k, msg),
+                    RightMenu::Tray(k) => self.click_tray(i, k, msg),
                     RightMenu::Nothing => {}
                     RightMenu::Dock => self.dock_menu(i, x, y),
                 }
@@ -1369,7 +1539,17 @@ impl Host {
 
             _ => return None,
         }
+        // The dock never takes the focus, so a click on it doesn't close an
+        // open menu by itself (#187).
+        if clicked && left_open(open_before, self.open_flyout()) {
+            self.close_flyout();
+        }
         Some(LRESULT(0))
+    }
+
+    /// The window of the open menu or list, if any.
+    fn open_flyout(&self) -> Option<isize> {
+        self.flyout.as_ref().map(|f| f.flyout.hwnd.0 as isize)
     }
 
     fn set_hover(&mut self, i: usize, part: Option<BarHit>) {
@@ -1396,6 +1576,12 @@ fn track_leave(hwnd: HWND, flags: TRACKMOUSEEVENT_FLAGS) {
     unsafe {
         let _ = TrackMouseEvent(&mut t);
     }
+}
+
+/// Whether a menu open `before` a click is still there `after` it: the click
+/// neither closed it nor opened another in its place.
+fn left_open(before: Option<isize>, after: Option<isize>) -> bool {
+    before.is_some() && before == after
 }
 
 /// How much one notch of the wheel turns the volume, as on Windows' own icon.
@@ -1431,10 +1617,21 @@ fn shown_lang(on: bool) -> Option<lang::LangLabel> {
     lang::worth_showing(on, lang::layouts()).then(lang::current).flatten()
 }
 
+/// The window an event tells of that has no button yet. A window can come
+/// forward, or flash like a UAC prompt in the background, before Windows
+/// says it was created, or without saying it at all (#205).
+fn unheard_of(e: &ShellEvent, known: impl Fn(isize) -> bool) -> Option<isize> {
+    let w = match e {
+        ShellEvent::Activated(Some(w)) | ShellEvent::Flash(w) => *w,
+        _ => return None,
+    };
+    (!known(w)).then_some(w)
+}
+
 fn click(h: BarHit, tx: &EventSender, battery: BatteryOpens, quick_was_open: bool) {
     let win = VK_LWIN.0;
     match h {
-        BarHit::Start => send_keys(&[win]),
+        BarHit::Start => winwatch::open_start(),
         BarHit::Search => winwatch::open_search(),
         BarHit::Clock => send_keys(&[win, u16::from(b'N')]),
         BarHit::Desktop => send_keys(&[win, u16::from(b'D')]),
@@ -1480,8 +1677,59 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_window_that_flashes_or_comes_forward_before_it_has_a_button_is_read() {
+        let known = |h: isize| h == 1;
+        // A UAC prompt in the background only flashes (#205).
+        assert_eq!(unheard_of(&ShellEvent::Flash(2), known), Some(2));
+        assert_eq!(unheard_of(&ShellEvent::Activated(Some(2)), known), Some(2));
+        assert_eq!(unheard_of(&ShellEvent::Flash(1), known), None, "it has its button");
+        assert_eq!(unheard_of(&ShellEvent::Activated(None), known), None);
+        assert_eq!(unheard_of(&ShellEvent::Redraw(2), known), None, "read anyway");
+    }
+
+    /// A preview dock goes from edge to edge in every shape (#108). A crash
+    /// ends the test run. Run: cargo test live_the_dock_changes_edges -- --ignored
+    #[test]
+    #[ignore = "shows docks on screen for a while"]
+    fn live_the_dock_changes_edges() {
+        use crate::config::BarEdge::{Bottom, Left, Right, Top};
+        use crate::config::BarShape;
+        use windows::Win32::UI::WindowsAndMessaging::{DispatchMessageW, MSG, PM_REMOVE, PeekMessageW, TranslateMessage};
+        let pump = |ms| {
+            let until = std::time::Instant::now() + std::time::Duration::from_millis(ms);
+            let mut m = MSG::default();
+            while std::time::Instant::now() < until {
+                while unsafe { PeekMessageW(&mut m, None, 0, 0, PM_REMOVE) }.as_bool() {
+                    unsafe {
+                        let _ = TranslateMessage(&m);
+                        DispatchMessageW(&m);
+                    }
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+        };
+        let _queue = crate::ui_thread().unwrap();
+        let dev = RenderDevice::new().unwrap();
+        let (tx, _rx) = EventSender::new(HWND::default());
+        let mut cfg = Config::default();
+        cfg.taskbar.preview = true;
+        for shape in [BarShape::Notch, BarShape::Island] {
+            for hide in [false, true] {
+                for (n, edge) in [Top, Bottom, Left, Top, Right, Top, Bottom].into_iter().enumerate() {
+                    cfg.taskbar = TaskbarCfg { shape, edge, autohide: hide, ..cfg.taskbar.clone() };
+                    sync(&cfg, &dev, &tx);
+                    // Also changed again before it has settled.
+                    pump(if n % 2 == 0 { 40 } else { 500 });
+                    assert!(HOST.with_borrow(|h| h.as_ref().is_some_and(|h| !h.bars.is_empty())), "{shape:?} {edge:?}");
+                }
+            }
+        }
+        shutdown();
+    }
+
+    #[test]
     fn the_dock_timers_never_share_an_id() {
-        let ids = [TIMER_CLOCK, TIMER_FADE, TIMER_EXPLORER, TIMER_LENS, TIMER_LOOK, TIMER_SPACE, TIMER_DEAD, TIMER_LANG, TIMER_NET, TIMER_LANG_WATCH, TIMER_NET_LIVE];
+        let ids = [TIMER_CLOCK, TIMER_FADE, TIMER_EXPLORER, TIMER_LENS, TIMER_LOOK, TIMER_SPACE, TIMER_DEAD, TIMER_LANG, TIMER_NET, TIMER_LANG_WATCH, TIMER_NET_LIVE, TIMER_TRAY_MENU, TIMER_RAISE];
         let mut seen = std::collections::HashSet::new();
         assert!(ids.iter().all(|i| seen.insert(*i)), "{ids:?}");
         // Win+Space changes it without a reliable word from Windows (#37),
@@ -1507,6 +1755,14 @@ mod tests {
     }
 
     #[test]
+    fn a_click_on_the_dock_closes_only_a_menu_it_left_alone() {
+        assert!(left_open(Some(1), Some(1)), "a click beside it: closes");
+        assert!(!left_open(Some(1), Some(2)), "the click opened another menu");
+        assert!(!left_open(Some(1), None), "the click closed it already");
+        assert!(!left_open(None, Some(2)), "the click opened it");
+    }
+
+    #[test]
     fn the_wheel_turns_the_volume_two_percent_a_notch() {
         let near = |a: f32, b: f32| (a - b).abs() < 1e-4;
         assert!(near(volume_after_wheel(0.5, 120), 0.52));
@@ -1524,6 +1780,13 @@ mod tests {
         assert_eq!(mode_of(&t(false, true)), Some(Mode::Preview));
         assert_eq!(mode_of(&t(true, false)), Some(Mode::Real));
         assert_eq!(mode_of(&t(false, false)), None);
+    }
+
+    #[test]
+    fn changing_the_status_order_keeps_the_same_bars() {
+        let base = TaskbarCfg::default();
+        let changed = TaskbarCfg { status_order: vec![crate::config::StatusItem::Clock], ..base.clone() };
+        assert!(same_bars(&base, &changed));
     }
 
     #[test]
