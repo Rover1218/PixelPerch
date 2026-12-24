@@ -1,6 +1,6 @@
 # Privacy
 
-Last changed: 9 December 2026. This is for PixelPerch from the Microsoft Store
+Last changed: 23 December 2026. This is for PixelPerch from the Microsoft Store
 and from GitHub.
 
 **In short:** PixelPerch has no account, no advertising and no tracking. Its
@@ -21,6 +21,8 @@ PC.
 | Files you put on the shelf | to drag them out again | only where they are, not the files |
 | Screenshots you take, wallpapers you pick | to show and use them | until you delete them |
 | The last things you opened from Search | to offer them again | the last 10 |
+| The AI connection you enter | to send chat to your chosen provider | endpoint, model and API key encrypted for your Windows account |
+| AI messages and replies | the native chat view | bounded history in memory only, until cleared or the app exits |
 
 All of it is in the app's own data folder on your PC, and so are your settings,
 with the place you typed for the weather.
@@ -47,6 +49,12 @@ last five restores.
 | Your calendar's service (Google Calendar, Outlook, Todoist) | every half hour, once you pasted a calendar's link in Settings | a request for that calendar, by its link |
 | Google | only when you pick "Search the web for …", in your browser | the words you typed |
 | GitHub | only the copy from GitHub: every hour, with "Look for updates" on | a request for the newest version |
+| The AI provider or local endpoint you choose | only when you send a message in Chat | your message, bounded earlier turns, model and the API key for authentication |
+
+Native AI chat does not collect your screen, files or clipboard automatically and
+cannot run commands. Pasting reads the clipboard only on your paste action. Chat
+messages are not saved to disk. A remote provider may keep requests under its own
+privacy rules. Opening an assistant from Launchers still opens its app or website.
 
 As with any website, these services see your internet address, and their own
 privacy rules apply. Nothing is sold or given to anyone else.

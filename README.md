@@ -321,8 +321,8 @@ takes them with it, screenshots too, so copy the ones you want to keep first.
 
 ## What goes online
 
-Only this. There is no account and no tracking, and nothing about you or your
-files is sent.
+Only this. There is no PixelPerch account and no tracking. Native AI chat sends
+only messages you choose to send and bounded earlier turns to your chosen endpoint.
 
 | Service | When | What it gets |
 |---|---|---|
@@ -332,6 +332,14 @@ files is sent.
 | LRCLIB | while music plays, with "Synced lyrics" on (off at first) | the song's title and artist |
 | Your calendar's service (Google Calendar, Outlook, Todoist) | every half hour, once you pasted its link in Settings, Calendar | a request for that calendar, by its link |
 | Google | only when you pick "Search the web for …" | the words you typed |
+| Your chosen AI provider or local endpoint | only when you press Send in AI, Chat | your message, bounded earlier turns, model and API key for authentication |
+
+**AI, Chat** accepts an OpenAI-compatible streaming chat-completions endpoint.
+In **Connection**, enter its full URL (ending in `/chat/completions`), model and,
+if needed, API key. Remote endpoints require HTTPS; plain HTTP is allowed only
+for `127.0.0.1` or `[::1]`. The connection is encrypted for your Windows account.
+Chat stays in memory until cleared or the app exits; it does not run commands or
+collect your screen, files or clipboard. **Launchers** keeps the existing tiles.
 
 As with any website, these services see your internet address. The whole
 [privacy page](PRIVACY.md) is short, too.

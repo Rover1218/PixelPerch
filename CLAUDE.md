@@ -361,6 +361,28 @@ it.
   clipboard text is sealed with DPAPI.
 - **Nothing goes online unasked** except the look for updates, which has a
   switch. New services need a row in the README's "What goes online".
+- **Native AI chat** (`ai/assistant.rs`, `chat.rs`, `request.rs`) is opt-in beside
+  the existing launchers. Only Send starts a streaming, OpenAI-compatible request.
+  Connections are sealed with DPAPI in `ai-connection.bin`; bounded messages stay
+  in memory, and changing endpoint or model clears request context. No automatic
+  file, screen or clipboard collection, tools or command execution. Remote URLs
+  require HTTPS; HTTP is literal loopback only. Redirects and cookies are off;
+  cancellation and a timeout bound requests. A valid SSE end marker is required
+  before a reply becomes context. Events route through `AppEvent::AiChat`.
+  A wait is cancelled on the operation itself (`Flying` in `request.rs`): closing
+  the `HttpClient` doesn't end it. The server may think for two minutes
+  between two pieces (`IDLE`), however long the reply is.
+  **A reply goes on while the island is closed or another tab is on.** Closing
+  the tab only lets go of the keyboard; Stop ends a reply (so does switching
+  the tab off). How one ended is `request::End` (`reply_ended`): one that was
+  cut is dropped and its question asked again; one that asked for a tool, ran
+  out of length or said nothing is told in a line. The model is told at the
+  start of a conversation that it has no tools (`TOLD` in `chat.rs`, kept by
+  `trim_context`, never drawn): without it, models that expect tools say
+  "let me look that up" and stop. The launcher is drawn below the row of view
+  buttons, so a press is moved up by `HEADER` before it is given to it.
+  `cargo test live_chat -- --ignored --test-threads=1` talks to a made-up
+  server on `127.0.0.1` only.
 - **No features that drive other apps' windows.** A tab with mute and end
   buttons for calls was built and taken out again: it broke with every update
   of the apps. Snap zones and a colour picker were declined too.
@@ -620,6 +642,12 @@ The wiki is a git repository of its own (`PixelPerch.wiki.git`, branch
 
 ## Not proven yet
 
+- Native AI chat with a real provider or a local one such as Ollama: it was
+  tried only against a made-up server on this PC (`live_chat`, four cases:
+  a whole reply, a stop while the server says nothing, a reply cut off, one
+  that asks for a tool). Whether a real model that is told it has no tools
+  answers in text instead (`TOLD` in `ai/chat.rs`) was not tried. Typing,
+  Enter, paste and Stop were not tried by hand in the open island.
 - An update of the Store's copy through the Store.
 - Two screens with different scales have only been tested as logic, and so have
   the choices for several screens (#184, #185, #213).
