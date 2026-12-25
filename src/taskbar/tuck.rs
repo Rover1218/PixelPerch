@@ -236,7 +236,7 @@ impl Host {
         if let Err(e) = done {
             log::debug(&format!("taskbar hide failed: {e}"));
         }
-        // theHUB's bar comes and goes with the dock.
+        // theHUB's and HORUS' bars come and go with the dock.
         self.publish_hub();
     }
 

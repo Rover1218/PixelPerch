@@ -82,6 +82,8 @@ pub struct DockParts {
     pub claude: Option<RectF>,
     /// Only when it's switched on (the notch shows the time too).
     pub clock: Option<RectF>,
+    /// Room kept for HORUS' mini bar, which draws itself over it.
+    pub horus: Option<RectF>,
     /// Room kept for theHUB's mini bar, which draws itself over it.
     pub hub: Option<RectF>,
     /// The "Show desktop" strip, when it's switched on.
@@ -158,6 +160,8 @@ pub struct Contents {
     pub codex: bool,
     pub claude: bool,
     pub clock: bool,
+    /// Room for HORUS' mini bar (DIP along the dock); 0 for none.
+    pub horus: f32,
     /// Room for theHUB's mini bar (DIP along the dock); 0 for none.
     pub hub: f32,
     pub desktop: bool,
@@ -168,7 +172,7 @@ impl Contents {
     const EMPTY: Self = Self {
         no_start: false, search: false, tasks: 0, tray: 0, chevron: false,
         mic: false, lang: false, net: false, net_speed: false, sound: false,
-        quick: false, battery: false, weather: false, devices: 0, codex: false, claude: false, clock: false, hub: 0.0, desktop: false,
+        quick: false, battery: false, weather: false, devices: 0, codex: false, claude: false, clock: false, horus: 0.0, hub: 0.0, desktop: false,
         status_order: DEFAULT_STATUS_ORDER,
     };
 }
@@ -185,6 +189,8 @@ impl Contents {
             Self { devices: 1.., .. } => Some(Self { devices: 0, ..self }),
             Self { codex: true, .. } => Some(Self { codex: false, ..self }),
             Self { claude: true, .. } => Some(Self { claude: false, ..self }),
+            // The user locked it there, so it is the last to go.
+            Self { horus, .. } if horus > 0.0 => Some(Self { horus: 0.0, ..self }),
             _ => None,
         }
     }
@@ -199,7 +205,7 @@ impl Default for Contents {
 /// Lays out a dock `thick` DIPs thick that may be at most `max_len` long,
 /// with Start's and the apps' buttons `button` long.
 pub fn layout_dock(thick: f32, max_len: f32, vertical: bool, contents: Contents, button: f32) -> DockParts {
-    let Contents { no_start, search, tasks, tray, chevron, mic, lang, net, net_speed, sound, quick, battery, weather, devices, codex, claude, clock, hub, desktop, status_order } = contents;
+    let Contents { no_start, search, tasks, tray, chevron, mic, lang, net, net_speed, sound, quick, battery, weather, devices, codex, claude, clock, horus, hub, desktop, status_order } = contents;
     let cell = |at: f32, size: f32| {
         if vertical { RectF { x: 0.0, y: at, w: thick, h: size } } else { RectF { x: at, y: 0.0, w: size, h: thick } }
     };
@@ -216,8 +222,8 @@ pub fn layout_dock(thick: f32, max_len: f32, vertical: bool, contents: Contents,
     let codex_len = if codex { limits_len } else { 0.0 };
     let claude_len = if claude { limits_len } else { 0.0 };
     // With nothing after it, there is nothing to divide.
-    let hub_len = hub.max(0.0);
-    let divider_len = if tray > 0 || chevron || mic || lang || net || sound || quick || battery || weather || devices > 0 || codex || claude || clock || hub_len > 0.0 || desktop { DIVIDER } else { 0.0 };
+    let (horus_len, hub_len) = (horus.max(0.0), hub.max(0.0));
+    let divider_len = if tray > 0 || chevron || mic || lang || net || sound || quick || battery || weather || devices > 0 || codex || claude || clock || horus_len > 0.0 || hub_len > 0.0 || desktop { DIVIDER } else { 0.0 };
     let desktop_len = if desktop { DESKTOP_W } else { 0.0 };
     let mic_len = if mic { TRAY_W } else { 0.0 };
     let net_len = match (net, net_speed, vertical) {
@@ -234,7 +240,7 @@ pub fn layout_dock(thick: f32, max_len: f32, vertical: bool, contents: Contents,
         (true, false) => LANG_LEN,
         (true, true) => LANG_LEN_V,
     };
-    let tail = divider_len + if chevron { CHEVRON_W } else { 0.0 } + TRAY_W * tray as f32 + mic_len + lang_len + icons_len + battery_len + weather_len + devices_len + codex_len + claude_len + clock_len + hub_len + desktop_len;
+    let tail = divider_len + if chevron { CHEVRON_W } else { 0.0 } + TRAY_W * tray as f32 + mic_len + lang_len + icons_len + battery_len + weather_len + devices_len + codex_len + claude_len + clock_len + horus_len + hub_len + desktop_len;
     let search_len = if search { button } else { 0.0 };
     let start_len = if no_start { 0.0 } else { button };
     let fixed = DOCK_PAD + start_len + search_len + tail + DOCK_PAD;
@@ -284,6 +290,7 @@ pub fn layout_dock(thick: f32, max_len: f32, vertical: bool, contents: Contents,
             StatusItem::Clock => parts.clock = clock.then(|| take(clock_len)),
         }
     }
+    parts.horus = (horus_len > 0.0).then(|| take(horus_len));
     parts.hub = (hub_len > 0.0).then(|| take(hub_len));
     parts.desktop = desktop.then(|| take(desktop_len));
     parts.len = at + DOCK_PAD;
@@ -327,6 +334,7 @@ pub fn stretch(parts: &DockParts, span: f32, vertical: bool, from_start: bool) -
         codex: parts.codex.map(t),
         claude: parts.claude.map(t),
         clock: parts.clock.map(t),
+        horus: parts.horus.map(t),
         hub: parts.hub.map(t),
         desktop: parts.desktop.map(t),
     }
@@ -357,6 +365,7 @@ impl DockParts {
             codex: self.codex.map(m),
             claude: self.claude.map(m),
             clock: self.clock.map(m),
+            horus: self.horus.map(m),
             hub: self.hub.map(m),
             desktop: self.desktop.map(m),
         }
@@ -522,6 +531,25 @@ mod tests {
         // On its own it still has a divider before it.
         let alone = layout_dock(48.0, 1536.0, false, Contents { hub: 400.0, ..Contents::default() }, BUTTON_W);
         assert_eq!(alone.divider.w, DIVIDER);
+    }
+
+    #[test]
+    fn room_for_horus_comes_before_thehubs_and_goes_last_on_a_short_dock() {
+        let all = Contents { desktop: true, tasks: 9, weather: true, horus: 540.0, hub: 48.0, ..ENDS };
+        let long = layout_dock(48.0, 1920.0, false, all, BUTTON_W);
+        let (clock, horus, hub) = (long.clock.unwrap(), long.horus.expect("the room"), long.hub.unwrap());
+        assert_eq!((horus.x, horus.w), (clock.x + clock.w, 540.0));
+        assert_eq!(hub.x, horus.x + horus.w);
+        let full = stretch(&long, 2560.0, false, false);
+        assert_eq!(full.horus.map(|h| h.x), Some(horus.x + 2560.0 - long.len));
+        assert_eq!(long.moved(10.0, 0.0).horus.map(|h| h.x), Some(horus.x + 10.0));
+        // The apps come first here too, but the weather goes before it.
+        let least = |c: Contents| layout_dock(48.0, 9000.0, false, Contents { tasks: APPS_FIRST, ..c }, BUTTON_W).len;
+        let without_weather = least(Contents { weather: false, ..all });
+        let shorter = layout_dock(48.0, without_weather, false, all, BUTTON_W);
+        assert!(shorter.weather.is_none() && shorter.horus.is_some());
+        let short = layout_dock(48.0, without_weather - 1.0, false, all, BUTTON_W);
+        assert!(short.horus.is_none() && short.hub.is_some() && short.tasks.len() >= APPS_FIRST - 1);
     }
 
     #[test]

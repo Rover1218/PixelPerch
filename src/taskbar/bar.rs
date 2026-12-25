@@ -260,6 +260,8 @@ pub struct BarScene {
     pub desktop: bool,
     /// Its short line; without it the strip shows only under the pointer.
     pub desktop_line: bool,
+    /// Room kept for HORUS' mini bar (DIP), 0 for none; see `hub`.
+    pub horus: f32,
     /// Room kept for theHUB's mini bar (DIP), 0 for none; see `hub`.
     pub hub: f32,
 }
@@ -816,7 +818,8 @@ impl Bar {
             codex: scene.codex.is_some(),
             claude: scene.claude.is_some(),
             clock: scene.clock.is_some(),
-            // theHUB's bar is a row: it fits only a dock that lies along it.
+            // Their bars are rows: they fit only a dock that lies along them.
+            horus: if vertical { 0.0 } else { scene.horus },
             hub: if vertical { 0.0 } else { scene.hub },
             desktop: scene.desktop,
             status_order: self.status_order,
@@ -923,8 +926,17 @@ impl Bar {
     /// Where theHUB's mini bar goes (physical px), and whether the dock is
     /// out to be seen; `None` when it keeps no room for it.
     pub fn hub_on_screen(&self) -> Option<(RectI, bool)> {
-        let (hub, rest) = (self.parts.hub?, self.rest?);
-        let along = cell_on_screen(self.laid, hub, self.monitor.scale);
+        self.room_on_screen(self.parts.hub?)
+    }
+
+    /// The same for HORUS' mini bar.
+    pub fn horus_on_screen(&self) -> Option<(RectI, bool)> {
+        self.room_on_screen(self.parts.horus?)
+    }
+
+    fn room_on_screen(&self, room: RectF) -> Option<(RectI, bool)> {
+        let rest = self.rest?;
+        let along = cell_on_screen(self.laid, room, self.monitor.scale);
         // Across, the dock as it is when the icons haven't grown.
         let r = RectI { left: along.left, top: rest.top, right: along.right, bottom: rest.bottom };
         let out = self.hiding.place() == Place::Out && !self.tucking;
@@ -1607,7 +1619,7 @@ mod tests {
             lang: Some(super::super::lang::LangLabel { lang: "ZHO".into(), region: "CN".into() }),
             battery: Some((80, true)), weather: Some(super::super::weather::sample()), devices: super::super::devices::sample(), codex: Some(super::super::codex::sample()), claude: Some(super::super::claude::sample()), net: Some(Net::Wired), net_rates: Some((1.0, 2.0)),
             sound: Some(Sound::of(0.5, false)), quick: true, tray: vec![None], chevron: Some(false),
-            desktop: true, desktop_line: true, hub: 0.0,
+            desktop: true, desktop_line: true, horus: 0.0, hub: 0.0,
             tasks: vec![TaskCell { icon: None, large: None, running: true, active: false, flashing: false, badge: None }],
         };
         let main = make().with_tray(true);
@@ -1836,6 +1848,7 @@ mod tests {
                 chevron: Some(false),
                 desktop: true,
                 desktop_line: true,
+                horus: 0.0,
                 hub: 0.0,
             };
             let look = Look { theme: &theme, side: Side::Bottom, lens, hair: 0.5, icons: 1.0, radius: DOCK_RADIUS };

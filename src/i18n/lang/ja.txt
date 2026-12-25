@@ -770,6 +770,8 @@ Todo	ToDo
 {} done	完了 {} 件
 theHUB on the dock	ドックに theHUB
 While theHUB runs in its mini layout, its bar sits at the dock's end	theHUB がミニレイアウトのとき、そのバーをドックの端に置きます
+HORUS on the dock	ドックに HORUS
+While HORUS' mini bar is locked, it sits beside the dock's clock	HORUS のミニバーがロックされている間、ドックの時計の横に表示されます
 Hide button	非表示ボタン
 A small tab above the dock's end: one click hides the dock or brings it back	ドックの端の上にある小さなタブ: クリックするとドックを隠す、または戻します
 Keep room for the dock	ドックの領域を確保

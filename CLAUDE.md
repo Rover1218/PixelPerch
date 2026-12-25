@@ -264,6 +264,12 @@ copies ask the newest release for `update-arm64.json`.
   never move them. Each side writes its pid, so a crashed side is ignored (the
   minute tick notices a crashed theHUB). The Store's copy has its AppData
   written to a private place, so there theHUB can't see `slot.json`.
+- **HORUS beside the clock** (`hub.rs`, `[taskbar] horus`, off at first): the
+  owner's own PC monitor, with its locked mini bar. The same pact as theHUB's
+  (`horus.json`, `PixelPerch.Horus`, `%LOCALAPPDATA%\PixelPerch-Horus`), but it has
+  one bar, so its request says where that is (`at`) and only that screen's dock keeps
+  room. On a short dock its room goes after the widgets, before the apps; then no slot
+  is written and HORUS floats.
 - **What the fork adds beside the clock** has a Settings page of its own, Dock
   widgets, as the owner asked: not among the Taskbar page's rows. On a short dock
   these go before the apps do (`with_a_widget_less` in `layout.rs`).

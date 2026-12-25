@@ -770,6 +770,8 @@ Todo	待办
 {} done	已完成 {} 项
 theHUB on the dock	程序坞上的 theHUB
 While theHUB runs in its mini layout, its bar sits at the dock's end	theHUB 处于迷你布局时，它的栏位于程序坞末端
+HORUS on the dock	程序坞上的 HORUS
+While HORUS' mini bar is locked, it sits beside the dock's clock	HORUS 迷你栏锁定时，会停靠在程序坞时钟旁边
 Hide button	隐藏按钮
 A small tab above the dock's end: one click hides the dock or brings it back	程序坞末端上方的小标签：单击即可隐藏程序坞或让它回来
 Keep room for the dock	为程序坞保留空间

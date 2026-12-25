@@ -326,6 +326,12 @@ the clock, while theHUB runs: its arrow opens the whole bar there. The two apps
 tell each other where that is through two small files in
 `%LOCALAPPDATA%\PixelPerch-theHUB`.
 
+**HORUS on the dock** (off at first, in **Settings, Dock widgets**) does the same for
+the mini bar of [HORUS](https://github.com/isoplease/HORUS): while its padlock is
+closed it sits beside the clock, on the dock of its own screen, and hides with the
+dock. On a dock too short for it and four apps it stays a floating bar. Its two files
+are in `%LOCALAPPDATA%\PixelPerch-Horus`.
+
 A small tab sits just above the dock's right end (over theHUB's bar when it is
 there). One click hides the dock: Auto-hide goes on, set to **Always**. Only the
 tab stays at the screen's edge, and a click on it brings the dock back and puts
