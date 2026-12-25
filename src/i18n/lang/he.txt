@@ -780,6 +780,8 @@ under 1 min	פחות מדקה
 {}m	{} דק'
 Centred	ממורכז
 From the top	מלמעלה
+Icon alignment	יישור הסמלים
+Centred, or from the left like Windows' taskbar can, on a dock along the bottom or top	ממורכזים או מצד שמאל, כמו ששורת המשימות של Windows מאפשרת, בדוק בתחתית או למעלה
 Icons on a side dock	סמלים בדוק צדדי
 Start at the top and add below, or centred along the side	להתחיל מלמעלה ולהוסיף מתחת, או למרכז לאורך הצד
 Player doesn't report progress	הנגן אינו מדווח על התקדמות

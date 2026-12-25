@@ -785,6 +785,8 @@ Tray icons	Biểu tượng khay hệ thống
 Hidden	Ẩn
 Centred	Căn giữa
 From the top	Từ trên xuống
+Icon alignment	Căn chỉnh biểu tượng
+Centred, or from the left like Windows' taskbar can, on a dock along the bottom or top	Căn giữa hoặc bắt đầu từ bên trái như thanh tác vụ Windows, trên dock ở dưới hoặc trên
 Icons on a side dock	Biểu tượng trên dock cạnh
 Start at the top and add below, or centred along the side	Bắt đầu từ trên và thêm xuống dưới, hoặc căn giữa dọc theo cạnh
 Player doesn't report progress	Trình phát không báo cáo tiến độ

@@ -293,9 +293,9 @@ pub fn layout_dock(thick: f32, max_len: f32, vertical: bool, contents: Contents,
 /// The same dock stretched to `span` (DIP): Start and the apps
 /// centred on it, and from the divider on at its far end, as Windows'
 /// taskbar has them. Apps that can't be centred stop before the divider.
-/// Down a side dock with `top`, Start and the apps stay at the top instead,
-/// and new apps are added below the last one, so no gap opens above them.
-pub fn stretch(parts: &DockParts, span: f32, vertical: bool, top: bool) -> DockParts {
+/// With `from_start`, Start and the apps stay at the top (or left) end instead,
+/// and new apps are added after the last one, so no gap opens before them.
+pub fn stretch(parts: &DockParts, span: f32, vertical: bool, from_start: bool) -> DockParts {
     let room = span - parts.len;
     if room <= 0.0 {
         return parts.clone();
@@ -304,7 +304,7 @@ pub fn stretch(parts: &DockParts, span: f32, vertical: bool, top: bool) -> DockP
     let last = parts.more.or(parts.tasks.last().copied()).unwrap_or(parts.start);
     let (from, _) = along(&parts.start);
     let (at, len) = along(&last);
-    let head = if vertical && top { 0.0 } else { ((span - from - (at + len)) / 2.0).clamp(0.0, room) };
+    let head = if from_start { 0.0 } else { ((span - from - (at + len)) / 2.0).clamp(0.0, room) };
     let shift = |by: f32| move |r: RectF| if vertical { RectF { y: r.y + by, ..r } } else { RectF { x: r.x + by, ..r } };
     let (h, t) = (shift(head), shift(room));
     DockParts {
@@ -629,7 +629,7 @@ mod tests {
     fn a_full_width_dock_keeps_its_apps_centred_and_the_rest_at_the_end() {
         let all = Contents { tasks: 3, tray: 1, chevron: true, mic: true, lang: true, desktop: true, ..ENDS };
         let fit = layout_dock(48.0, 1536.0, false, all, BUTTON_W);
-        let full = stretch(&fit, 1536.0, false, true);
+        let full = stretch(&fit, 1536.0, false, false);
         assert_eq!(full.len, 1536.0);
         // Start and the apps, centred on the dock.
         let (head_start, head_end) = (full.start.x, full.tasks[2].x + full.tasks[2].w);
@@ -639,6 +639,10 @@ mod tests {
         let end = full.desktop.unwrap();
         assert_eq!(end.x + end.w, 1536.0 - DOCK_PAD);
         assert_eq!(full.clock.unwrap().x - full.divider.x, fit.clock.unwrap().x - fit.divider.x);
+        // From the left, when asked: only the rest goes to the end.
+        let left = stretch(&fit, 1536.0, false, true);
+        assert_eq!((left.start, &left.tasks), (fit.start, &fit.tasks));
+        assert_eq!((left.divider, left.desktop), (full.divider, full.desktop));
         // Down a side, the same along its length, with Start at the top.
         let fit_v = layout_dock(48.0, 900.0, true, all, BUTTON_W);
         let v = stretch(&fit_v, 900.0, true, true);
@@ -670,7 +674,7 @@ mod tests {
         assert_eq!(stretch(&fit, fit.len - 50.0, false, true), fit);
         // Apps too many to centre: they stop before the tray, never on it.
         let crowded = layout_dock(48.0, 400.0, false, Contents { search: false, tasks: 7, ..ENDS }, BUTTON_W);
-        let full = stretch(&crowded, crowded.len + 10.0, false, true);
+        let full = stretch(&crowded, crowded.len + 10.0, false, false);
         let last = full.tasks.last().unwrap();
         assert!(last.x + last.w <= full.divider.x + 0.01);
     }

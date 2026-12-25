@@ -66,6 +66,7 @@ Cancel
 Caps Lock
 Cast
 Centred
+Centred, or from the left like Windows' taskbar can, on a dock along the bottom or top
 Change
 Changing…
 Check for updates
@@ -242,6 +243,7 @@ How strong the colours behind the glass are
 How thick the dock is
 How thick the line is over maximised windows
 IME mode
+Icon alignment
 Icon size
 Icon zoom
 Icons grow under the pointer

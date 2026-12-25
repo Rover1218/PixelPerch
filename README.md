@@ -271,6 +271,7 @@ Windows' taskbar:
 - unread notifications counted on the apps
 - at the bottom, top, left or right, on one screen or all
 - hanging from the edge like the island, or floating
+- its icons centred, or from the left (**Icon alignment**)
 - hidden while a window is maximised, always, or never; an app that flashes for
   attention brings it out for a few seconds
 - room kept for it, so maximised windows stop above it (**Keep room for the

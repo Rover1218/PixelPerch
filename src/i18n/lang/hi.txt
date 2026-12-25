@@ -785,6 +785,8 @@ Tray icons	ट्रे आइकन
 Hidden	छिपा हुआ
 Centred	केंद्रित
 From the top	ऊपर से
+Icon alignment	आइकन की स्थिति
+Centred, or from the left like Windows' taskbar can, on a dock along the bottom or top	बीच में, या Windows के टास्कबार की तरह बाईं ओर से, नीचे या ऊपर वाले डॉक पर
 Icons on a side dock	किनारे के डॉक पर आइकन
 Start at the top and add below, or centred along the side	ऊपर से शुरू करें और नीचे जोड़ें, या किनारे के साथ केंद्र में रखें
 Player doesn't report progress	प्लेयर प्रगति की जानकारी नहीं देता

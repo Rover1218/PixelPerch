@@ -785,6 +785,8 @@ Tray icons	Tray-Symbole
 Hidden	Ausgeblendet
 Centred	Zentriert
 From the top	Oben
+Icon alignment	Ausrichtung der Symbole
+Centred, or from the left like Windows' taskbar can, on a dock along the bottom or top	Zentriert oder von links, wie es die Windows-Taskleiste kann, bei einem Dock unten oder oben
 Icons on a side dock	Symbole an der Seite des Docks
 Start at the top and add below, or centred along the side	Oben beginnen und unten anfügen, oder an der Seite zentrieren
 Player doesn't report progress	Player meldet keinen Fortschritt

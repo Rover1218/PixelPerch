@@ -785,6 +785,8 @@ Tray icons	托盘图标
 Hidden	隐藏
 Centred	居中
 From the top	顶部
+Icon alignment	图标对齐
+Centred, or from the left like Windows' taskbar can, on a dock along the bottom or top	在底部或顶部的程序坞上居中，或像 Windows 任务栏那样从左侧开始
 Icons on a side dock	侧边程序坞上的图标
 Start at the top and add below, or centred along the side	从顶部开始并向下添加，或沿侧边居中
 Player doesn't report progress	该播放器未向系统上报进度

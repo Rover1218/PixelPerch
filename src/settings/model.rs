@@ -4,7 +4,7 @@
 use std::ops::Range;
 
 use crate::config::glass::{self, Rim};
-use crate::config::{Backdrop, Rgba, BarApps, BatteryOpens, QuickButton, StartLogo, BarEdge, BarHide, BarMonitors, BarShape, BarSpeed, BarWidth, ClockDate, Config, Dodge, FollowMode, Idle, OpenOn, PANELS, Shape, SortBy, TaskbarCfg, TimeFormat, VerticalAlign, with_panel};
+use crate::config::{Align, Backdrop, Rgba, BarApps, BatteryOpens, QuickButton, StartLogo, BarEdge, BarHide, BarMonitors, BarShape, BarSpeed, BarWidth, ClockDate, Config, Dodge, FollowMode, Idle, OpenOn, PANELS, Shape, SortBy, TaskbarCfg, TimeFormat, VerticalAlign, with_panel};
 use crate::i18n::Lang;
 use crate::layout::{OPEN_WIDTH_MIN, SLIM_H_MAX, SLIM_H_MIN};
 use crate::panels::PanelId;
@@ -431,6 +431,19 @@ pub fn pages() -> Vec<Page> {
                             BarEdge::Left => "left",
                             BarEdge::Right => "right",
                             BarEdge::Top => "top",
+                        },
+                    },
+                ),
+                row(
+                    k!("Icon alignment"),
+                    k!("Centred, or from the left like Windows' taskbar can, on a dock along the bottom or top"),
+                    Control::Choice {
+                        table: "taskbar",
+                        key: "align",
+                        options: &[("centre", k!("Centred")), ("left", k!("Left"))],
+                        get: |c| match c.taskbar.align {
+                            Align::Left => "left",
+                            Align::Centre => "centre",
                         },
                     },
                 ),
@@ -867,7 +880,7 @@ mod tests {
             .collect();
         assert_eq!(
             keys,
-            ["enabled", "shape", "width", "edge", "vertical_align", "autohide", "hide", "handle", "room", "under", "monitors", "apps", "tray", "badges", "start_logo", "start_color", "search_color", "start", "search", "mic", "network", "net_speed", "sound", "language", "ime", "battery", "quick", "clock", "wheel_volume", "desktop", "desktop_line", "thehub", "zoom", "speed", "height", "icons", "gap"]
+            ["enabled", "shape", "width", "edge", "align", "vertical_align", "autohide", "hide", "handle", "room", "under", "monitors", "apps", "tray", "badges", "start_logo", "start_color", "search_color", "start", "search", "mic", "network", "net_speed", "sound", "language", "ime", "battery", "quick", "clock", "wheel_volume", "desktop", "desktop_line", "thehub", "zoom", "speed", "height", "icons", "gap"]
         );
     }
 

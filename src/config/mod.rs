@@ -534,6 +534,16 @@ pub enum VerticalAlign {
     Top,
 }
 
+/// Where a dock along the bottom or top has its icons.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Align {
+    #[default]
+    Centre,
+    /// From the screen's left end, as Windows' taskbar can.
+    Left,
+}
+
 /// Which monitors get a taskbar (or its tray icons).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
@@ -775,6 +785,8 @@ pub struct TaskbarCfg {
     pub speed: BarSpeed,
     /// On a dock down a side: start its icons at the top or centre them.
     pub vertical_align: VerticalAlign,
+    /// On a dock along the bottom or top: its icons centred, or from the left.
+    pub align: Align,
     /// A thin strip at the end that shows the desktop.
     pub desktop: bool,
     /// The short line on that strip; it lights up under the pointer either way.
@@ -868,6 +880,7 @@ impl Default for TaskbarCfg {
             zoom: true,
             speed: BarSpeed::Normal,
             vertical_align: VerticalAlign::Centre,
+            align: Align::Centre,
             desktop: false,
             desktop_line: true,
             thehub: false,
@@ -921,6 +934,12 @@ impl TaskbarCfg {
             return resolved_status_order(&old);
         }
         resolved_status_order(&self.status_order)
+    }
+
+    /// Whether a dock (down a side when `vertical`) starts at its edge's top or
+    /// left end instead of its middle.
+    pub fn from_start(&self, vertical: bool) -> bool {
+        if vertical { self.vertical_align == VerticalAlign::Top } else { self.align == Align::Left }
     }
 
     /// When the dock tucks itself away. Kept room means maximised windows
@@ -1463,6 +1482,16 @@ speed = \"quick\"
     fn taskbar_vertical_align_defaults_to_centre_and_parses_top() {
         assert_eq!(parse("").unwrap().taskbar.vertical_align, VerticalAlign::Centre);
         assert_eq!(parse("[taskbar]\nvertical_align = \"top\"\n").unwrap().taskbar.vertical_align, VerticalAlign::Top);
+    }
+
+    #[test]
+    fn icons_from_the_left_are_for_a_dock_along_the_bottom_or_top_only() {
+        let t = |text: &str| parse(text).unwrap().taskbar;
+        assert!(!t("").from_start(false) && !t("").from_start(true));
+        let left = t("[taskbar]\nalign = \"left\"\n");
+        assert!(left.from_start(false) && !left.from_start(true));
+        let top = t("[taskbar]\nvertical_align = \"top\"\n");
+        assert!(!top.from_start(false) && top.from_start(true));
     }
 
     #[test]

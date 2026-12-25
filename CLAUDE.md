@@ -197,6 +197,9 @@ copies ask the newest release for `update-arm64.json`.
 - **Items beside the clock** (`[taskbar] status_order`, #254) have an order of
   their own; what the list leaves out follows in the usual order. **IME mode**
   (`[taskbar] ime`, `lang.rs`, #274) is off at first.
+- **Where its icons start** (`TaskbarCfg::from_start`): `[taskbar] align` for a
+  dock along the bottom or top (the fork's own), `vertical_align` down a side.
+  A full-width dock moves only Start and the apps, a fitted one moves whole.
 - **Which apps a dock shows** (`[taskbar] apps`): all, only those open on its
   screen with the pins ("screen"), or without them ("open", #185).
 - **Right-clicking the dock** (`buttons.rs`, `dock_lines`) also offers

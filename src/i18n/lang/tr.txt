@@ -785,6 +785,8 @@ Tray icons	Tepsi simgeleri
 Hidden	Gizli
 Centred	Ortada
 From the top	Üstte
+Icon alignment	Simge hizalaması
+Centred, or from the left like Windows' taskbar can, on a dock along the bottom or top	Alttaki veya üstteki dock'ta ortada ya da Windows görev çubuğundaki gibi soldan başlar
 Icons on a side dock	Dikey dock'ta simgeler
 Start at the top and add below, or centred along the side	Üstten başlar, yenileri altına eklenir; ya da kenarın ortasında durur
 Player doesn't report progress	Oynatıcı ilerleme bilgisi bildirmiyor

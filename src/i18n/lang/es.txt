@@ -785,6 +785,8 @@ Tray icons	Iconos de bandeja
 Hidden	Oculta
 Centred	Centrado
 From the top	Arriba
+Icon alignment	Alineación de los iconos
+Centred, or from the left like Windows' taskbar can, on a dock along the bottom or top	Centrados o desde la izquierda, como permite la barra de tareas de Windows, en un dock abajo o arriba
 Icons on a side dock	Iconos en un dock lateral
 Start at the top and add below, or centred along the side	Empezar arriba y añadir debajo, o centrar a lo largo del lateral
 Player doesn't report progress	El reproductor no informa el progreso

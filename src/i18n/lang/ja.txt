@@ -785,6 +785,8 @@ Tray icons	トレイアイコン
 Hidden	非表示
 Centred	中央
 From the top	上から
+Icon alignment	アイコンの配置
+Centred, or from the left like Windows' taskbar can, on a dock along the bottom or top	下または上のDockで、中央か、Windowsのタスクバーのように左から並べます
 Icons on a side dock	サイドのDockのアイコン
 Start at the top and add below, or centred along the side	上から並べて下に追加、またはサイドに沿って中央に配置
 Player doesn't report progress	プレーヤーが再生位置を報告していません
