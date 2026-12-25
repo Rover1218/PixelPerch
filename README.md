@@ -320,7 +320,7 @@ have colours of their own, in **Settings, Taskbar**.
 When the dock gets too short for all of it, the apps come first: the weather, the
 batteries and the limits go until four apps fit.
 
-With **theHUB on the dock** switched on, the mini layout of
+With **theHUB on the dock** switched on (in **Settings, Dock widgets**), the mini layout of
 [theHUB](https://github.com/isoplease/theHUB) sits at the dock's right end, after
 the clock, while theHUB runs: its arrow opens the whole bar there. The two apps
 tell each other where that is through two small files in
