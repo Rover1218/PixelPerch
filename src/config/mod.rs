@@ -938,7 +938,7 @@ impl TaskbarCfg {
 
     /// Whether a dock (down a side when `vertical`) starts at its edge's top or
     /// left end instead of its middle.
-    pub fn from_start(&self, vertical: bool) -> bool {
+    pub fn starts_at_end(&self, vertical: bool) -> bool {
         if vertical { self.vertical_align == VerticalAlign::Top } else { self.align == Align::Left }
     }
 
@@ -1487,11 +1487,11 @@ speed = \"quick\"
     #[test]
     fn icons_from_the_left_are_for_a_dock_along_the_bottom_or_top_only() {
         let t = |text: &str| parse(text).unwrap().taskbar;
-        assert!(!t("").from_start(false) && !t("").from_start(true));
+        assert!(!t("").starts_at_end(false) && !t("").starts_at_end(true));
         let left = t("[taskbar]\nalign = \"left\"\n");
-        assert!(left.from_start(false) && !left.from_start(true));
+        assert!(left.starts_at_end(false) && !left.starts_at_end(true));
         let top = t("[taskbar]\nvertical_align = \"top\"\n");
-        assert!(!top.from_start(false) && top.from_start(true));
+        assert!(!top.starts_at_end(false) && top.starts_at_end(true));
     }
 
     #[test]

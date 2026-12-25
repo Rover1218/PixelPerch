@@ -482,7 +482,7 @@ impl Bar {
         let notch = cfg.shape == BarShape::Notch;
         let hang = notch.then(|| edge_of(side));
         let full = cfg.width == crate::config::BarWidth::Full;
-        let from_start = cfg.from_start(side.is_vertical());
+        let from_start = cfg.starts_at_end(side.is_vertical());
         let (edge, _) = flat(full, gap);
         let area = geometry::reserve_rect(mon.rect, mon.scale, thick + rest_swell(), edge, side);
         let first = geometry::dock_rect(area, mon.scale, thick, edge, thick, side, from_start);
