@@ -31,6 +31,7 @@ function Shot($name, $full) {
   $s = New-Object System.IO.MemoryStream; $m.Save($s, [System.Drawing.Imaging.ImageFormat]::Jpeg)
   Write-Host "SHOT $name $([Convert]::ToBase64String($s.ToArray()))"
 }
+function Click($x, $y, $right) { [W]::SetCursorPos($x, $y) | Out-Null; Start-Sleep -Milliseconds 200; $d, $u = if ($right) { 8, 16 } else { 2, 4 }; [W]::mouse_event($d, 0, 0, 0, 0); Start-Sleep -Milliseconds 60; [W]::mouse_event($u, 0, 0, 0, 0) }
 $exe = (Resolve-Path target\debug\pixelperch.exe).Path
 $cfg = Join-Path (Split-Path $exe) 'data\config.toml'
 mkdir (Split-Path $cfg) -Force | Out-Null
@@ -56,19 +57,15 @@ $t.PlaybackStatus = [Windows.Media.MediaPlaybackStatus]::Playing
 Write-Host "player: $($t.PlaybackStatus)"
 Start-Sleep 5; Shot 'a1music'
 Save ($script:now + "[island]`nmusic_title = true`n"); Start-Sleep 3; Shot 'a2title'
-Save ($script:now + "[island]`nmusic_title = true`nmusic_line = true`n"); Start-Sleep 3; Shot 'a3line'
-Save ($script:now + "[island]`nmusic_title = true`n"); Start-Sleep 3
-$n = Start-Process notepad -WindowStyle Maximized -PassThru; Start-Sleep 6; Shot 'b1maximised'
-Save ($script:now + "[island]`nmusic_title = true`ndodge = `"off`"`n"); Start-Sleep 3; Shot 'b2dodgeoff'
-Stop-Process -Name notepad -Force -ErrorAction SilentlyContinue; Start-Sleep 2
-# Many saves in a row, as a slider makes them.
-for ($i = 40; $i -le 64; $i++) { Save ($script:now + "height = $i`n"); Start-Sleep -Milliseconds 90 }
-Start-Sleep 3; Shot 'c1height64'
-Save ($script:now -replace 'glass', 'light'); Start-Sleep 3; Shot 'c2light'
-Save ($script:now + "start_color = `"#FF0000`"`nsearch_color = `"#00FF00`"`n[glass]`nrim = `"halo`"`nrim_color = `"#FF0000`"`n"); Start-Sleep 3; Shot 'c3colours'
-Save ($script:now -replace 'bubbles = true', 'bubbles = false' -replace 'weather = true', 'weather = false'); Start-Sleep 3; Shot 'c4bare'
-$t.PlaybackStatus = [Windows.Media.MediaPlaybackStatus]::Paused; Start-Sleep 3; Shot 'd1paused'
-$t.PlaybackStatus = [Windows.Media.MediaPlaybackStatus]::Playing; Start-Sleep 3; Shot 'd2playing'
-Start-Process $exe -ArgumentList '--settings'; Start-Sleep 5; Shot 'e1settings' $true
+Save ($script:now + "height = 60`n"); Start-Sleep 3; Shot 'b1height'
+# Another program holds the file while it is read.
+[IO.File]::WriteAllText("$cfg.tmp", ($script:now -replace 'glass', 'light')); Move-Item "$cfg.tmp" $cfg -Force
+$f = [IO.File]::Open($cfg, 'Open', 'Read', 'None'); Start-Sleep 2; Shot 'b2locked'; $f.Close(); Start-Sleep 2; Shot 'b3unlocked'
+Save $script:now; Start-Sleep 2
+Start-Process notepad -WindowStyle Maximized; Start-Sleep 5; Shot 'c1maximised'
+Start-Process $exe -ArgumentList '--settings'; Start-Sleep 5
+Click 922 676; Start-Sleep 3; Shot 'c2keep' $true
+Click 180 276; Start-Sleep 2; Shot 'c3appearance' $true
+Get-Content $cfg | Select-String dodge | Write-Host
 Write-Host "alive: $(-not $p.HasExited)"
 Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
