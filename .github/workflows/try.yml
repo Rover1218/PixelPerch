@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        src: [HEAD, 7f536f628bbe5f66f9cc9d8fbac3a1dff885c572]
+        src: [HEAD]
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }

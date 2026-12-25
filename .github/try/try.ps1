@@ -62,11 +62,11 @@ $d = Of 'PixelPerchBar'; $y = [int](($d[1] + $d[3]) / 2)
 foreach ($far in 70, 71, 72) {
   $x = $d[2] - 50; [W]::SetCursorPos($x, $y) | Out-Null; Start-Sleep -Milliseconds 300; [W]::mouse_event(2, 0, 0, 0, 0)
   for ($i = 0; $i -le $far; $i += 1) { [W]::SetCursorPos($x - $i, $y) | Out-Null; Start-Sleep -Milliseconds 12 }
-  if ($far -eq 72) { Shot 'drag' }
+  if ($far -eq 72) { Start-Sleep 2; Shot 'drag' }
   [W]::mouse_event(4, 0, 0, 0, 0); Start-Sleep 2; Write-Host "drag $far"; Cfg
   (Get-Content $cfg) -notmatch '^status_order' | Set-Content $cfg -Encoding ascii; Start-Sleep 2
 }
-Click ($d[2] - 6) $y $true; Start-Sleep 1; Shot 'menu'; Click 300 300; Start-Sleep 1
+Click ($d[2] - 6) $y $true; Start-Sleep 1; Shot 'menu'; Click 634 580; Start-Sleep 2; Write-Host 'menu, Auto-hide:'; Cfg; Click ($d[2] - 6) $y $true; Start-Sleep 1; Shot 'menu2'; Click 300 300; Start-Sleep 1
 $c = [int]([System.Windows.Forms.SystemInformation]::VirtualScreen.Width / 2)
 [W]::SetCursorPos($c, 5) | Out-Null; Start-Sleep 3; Shot 'island'; [W]::SetCursorPos(300, 300) | Out-Null; Start-Sleep 2
 Write-Host "alive: $(-not $p.HasExited)"; Wins
