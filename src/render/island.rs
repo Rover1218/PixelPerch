@@ -5,7 +5,7 @@
 //! └── island (ContainerVisual, rounded geometric clip)
 //!     ├── backdrop (SpriteVisual: host-backdrop blur, or solid colour)
 //!     ├── tint     (SpriteVisual: theme tint colour over the blur)
-//!     ├── light    (rim, sheen and grain, if `[glass]` asks; see glass.rs)
+//!     ├── light    (rim and sheen, if `[glass]` asks; see glass.rs)
 //!     ├── hl_layer (ContainerVisual, pinned to the window like content)
 //!     │   └── hl   (SpriteVisual: rounded hover highlight; taskbar)
 //!     └── content  (SpriteVisual: D2D drawing surface)
@@ -20,7 +20,7 @@ use windows::Foundation::{IReference, TimeSpan, TypedEventHandler};
 use windows::UI::Color;
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
 use windows::UI::Composition::{
-    AnimationIterationBehavior, CompositionBatchTypes, CompositionBrush, CompositionDrawingSurface, CompositionGraphicsDevice, CompositionPropertySet, CompositionRoundedRectangleGeometry,
+    AnimationIterationBehavior, CompositionBatchTypes, CompositionBrush, CompositionDrawingSurface, CompositionPropertySet, CompositionRoundedRectangleGeometry,
     CompositionStretch, Compositor, ContainerVisual, SpriteVisual, Vector2KeyFrameAnimation, Vector3KeyFrameAnimation,
 };
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
@@ -66,7 +66,6 @@ pub struct IslandVisual {
     hwnd: isize,
     dev_compositor: windows::UI::Composition::Compositor,
     shoulders: Shoulders,
-    graphics: CompositionGraphicsDevice,
     d2d_factory: ID2D1Factory1,
     /// What is behind the glass, and the look it was made for: kept, as the
     /// tint alone changes with the music.
@@ -262,7 +261,6 @@ impl IslandVisual {
             hwnd: hwnd.0 as isize,
             dev_compositor: c.clone(),
             shoulders,
-            graphics: dev.graphics.clone(),
             d2d_factory: dev.d2d_factory.clone(),
             behind: None,
             light: None,
@@ -329,7 +327,7 @@ impl IslandVisual {
         self.light = None;
         let Some(look) = look else { return };
         let made = self.geometry.cast().and_then(|outline| {
-            Light::new(&self.dev_compositor, &self.graphics, &self.d2d_factory, look, &self.island, &self.tint, &outline, &self.shoulders)
+            Light::new(&self.dev_compositor, &self.d2d_factory, look, &self.island, &self.tint, &outline, &self.shoulders)
         });
         match made {
             Ok(l) => self.light = l,
@@ -930,7 +928,10 @@ mod tests {
             ("gradient", lit(Rim::Gradient)),
             ("halo", lit(Rim::Halo)),
             ("pointer", GlassCfg { pointer: true, ..lit(Rim::Sheen) }),
-            ("noise", GlassCfg { noise: 100.0, ..off }),
+            ("red sheen", GlassCfg { rim_color: Some(RED), ..lit(Rim::Sheen) }),
+            ("red gradient", GlassCfg { rim_color: Some(RED), ..lit(Rim::Gradient) }),
+            ("red halo", GlassCfg { rim_color: Some(RED), ..lit(Rim::Halo) }),
+            ("blue halo", GlassCfg { rim_color: Some(Rgba(0x34, 0x1D, 0xCA, 0xFF)), pointer: true, ..lit(Rim::Halo) }),
         ];
         let mut wrong = Vec::new();
         for (shape, size, at, radius, hang, shoulder) in shapes {
@@ -944,7 +945,7 @@ mod tests {
                 wait(700);
                 let px = crate::tools::capture::grab(stage.at).unwrap().px;
                 if let Some(dir) = std::env::var_os("NP_SHOTS") {
-                    std::fs::write(std::path::Path::new(&dir).join(format!("glass-{shape}-{name}-{W}x{H}.raw")), &px).unwrap();
+                    std::fs::write(std::path::Path::new(&dir).join(format!("glass-{shape}-{}-{W}x{H}.raw", name.replace(' ', "_"))), &px).unwrap();
                 }
                 // How much it differs from the plain glass, on average.
                 if name == "none" {

@@ -365,6 +365,8 @@ Sheen	Glanz
 Gradient rim	Verlaufsrand
 Soft halo	Sanfter Schein
 For see-through themes	Für durchsichtige Designs
+Rim colour	Randfarbe
+For every glass rim; white without one	Für jeden Glasrand; ohne Farbe weiß
 Glass edge light	Licht am Glasrand
 How bright the rim is	Wie hell der Rand ist
 Cursor edge reflection	Randreflexion am Zeiger
@@ -375,8 +377,6 @@ Glass vibrancy	Farbkraft des Glases
 How strong the colours behind the glass are	Wie kräftig die Farben hinter dem Glas sind
 Glass readability	Lesbarkeit des Glases
 Dims bright windows behind it	Dimmt helle Fenster dahinter
-Glass noise	Glaskörnung
-A fine grain, as on frosted glass	Eine feine Körnung wie auf Milchglas
 Glass as it came	Glas wie am Anfang
 Puts these glass settings back	Setzt diese Glas-Einstellungen zurück
 Open	Öffnen
@@ -703,6 +703,10 @@ Keyboard language	Tastatursprache
 Shown when you have more than one; a click switches	Bei mehreren Tastatursprachen sichtbar. Zum Wechseln klicken
 Start button	Start-Schaltfläche
 The Windows logo in your accent colour, or in Windows' blue	Das Windows-Logo in Ihrer Akzentfarbe oder in Windows-Blau
+Start button colour	Farbe der Start-Schaltfläche
+The Windows logo in a colour of your own	Das Windows-Logo in einer eigenen Farbe
+Search icon colour	Farbe des Suchsymbols
+The dock's search icon in a colour of your own	Das Suchsymbol im Dock in einer eigenen Farbe
 Windows blue	Windows-Blau
 Keep room for the island	Platz für die Insel freihalten
 Maximised and snapped windows stop below it	Maximierte und angedockte Fenster enden darunter
@@ -801,6 +805,8 @@ This replaces your settings, notes, tasks and reminders.	Das ersetzt deine Einst
 The backup couldn't be saved.	Die Sicherung konnte nicht gespeichert werden.
 This is no PixelPerch backup, or it is damaged.	Das ist keine PixelPerch-Sicherung, oder sie ist beschädigt.
 The backup couldn't be restored. Nothing was changed.	Die Sicherung konnte nicht wiederhergestellt werden. Nichts wurde geändert.
+Bubbles	Blasen
+A rounded box behind each item beside the dock's clock	Ein runder Kasten hinter jedem Element neben der Dock-Uhr
 Weather on the dock	Wetter im Dock
 The town typed in the Widgets tab, asked every half hour; a click opens that tab	Der Ort aus dem Widgets-Tab, alle halbe Stunde abgefragt; ein Klick öffnet diesen Tab
 Codex limits on the dock	Codex-Limits im Dock

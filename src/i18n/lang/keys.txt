@@ -4,8 +4,8 @@
 1 event
 24 or 12 hours
 7 days
-A fine grain, as on frosted glass
 A note before events
+A rounded box behind each item beside the dock's clock
 A small tab above the dock's end: one click hides the dock or brings it back
 A thin strip at the end of the dock
 AI
@@ -54,6 +54,7 @@ Bluetooth is off
 Bottom
 Brightness
 Brightness can't be changed on this screen
+Bubbles
 Built-in screen
 Busy
 CPU
@@ -182,6 +183,7 @@ Folder with 10,000 items or more
 Folder with {} items
 Follow mouse
 Fonts
+For every glass rim; white without one
 For see-through themes
 For the clocks on the island and the dock
 For the weather in the Widgets tab
@@ -208,7 +210,6 @@ Glass
 Glass as it came
 Glass blur
 Glass edge light
-Glass noise
 Glass readability
 Glass rim
 Glass vibrancy
@@ -507,6 +508,7 @@ Restart
 Restore
 Restore and restart
 Right
+Rim colour
 Rose
 Same as Windows
 Saved as {}
@@ -523,6 +525,7 @@ Screenshot key
 Screenshot taken
 Scroll over the dock to turn the volume
 Search
+Search icon colour
 Search key
 Search on the dock
 Search the web for “{}”
@@ -568,6 +571,7 @@ Speakers
 Start
 Start at the top and add below, or centred along the side
 Start button
+Start button colour
 Start on the dock
 Start settings
 Start with Windows
@@ -605,12 +609,14 @@ That link gives a web page, not a calendar: copy the secret (iCal) address.
 That picture couldn't be written
 That time is over
 The AI tab is full: hide one to add another.
+The Windows logo in a colour of your own
 The Windows logo in your accent colour, or in Windows' blue
 The backup couldn't be restored. Nothing was changed.
 The backup couldn't be saved.
 The clipboard has no link or program path.
 The closed island stays a thin line; hover it to see the music
 The dock sits in the middle of this edge
+The dock's search icon in a colour of your own
 The last ones show here
 The link didn't answer: check the internet connection, or copy it again.
 The notch already shows the time when nothing is playing

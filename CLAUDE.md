@@ -51,7 +51,9 @@ theme carries it, so `IslandVisual::set_theme` is all a window needs. What is be
 blurred that, so `blur` only adds. The rim is a line on the same geometry that clips
 the island, so it springs with it; along the shoulders it is a curve of its own. Our
 windows end with the glass, so the soft halo falls inwards. Plain themes have none of
-it. As it comes, nothing is added and no effect is made. The looks are OpenTaskbar's
+it. `rim_color` colours the whole rim, a little stronger than white (`COLOURED`), and
+the dock's own fine line with it. Grain was tried and taken out: the owner found it
+ugly; `noise` in a file is still read, and ignored. As it comes, nothing is added and no effect is made. The looks are OpenTaskbar's
 (MIT): keep its notice in `render/glass.rs`. `cargo test live_glass --
 --ignored --nocapture --test-threads=1` shows them all (they share a place on
 the screen).
@@ -281,6 +283,12 @@ copies ask the newest release for `update-arm64.json`.
   `[widgets] place`, asked by the minute tick once half an hour has passed. The
   answer is the Widgets tab's own `AppEvent::Weather`, so either one's request
   serves both. It goes after three hours without a newer answer.
+- **Bubbles** (`DockParts::bubbles`, `[taskbar] bubbles`, off at first): a box
+  behind each item after the divider; plain icons in a row share one, tray icons
+  have none.
+- **Colours of the user's own** (`rim_color`, `start_color`, `search_color`): `""`
+  is none. In Settings they are `Control::Colour`, with the picker in
+  `settings/colour.rs`; the window's one text field is the picker's code.
 - **The hide tab** (`handle.rs`, `[taskbar] handle`): a small window of its
   own above the dock's end, over theHUB's room. A click only writes
   `autohide` and `hide`, as Settings does. While the dock is tucked it lies

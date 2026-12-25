@@ -365,6 +365,8 @@ Sheen	광택
 Gradient rim	그라데이션 가장자리
 Soft halo	부드러운 후광
 For see-through themes	비치는 테마용
+Rim colour	가장자리 색
+For every glass rim; white without one	모든 유리 가장자리에 적용, 색이 없으면 흰색
 Glass edge light	유리 가장자리 빛
 How bright the rim is	가장자리의 밝기
 Cursor edge reflection	커서 가장자리 반사
@@ -375,8 +377,6 @@ Glass vibrancy	유리 생동감
 How strong the colours behind the glass are	유리 뒤 색의 진하기
 Glass readability	유리 가독성
 Dims bright windows behind it	뒤의 밝은 창을 어둡게 합니다
-Glass noise	유리 입자
-A fine grain, as on frosted glass	젖빛 유리 같은 고운 입자
 Glass as it came	처음 유리
 Puts these glass settings back	이 유리 설정을 되돌립니다
 Open	열기
@@ -703,6 +703,10 @@ Keyboard language	키보드 언어
 Shown when you have more than one; a click switches	키보드 언어가 여러 개일 때 표시됩니다. 클릭하면 언어가 바뀝니다
 Start button	시작 단추
 The Windows logo in your accent colour, or in Windows' blue	Windows 로고를 강조 색 또는 Windows 파란색으로
+Start button colour	시작 단추 색
+The Windows logo in a colour of your own	Windows 로고를 원하는 색으로
+Search icon colour	검색 아이콘 색
+The dock's search icon in a colour of your own	독의 검색 아이콘을 원하는 색으로
 Windows blue	Windows 파란색
 Keep room for the island	아일랜드 공간 확보
 Maximised and snapped windows stop below it	최대화하거나 스냅한 창은 그 아래에서 멈춥니다
@@ -801,6 +805,8 @@ This replaces your settings, notes, tasks and reminders.	지금의 설정, 메�
 The backup couldn't be saved.	백업을 저장하지 못했습니다.
 This is no PixelPerch backup, or it is damaged.	PixelPerch 백업이 아니거나 손상된 파일입니다.
 The backup couldn't be restored. Nothing was changed.	백업을 복원하지 못했습니다. 바뀐 것은 없습니다.
+Bubbles	말풍선
+A rounded box behind each item beside the dock's clock	독 시계 옆 항목마다 뒤에 둥근 상자를 표시합니다
 Weather on the dock	독에 날씨 표시
 The town typed in the Widgets tab, asked every half hour; a click opens that tab	위젯 탭에 입력한 도시의 날씨를 30분마다 확인합니다. 클릭하면 그 탭이 열립니다
 Codex limits on the dock	독에 Codex 한도 표시

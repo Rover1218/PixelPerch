@@ -31,6 +31,7 @@ use super::hide::{self, Hiding, Place};
 use super::drop;
 use super::layout::{BUTTON_W, Contents, DOCK_PAD, DockParts, TRAY_W, layout_dock, stretch};
 use super::lens::{GROWTH, Lens};
+use crate::config::glass::Rim;
 use crate::config::{BarShape, Rgba, StartLogo, StatusItem, TaskbarCfg, Theme, VerticalAlign, resolved_status_order};
 use crate::controls::panel::{battery_color, battery_glyph};
 use crate::widgets::sky;
@@ -75,6 +76,10 @@ const WIDE_INSET: f32 = 3.0;
 const HOVER_ALPHA: u8 = 0x1A;
 /// The glass's lit rim, on the side facing the middle of the screen.
 const RIM: Rgba = Rgba(0xFF, 0xFF, 0xFF, 0x1A);
+/// The box behind each item beside the clock.
+const BUBBLE_RADIUS: f32 = 9.0;
+const BUBBLE_ALPHA: u8 = 0x10;
+const BUBBLE_EDGE: u8 = 0x20;
 const LINE_H: f32 = 16.0;
 const TEXT_SIZE: f32 = 12.0;
 /// The network's speed, always showing: two short lines.
@@ -219,6 +224,11 @@ pub struct BarScene {
     pub lang: Option<super::lang::LangLabel>,
     /// The Start button's colours.
     pub start_logo: StartLogo,
+    /// The user's own colours for the Windows logo and the search icon.
+    pub start_color: Option<Rgba>,
+    pub search_color: Option<Rgba>,
+    /// A box behind each item beside the clock.
+    pub bubbles: bool,
     /// With the Start button (#40).
     pub start: bool,
     /// (percent, charging); `None` on a PC without a battery.
@@ -1067,6 +1077,14 @@ fn rim_point(body: RectF, depth: f32, along: f32, side: Side) -> Vector2 {
     }
 }
 
+/// The lit rim, in the glass rim's own colour while there is one.
+fn rim_colour(theme: &Theme) -> Rgba {
+    match theme.glass.rim_color.filter(|_| theme.glass.rim != Rim::None) {
+        Some(c) => Rgba(c.0, c.1, c.2, RIM.3),
+        None => RIM,
+    }
+}
+
 /// How the dock is drawn; `hair` is one physical pixel (DIP).
 struct Look<'a> {
     theme: &'a Theme,
@@ -1092,12 +1110,20 @@ fn paint(p: &mut Painter, parts: &DockParts, body: RectF, scene: &BarScene, look
     // The glass catches the light on the side facing the middle of the
     // screen; the light follows the corners round and dies away there.
     let (lit, dark) = (rim_point(body, 0.0, 0.0, side), rim_point(body, look.radius, 0.0, side));
-    p.fading_stroke(&rim_path(body, look.radius, hair / 2.0, side), hair, RIM, lit, dark);
+    p.fading_stroke(&rim_path(body, look.radius, hair / 2.0, side), hair, rim_colour(theme), lit, dark);
+    if scene.bubbles {
+        let c = theme.text;
+        for r in parts.bubbles(side.is_vertical()) {
+            let r = bubble_rect(r, side);
+            p.round_rect(r, BUBBLE_RADIUS, Rgba(c.0, c.1, c.2, BUBBLE_ALPHA));
+            p.round_rect_stroke(r, BUBBLE_RADIUS, hair, Rgba(c.0, c.1, c.2, BUBBLE_EDGE));
+        }
+    }
     if has_room(parts.start) {
-        windows_logo(p, parts.start, logo_colours(scene.start_logo, scene.accent), look.zoom(parts.start));
+        windows_logo(p, parts.start, logo_colours(scene.start_logo, scene.start_color, scene.accent), look.zoom(parts.start));
     }
     if let Some(cell) = parts.search {
-        p.icon(GLYPH_SEARCH, cell, SEARCH_ICON * look.zoom(cell), theme.text);
+        p.icon(GLYPH_SEARCH, cell, SEARCH_ICON * look.zoom(cell), scene.search_color.unwrap_or(theme.text));
     }
     for (cell, t) in parts.tasks.iter().zip(&scene.tasks) {
         task(p, *cell, t, scene.accent, look);
@@ -1248,6 +1274,13 @@ fn tray_highlight(cell: RectF, side: Side) -> RectF {
     RectF { x: cell.x + (cell.w - w) / 2.0, y: cell.y + (cell.h - h) / 2.0, w, h }
 }
 
+/// The box behind the cells that together take `r`, as thick as a tray
+/// button's highlight, so that one stays inside it.
+fn bubble_rect(r: RectF, side: Side) -> RectF {
+    let across = if side.is_vertical() { r.w } else { r.h };
+    wide_highlight(r, side, (across - 2.0 * HIGHLIGHT_EDGE).max(2.0 * LINE_H + 2.0).min(across))
+}
+
 /// The battery's icon and the start of its percentage, centred together.
 fn battery_spots(cell: RectF, text_w: f32) -> (RectF, f32) {
     let x = cell.x + (cell.w - BATTERY_ICON - BATTERY_GAP - text_w) / 2.0;
@@ -1285,7 +1318,10 @@ fn pill_rect(cell: RectF, side: Side, active: bool, zoom: f32) -> RectF {
 }
 
 /// The Start squares' colours: top left, top right, bottom left, bottom right.
-fn logo_colours(logo: StartLogo, accent: Rgba) -> [Rgba; 4] {
+fn logo_colours(logo: StartLogo, own: Option<Rgba>, accent: Rgba) -> [Rgba; 4] {
+    if let Some(c) = own {
+        return [c; 4];
+    }
     match logo {
         StartLogo::Accent => [accent; 4],
         // Windows' blue, light at the top left and deepest at the bottom right.
@@ -1503,8 +1539,11 @@ mod tests {
 
     #[test]
     fn the_start_logo_takes_the_accent_or_windows_blue() {
-        assert_eq!(logo_colours(StartLogo::Accent, MIC_TEST_ACCENT), [MIC_TEST_ACCENT; 4]);
-        let blue = logo_colours(StartLogo::Windows, MIC_TEST_ACCENT);
+        assert_eq!(logo_colours(StartLogo::Accent, None, MIC_TEST_ACCENT), [MIC_TEST_ACCENT; 4]);
+        let blue = logo_colours(StartLogo::Windows, None, MIC_TEST_ACCENT);
+        // A colour of the user's own goes before both.
+        let own = Rgba(0xFB, 0x2A, 0x57, 0xFF);
+        assert_eq!(logo_colours(StartLogo::Windows, Some(own), MIC_TEST_ACCENT), [own; 4]);
         // Light at the top left, darkest at the bottom right, all blue.
         assert!(blue[0].2 >= blue[1].2 && blue[1].2 >= blue[3].2);
         assert!(blue[0].1 > blue[3].1);
@@ -1563,7 +1602,7 @@ mod tests {
     fn a_secondary_dock_without_a_tray_keeps_only_the_clock_after_apps() {
         let make = || BarScene {
             clock: Some(("16:00".into(), "17/12/2026".into())),
-            accent: Theme::default().accent, hover: None, search: true, start: true, start_logo: StartLogo::Accent,
+            accent: Theme::default().accent, hover: None, search: true, start: true, start_logo: StartLogo::Accent, start_color: None, search_color: None, bubbles: false,
             mic: Some(Mic { muted: false, in_use: false }),
             lang: Some(super::super::lang::LangLabel { lang: "ZHO".into(), region: "CN".into() }),
             battery: Some((80, true)), weather: Some(super::super::weather::sample()), devices: super::super::devices::sample(), codex: Some(super::super::codex::sample()), claude: Some(super::super::claude::sample()), net: Some(Net::Wired), net_rates: Some((1.0, 2.0)),
@@ -1779,6 +1818,9 @@ mod tests {
                 mic: Some(Mic { muted: false, in_use: false }),
                 lang: Some(super::super::lang::LangLabel { lang: "ENG".into(), region: "IN".into() }),
                 start_logo: StartLogo::Accent,
+                start_color: name.contains("bubbles").then_some(Rgba(0xFB, 0x2A, 0x57, 0xFF)),
+                search_color: name.contains("bubbles").then_some(Rgba(0x5B, 0x4B, 0xF0, 0xFF)),
+                bubbles: name.contains("bubbles"),
                 start: true,
                 battery: Some((84, false)),
                 weather: name.contains("weather").then(super::super::weather::sample),
@@ -1811,6 +1853,7 @@ mod tests {
     #[ignore = "a picture to check the fork's widgets with"]
     fn picture_dock_weather() {
         picture("dock-batteries-codex-claude-weather", THICK, |_| Lens::default());
+        picture("dock-bubbles-batteries-codex-claude-weather", THICK, |_| Lens::default());
     }
 
     /// The pointer going along the dock: from 0.08 to 0.68 of it.

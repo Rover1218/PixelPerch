@@ -34,6 +34,8 @@ pub enum Control {
     Toggle { table: &'static str, key: &'static str, get: fn(&Config) -> bool },
     Choice { table: &'static str, key: &'static str, options: &'static [(&'static str, &'static str)], get: fn(&Config) -> &'static str },
     Slider { table: &'static str, key: &'static str, min: f32, max: f32, step: f32, unit: &'static str, get: fn(&Config) -> f32 },
+    /// A colour of the user's own, or none.
+    Colour { table: &'static str, key: &'static str, get: fn(&Config) -> Option<Rgba> },
     /// One tab on or off (the top-level `panels` list).
     Panel(&'static str),
     /// Theme cards with colour swatches (top-level `theme`).
@@ -141,6 +143,10 @@ fn toggle(table: &'static str, key: &'static str, get: fn(&Config) -> bool) -> C
 #[allow(clippy::too_many_arguments)]
 fn slider(table: &'static str, key: &'static str, min: f32, max: f32, step: f32, unit: &'static str, get: fn(&Config) -> f32) -> Control {
     Control::Slider { table, key, min, max, step, unit, get }
+}
+
+fn colour(table: &'static str, key: &'static str, get: fn(&Config) -> Option<Rgba>) -> Control {
+    Control::Colour { table, key, get }
 }
 
 pub fn pages() -> Vec<Page> {
@@ -303,6 +309,7 @@ pub fn pages() -> Vec<Page> {
                         },
                     },
                 ).apart(),
+                row(k!("Rim colour"), k!("For every glass rim; white without one"), colour("glass", "rim_color", |c| c.glass.rim_color)),
                 row(k!("Glass edge light"), k!("How bright the rim is"), slider("glass", "edge_light", 0.0, 100.0, 1.0, "%", |c| c.glass.edge_light)),
                 row(k!("Cursor edge reflection"), k!("The rim lights up near the pointer"), toggle("glass", "pointer", |c| c.glass.pointer)),
                 row(k!("Glass blur"), k!("On top of Windows' own blur"), slider("glass", "blur", 0.0, glass::BLUR_MAX, 1.0, " px", |c| c.glass.blur)),
@@ -312,7 +319,6 @@ pub fn pages() -> Vec<Page> {
                     k!("Dims bright windows behind it"),
                     slider("glass", "readability", 0.0, 100.0, 5.0, "%", |c| c.glass.readability),
                 ),
-                row(k!("Glass noise"), k!("A fine grain, as on frosted glass"), slider("glass", "noise", 0.0, 100.0, 5.0, "%", |c| c.glass.noise)),
                 row(k!("Glass as it came"), k!("Puts these glass settings back"), Control::RestoreGlass),
                 row(k!("Closed width"), "", slider("island", "collapsed_w", 140.0, 320.0, 2.0, "", |c| c.island.collapsed_w)).apart(),
                 row(k!("Closed height"), "", slider("island", "collapsed_h", 26.0, 44.0, 1.0, "", |c| c.island.collapsed_h)),
@@ -521,6 +527,8 @@ pub fn pages() -> Vec<Page> {
                         get: |c| if c.taskbar.start_logo == StartLogo::Windows { "windows" } else { "accent" },
                     },
                 ),
+                row(k!("Start button colour"), k!("The Windows logo in a colour of your own"), colour("taskbar", "start_color", |c| c.taskbar.start_color)),
+                row(k!("Search icon colour"), k!("The dock's search icon in a colour of your own"), colour("taskbar", "search_color", |c| c.taskbar.search_color)),
                 row(k!("Start on the dock"), k!("Off: the Windows key still opens Start"), toggle("taskbar", "start", |c| c.taskbar.start)),
                 row(k!("Search on the dock"), k!("Opens Windows' search"), toggle("taskbar", "search", |c| c.taskbar.search)),
                 row(k!("Microphone on the dock"), k!("Shows when it's muted or in use; a click opens its settings"), toggle("taskbar", "mic", |c| c.taskbar.mic)),
@@ -588,6 +596,7 @@ pub fn pages() -> Vec<Page> {
                 row(k!("Codex limits on the dock"), k!("How much of its limits is used, as Codex notes it on this PC; a click opens its page"), toggle("taskbar", "codex", |c| c.taskbar.codex)),
                 row(k!("Claude limits on the dock"), k!("How much of its limits is used, asked of Claude Code every five minutes; it has to be installed and signed in. A click opens its page"), toggle("taskbar", "claude", |c| c.taskbar.claude)),
                 row(k!("Weather on the dock"), k!("The town typed in the Widgets tab, asked every half hour; a click opens that tab"), toggle("taskbar", "weather", |c| c.taskbar.weather)),
+                row(k!("Bubbles"), k!("A rounded box behind each item beside the dock's clock"), toggle("taskbar", "bubbles", |c| c.taskbar.bubbles)).apart(),
             ],
         },
         Page {
@@ -773,6 +782,7 @@ mod tests {
                     Control::Toggle { table, key, get } => (table, key, get(&c).to_string()),
                     Control::Choice { table, key, get, .. } => (table, key, toml_string(get(&c))),
                     Control::Slider { table, key, step, get, .. } => (table, key, slider_toml(get(&c), step)),
+                    Control::Colour { table, key, get } => (table, key, toml_string(&get(&c).map_or_else(String::new, crate::settings::colour::code))),
                     _ => continue,
                 };
                 let text = set_value("", table, key, &value);
@@ -816,13 +826,14 @@ mod tests {
             .filter_map(|r| match r.control {
                 Control::Toggle { table: "taskbar", key, .. }
                 | Control::Choice { table: "taskbar", key, .. }
+                | Control::Colour { table: "taskbar", key, .. }
                 | Control::Slider { table: "taskbar", key, .. } => Some(key),
                 _ => None,
             })
             .collect();
         assert_eq!(
             keys,
-            ["enabled", "shape", "width", "edge", "vertical_align", "autohide", "hide", "handle", "room", "under", "monitors", "apps", "tray", "badges", "start_logo", "start", "search", "mic", "network", "net_speed", "sound", "language", "ime", "battery", "quick", "clock", "wheel_volume", "desktop", "desktop_line", "thehub", "zoom", "speed", "height", "icons", "gap"]
+            ["enabled", "shape", "width", "edge", "vertical_align", "autohide", "hide", "handle", "room", "under", "monitors", "apps", "tray", "badges", "start_logo", "start_color", "search_color", "start", "search", "mic", "network", "net_speed", "sound", "language", "ime", "battery", "quick", "clock", "wheel_volume", "desktop", "desktop_line", "thehub", "zoom", "speed", "height", "icons", "gap"]
         );
     }
 

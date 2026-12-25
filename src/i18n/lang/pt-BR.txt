@@ -365,6 +365,8 @@ Sheen	Brilho
 Gradient rim	Borda em gradiente
 Soft halo	Halo suave
 For see-through themes	Para temas translúcidos
+Rim colour	Cor da borda
+For every glass rim; white without one	Para todas as bordas do vidro; branca sem uma cor
 Glass edge light	Luz da borda do vidro
 How bright the rim is	O quanto a borda brilha
 Cursor edge reflection	Reflexo perto do cursor
@@ -375,8 +377,6 @@ Glass vibrancy	Vivacidade do vidro
 How strong the colours behind the glass are	A intensidade das cores atrás do vidro
 Glass readability	Legibilidade do vidro
 Dims bright windows behind it	Escurece as janelas claras atrás dele
-Glass noise	Granulação do vidro
-A fine grain, as on frosted glass	Uma granulação fina, como em vidro fosco
 Glass as it came	Vidro original
 Puts these glass settings back	Restaura estes ajustes do vidro
 Open	Abrir
@@ -703,6 +703,10 @@ Keyboard language	Idioma do teclado
 Shown when you have more than one; a click switches	Aparece se houver vários idiomas do teclado. Clique para mudar de idioma
 Start button	Botão Iniciar
 The Windows logo in your accent colour, or in Windows' blue	O logotipo do Windows na sua cor de destaque ou no azul do Windows
+Start button colour	Cor do botão Iniciar
+The Windows logo in a colour of your own	O logotipo do Windows em uma cor sua
+Search icon colour	Cor do ícone de busca
+The dock's search icon in a colour of your own	O ícone de busca do dock em uma cor sua
 Windows blue	Azul do Windows
 Keep room for the island	Reservar espaço para a ilha
 Maximised and snapped windows stop below it	Janelas maximizadas e encaixadas ficam abaixo dela
@@ -801,6 +805,8 @@ This replaces your settings, notes, tasks and reminders.	Isto substitui suas con
 The backup couldn't be saved.	Não foi possível salvar o backup.
 This is no PixelPerch backup, or it is damaged.	Este não é um backup do PixelPerch, ou está danificado.
 The backup couldn't be restored. Nothing was changed.	Não foi possível restaurar o backup. Nada foi alterado.
+Bubbles	Bolhas
+A rounded box behind each item beside the dock's clock	Uma caixa arredondada atrás de cada item ao lado do relógio do dock
 Weather on the dock	Clima no dock
 The town typed in the Widgets tab, asked every half hour; a click opens that tab	A cidade digitada na aba Widgets, consultada a cada meia hora; um clique abre essa aba
 Codex limits on the dock	Limites do Codex no dock

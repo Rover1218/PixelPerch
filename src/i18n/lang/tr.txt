@@ -383,6 +383,8 @@ Sheen	Parıltı
 Gradient rim	Gradyan kenar
 Soft halo	Yumuşak hale
 For see-through themes	Saydam temalar için
+Rim colour	Kenar rengi
+For every glass rim; white without one	Bütün cam kenarları için; renk yoksa beyaz
 Glass edge light	Cam kenar ışığı
 How bright the rim is	Kenarın ne kadar parlak olduğu
 Cursor edge reflection	İmleç kenar yansıması
@@ -393,8 +395,6 @@ Glass vibrancy	Cam canlılığı
 How strong the colours behind the glass are	Camın arkasındaki renklerin ne kadar güçlü olduğu
 Glass readability	Cam okunurluğu
 Dims bright windows behind it	Arkadaki parlak pencereleri kısar
-Glass noise	Cam greni
-A fine grain, as on frosted glass	Buzlu camdaki gibi ince bir doku
 Glass as it came	Camın ilk hâli
 Puts these glass settings back	Bu cam ayarlarını başa döndürür
 Open	Aç
@@ -548,6 +548,10 @@ That link gives a web page, not a calendar: copy the secret (iCal) address.	Bu b
 That picture couldn't be written	Bu resim yazılamadı
 That time is over	Bu saat geçti
 The Windows logo in your accent colour, or in Windows' blue	Vurgu renginizde veya Windows mavisinde Windows logosu
+Start button colour	Başlat düğmesi rengi
+The Windows logo in a colour of your own	Windows logosu kendi seçtiğiniz renkte
+Search icon colour	Arama simgesi rengi
+The dock's search icon in a colour of your own	Dock'taki arama simgesi kendi seçtiğiniz renkte
 The closed island stays a thin line; hover it to see the music	Kapalıyken ince bir çizgi görünür. Müzik bilgileri için işaretçiyi üzerine getirin
 Song title on the closed island	Kapalı adada şarkı adı
 Themes without an accent of their own use it, and follow when it changes	Kendi vurgusu olmayan temalar bunu kullanır ve değişince onu izler
@@ -801,6 +805,8 @@ This replaces your settings, notes, tasks and reminders.	Ayarlarınızın, notla
 The backup couldn't be saved.	Yedek kaydedilemedi.
 This is no PixelPerch backup, or it is damaged.	Bu bir PixelPerch yedeği değil ya da bozuk.
 The backup couldn't be restored. Nothing was changed.	Yedek geri yüklenemedi. Hiçbir şey değiştirilmedi.
+Bubbles	Baloncuklar
+A rounded box behind each item beside the dock's clock	Dock saatinin yanındaki her öğenin arkasında yuvarlak bir kutu
 Weather on the dock	Dock'ta hava durumu
 The town typed in the Widgets tab, asked every half hour; a click opens that tab	Pencere öğeleri sekmesine yazılan şehir, yarım saatte bir sorulur; tıklayınca o sekme açılır
 Codex limits on the dock	Dock'ta Codex kotası

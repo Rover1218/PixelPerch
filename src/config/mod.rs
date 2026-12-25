@@ -46,6 +46,16 @@ impl<'de> Deserialize<'de> for Rgba {
     }
 }
 
+/// A colour the user may have chosen: `""` is none, which is how Settings takes
+/// one off again.
+fn colour_or_none<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Rgba>, D::Error> {
+    let s = String::deserialize(d)?;
+    if s.is_empty() {
+        return Ok(None);
+    }
+    Rgba::parse(&s).map(Some).ok_or_else(|| serde::de::Error::custom(format!("invalid colour {s:?}, expected \"#RRGGBB\" or \"\"")))
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum FollowMode {
@@ -782,6 +792,12 @@ pub struct TaskbarCfg {
     pub ime: bool,
     /// The Start button's colours.
     pub start_logo: StartLogo,
+    /// The Windows logo in this colour instead.
+    #[serde(deserialize_with = "colour_or_none")]
+    pub start_color: Option<Rgba>,
+    /// The search button's icon in this colour; `None` is the theme's.
+    #[serde(deserialize_with = "colour_or_none")]
+    pub search_color: Option<Rgba>,
     /// The Start button on the dock; off, the Windows key still opens Start (#40).
     pub start: bool,
     /// Fitted to its contents, or the screen's whole width (#21).
@@ -797,6 +813,8 @@ pub struct TaskbarCfg {
     pub claude: bool,
     /// The weather at `[widgets] place` (see `taskbar/weather.rs`).
     pub weather: bool,
+    /// A rounded box behind each of the items beside the clock.
+    pub bubbles: bool,
     /// The mouse wheel over the dock turns the volume.
     pub wheel_volume: bool,
     /// Dock thickness in DIPs (32..=72): its height, or its width on a side edge.
@@ -852,6 +870,8 @@ impl Default for TaskbarCfg {
             language: true,
             ime: false,
             start_logo: StartLogo::Accent,
+            start_color: None,
+            search_color: None,
             start: true,
             width: BarWidth::Fit,
             clock: false,
@@ -859,6 +879,7 @@ impl Default for TaskbarCfg {
             codex: false,
             claude: false,
             weather: false,
+            bubbles: false,
             wheel_volume: false,
             height: 48.0,
             gap: 8.0,
@@ -1252,6 +1273,13 @@ mod tests {
         let names = DEFAULT_STATUS_ORDER.map(|s| s.name().to_string());
         let text = format!("[taskbar]\nstatus_order = {}", crate::settings::edit::toml_array(&names));
         assert_eq!(parse(&text).unwrap().taskbar.status_order, DEFAULT_STATUS_ORDER);
+    }
+
+    #[test]
+    fn the_docks_icons_have_a_colour_only_when_one_is_given() {
+        let t = parse("[taskbar]\nstart_color = '#FB2A57'\nsearch_color = ''").unwrap().taskbar;
+        assert_eq!((t.start_color, t.search_color), (Some(Rgba(0xFB, 0x2A, 0x57, 0xFF)), None));
+        assert!(parse("[taskbar]\nsearch_color = 'blue'").is_err());
     }
 
     #[test]

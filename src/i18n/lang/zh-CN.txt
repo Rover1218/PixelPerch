@@ -365,6 +365,8 @@ Sheen	光泽
 Gradient rim	渐变边缘
 Soft halo	柔和光晕
 For see-through themes	适用于透明主题
+Rim colour	边缘颜色
+For every glass rim; white without one	用于所有玻璃边缘；不选则为白色
 Glass edge light	玻璃边缘亮度
 How bright the rim is	边缘有多亮
 Cursor edge reflection	光标边缘反光
@@ -375,8 +377,6 @@ Glass vibrancy	玻璃鲜艳度
 How strong the colours behind the glass are	玻璃后面的颜色有多浓
 Glass readability	玻璃可读性
 Dims bright windows behind it	调暗后面的明亮窗口
-Glass noise	玻璃颗粒
-A fine grain, as on frosted glass	细小的颗粒，如同磨砂玻璃
 Glass as it came	初始玻璃
 Puts these glass settings back	恢复这些玻璃设置
 Open	打开
@@ -703,6 +703,10 @@ Keyboard language	键盘语言
 Shown when you have more than one; a click switches	有多种键盘语言时显示，单击可切换语言
 Start button	开始按钮
 The Windows logo in your accent colour, or in Windows' blue	Windows 徽标使用你的主题色或 Windows 蓝色
+Start button colour	开始按钮颜色
+The Windows logo in a colour of your own	用您选择的颜色显示 Windows 徽标
+Search icon colour	搜索图标颜色
+The dock's search icon in a colour of your own	用您选择的颜色显示程序坞的搜索图标
 Windows blue	Windows 蓝色
 Keep room for the island	为灵动岛预留空间
 Maximised and snapped windows stop below it	最大化和贴靠的窗口停在它下方
@@ -801,6 +805,8 @@ This replaces your settings, notes, tasks and reminders.	这会替换你的设�
 The backup couldn't be saved.	无法保存备份。
 This is no PixelPerch backup, or it is damaged.	这不是 PixelPerch 备份，或者文件已损坏。
 The backup couldn't be restored. Nothing was changed.	无法恢复备份。没有任何更改。
+Bubbles	气泡
+A rounded box behind each item beside the dock's clock	程序坞时钟旁的每个项目后面都有一个圆角框
 Weather on the dock	程序坞上的天气
 The town typed in the Widgets tab, asked every half hour; a click opens that tab	小组件标签页中输入的城市，每半小时查询一次；点击打开该标签页
 Codex limits on the dock	程序坞上的 Codex 限额

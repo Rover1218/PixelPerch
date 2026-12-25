@@ -158,8 +158,8 @@ what is behind shows through the island and the dock.
 
 **Glass**: see-through sets can have a rim that catches the light (**Sheen**,
 **Gradient rim** or **Soft halo**) and lights up near the pointer, more blur,
-stronger colours behind, dimmed bright windows so words stay readable, and a fine
-grain. All of it is in **Settings, Appearance**; **Restore** puts it back. The
+stronger colours behind, and dimmed bright windows so words stay readable. The
+rim can have a colour of its own, picked or typed as a code. All of it is in **Settings, Appearance**; **Restore** puts it back. The
 looks follow [OpenTaskbar](https://github.com/alztrk/opentaskbar)'s glass (MIT).
 
 **When nothing is playing**, the closed island can show a clock, a thin line, an
@@ -310,6 +310,10 @@ terminal); asking uses up nothing. A click opens Claude's own page about it.
 
 **Weather on the dock** (off at first) shows the sky, the degrees and today's high
 and low for the town typed in the Widgets tab. A click opens that tab.
+
+**Bubbles** (off at first, in **Settings, Dock widgets**) puts a rounded box
+behind each item beside the dock's clock. The Windows logo and the search icon can
+have colours of their own, in **Settings, Taskbar**.
 
 With **theHUB on the dock** switched on, the mini layout of
 [theHUB](https://github.com/isoplease/theHUB) sits at the dock's right end, after

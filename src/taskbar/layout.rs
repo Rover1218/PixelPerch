@@ -95,6 +95,27 @@ impl DockParts {
         order.iter().filter_map(|s| self.sys_cell(*s).map(|r| (*s, r))).collect()
     }
 
+    /// What shares a box when the items beside the clock have one each: a
+    /// widget is alone in its own, plain icons in a row are together. The tray
+    /// icons, which bring looks of their own, have none.
+    pub fn bubbles(&self, vertical: bool) -> Vec<RectF> {
+        let along = |r: &RectF| if vertical { (r.y, r.h) } else { (r.x, r.w) };
+        let mut cells = self.sys_cells(&DEFAULT_STATUS_ORDER);
+        cells.sort_by(|a, b| along(&a.1).0.total_cmp(&along(&b.1).0));
+        let icon = |s: StatusItem| matches!(s, StatusItem::Mic | StatusItem::Network | StatusItem::Sound | StatusItem::Quick);
+        let mut out: Vec<(bool, RectF)> = Vec::new();
+        for (s, r) in cells {
+            match out.last_mut() {
+                // Side by side: with a tray icon between them they are apart.
+                Some((true, last)) if icon(s) && (along(last).0 + along(last).1 - along(&r).0).abs() < 0.5 => {
+                    if vertical { last.h += r.h } else { last.w += r.w }
+                }
+                _ => out.push((icon(s), r)),
+            }
+        }
+        out.into_iter().map(|(_, r)| r).collect()
+    }
+
     fn sys_cell(&self, s: StatusItem) -> Option<RectF> {
         match s {
             StatusItem::Tray => None,
@@ -426,6 +447,21 @@ mod tests {
             let (x, y) = if vertical { (24.0, end) } else { (end, 24.0) };
             assert_eq!(hit_at(&hits, x, y), Some(BarHit::Desktop));
         }
+    }
+
+    #[test]
+    fn icons_in_a_row_share_a_bubble_and_each_widget_has_its_own() {
+        let c = Contents { tray: 2, mic: true, net: true, sound: true, weather: true, clock: true, desktop: true, ..Contents::default() };
+        for vertical in [false, true] {
+            let p = layout_dock(48.0, 2000.0, vertical, c, BUTTON_W);
+            let len = |r: &RectF| if vertical { r.h } else { r.w };
+            let b = p.bubbles(vertical);
+            assert_eq!(b.iter().map(len).collect::<Vec<_>>(), [3.0 * TRAY_W, len(&p.weather.unwrap()), len(&p.clock.unwrap())]);
+            // The tray dragged in between: the icons are no row any more.
+            let split = Contents { status_order: crate::config::resolved_status_order(&[StatusItem::Mic, StatusItem::Tray]), ..c };
+            assert_eq!(layout_dock(48.0, 2000.0, vertical, split, BUTTON_W).bubbles(vertical).len(), 4);
+        }
+        assert!(layout_dock(48.0, 2000.0, false, Contents { tasks: 3, ..Contents::default() }, BUTTON_W).bubbles(false).is_empty());
     }
 
     #[test]

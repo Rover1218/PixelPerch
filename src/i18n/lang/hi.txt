@@ -365,6 +365,8 @@ Sheen	चमक
 Gradient rim	ग्रेडिएंट किनारा
 Soft halo	हल्की आभा
 For see-through themes	पारदर्शी थीम के लिए
+Rim colour	किनारे का रंग
+For every glass rim; white without one	ग्लास के हर किनारे के लिए; रंग न हो तो सफ़ेद
 Glass edge light	ग्लास के किनारे की रोशनी
 How bright the rim is	किनारा कितना चमकीला है
 Cursor edge reflection	कर्सर के पास किनारे की चमक
@@ -375,8 +377,6 @@ Glass vibrancy	ग्लास की जीवंतता
 How strong the colours behind the glass are	ग्लास के पीछे के रंग कितने गहरे हैं
 Glass readability	ग्लास की पठनीयता
 Dims bright windows behind it	पीछे की चमकीली विंडो को मद्धम करता है
-Glass noise	ग्लास का दाना
-A fine grain, as on frosted glass	महीन दाना, जैसे फ़्रॉस्टेड ग्लास पर
 Glass as it came	मूल ग्लास
 Puts these glass settings back	ग्लास की ये सेटिंग वापस पहले जैसी करता है
 Open	खोलें
@@ -703,6 +703,10 @@ Keyboard language	कीबोर्ड भाषा
 Shown when you have more than one; a click switches	एक से ज़्यादा कीबोर्ड भाषाएँ होने पर दिखता है। भाषा बदलने के लिए क्लिक करें
 Start button	स्टार्ट बटन
 The Windows logo in your accent colour, or in Windows' blue	Windows लोगो आपके एक्सेंट रंग में या Windows के नीले रंग में
+Start button colour	स्टार्ट बटन का रंग
+The Windows logo in a colour of your own	Windows का लोगो आपके चुने रंग में
+Search icon colour	सर्च आइकन का रंग
+The dock's search icon in a colour of your own	डॉक का सर्च आइकन आपके चुने रंग में
 Windows blue	Windows नीला
 Keep room for the island	आइलैंड के लिए जगह छोड़ें
 Maximised and snapped windows stop below it	बड़ी और स्नैप की गई विंडो उसके नीचे रुकती हैं
@@ -801,6 +805,8 @@ This replaces your settings, notes, tasks and reminders.	यह आपकी स
 The backup couldn't be saved.	बैकअप सहेजा नहीं जा सका।
 This is no PixelPerch backup, or it is damaged.	यह PixelPerch का बैकअप नहीं है, या यह खराब है।
 The backup couldn't be restored. Nothing was changed.	बैकअप पुनर्स्थापित नहीं हो सका। कुछ भी नहीं बदला गया।
+Bubbles	बबल
+A rounded box behind each item beside the dock's clock	डॉक की घड़ी के पास हर आइटम के पीछे एक गोल बॉक्स
 Weather on the dock	डॉक पर मौसम
 The town typed in the Widgets tab, asked every half hour; a click opens that tab	विजेट टैब में लिखा शहर, हर आधे घंटे में पूछा जाता है; क्लिक से वह टैब खुलता है
 Codex limits on the dock	डॉक पर Codex की सीमाएँ

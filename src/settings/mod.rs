@@ -2,6 +2,7 @@
 
 pub mod apps;
 pub mod calendars;
+pub mod colour;
 pub mod edit;
 pub mod model;
 pub mod widgets;

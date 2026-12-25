@@ -365,6 +365,8 @@ Sheen	光沢
 Gradient rim	グラデーションの縁
 Soft halo	やわらかな光
 For see-through themes	透けるテーマ用
+Rim colour	縁の色
+For every glass rim; white without one	すべてのガラスの縁に。指定なしは白
 Glass edge light	ガラスの縁の光
 How bright the rim is	縁の明るさ
 Cursor edge reflection	カーソル付近の反射
@@ -375,8 +377,6 @@ Glass vibrancy	ガラスの鮮やかさ
 How strong the colours behind the glass are	ガラスの後ろの色の強さ
 Glass readability	ガラスの読みやすさ
 Dims bright windows behind it	後ろの明るいウィンドウを暗くします
-Glass noise	ガラスの粒子
-A fine grain, as on frosted glass	すりガラスのような細かい粒子
 Glass as it came	最初のガラス
 Puts these glass settings back	これらのガラス設定を元に戻します
 Open	開く
@@ -703,6 +703,10 @@ Keyboard language	キーボードの言語
 Shown when you have more than one; a click switches	キーボードの言語が複数あるときに表示し、クリックで言語を切り替えます
 Start button	スタート ボタン
 The Windows logo in your accent colour, or in Windows' blue	Windows ロゴをアクセントカラーまたは Windows の青で表示
+Start button colour	スタートボタンの色
+The Windows logo in a colour of your own	Windows ロゴを好きな色で
+Search icon colour	検索アイコンの色
+The dock's search icon in a colour of your own	ドックの検索アイコンを好きな色で
 Windows blue	Windows の青
 Keep room for the island	アイランド用のスペースを確保
 Maximised and snapped windows stop below it	最大化やスナップしたウィンドウはその下に収まります
@@ -801,6 +805,8 @@ This replaces your settings, notes, tasks and reminders.	現在の設定、メ�
 The backup couldn't be saved.	バックアップを保存できませんでした。
 This is no PixelPerch backup, or it is damaged.	PixelPerch のバックアップではないか、壊れています。
 The backup couldn't be restored. Nothing was changed.	バックアップを復元できませんでした。何も変更されていません。
+Bubbles	バブル
+A rounded box behind each item beside the dock's clock	ドックの時計のそばの各項目の後ろに角丸の枠を表示
 Weather on the dock	ドックに天気
 The town typed in the Widgets tab, asked every half hour; a click opens that tab	ウィジェットタブに入力した街の天気を30分ごとに取得します。クリックでそのタブを開きます
 Codex limits on the dock	ドックに Codex の上限

@@ -365,6 +365,8 @@ Sheen	Brillo
 Gradient rim	Borde degradado
 Soft halo	Halo suave
 For see-through themes	Para temas translúcidos
+Rim colour	Color del borde
+For every glass rim; white without one	Para todos los bordes del cristal; blanco si no hay ninguno
 Glass edge light	Luz del borde
 How bright the rim is	Lo brillante que es el borde
 Cursor edge reflection	Reflejo junto al puntero
@@ -375,8 +377,6 @@ Glass vibrancy	Viveza del cristal
 How strong the colours behind the glass are	La intensidad de los colores tras el cristal
 Glass readability	Legibilidad del cristal
 Dims bright windows behind it	Atenúa las ventanas claras de detrás
-Glass noise	Grano del cristal
-A fine grain, as on frosted glass	Un grano fino, como en el cristal esmerilado
 Glass as it came	Cristal original
 Puts these glass settings back	Restablece estos ajustes del cristal
 Open	Abrir
@@ -703,6 +703,10 @@ Keyboard language	Idioma del teclado
 Shown when you have more than one; a click switches	Aparece si hay varios idiomas de teclado. Haz clic para cambiar de idioma
 Start button	Botón Inicio
 The Windows logo in your accent colour, or in Windows' blue	El logotipo de Windows en tu color de énfasis o en el azul de Windows
+Start button colour	Color del botón Inicio
+The Windows logo in a colour of your own	El logotipo de Windows en un color propio
+Search icon colour	Color del icono de búsqueda
+The dock's search icon in a colour of your own	El icono de búsqueda del dock en un color propio
 Windows blue	Azul de Windows
 Keep room for the island	Reservar espacio para la isla
 Maximised and snapped windows stop below it	Las ventanas maximizadas y acopladas quedan debajo
@@ -801,6 +805,8 @@ This replaces your settings, notes, tasks and reminders.	Esto reemplaza tu confi
 The backup couldn't be saved.	No se pudo guardar la copia de seguridad.
 This is no PixelPerch backup, or it is damaged.	No es una copia de seguridad de PixelPerch, o está dañada.
 The backup couldn't be restored. Nothing was changed.	No se pudo restaurar la copia de seguridad. No se ha cambiado nada.
+Bubbles	Burbujas
+A rounded box behind each item beside the dock's clock	Un recuadro redondeado detrás de cada elemento junto al reloj del dock
 Weather on the dock	El tiempo en el dock
 The town typed in the Widgets tab, asked every half hour; a click opens that tab	La ciudad escrita en la pestaña Widgets, consultada cada media hora; un clic abre esa pestaña
 Codex limits on the dock	Límites de Codex en el dock

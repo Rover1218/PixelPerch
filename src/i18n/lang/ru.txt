@@ -365,6 +365,8 @@ Sheen	Блеск
 Gradient rim	Градиентная кромка
 Soft halo	Мягкий ореол
 For see-through themes	Для прозрачных тем
+Rim colour	Цвет кромки
+For every glass rim; white without one	Для любой кромки стекла; без цвета она белая
 Glass edge light	Свет на краю стекла
 How bright the rim is	Насколько яркая кромка
 Cursor edge reflection	Отблеск у курсора
@@ -375,8 +377,6 @@ Glass vibrancy	Насыщенность стекла
 How strong the colours behind the glass are	Насколько яркие цвета за стеклом
 Glass readability	Читаемость стекла
 Dims bright windows behind it	Приглушает яркие окна за ним
-Glass noise	Зернистость стекла
-A fine grain, as on frosted glass	Мелкое зерно, как на матовом стекле
 Glass as it came	Исходное стекло
 Puts these glass settings back	Возвращает эти настройки стекла
 Open	Открыть
@@ -703,6 +703,10 @@ Keyboard language	Язык клавиатуры
 Shown when you have more than one; a click switches	Виден при нескольких языках ввода. Щелчок меняет язык
 Start button	Кнопка «Пуск»
 The Windows logo in your accent colour, or in Windows' blue	Логотип Windows в цвете акцента или в синем цвете Windows
+Start button colour	Цвет кнопки «Пуск»
+The Windows logo in a colour of your own	Логотип Windows в выбранном вами цвете
+Search icon colour	Цвет значка поиска
+The dock's search icon in a colour of your own	Значок поиска на доке в выбранном вами цвете
 Windows blue	Синий Windows
 Keep room for the island	Оставлять место для острова
 Maximised and snapped windows stop below it	Развёрнутые и прикреплённые окна начинаются под ним
@@ -801,6 +805,8 @@ This replaces your settings, notes, tasks and reminders.	Это заменит �
 The backup couldn't be saved.	Не удалось сохранить резервную копию.
 This is no PixelPerch backup, or it is damaged.	Это не резервная копия PixelPerch, или она повреждена.
 The backup couldn't be restored. Nothing was changed.	Не удалось восстановить резервную копию. Ничего не изменено.
+Bubbles	Пузырьки
+A rounded box behind each item beside the dock's clock	Скруглённая рамка за каждым элементом рядом с часами дока
 Weather on the dock	Погода в доке
 The town typed in the Widgets tab, asked every half hour; a click opens that tab	Город из вкладки «Виджеты», запрос каждые полчаса; щелчок открывает эту вкладку
 Codex limits on the dock	Лимиты Codex в доке

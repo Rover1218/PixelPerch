@@ -1,5 +1,5 @@
 //! What `[glass]` adds to the glass: the blur, colour and readability of what
-//! is behind it, and the light on its edge (rim, sheen, grain, and the glint
+//! is behind it, and the light on its edge (rim, sheen, and the glint
 //! near the pointer).
 //!
 //! The looks and their numbers come from OpenTaskbar's glass
@@ -30,21 +30,19 @@ use windows::Foundation::{IPropertyValue, PropertyValue};
 use windows::Graphics::Effects::{IGraphicsEffect, IGraphicsEffect_Impl, IGraphicsEffectSource, IGraphicsEffectSource_Impl};
 use windows::UI::Color;
 use windows::UI::Composition::{
-    CompositionBrush, CompositionEffectSourceParameter, CompositionGeometry, CompositionGradientBrush, CompositionGraphicsDevice, CompositionLinearGradientBrush,
-    CompositionMappingMode, CompositionPathGeometry, CompositionRadialGradientBrush, CompositionSpriteShape, CompositionStretch, Compositor, ContainerVisual, InsetClip, ShapeVisual,
+    CompositionBrush, CompositionEffectSourceParameter, CompositionGeometry, CompositionGradientBrush, CompositionLinearGradientBrush,
+    CompositionMappingMode, CompositionPathGeometry, CompositionRadialGradientBrush, CompositionSpriteShape, Compositor, ContainerVisual, InsetClip, ShapeVisual,
     SpriteVisual,
 };
-use windows::Win32::Foundation::{E_INVALIDARG, POINT};
-use windows::Win32::Graphics::Direct2D::Common::{D2D_RECT_F, D2D1_COLOR_F};
+use windows::Win32::Foundation::E_INVALIDARG;
 use windows::Win32::Graphics::Direct2D::{
-    CLSID_D2D1ArithmeticComposite, CLSID_D2D1Border, CLSID_D2D1ColorMatrix, CLSID_D2D1GaussianBlur, CLSID_D2D1Saturation, ID2D1DeviceContext, ID2D1Factory1,
+    CLSID_D2D1ArithmeticComposite, CLSID_D2D1ColorMatrix, CLSID_D2D1GaussianBlur, CLSID_D2D1Saturation, ID2D1Factory1,
 };
-use windows::Win32::System::WinRT::Composition::ICompositionDrawingSurfaceInterop;
 use windows::Win32::System::WinRT::Graphics::Direct2D::{GRAPHICS_EFFECT_PROPERTY_MAPPING, IGraphicsEffectD2D1Interop, IGraphicsEffectD2D1Interop_Impl};
 use windows::core::{GUID, HSTRING, Interface, PCWSTR, Result, implement};
 
 use crate::config::glass::{GlassCfg, Rim};
-use crate::config::{Backdrop, Theme};
+use crate::config::{Backdrop, Rgba, Theme};
 use crate::render::shoulder::{Edge, Shoulders, path, shoulder_corner, shoulder_curve};
 
 /// What of a theme the glass's light and backdrop depend on. Its colour isn't:
@@ -69,9 +67,13 @@ impl Look {
         if self.cfg.rim == Rim::None { 0.0 } else { self.cfg.edge_light / 88.0 }
     }
 
-    /// Something lies on the glass.
-    fn is_lit(&self) -> bool {
-        self.edge() > 0.0 || self.cfg.noise > 0.0
+    /// The light's colour, and how much stronger it shines for it: a colour is
+    /// darker than white and would hardly show.
+    fn light(&self) -> (Rgba, f32) {
+        match self.cfg.rim_color {
+            Some(c) => (c, COLOURED),
+            None => (Rgba(0xFF, 0xFF, 0xFF, 0xFF), 1.0),
+        }
     }
 }
 
@@ -231,76 +233,28 @@ const GLINT_REACH: f32 = 180.0;
 /// Where the pointer's light is while there is no pointer (px).
 const FAR: Vector2 = Vector2 { x: -10_000.0, y: -10_000.0 };
 
-fn white(alpha: f32) -> Color {
-    Color { A: (alpha.clamp(0.0, 1.0) * 255.0).round() as u8, R: 255, G: 255, B: 255 }
+/// How much stronger a coloured rim is than the white one.
+const COLOURED: f32 = 1.8;
+
+fn lit(c: Rgba, alpha: f32) -> Color {
+    Color { A: (alpha.clamp(0.0, 1.0) * 255.0).round() as u8, R: c.0, G: c.1, B: c.2 }
 }
 
-fn fill_stops(c: &Compositor, brush: &CompositionGradientBrush, stops: Stops, strength: f32) -> Result<()> {
+fn fill_stops(c: &Compositor, brush: &CompositionGradientBrush, stops: Stops, (colour, strength): (Rgba, f32)) -> Result<()> {
     // Places are given in pixels, so the body's gradient goes on over its
     // shoulders.
     brush.SetMappingMode(CompositionMappingMode::Absolute)?;
     let all = brush.ColorStops()?;
     for &(at, bright) in stops {
-        all.Append(&c.CreateColorGradientStopWithOffsetAndColor(at, white(bright * strength))?)?;
+        all.Append(&c.CreateColorGradientStopWithOffsetAndColor(at, lit(colour, bright * strength))?)?;
     }
     Ok(())
 }
 
-fn linear(c: &Compositor, stops: Stops, strength: f32) -> Result<CompositionLinearGradientBrush> {
+fn linear(c: &Compositor, stops: Stops, light: (Rgba, f32)) -> Result<CompositionLinearGradientBrush> {
     let b = c.CreateLinearGradientBrush()?;
-    fill_stops(c, &b.cast()?, stops, strength)?;
+    fill_stops(c, &b.cast()?, stops, light)?;
     Ok(b)
-}
-
-/// The grain's tile, in pixels: a speck in every 3 by 3.
-const GRAIN: u32 = 126;
-const GRAIN_CELL: u32 = 3;
-const GRAIN_ALPHA: f32 = 0.16;
-
-/// The specks of one tile: where, and whether white or black. The same ones
-/// every time.
-fn specks() -> impl Iterator<Item = (u32, u32, bool)> {
-    let mut seed = 0x8e31_bca7u32;
-    let n = GRAIN / GRAIN_CELL;
-    (0..n * n).map(move |i| {
-        seed ^= seed << 13;
-        seed ^= seed >> 17;
-        seed ^= seed << 5;
-        (i % n * GRAIN_CELL + seed % GRAIN_CELL, i / n * GRAIN_CELL + (seed >> 4) % GRAIN_CELL, seed & 0x100 == 0)
-    })
-}
-
-fn grain(c: &Compositor, graphics: &CompositionGraphicsDevice) -> Result<CompositionBrush> {
-    use windows::Graphics::DirectX::{DirectXAlphaMode, DirectXPixelFormat};
-    let size = windows::Foundation::Size { Width: GRAIN as f32, Height: GRAIN as f32 };
-    let tile = graphics.CreateDrawingSurface(size, DirectXPixelFormat::B8G8R8A8UIntNormalized, DirectXAlphaMode::Premultiplied)?;
-    unsafe {
-        let interop: ICompositionDrawingSurfaceInterop = tile.cast()?;
-        let mut at = POINT::default();
-        let ctx: ID2D1DeviceContext = interop.BeginDraw(None, &mut at)?;
-        ctx.SetDpi(96.0, 96.0);
-        ctx.Clear(Some(&D2D1_COLOR_F::default()));
-        let drawn = (|| -> Result<()> {
-            let ink = |v: f32| ctx.CreateSolidColorBrush(&D2D1_COLOR_F { r: v, g: v, b: v, a: GRAIN_ALPHA }, None);
-            let (light, dark) = (ink(1.0)?, ink(0.0)?);
-            for (x, y, bright) in specks() {
-                let (left, top) = (at.x as f32 + x as f32, at.y as f32 + y as f32);
-                ctx.FillRectangle(&D2D_RECT_F { left, top, right: left + 1.0, bottom: top + 1.0 }, if bright { &light } else { &dark });
-            }
-            Ok(())
-        })();
-        interop.EndDraw()?;
-        drawn?;
-    }
-    let one = c.CreateSurfaceBrushWithSurface(&tile)?;
-    one.SetStretch(CompositionStretch::None)?;
-    one.SetHorizontalAlignmentRatio(0.0)?;
-    one.SetVerticalAlignmentRatio(0.0)?;
-    const WRAP: u32 = 1;
-    let tiled = effect(CLSID_D2D1Border, vec![Prop::Choice(WRAP), Prop::Choice(WRAP)], vec![behind()?])?;
-    let brush = c.CreateEffectFactory(&tiled.cast::<IGraphicsEffect>()?)?.CreateBrush()?;
-    brush.SetSourceParameter(&HSTRING::from(BEHIND), &one)?;
-    brush.cast()
 }
 
 /// Where the glass is, all in pixels.
@@ -365,7 +319,7 @@ struct Piece {
 }
 
 impl Piece {
-    fn new(c: &Compositor, look: &Look, parent: &ContainerVisual, outline: &CompositionGeometry, grain: Option<&CompositionBrush>) -> Result<Piece> {
+    fn new(c: &Compositor, look: &Look, parent: &ContainerVisual, outline: &CompositionGeometry) -> Result<Piece> {
         let full = Vector2 { x: 1.0, y: 1.0 };
         let sprite = |b: &CompositionBrush| -> Result<SpriteVisual> {
             let v = c.CreateSpriteVisual()?;
@@ -383,15 +337,9 @@ impl Piece {
         let clip = c.CreateInsetClip()?;
         let mut p = Piece { parent: parent.clone(), layer, clip, sheen: None, line: None, glow: Vec::new(), glint: None, strokes: Vec::new() };
         let on = p.layer.Children()?;
-        if let Some(b) = grain {
-            let v = sprite(b)?;
-            v.SetOpacity(look.cfg.noise / 100.0)?;
-            on.InsertAtTop(&v)?;
-        }
         let edge = look.edge();
-        if edge <= 0.0 {
-            return Ok(p);
-        }
+        let (colour, more) = look.light();
+        let line_light = (colour, edge * more);
         let stroke = |brush: &CompositionBrush, dip: f32, to: &ShapeVisual| -> Result<(CompositionSpriteShape, f32)> {
             let s = c.CreateSpriteShapeWithGeometry(outline)?;
             s.SetStrokeBrush(brush)?;
@@ -399,7 +347,7 @@ impl Piece {
             Ok((s, dip))
         };
         let shade = usize::from(!look.dark);
-        let sheen = linear(c, SHEEN[shade], edge)?;
+        let sheen = linear(c, SHEEN[shade], (colour, edge))?;
         on.InsertAtTop(&sprite(&sheen.cast()?)?)?;
         p.sheen = Some(sheen);
 
@@ -407,7 +355,7 @@ impl Piece {
             // Not clipped as the line is: it would end all at once.
             let halo = lines()?;
             for (dip, bright) in HALO {
-                let b = linear(c, FADE, bright * edge)?;
+                let b = linear(c, FADE, (colour, bright * edge * more))?;
                 p.strokes.push(stroke(&b.cast()?, dip, &halo)?);
                 p.glow.push(b);
             }
@@ -420,14 +368,14 @@ impl Piece {
         on.InsertAtTop(&all)?;
         let rim = lines()?;
         let (stops, dip) = if look.cfg.rim == Rim::Gradient { (GRADIENT_LINE, GRADIENT_RIM_LINE) } else { (SHEEN_LINE[shade], LINE) };
-        let line = linear(c, stops, edge)?;
+        let line = linear(c, stops, line_light)?;
         p.strokes.push(stroke(&line.cast()?, dip, &rim)?);
         p.line = Some(line);
         all.Children()?.InsertAtTop(&rim)?;
         if look.cfg.pointer {
             let glint = lines()?;
             let b = c.CreateRadialGradientBrush()?;
-            fill_stops(c, &b.cast()?, GLINT, edge)?;
+            fill_stops(c, &b.cast()?, GLINT, line_light)?;
             b.SetEllipseCenter(FAR)?;
             p.strokes.push(stroke(&b.cast()?, GLINT_LINE, &glint)?);
             all.Children()?.InsertAtTop(&glint)?;
@@ -499,10 +447,8 @@ pub struct Light {
 impl Light {
     /// `None` when `look` adds nothing. `outline` is the body's clip; the
     /// light goes over `under` in `island`.
-    #[allow(clippy::too_many_arguments)]
     pub fn new(
         c: &Compositor,
-        graphics: &CompositionGraphicsDevice,
         factory: &ID2D1Factory1,
         look: Look,
         island: &ContainerVisual,
@@ -510,16 +456,15 @@ impl Light {
         outline: &CompositionGeometry,
         shoulders: &Shoulders,
     ) -> Result<Option<Light>> {
-        if !look.is_lit() {
+        if look.edge() <= 0.0 {
             return Ok(None);
         }
-        let grain = if look.cfg.noise > 0.0 { Some(grain(c, graphics)?) } else { None };
-        let body = Piece::new(c, &look, island, outline, grain.as_ref())?;
+        let body = Piece::new(c, &look, island, outline)?;
         island.Children()?.InsertAbove(&body.layer, under)?;
         let curves = [c.CreatePathGeometry()?, c.CreatePathGeometry()?];
         let piece = |i: usize| -> Result<Piece> {
             let root = shoulders.roots()[i];
-            let p = Piece::new(c, &look, root, &curves[i].cast()?, grain.as_ref())?;
+            let p = Piece::new(c, &look, root, &curves[i].cast()?)?;
             root.Children()?.InsertAtTop(&p.layer)?;
             Ok(p)
         };
@@ -578,7 +523,6 @@ impl Light {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::Rgba;
 
     #[test]
     fn only_glass_themes_have_a_look_and_light_ones_say_so() {
@@ -592,10 +536,11 @@ mod tests {
     fn the_glass_as_it_comes_has_nothing_on_it() {
         let look = |cfg| Look { cfg, dark: true };
         let plain = GlassCfg::default();
-        assert!(!look(plain).is_lit());
-        assert!(look(GlassCfg { rim: Rim::Sheen, ..plain }).is_lit());
-        assert!(!look(GlassCfg { rim: Rim::Sheen, edge_light: 0.0, ..plain }).is_lit());
-        assert!(look(GlassCfg { noise: 5.0, ..plain }).is_lit());
+        assert_eq!(look(plain).edge(), 0.0);
+        assert!(look(GlassCfg { rim: Rim::Sheen, ..plain }).edge() > 0.0);
+        assert_eq!(look(GlassCfg { rim: Rim::Sheen, edge_light: 0.0, ..plain }).edge(), 0.0);
+        // A colour alone is no rim.
+        assert_eq!(look(GlassCfg { rim_color: Some(Rgba(255, 0, 0, 255)), ..plain }).edge(), 0.0);
     }
 
     #[test]
@@ -613,15 +558,6 @@ mod tests {
                 assert!(at(true, y) > at(true, x) && at(false, y) > at(false, x));
             }
         }
-    }
-
-    #[test]
-    fn the_grain_has_a_speck_in_every_cell_of_its_tile() {
-        let all: Vec<_> = specks().collect();
-        assert_eq!(all.len(), (GRAIN / GRAIN_CELL).pow(2) as usize);
-        assert!(all.iter().all(|&(x, y, _)| x < GRAIN && y < GRAIN));
-        let bright = all.iter().filter(|s| s.2).count() * 100 / all.len();
-        assert!((40..60).contains(&bright), "{bright}% are white");
     }
 
     #[test]
