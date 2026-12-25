@@ -32,7 +32,7 @@ use super::drop;
 use super::layout::{BUTTON_W, Contents, DOCK_PAD, DockParts, TRAY_W, layout_dock, stretch};
 use super::lens::{GROWTH, Lens};
 use crate::config::glass::Rim;
-use crate::config::{BarShape, Rgba, StartLogo, StatusItem, TaskbarCfg, Theme};
+use crate::config::{BarShape, Rgba, StartLogo, STATUS_ITEMS, StatusItem, TaskbarCfg, Theme};
 use crate::controls::panel::{battery_color, battery_glyph};
 use crate::widgets::sky;
 use crate::layout::{RectF, RectI};
@@ -163,6 +163,11 @@ pub enum BarHit {
     Codex,
     /// Claude's limits; a click opens its page about them.
     Claude,
+    /// Gemini's limits.
+    Gemini,
+    /// OpenCode Go's limits, and DeepSeek's balance; a click opens their pages.
+    OpenCode,
+    DeepSeek,
     Clock,
     /// The strip that shows the desktop.
     Desktop,
@@ -241,6 +246,11 @@ pub struct BarScene {
     pub codex: Option<Vec<super::codex::Limit>>,
     /// `None` when it is off, or Claude Code hasn't told them.
     pub claude: Option<Vec<super::codex::Limit>>,
+    /// `None` when it is off, or agy has said nothing.
+    pub gemini: Option<Vec<super::codex::Limit>>,
+    /// `None` when it is off, or without a key that works.
+    pub opencode: Option<Vec<super::codex::Limit>>,
+    pub deepseek: Option<super::keyed::Balance>,
     /// `None` when its button is off.
     pub net: Option<Net>,
     /// The speed each way (bytes a second), when it always shows.
@@ -280,6 +290,9 @@ impl BarScene {
             self.devices.clear();
             self.codex = None;
             self.claude = None;
+            self.gemini = None;
+            self.opencode = None;
+            self.deepseek = None;
             self.net = None;
             self.net_rates = None;
             self.sound = None;
@@ -365,7 +378,7 @@ pub struct Bar {
     pub full: bool,
     /// Its icons start at the edge's top or left end rather than being centred.
     from_start: bool,
-    status_order: [StatusItem; 12],
+    status_order: [StatusItem; STATUS_ITEMS],
     /// The hide tab beside its end (`handle`), while that is on.
     pub handle: Option<super::handle::Handle>,
 }
@@ -773,7 +786,7 @@ impl Bar {
         self.repaint(dev, text, theme);
     }
 
-    pub fn set_status_order(&mut self, order: [StatusItem; 12]) {
+    pub fn set_status_order(&mut self, order: [StatusItem; STATUS_ITEMS]) {
         self.status_order = order;
     }
 
@@ -817,6 +830,9 @@ impl Bar {
             devices: scene.devices.len(),
             codex: scene.codex.is_some(),
             claude: scene.claude.is_some(),
+            gemini: scene.gemini.is_some(),
+            opencode: scene.opencode.is_some(),
+            deepseek: scene.deepseek.is_some(),
             clock: scene.clock.is_some(),
             // Their bars are rows: they fit only a dock that lies along them.
             horus: if vertical { 0.0 } else { scene.horus },
@@ -897,7 +913,8 @@ impl Bar {
             let grows = app && full.is_some();
             let r = match hit {
                 BarHit::Tray(_) | BarHit::Chevron | BarHit::Mic | BarHit::Sound | BarHit::Quick
-                | BarHit::Battery | BarHit::Weather | BarHit::Devices | BarHit::Codex | BarHit::Claude | BarHit::Clock | BarHit::Lang | BarHit::Net => tray_highlight(cell, self.side),
+                | BarHit::Battery | BarHit::Weather | BarHit::Devices | BarHit::Codex | BarHit::Claude
+                | BarHit::Gemini | BarHit::OpenCode | BarHit::DeepSeek | BarHit::Clock | BarHit::Lang | BarHit::Net => tray_highlight(cell, self.side),
                 BarHit::Desktop => wide_highlight(without_the_end(cell, self.side), self.side, self.thick - 2.0 * WIDE_INSET),
                 _ => {
                     highlight_rect(cell, self.side, if grows { 1.0 + GROWTH } else { 1.0 } * if app { self.icons } else { 1.0 })
@@ -1048,6 +1065,9 @@ pub(super) fn hits_of(p: &DockParts) -> Vec<(RectF, BarHit)> {
     v.extend(p.devices.map(|r| (r, BarHit::Devices)));
     v.extend(p.codex.map(|r| (r, BarHit::Codex)));
     v.extend(p.claude.map(|r| (r, BarHit::Claude)));
+    v.extend(p.gemini.map(|r| (r, BarHit::Gemini)));
+    v.extend(p.opencode.map(|r| (r, BarHit::OpenCode)));
+    v.extend(p.deepseek.map(|r| (r, BarHit::DeepSeek)));
     v.extend(p.weather.map(|r| (r, BarHit::Weather)));
     v.extend(p.clock.map(|r| (r, BarHit::Clock)));
     v.extend(p.desktop.map(|r| (to_the_end(r), BarHit::Desktop)));
@@ -1193,6 +1213,15 @@ fn paint(p: &mut Painter, parts: &DockParts, body: RectF, scene: &BarScene, look
     }
     if let (Some(cell), Some(limits)) = (parts.claude, &scene.claude) {
         super::codex::draw(p, cell, Brand::Claude, limits, theme, side.is_vertical());
+    }
+    if let (Some(cell), Some(limits)) = (parts.gemini, &scene.gemini) {
+        super::codex::draw(p, cell, Brand::Gemini, limits, theme, side.is_vertical());
+    }
+    if let (Some(cell), Some(limits)) = (parts.opencode, &scene.opencode) {
+        super::codex::draw(p, cell, Brand::OpenCode, limits, theme, side.is_vertical());
+    }
+    if let (Some(cell), Some(left)) = (parts.deepseek, &scene.deepseek) {
+        super::keyed::draw(p, cell, left, theme, side.is_vertical());
     }
     if let (Some(cell), Some(now)) = (parts.weather, &scene.weather) {
         weather(p, cell, now, theme, side.is_vertical());
@@ -1617,7 +1646,8 @@ mod tests {
             accent: Theme::default().accent, hover: None, search: true, start: true, start_logo: StartLogo::Accent, start_color: None, search_color: None, bubbles: false,
             mic: Some(Mic { muted: false, in_use: false }),
             lang: Some(super::super::lang::LangLabel { lang: "ZHO".into(), region: "CN".into() }),
-            battery: Some((80, true)), weather: Some(super::super::weather::sample()), devices: super::super::devices::sample(), codex: Some(super::super::codex::sample()), claude: Some(super::super::claude::sample()), net: Some(Net::Wired), net_rates: Some((1.0, 2.0)),
+            battery: Some((80, true)), weather: Some(super::super::weather::sample()), devices: super::super::devices::sample(), codex: Some(super::super::codex::sample()), claude: Some(super::super::claude::sample()),
+            gemini: Some(super::super::gemini::sample()), opencode: Some(super::super::keyed::sample_limits()), deepseek: Some(super::super::keyed::sample_balance()), net: Some(Net::Wired), net_rates: Some((1.0, 2.0)),
             sound: Some(Sound::of(0.5, false)), quick: true, tray: vec![None], chevron: Some(false),
             desktop: true, desktop_line: true, horus: 0.0, hub: 0.0,
             tasks: vec![TaskCell { icon: None, large: None, running: true, active: false, flashing: false, badge: None }],
@@ -1629,6 +1659,7 @@ mod tests {
         assert!(second.start && second.search && second.tasks.len() == 1);
         assert!(second.tray.is_empty() && second.chevron.is_none());
         assert!(second.mic.is_none() && second.lang.is_none() && second.battery.is_none() && second.weather.is_none() && second.codex.is_none() && second.claude.is_none() && second.devices.is_empty());
+        assert!(second.gemini.is_none() && second.opencode.is_none() && second.deepseek.is_none());
         assert!(second.net.is_none() && second.net_rates.is_none() && second.sound.is_none());
         assert!(!second.quick && !second.desktop && !second.desktop_line);
     }
@@ -1804,7 +1835,8 @@ mod tests {
         };
         let contents = Contents {
             search: true, tasks: 8, chevron: true, mic: true, lang: true, net: true,
-            net_speed: true, battery: true, weather: name.contains("weather"), codex: name.contains("codex"), claude: name.contains("claude"), devices: if name.contains("batteries") { 2 } else { 0 }, clock: true, desktop: true, ..Contents::default()
+            net_speed: true, battery: true, weather: name.contains("weather"), codex: name.contains("codex"), claude: name.contains("claude"),
+            gemini: name.contains("gemini"), opencode: name.contains("opencode"), deepseek: name.contains("deepseek"), devices: if name.contains("batteries") { 2 } else { 0 }, clock: true, desktop: true, ..Contents::default()
         };
         let w = layout_dock(THICK, 1200.0, false, contents, BUTTON_W).len.ceil();
         let lens = lens(w);
@@ -1839,6 +1871,9 @@ mod tests {
                 devices: if name.contains("batteries") { super::super::devices::sample() } else { Vec::new() },
                 codex: name.contains("codex").then(super::super::codex::sample),
                 claude: name.contains("claude").then(super::super::claude::sample),
+                gemini: name.contains("gemini").then(super::super::gemini::sample),
+                opencode: name.contains("opencode").then(super::super::keyed::sample_limits),
+                deepseek: name.contains("deepseek").then(super::super::keyed::sample_balance),
                 net: Some(Net::Wifi(Some(3))),
                 net_rates: Some((250.0, 125.0)),
                 sound: Some(Sound::of(0.5, false)),
@@ -1866,6 +1901,12 @@ mod tests {
     #[ignore = "a picture to check the fork's widgets with"]
     fn picture_dock_weather() {
         picture("dock-batteries-codex-claude-weather", THICK, |_| Lens::default());
+    }
+
+    #[test]
+    #[ignore = "a picture to check the fork's widgets with"]
+    fn picture_dock_limits() {
+        picture("dock-bubbles-claude-gemini-opencode-deepseek", THICK, |_| Lens::default());
     }
 
     #[test]

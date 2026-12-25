@@ -6,7 +6,7 @@
 //! measured that way; every cell spans the dock's full thickness, and
 //! positions are relative to the dock's own corner.
 
-use crate::config::{DEFAULT_STATUS_ORDER, StatusItem};
+use crate::config::{DEFAULT_STATUS_ORDER, STATUS_ITEMS, StatusItem};
 use crate::layout::RectF;
 
 /// Space before the first cell and after the last.
@@ -26,9 +26,12 @@ pub const CLOCK_LEN_V: f32 = 40.0;
 /// down a side).
 pub const DEVICE_LEN: f32 = 56.0;
 pub const DEVICE_LEN_V: f32 = 40.0;
-/// Codex's logo, or Claude's, and a bar for each limit (over a percentage down a side).
+/// Codex's logo, or another's, and a bar for each limit (over a percentage down a side).
 pub const CODEX_LEN: f32 = 132.0;
 pub const CODEX_LEN_V: f32 = 44.0;
+/// DeepSeek's logo beside what is left there (over it down a side).
+pub const BALANCE_LEN: f32 = 84.0;
+pub const BALANCE_LEN_V: f32 = 44.0;
 /// The weather: its picture beside the degrees over today's high and low
 /// (just the degrees, under it, down a side).
 pub const WEATHER_LEN: f32 = 96.0;
@@ -80,6 +83,10 @@ pub struct DockParts {
     pub codex: Option<RectF>,
     /// Only when it's switched on and Claude Code told Claude's limits.
     pub claude: Option<RectF>,
+    /// Only when they are switched on and their limits, or balance, known.
+    pub gemini: Option<RectF>,
+    pub opencode: Option<RectF>,
+    pub deepseek: Option<RectF>,
     /// Only when it's switched on (the notch shows the time too).
     pub clock: Option<RectF>,
     /// Room kept for HORUS' mini bar, which draws itself over it.
@@ -131,6 +138,9 @@ impl DockParts {
             StatusItem::Devices => self.devices,
             StatusItem::Codex => self.codex,
             StatusItem::Claude => self.claude,
+            StatusItem::Gemini => self.gemini,
+            StatusItem::OpenCode => self.opencode,
+            StatusItem::DeepSeek => self.deepseek,
             StatusItem::Clock => self.clock,
         }
     }
@@ -159,20 +169,23 @@ pub struct Contents {
     pub devices: usize,
     pub codex: bool,
     pub claude: bool,
+    pub gemini: bool,
+    pub opencode: bool,
+    pub deepseek: bool,
     pub clock: bool,
     /// Room for HORUS' mini bar (DIP along the dock); 0 for none.
     pub horus: f32,
     /// Room for theHUB's mini bar (DIP along the dock); 0 for none.
     pub hub: f32,
     pub desktop: bool,
-    pub status_order: [StatusItem; 12],
+    pub status_order: [StatusItem; STATUS_ITEMS],
 }
 
 impl Contents {
     const EMPTY: Self = Self {
         no_start: false, search: false, tasks: 0, tray: 0, chevron: false,
         mic: false, lang: false, net: false, net_speed: false, sound: false,
-        quick: false, battery: false, weather: false, devices: 0, codex: false, claude: false, clock: false, horus: 0.0, hub: 0.0, desktop: false,
+        quick: false, battery: false, weather: false, devices: 0, codex: false, claude: false, gemini: false, opencode: false, deepseek: false, clock: false, horus: 0.0, hub: 0.0, desktop: false,
         status_order: DEFAULT_STATUS_ORDER,
     };
 }
@@ -187,6 +200,9 @@ impl Contents {
         match self {
             Self { weather: true, .. } => Some(Self { weather: false, ..self }),
             Self { devices: 1.., .. } => Some(Self { devices: 0, ..self }),
+            Self { deepseek: true, .. } => Some(Self { deepseek: false, ..self }),
+            Self { opencode: true, .. } => Some(Self { opencode: false, ..self }),
+            Self { gemini: true, .. } => Some(Self { gemini: false, ..self }),
             Self { codex: true, .. } => Some(Self { codex: false, ..self }),
             Self { claude: true, .. } => Some(Self { claude: false, ..self }),
             // The user locked it there, so it is the last to go.
@@ -205,7 +221,7 @@ impl Default for Contents {
 /// Lays out a dock `thick` DIPs thick that may be at most `max_len` long,
 /// with Start's and the apps' buttons `button` long.
 pub fn layout_dock(thick: f32, max_len: f32, vertical: bool, contents: Contents, button: f32) -> DockParts {
-    let Contents { no_start, search, tasks, tray, chevron, mic, lang, net, net_speed, sound, quick, battery, weather, devices, codex, claude, clock, horus, hub, desktop, status_order } = contents;
+    let Contents { no_start, search, tasks, tray, chevron, mic, lang, net, net_speed, sound, quick, battery, weather, devices, codex, claude, gemini, opencode, deepseek, clock, horus, hub, desktop, status_order } = contents;
     let cell = |at: f32, size: f32| {
         if vertical { RectF { x: 0.0, y: at, w: thick, h: size } } else { RectF { x: at, y: 0.0, w: size, h: thick } }
     };
@@ -221,9 +237,16 @@ pub fn layout_dock(thick: f32, max_len: f32, vertical: bool, contents: Contents,
     let limits_len = if vertical { CODEX_LEN_V } else { CODEX_LEN };
     let codex_len = if codex { limits_len } else { 0.0 };
     let claude_len = if claude { limits_len } else { 0.0 };
+    let gemini_len = if gemini { limits_len } else { 0.0 };
+    let opencode_len = if opencode { limits_len } else { 0.0 };
+    let deepseek_len = match (deepseek, vertical) {
+        (false, _) => 0.0,
+        (true, false) => BALANCE_LEN,
+        (true, true) => BALANCE_LEN_V,
+    };
     // With nothing after it, there is nothing to divide.
     let (horus_len, hub_len) = (horus.max(0.0), hub.max(0.0));
-    let divider_len = if tray > 0 || chevron || mic || lang || net || sound || quick || battery || weather || devices > 0 || codex || claude || clock || horus_len > 0.0 || hub_len > 0.0 || desktop { DIVIDER } else { 0.0 };
+    let divider_len = if tray > 0 || chevron || mic || lang || net || sound || quick || battery || weather || devices > 0 || codex || claude || gemini || opencode || deepseek || clock || horus_len > 0.0 || hub_len > 0.0 || desktop { DIVIDER } else { 0.0 };
     let desktop_len = if desktop { DESKTOP_W } else { 0.0 };
     let mic_len = if mic { TRAY_W } else { 0.0 };
     let net_len = match (net, net_speed, vertical) {
@@ -240,7 +263,7 @@ pub fn layout_dock(thick: f32, max_len: f32, vertical: bool, contents: Contents,
         (true, false) => LANG_LEN,
         (true, true) => LANG_LEN_V,
     };
-    let tail = divider_len + if chevron { CHEVRON_W } else { 0.0 } + TRAY_W * tray as f32 + mic_len + lang_len + icons_len + battery_len + weather_len + devices_len + codex_len + claude_len + clock_len + horus_len + hub_len + desktop_len;
+    let tail = divider_len + if chevron { CHEVRON_W } else { 0.0 } + TRAY_W * tray as f32 + mic_len + lang_len + icons_len + battery_len + weather_len + devices_len + codex_len + claude_len + gemini_len + opencode_len + deepseek_len + clock_len + horus_len + hub_len + desktop_len;
     let search_len = if search { button } else { 0.0 };
     let start_len = if no_start { 0.0 } else { button };
     let fixed = DOCK_PAD + start_len + search_len + tail + DOCK_PAD;
@@ -286,6 +309,9 @@ pub fn layout_dock(thick: f32, max_len: f32, vertical: bool, contents: Contents,
             StatusItem::Devices => parts.devices = (devices > 0).then(|| take(devices_len)),
             StatusItem::Codex => parts.codex = codex.then(|| take(codex_len)),
             StatusItem::Claude => parts.claude = claude.then(|| take(claude_len)),
+            StatusItem::Gemini => parts.gemini = gemini.then(|| take(gemini_len)),
+            StatusItem::OpenCode => parts.opencode = opencode.then(|| take(opencode_len)),
+            StatusItem::DeepSeek => parts.deepseek = deepseek.then(|| take(deepseek_len)),
             StatusItem::Weather => parts.weather = weather.then(|| take(weather_len)),
             StatusItem::Clock => parts.clock = clock.then(|| take(clock_len)),
         }
@@ -333,6 +359,9 @@ pub fn stretch(parts: &DockParts, span: f32, vertical: bool, from_start: bool) -
         devices: parts.devices.map(t),
         codex: parts.codex.map(t),
         claude: parts.claude.map(t),
+        gemini: parts.gemini.map(t),
+        opencode: parts.opencode.map(t),
+        deepseek: parts.deepseek.map(t),
         clock: parts.clock.map(t),
         horus: parts.horus.map(t),
         hub: parts.hub.map(t),
@@ -364,6 +393,9 @@ impl DockParts {
             devices: self.devices.map(m),
             codex: self.codex.map(m),
             claude: self.claude.map(m),
+            gemini: self.gemini.map(m),
+            opencode: self.opencode.map(m),
+            deepseek: self.deepseek.map(m),
             clock: self.clock.map(m),
             horus: self.horus.map(m),
             hub: self.hub.map(m),
@@ -411,7 +443,7 @@ mod tests {
 
     fn reordered_dock(vertical: bool) -> DockParts {
         use StatusItem::*;
-        let status_order = [Clock, Quick, Battery, Sound, Tray, Network, Language, Mic, Devices, Codex, Claude, Weather];
+        let status_order = [Clock, Quick, Battery, Sound, Tray, Network, Language, Mic, Devices, Codex, Claude, Gemini, OpenCode, DeepSeek, Weather];
         layout_dock(48.0, 900.0, vertical, Contents { status_order, ..all_status_items() }, BUTTON_W)
     }
 
@@ -554,7 +586,7 @@ mod tests {
 
     #[test]
     fn widgets_make_room_for_the_apps_on_a_short_dock() {
-        let all = Contents { tasks: 9, tray: 3, devices: 2, codex: true, claude: true, weather: true, ..ENDS };
+        let all = Contents { tasks: 9, tray: 3, devices: 2, codex: true, claude: true, gemini: true, opencode: true, deepseek: true, weather: true, ..ENDS };
         for vertical in [false, true] {
             let full = layout_dock(48.0, 4000.0, vertical, all, BUTTON_W);
             assert!(full.weather.is_some() && full.claude.is_some() && full.more.is_none());
@@ -564,7 +596,7 @@ mod tests {
             for max in (400..1200).step_by(20) {
                 let p = layout_dock(48.0, max as f32, vertical, all, BUTTON_W);
                 assert!(p.len <= max as f32, "{max}: it stays on the screen");
-                let widgets = [p.weather, p.devices, p.codex, p.claude].iter().flatten().count();
+                let widgets = [p.weather, p.devices, p.codex, p.claude, p.gemini, p.opencode, p.deepseek].iter().flatten().count();
                 assert!(widgets == 0 || p.tasks.len() + 1 >= APPS_FIRST, "{max}: {} apps, {widgets} widgets", p.tasks.len());
                 assert!(p.clock.is_some() && p.battery.is_some(), "{max}: the rest stays");
             }
@@ -600,6 +632,23 @@ mod tests {
         let alone = layout_dock(48.0, 1536.0, false, Contents { codex: true, ..Contents::default() }, BUTTON_W);
         assert_eq!(alone.divider.w, DIVIDER);
         assert_eq!(stretch(&alone, alone.len + 100.0, false, true).codex.map(|r| r.x), alone.codex.map(|r| r.x + 100.0));
+    }
+
+    #[test]
+    fn gemini_opencode_and_deepseek_follow_claude() {
+        let all = Contents { claude: true, gemini: true, opencode: true, deepseek: true, ..ENDS };
+        for (vertical, len, last) in [(false, CODEX_LEN, BALANCE_LEN), (true, CODEX_LEN_V, BALANCE_LEN_V)] {
+            let along = |r: RectF| if vertical { (r.y, r.h) } else { (r.x, r.w) };
+            let with = layout_dock(48.0, 1536.0, vertical, all, BUTTON_W);
+            let without = layout_dock(48.0, 1536.0, vertical, Contents { gemini: false, opencode: false, deepseek: false, ..all }, BUTTON_W);
+            let at = along(with.claude.unwrap()).0;
+            let cells = [with.gemini, with.opencode, with.deepseek].map(|r| along(r.unwrap()));
+            assert_eq!(cells, [(at + len, len), (at + 2.0 * len, len), (at + 3.0 * len, last)]);
+            assert_eq!(with.len, without.len + 2.0 * len + last);
+        }
+        let alone = layout_dock(48.0, 1536.0, false, Contents { deepseek: true, ..Contents::default() }, BUTTON_W);
+        assert_eq!(alone.divider.w, DIVIDER);
+        assert_eq!(stretch(&alone, alone.len + 100.0, false, true).deepseek.map(|r| r.x), alone.deepseek.map(|r| r.x + 100.0));
     }
 
     #[test]

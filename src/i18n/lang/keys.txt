@@ -43,6 +43,7 @@ Auto-hide
 Automatic
 Background
 Backup
+Balance
 Battery opens
 Behaviour
 Black
@@ -70,6 +71,7 @@ Centred, or from the left like Windows' taskbar can, on a dock along the bottom 
 Change
 Changing…
 Check for updates
+Checking the key…
 Checking the link…
 Choose files
 City
@@ -117,6 +119,7 @@ Copy screenshots
 Copy text, links, pictures or files and they show up here
 Copy the ICS link, then press Paste link.
 Copy the link, then press Paste link.
+Copy your API key, then press Paste key: it is kept sealed on this PC
 Copy “Secret address in iCal format”, then press Paste link.
 Couldn't be opened
 Couldn't keep a copy of your own wallpaper, so nothing was changed
@@ -137,6 +140,8 @@ Date and time
 Date format
 Date on the island's clock
 Day and month
+DeepSeek balance on the dock
+DeepSeek key
 Default apps
 Delete it?
 Delete settings and history too
@@ -202,6 +207,7 @@ Game Mode
 Games and videos get the whole screen
 Gap from edge
 Gap from top
+Gemini limits on the dock
 General
 Get LibreOffice
 Getting today's pictures…
@@ -238,6 +244,7 @@ How large the app icons are
 How long the pointer rests before it opens
 How long volume, caps lock… popups stay
 How much of its limits is used, as Codex notes it on this PC; a click opens its page
+How much of its limits is used, asked every five minutes with your key; a click opens its page
 How much of its limits is used, asked of Claude Code every five minutes; it has to be installed and signed in. A click opens its page
 How quickly the island opens and closes
 How strong the colours behind the glass are
@@ -281,6 +288,7 @@ Keep room for the island
 Keep what you copy
 Keeps the clock pill visible even when a fullscreen app is open
 Kept in the Tools tab
+Kept on this PC, sealed for your Windows account
 Keyboard language
 Language
 Language and region
@@ -364,6 +372,7 @@ Night light
 Night light can't be changed on this Windows build
 No AI apps found on this PC.
 No Wi-Fi adapter
+No answer yet: the key is kept and tried again
 No app is playing sound
 No app matches
 No lyrics for this track
@@ -444,6 +453,8 @@ Open island key
 Open network
 Open width
 Open {}
+OpenCode Go key
+OpenCode Go limits on the dock
 Opens Windows' search
 Opens or closes the island from any app
 Opens the Search tab from any app
@@ -453,6 +464,7 @@ Over maximised windows
 PC screen only
 Paired
 Partly cloudy
+Paste key
 Paste link
 Paste on click
 Pause notch
@@ -607,6 +619,8 @@ That file has a password
 That file has no name
 That folder can't be written to
 That isn't a calendar link: copy the link first, then press Paste link.
+That isn't a key: copy it first, then press Paste key
+That key was refused, or has no subscription
 That kind of file can't be converted
 That link gives a web page, not a calendar: copy the secret (iCal) address.
 That picture couldn't be written
@@ -620,6 +634,7 @@ The clipboard has no link or program path.
 The closed island stays a thin line; hover it to see the music
 The dock sits in the middle of this edge
 The dock's search icon in a colour of your own
+The key works ✓
 The last ones show here
 The link didn't answer: check the internet connection, or copy it again.
 The notch already shows the time when nothing is playing
@@ -665,6 +680,7 @@ Today
 Today {} to {}
 Today's
 Todo
+Told by Antigravity's agy while it runs, through a status line added to its settings
 Tomorrow
 Tools
 Top
@@ -713,6 +729,7 @@ Weather on the dock
 Website
 Weekday
 What drops down from the island
+What is left on your account, asked every five minutes with your key; a click opens its page
 What the closed island shows
 What you copy, kept for later
 Whatever you start shows up here
@@ -800,6 +817,7 @@ under 1 min
 {} is out of range
 {} is ready
 {} is taken by another app. Pick other keys in Settings.
+{} left
 {} min
 {} more, scroll here
 {} on the shelf

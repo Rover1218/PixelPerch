@@ -817,6 +817,24 @@ Codex limits on the dock	Limites de Codex dans le dock
 How much of its limits is used, as Codex notes it on this PC; a click opens its page	La part des limites utilisée, telle que Codex la note sur ce PC ; un clic ouvre sa page
 Claude limits on the dock	Limites de Claude dans le dock
 How much of its limits is used, asked of Claude Code every five minutes; it has to be installed and signed in. A click opens its page	La part de ses limites déjà utilisée, demandée à Claude Code toutes les cinq minutes ; il doit être installé et connecté. Un clic ouvre sa page
+Gemini limits on the dock	Limites de Gemini dans le dock
+Told by Antigravity's agy while it runs, through a status line added to its settings	Donnés par l'agy d'Antigravity quand il tourne, par une ligne d'état ajoutée à ses réglages
+OpenCode Go limits on the dock	Limites d'OpenCode Go dans le dock
+How much of its limits is used, asked every five minutes with your key; a click opens its page	La part des limites utilisée, demandée toutes les cinq minutes avec votre clé ; un clic ouvre sa page
+OpenCode Go key	Clé OpenCode Go
+DeepSeek balance on the dock	Solde DeepSeek dans le dock
+What is left on your account, asked every five minutes with your key; a click opens its page	Ce qui reste sur votre compte, demandé toutes les cinq minutes avec votre clé ; un clic ouvre sa page
+DeepSeek key	Clé DeepSeek
+Paste key	Coller la clé
+Copy your API key, then press Paste key: it is kept sealed on this PC	Copiez votre clé d'API, puis appuyez sur Coller la clé : elle reste chiffrée sur ce PC
+Kept on this PC, sealed for your Windows account	Gardée sur ce PC, chiffrée pour votre compte Windows
+Checking the key…	Vérification de la clé…
+The key works ✓	La clé fonctionne ✓
+That isn't a key: copy it first, then press Paste key	Ce n'est pas une clé : copiez-la d'abord, puis appuyez sur Coller la clé
+That key was refused, or has no subscription	Cette clé a été refusée, ou n'a pas d'abonnement
+No answer yet: the key is kept and tried again	Pas encore de réponse : la clé est gardée et sera réessayée
+{} left	Il reste {}
+Balance	Solde
 {}: {} used	{} : {} utilisés
 {}: {} used, resets {}	{} : {} utilisés, remis à zéro le {}
 Dock widgets	Widgets du dock

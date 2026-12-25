@@ -817,6 +817,24 @@ Codex limits on the dock	Codex-Limits im Dock
 How much of its limits is used, as Codex notes it on this PC; a click opens its page	Wie viel der Limits verbraucht ist, wie Codex es auf diesem PC notiert; ein Klick öffnet die Seite dazu
 Claude limits on the dock	Claude-Limits im Dock
 How much of its limits is used, asked of Claude Code every five minutes; it has to be installed and signed in. A click opens its page	Wie viel der Limits verbraucht ist, alle fünf Minuten bei Claude Code erfragt; es muss installiert und angemeldet sein. Ein Klick öffnet die Seite dazu
+Gemini limits on the dock	Gemini-Limits im Dock
+Told by Antigravity's agy while it runs, through a status line added to its settings	Von Antigravitys agy genannt, während es läuft, über eine Statuszeile in seinen Einstellungen
+OpenCode Go limits on the dock	OpenCode-Go-Limits im Dock
+How much of its limits is used, asked every five minutes with your key; a click opens its page	Wie viel der Limits verbraucht ist, alle fünf Minuten mit deinem Schlüssel erfragt; ein Klick öffnet die Seite dazu
+OpenCode Go key	OpenCode-Go-Schlüssel
+DeepSeek balance on the dock	DeepSeek-Guthaben im Dock
+What is left on your account, asked every five minutes with your key; a click opens its page	Was auf deinem Konto übrig ist, alle fünf Minuten mit deinem Schlüssel erfragt; ein Klick öffnet die Seite dazu
+DeepSeek key	DeepSeek-Schlüssel
+Paste key	Schlüssel einfügen
+Copy your API key, then press Paste key: it is kept sealed on this PC	Kopiere deinen API-Schlüssel und drücke Schlüssel einfügen: Er bleibt verschlüsselt auf diesem PC
+Kept on this PC, sealed for your Windows account	Auf diesem PC, verschlüsselt für dein Windows-Konto
+Checking the key…	Schlüssel wird geprüft…
+The key works ✓	Der Schlüssel funktioniert ✓
+That isn't a key: copy it first, then press Paste key	Das ist kein Schlüssel: erst kopieren, dann Schlüssel einfügen drücken
+That key was refused, or has no subscription	Der Schlüssel wurde abgelehnt oder hat kein Abo
+No answer yet: the key is kept and tried again	Noch keine Antwort: Der Schlüssel bleibt und wird erneut versucht
+{} left	{} übrig
+Balance	Guthaben
 {}: {} used	{}: {} verbraucht
 {}: {} used, resets {}	{}: {} verbraucht, neu ab {}
 Dock widgets	Dock-Widgets

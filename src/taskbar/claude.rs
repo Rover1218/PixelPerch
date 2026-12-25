@@ -14,20 +14,14 @@ use std::time::Duration;
 use serde_json::Value;
 use windows::Win32::System::Threading::CREATE_NO_WINDOW;
 
+use super::asked::Asked;
 use super::codex::{self, Limit};
 use crate::calendar::dates::Day;
 use crate::events::{AppEvent, EventSender};
-use crate::widgets::timer::now_ms;
 
 /// A click opens Claude's own page about it.
 pub const PAGE: &str = "https://claude.ai/settings/usage";
 
-/// How soon it is asked again. Each failure doubles it, up to the last one: a
-/// PC without Claude Code, or without a sign-in, isn't asked all day long.
-const AGAIN_MS: u64 = 5 * 60_000;
-const LATEST_MS: u64 = 40 * 60_000;
-/// Without a newer answer the limits go after this long.
-const OLD_MS: u64 = 60 * 60_000;
 /// Claude Code answers in a second or two; one that hangs is ended.
 const PATIENCE: Duration = Duration::from_secs(60);
 
@@ -39,67 +33,32 @@ const ASK: [&str; 7] = ["-p", "/usage", "--safe-mode", "--no-session-persistence
 pub type News = Option<Vec<Limit>>;
 
 #[derive(Default)]
-pub struct Claude {
-    on: bool,
-    asked: Option<u64>,
-    /// Times in a row without an answer.
-    failed: u32,
-    /// The last answer, and when it came.
-    limits: Option<(Vec<Limit>, u64)>,
-}
+pub struct Claude(Asked<Vec<Limit>>);
 
 impl Claude {
     pub fn follow(&mut self, on: bool) {
-        if on != self.on {
-            *self = Claude { on, ..Claude::default() };
-        }
+        self.0.follow(on.then_some(0));
     }
 
     /// Asks in the background; `AppEvent::Claude` brings the answer.
     pub fn ask_if_due(&mut self, tx: &EventSender) {
-        let now = now_ms();
-        if !self.is_due(now) {
+        if !self.0.ask_now() {
             return;
         }
-        self.asked = Some(now);
         let tx = tx.clone();
         crate::net::spawn("claude", move || {
             tx.send(AppEvent::Claude(program().and_then(|p| ask(&p)).and_then(|said| limits_in(&said))));
         });
     }
 
-    fn is_due(&self, now: u64) -> bool {
-        let wait = (AGAIN_MS << self.failed.min(8)).min(LATEST_MS);
-        self.on && self.asked.is_none_or(|t| now.saturating_sub(t) >= wait)
-    }
-
     /// Takes an answer; true when the dock is to draw it.
     pub fn take(&mut self, news: News) -> bool {
-        self.take_at(news, now_ms())
-    }
-
-    fn take_at(&mut self, news: News, now: u64) -> bool {
-        if !self.on {
-            return false;
-        }
-        // After a failure the last one stays until it is too old.
-        let Some(limits) = news else {
-            self.failed += 1;
-            return false;
-        };
-        self.failed = 0;
-        let is_new = self.limits_at(now) != Some(&limits);
-        self.limits = Some((limits, now));
-        is_new
-    }
-
-    fn limits_at(&self, now: u64) -> Option<&Vec<Limit>> {
-        self.limits.as_ref().filter(|(_, came)| now.saturating_sub(*came) < OLD_MS).map(|(l, _)| l)
+        self.0.take(news)
     }
 
     /// `None` when it is off, or nothing is known.
     pub fn now(&self) -> Option<Vec<Limit>> {
-        self.limits_at(now_ms()).map(|l| codex::as_of_now(l))
+        self.0.now().map(|l| codex::as_of_now(l))
     }
 
     /// "Claude  5h: 31% used, resets 24 Dec 21:30"
@@ -170,7 +129,7 @@ fn limits_in(said: &str) -> Option<Vec<Limit>> {
 }
 
 /// "2026-12-25T14:00:00.123+00:00" or "…Z" as seconds since 1970.
-fn unix(iso: &str) -> Option<i64> {
+pub fn unix(iso: &str) -> Option<i64> {
     let number = |from: usize, to: usize| iso.get(from..to)?.parse::<i64>().ok();
     let day = Day { year: number(0, 4)? as i32, month: number(5, 7)? as u8, day: number(8, 10)? as u8 };
     let clock = number(11, 13)? * 3600 + number(14, 16)? * 60 + number(17, 19)?;
@@ -239,36 +198,6 @@ mod tests {
         for bad in ["", "tomorrow", "2026-12-25", "2026-12-25T14:00:00", "2026-12-25T14:00:00+"] {
             assert_eq!(unix(bad), None, "{bad}");
         }
-    }
-
-    #[test]
-    fn failures_make_it_ask_ever_more_seldom() {
-        let mut c = Claude::default();
-        assert!(!c.is_due(0), "off");
-        c.follow(true);
-        assert!(c.is_due(0));
-        c.asked = Some(0);
-        assert!(!c.is_due(AGAIN_MS - 1) && c.is_due(AGAIN_MS));
-        c.take_at(None, 0);
-        assert!(!c.is_due(2 * AGAIN_MS - 1) && c.is_due(2 * AGAIN_MS));
-        for _ in 0..100 {
-            c.take_at(None, 0);
-        }
-        assert!(!c.is_due(LATEST_MS - 1) && c.is_due(LATEST_MS));
-        c.take_at(Some(sample()), 0);
-        assert!(c.is_due(AGAIN_MS));
-    }
-
-    #[test]
-    fn the_last_answer_stays_for_an_hour_and_goes_when_it_is_off() {
-        let mut c = Claude::default();
-        assert!(!c.take_at(Some(sample()), 0) && c.limits.is_none(), "off");
-        c.follow(true);
-        assert!(c.take_at(Some(sample()), 0) && !c.take_at(Some(sample()), 1), "drawn once");
-        assert!(!c.take_at(None, 2) && c.limits_at(OLD_MS).is_some());
-        assert!(c.limits_at(OLD_MS + 1).is_none());
-        c.follow(false);
-        assert!(c.limits_at(2).is_none());
     }
 
     #[test]

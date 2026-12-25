@@ -817,6 +817,24 @@ Codex limits on the dock	ドックに Codex の上限
 How much of its limits is used, as Codex notes it on this PC; a click opens its page	Codex がこの PC に記録した上限の使用率です。クリックでそのページを開きます
 Claude limits on the dock	ドックに Claude の上限
 How much of its limits is used, asked of Claude Code every five minutes; it has to be installed and signed in. A click opens its page	上限をどれだけ使ったかを5分ごとに Claude Code に問い合わせます。インストールとサインインが必要です。クリックするとそのページが開きます
+Gemini limits on the dock	ドックに Gemini の上限
+Told by Antigravity's agy while it runs, through a status line added to its settings	Antigravity の agy が実行中に伝えます。agy の設定にステータス行を追加します
+OpenCode Go limits on the dock	ドックに OpenCode Go の上限
+How much of its limits is used, asked every five minutes with your key; a click opens its page	上限をどれだけ使ったかを、あなたのキーで5分ごとに問い合わせます。クリックでそのページを開きます
+OpenCode Go key	OpenCode Go のキー
+DeepSeek balance on the dock	ドックに DeepSeek の残高
+What is left on your account, asked every five minutes with your key; a click opens its page	アカウントの残りを、あなたのキーで5分ごとに問い合わせます。クリックでそのページを開きます
+DeepSeek key	DeepSeek のキー
+Paste key	キーを貼り付け
+Copy your API key, then press Paste key: it is kept sealed on this PC	API キーをコピーして「キーを貼り付け」を押してください。この PC に暗号化して保存されます
+Kept on this PC, sealed for your Windows account	この PC に、あなたの Windows アカウント用に暗号化して保存済み
+Checking the key…	キーを確認中…
+The key works ✓	キーは有効です ✓
+That isn't a key: copy it first, then press Paste key	キーではありません。先にコピーしてから「キーを貼り付け」を押してください
+That key was refused, or has no subscription	キーが拒否されたか、サブスクリプションがありません
+No answer yet: the key is kept and tried again	まだ応答がありません。キーは保存され、再試行されます
+{} left	残り {}
+Balance	残高
 {}: {} used	{}: {} 使用
 {}: {} used, resets {}	{}: {} 使用、{} にリセット
 Dock widgets	ドックのウィジェット

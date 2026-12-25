@@ -284,12 +284,15 @@ pub fn draw(p: &mut Painter, cell: RectF, of: Brand, limits: &[Limit], theme: &T
         p.text(&most.percent(), RectF { y: mid + 1.0, h: ROW_H, ..cell }, &TextStyle { align: Align::Center, ..st });
         return;
     }
+    // The first one, and the fuller of those after it: the one that stops first.
+    let after = limits.iter().skip(1).max_by(|a, b| a.used.total_cmp(&b.used));
+    let shown = limits.iter().take(1).chain(after);
     let rows = limits.len().min(ROWS);
     let wide = LOGO + GAP + LABEL_W + BAR_W + GAP + PERCENT_W;
     let x = cell.x + (cell.w - wide) / 2.0;
     logo(p, x, mid - LOGO / 2.0);
     let sub = TextStyle { color: theme.subtext, ..st };
-    for (i, l) in limits.iter().take(rows).enumerate() {
+    for (i, l) in shown.enumerate() {
         let y = mid + (i as f32 - rows as f32 / 2.0) * ROW_H;
         let at = x + LOGO + GAP;
         p.text(&l.name(), RectF { x: at, y, w: LABEL_W, h: ROW_H }, &sub);

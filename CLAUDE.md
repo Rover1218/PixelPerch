@@ -294,6 +294,19 @@ copies ask the newest release for `update-arm64.json`.
   status line's `rate_limits` was passed over: it needs a script in the user's
   settings and runs in the terminal only. It draws with `codex.rs`.
   `cargo test live_claude -- --ignored --nocapture` asks the real one.
+- **OpenCode Go's limits and DeepSeek's balance** (`keyed.rs`, `[taskbar] opencode`,
+  `deepseek`, off at first): each service's own documented address, asked with a key
+  the user pastes in Settings (`Control::Key`). Never look for a key in other
+  programs' files. Keys are sealed in `data\keys.json`, not in the backup, and sent
+  without following redirects (`Net::new_direct`). When they are due and how long
+  an answer counts is `asked.rs`, for Claude too. OpenCode's pay-as-you-go balance
+  has no such address.
+- **Gemini limits on the dock** (`gemini.rs`, `[taskbar] gemini`, off at first):
+  Google says polling `agy -p /usage` isn't supported for personal accounts, so
+  don't. agy gives its status line the limits: ours is `pixelperch.exe
+  --agy-status`, put into `~\.gemini\antigravity-cli\settings.json` when switched
+  on (never over somebody else's) and taken out when switched off or uninstalled. It
+  can run several times a second, so `main.rs` handles it before anything else.
 - **Weather on the dock** (`weather.rs`, `[taskbar] weather`, off at first): for
   `[widgets] place`, asked by the minute tick once half an hour has passed. The
   answer is the Widgets tab's own `AppEvent::Weather`, so either one's request

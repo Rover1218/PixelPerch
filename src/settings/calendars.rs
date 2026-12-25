@@ -45,8 +45,8 @@ pub const PROVIDERS: [Provider; 3] = [
     },
 ];
 
-const GOOD: Rgba = Rgba(0x5E, 0xD6, 0x7E, 0xFF);
-const TROUBLE: Rgba = Rgba(0xFF, 0xC4, 0x4D, 0xFF);
+pub const GOOD: Rgba = Rgba(0x5E, 0xD6, 0x7E, 0xFF);
+pub const TROUBLE: Rgba = Rgba(0xFF, 0xC4, 0x4D, 0xFF);
 const LINE_H: f32 = 20.0;
 const FEED_H: f32 = 30.0;
 /// From the row's top to the provider choice.

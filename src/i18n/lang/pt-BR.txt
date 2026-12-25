@@ -817,6 +817,24 @@ Codex limits on the dock	Limites do Codex no dock
 How much of its limits is used, as Codex notes it on this PC; a click opens its page	Quanto dos limites foi usado, como o Codex anota neste PC; um clique abre a página dele
 Claude limits on the dock	Limites do Claude no dock
 How much of its limits is used, asked of Claude Code every five minutes; it has to be installed and signed in. A click opens its page	Quanto dos limites foi usado, perguntado ao Claude Code a cada cinco minutos; ele precisa estar instalado e conectado. Um clique abre a página dele
+Gemini limits on the dock	Limites do Gemini no dock
+Told by Antigravity's agy while it runs, through a status line added to its settings	Informados pelo agy do Antigravity enquanto está aberto, por uma linha de status nas configurações dele
+OpenCode Go limits on the dock	Limites do OpenCode Go no dock
+How much of its limits is used, asked every five minutes with your key; a click opens its page	Quanto dos limites foi usado, perguntado a cada cinco minutos com sua chave; um clique abre a página dele
+OpenCode Go key	Chave do OpenCode Go
+DeepSeek balance on the dock	Saldo do DeepSeek no dock
+What is left on your account, asked every five minutes with your key; a click opens its page	O que resta na sua conta, perguntado a cada cinco minutos com sua chave; um clique abre a página dele
+DeepSeek key	Chave do DeepSeek
+Paste key	Colar chave
+Copy your API key, then press Paste key: it is kept sealed on this PC	Copie sua chave de API e pressione Colar chave: ela fica criptografada neste PC
+Kept on this PC, sealed for your Windows account	Guardada neste PC, criptografada para sua conta do Windows
+Checking the key…	Verificando a chave…
+The key works ✓	A chave funciona ✓
+That isn't a key: copy it first, then press Paste key	Isso não é uma chave: copie-a primeiro e pressione Colar chave
+That key was refused, or has no subscription	A chave foi recusada ou não tem assinatura
+No answer yet: the key is kept and tried again	Ainda sem resposta: a chave fica guardada e será tentada de novo
+{} left	Restam {}
+Balance	Saldo
 {}: {} used	{}: {} usado
 {}: {} used, resets {}	{}: {} usado, renova em {}
 Dock widgets	Widgets do dock

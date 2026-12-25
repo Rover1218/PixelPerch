@@ -817,6 +817,24 @@ Codex limits on the dock	程序坞上的 Codex 限额
 How much of its limits is used, as Codex notes it on this PC; a click opens its page	限额已用多少，以 Codex 在这台电脑上的记录为准；点击打开其页面
 Claude limits on the dock	程序坞上的 Claude 限额
 How much of its limits is used, asked of Claude Code every five minutes; it has to be installed and signed in. A click opens its page	已用掉多少限额，每五分钟向 Claude Code 查询一次；需要已安装并登录。点击可打开其页面
+Gemini limits on the dock	程序坞上的 Gemini 限额
+Told by Antigravity's agy while it runs, through a status line added to its settings	由 Antigravity 的 agy 在运行时提供，会在它的设置中添加一个状态行
+OpenCode Go limits on the dock	程序坞上的 OpenCode Go 限额
+How much of its limits is used, asked every five minutes with your key; a click opens its page	限额已用多少，每五分钟用你的密钥查询一次；点击打开其页面
+OpenCode Go key	OpenCode Go 密钥
+DeepSeek balance on the dock	程序坞上的 DeepSeek 余额
+What is left on your account, asked every five minutes with your key; a click opens its page	账户还剩多少，每五分钟用你的密钥查询一次；点击打开其页面
+DeepSeek key	DeepSeek 密钥
+Paste key	粘贴密钥
+Copy your API key, then press Paste key: it is kept sealed on this PC	复制你的 API 密钥，然后按“粘贴密钥”：它会加密保存在这台电脑上
+Kept on this PC, sealed for your Windows account	已保存在这台电脑上，并为你的 Windows 账户加密
+Checking the key…	正在检查密钥…
+The key works ✓	密钥可用 ✓
+That isn't a key: copy it first, then press Paste key	这不是密钥：请先复制，再按“粘贴密钥”
+That key was refused, or has no subscription	密钥被拒绝，或没有订阅
+No answer yet: the key is kept and tried again	暂无回应：密钥已保存，会再次尝试
+{} left	剩余 {}
+Balance	余额
 {}: {} used	{}：已用 {}
 {}: {} used, resets {}	{}：已用 {}，{} 重置
 Dock widgets	程序坞小组件

@@ -84,6 +84,11 @@ fn run() -> Result<()> {
         taskbar::watchdog::run(pid);
         return Ok(());
     }
+    // agy starts us as its status line, to note Gemini's limits.
+    if taskbar::gemini::is_status_line(&args) {
+        taskbar::gemini::note();
+        return Ok(());
+    }
     // The words' language, for the setup window too.
     i18n::apply(&app::load_startup_config().0.general.language);
     // Installing, updating, removing.

@@ -818,6 +818,24 @@ Codex limits on the dock	מגבלות Codex בתחנת העגינה
 How much of its limits is used, as Codex notes it on this PC; a click opens its page	כמה מהמגבלות נוצל, כפי ש-Codex רושם במחשב הזה; לחיצה פותחת את הדף שלו
 Claude limits on the dock	מגבלות Claude בתחנת העגינה
 How much of its limits is used, asked of Claude Code every five minutes; it has to be installed and signed in. A click opens its page	כמה מהמגבלות נוצל, לפי שאילתה ל-Claude Code כל חמש דקות; הוא צריך להיות מותקן ומחובר לחשבון. לחיצה פותחת את הדף שלו
+Gemini limits on the dock	מגבלות Gemini בתחנת העגינה
+Told by Antigravity's agy while it runs, through a status line added to its settings	agy של Antigravity מוסר אותן בזמן שהוא פועל, דרך שורת מצב שנוספת להגדרות שלו
+OpenCode Go limits on the dock	מגבלות OpenCode Go בתחנת העגינה
+How much of its limits is used, asked every five minutes with your key; a click opens its page	כמה מהמגבלות נוצל, בשאילתה כל חמש דקות עם המפתח שלך; לחיצה פותחת את הדף שלו
+OpenCode Go key	מפתח OpenCode Go
+DeepSeek balance on the dock	יתרת DeepSeek בתחנת העגינה
+What is left on your account, asked every five minutes with your key; a click opens its page	כמה נשאר בחשבון שלך, בשאילתה כל חמש דקות עם המפתח שלך; לחיצה פותחת את הדף שלו
+DeepSeek key	מפתח DeepSeek
+Paste key	הדבק מפתח
+Copy your API key, then press Paste key: it is kept sealed on this PC	העתק את מפתח ה-API ולחץ על הדבק מפתח: הוא נשמר מוצפן במחשב הזה
+Kept on this PC, sealed for your Windows account	שמור במחשב הזה, מוצפן עבור חשבון Windows שלך
+Checking the key…	בודק את המפתח…
+The key works ✓	המפתח עובד ✓
+That isn't a key: copy it first, then press Paste key	זה לא מפתח: העתק אותו קודם ואז לחץ על הדבק מפתח
+That key was refused, or has no subscription	המפתח נדחה, או שאין לו מינוי
+No answer yet: the key is kept and tried again	אין תשובה עדיין: המפתח נשמר וינוסה שוב
+{} left	נשארו {}
+Balance	יתרה
 {}: {} used	{}: {} נוצלו
 {}: {} used, resets {}	{}: {} נוצלו, מתאפס ב-{}
 Dock widgets	ווידג'טים בתחנת העגינה

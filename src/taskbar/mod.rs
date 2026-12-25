@@ -14,12 +14,15 @@
 pub mod appbar;
 mod net;
 mod ontop;
+mod asked;
 pub mod badges;
 pub mod bar;
 mod buttons;
 pub mod claude;
 pub mod clock;
 pub mod codex;
+pub mod gemini;
+pub mod keyed;
 pub mod devices;
 mod drag;
 mod handle;
@@ -88,9 +91,11 @@ use crate::monitors::{self, MonitorInfo};
 use crate::notifications::store::NotifItem;
 use crate::render::device::RenderDevice;
 use crate::ui::painter::TextCache;
+use asked::Asked;
 use bar::{Bar, BarHit, BarScene, Mic, Net, Sound};
 use geometry::Side;
 use hide::Place;
+use keyed::Service;
 use tasks::{ShellEvent, TaskList};
 use explorer::Marker;
 use watchdog::Watchdog;
@@ -218,6 +223,13 @@ enum Deferred {
     Codex(codex::News),
     /// Claude Code was asked for Claude's limits.
     Claude(claude::News),
+    /// What agy noted of Gemini's limits.
+    Gemini(gemini::News),
+    /// OpenCode and DeepSeek were asked, with the user's key.
+    OpenCode(Option<Vec<codex::Limit>>),
+    DeepSeek(Option<keyed::Balance>),
+    /// A key was pasted or removed.
+    Keys,
     /// Every notification Windows holds.
     Notifications(Vec<NotifItem>),
     /// Win and a digit (the app, and whether for a new window).
@@ -393,6 +405,12 @@ struct Host {
     codex: codex::Codex,
     /// Claude's limits, when that is on.
     claude: claude::Claude,
+    /// Gemini's, OpenCode Go's and DeepSeek's, when those are on.
+    gemini: gemini::Gemini,
+    opencode: Asked<Vec<codex::Limit>>,
+    deepseek: Asked<keyed::Balance>,
+    /// Whether those two are switched on.
+    keyed: (bool, bool),
 }
 
 /// Runs `f` on the host unless it is already running; `None` when busy.
@@ -455,6 +473,27 @@ fn run(job: Deferred) {
         Deferred::Claude(news) => {
             if let Some(h) = slot {
                 h.redraw_if(|h| h.claude.take(news));
+            }
+        }
+        Deferred::Gemini(news) => {
+            if let Some(h) = slot {
+                h.redraw_if(|h| h.gemini.take(news));
+            }
+        }
+        Deferred::OpenCode(limits) => {
+            if let Some(h) = slot {
+                h.redraw_if(|h| h.opencode.take(limits));
+            }
+        }
+        Deferred::DeepSeek(balance) => {
+            if let Some(h) = slot {
+                h.redraw_if(|h| h.deepseek.take(balance));
+            }
+        }
+        Deferred::Keys => {
+            if let Some(h) = slot {
+                h.ask_widgets();
+                h.redraw_all();
             }
         }
         Deferred::Weather(place, answer) => {
@@ -533,6 +572,10 @@ pub fn on_event(e: &AppEvent) {
         AppEvent::Devices(found) => run(Deferred::Devices(found.clone())),
         AppEvent::Codex(news) => run(Deferred::Codex(news.clone())),
         AppEvent::Claude(news) => run(Deferred::Claude(news.clone())),
+        AppEvent::Gemini(news) => run(Deferred::Gemini(news.clone())),
+        AppEvent::OpenCode(limits) => run(Deferred::OpenCode(limits.clone())),
+        AppEvent::DeepSeek(balance) => run(Deferred::DeepSeek(balance.clone())),
+        AppEvent::KeysChanged => run(Deferred::Keys),
         AppEvent::Weather { place, answer } => run(Deferred::Weather(place.clone(), answer.clone())),
         _ => {}
     }
@@ -693,6 +736,10 @@ impl Host {
             devices: devices::Devices::default(),
             codex: codex::Codex::default(),
             claude: claude::Claude::default(),
+            gemini: gemini::Gemini::default(),
+            opencode: Asked::default(),
+            deepseek: Asked::default(),
+            keyed: (false, false),
         };
         h.follow_widgets(cfg);
         if mode == Mode::Real {
@@ -950,6 +997,9 @@ impl Host {
             devices: self.devices.now(),
             codex: self.codex.now(),
             claude: self.claude.now(),
+            gemini: self.gemini.now(),
+            opencode: self.opencode_now(),
+            deepseek: self.deepseek.now().cloned(),
             net: self.cfg.network.then_some(self.net),
             net_rates: self.live.as_ref().map(|l| l.rates),
             sound: self.sound.filter(|_| self.cfg.sound),
@@ -1114,6 +1164,9 @@ impl Host {
         self.devices.follow(cfg.taskbar.devices);
         self.codex.follow(cfg.taskbar.codex);
         self.claude.follow(cfg.taskbar.claude);
+        self.gemini.follow(cfg.taskbar.gemini);
+        self.keyed = (cfg.taskbar.opencode, cfg.taskbar.deepseek);
+        keyed::tell(&self.tx);
         self.ask_widgets();
     }
 
@@ -1123,6 +1176,21 @@ impl Host {
         self.devices.look(&self.tx);
         self.codex.look(&self.tx);
         self.claude.ask_if_due(&self.tx);
+        self.gemini.look(&self.tx);
+        // Without a key there is nobody to ask.
+        let key = |on: bool, of| if on { keyed::key_number(of) } else { None };
+        self.opencode.follow(key(self.keyed.0, Service::OpenCode));
+        self.deepseek.follow(key(self.keyed.1, Service::DeepSeek));
+        if self.opencode.ask_now() {
+            keyed::fetch(Service::OpenCode, keyed::limits_in, AppEvent::OpenCode, &self.tx);
+        }
+        if self.deepseek.ask_now() {
+            keyed::fetch(Service::DeepSeek, keyed::balance_in, AppEvent::DeepSeek, &self.tx);
+        }
+    }
+
+    fn opencode_now(&self) -> Option<Vec<codex::Limit>> {
+        self.opencode.now().map(|l| codex::as_of_now(l))
     }
 
     fn tick(&mut self) {
@@ -1746,6 +1814,10 @@ fn click(h: BarHit, tx: &EventSender, battery: BatteryOpens, quick_was_open: boo
         BarHit::Devices => crate::controls::system::open(devices::PAGE),
         BarHit::Codex => crate::controls::system::open(codex::PAGE),
         BarHit::Claude => crate::controls::system::open(claude::PAGE),
+        BarHit::OpenCode => crate::controls::system::open(Service::OpenCode.page()),
+        BarHit::DeepSeek => crate::controls::system::open(Service::DeepSeek.page()),
+        // Google has no page of it: the tip says all there is.
+        BarHit::Gemini => {}
         BarHit::Battery | BarHit::Quick | BarHit::Sound => match battery {
             BatteryOpens::Island => tx.send(AppEvent::OpenControls),
             BatteryOpens::Windows => quick::toggle(quick_was_open),
