@@ -361,6 +361,26 @@ Only open apps	Chỉ ứng dụng đang mở
 Only read: PixelPerch never changes your calendar.	Chỉ đọc: PixelPerch không bao giờ thay đổi lịch của bạn.
 Only that screen's	Chỉ của màn hình đó
 Opacity	Độ mờ đục
+Glass rim	Viền kính
+None	Không
+Sheen	Ánh bóng
+Gradient rim	Viền chuyển màu
+Soft halo	Quầng sáng dịu
+For see-through themes	Cho chủ đề trong suốt
+Glass edge light	Ánh sáng viền kính
+How bright the rim is	Viền sáng đến mức nào
+Cursor edge reflection	Phản chiếu gần con trỏ
+The rim lights up near the pointer	Viền sáng lên khi con trỏ ở gần
+Glass blur	Độ mờ của kính
+On top of Windows' own blur	Thêm vào độ mờ sẵn có của Windows
+Glass vibrancy	Độ rực của kính
+How strong the colours behind the glass are	Màu phía sau kính đậm đến mức nào
+Glass readability	Độ dễ đọc của kính
+Dims bright windows behind it	Làm tối các cửa sổ sáng phía sau
+Glass noise	Hạt trên kính
+A fine grain, as on frosted glass	Hạt mịn như trên kính mờ
+Glass as it came	Kính ban đầu
+Puts these glass settings back	Đưa các cài đặt kính này về như cũ
 Open	Mở
 Open Google Calendar's settings with the button below.	Mở cài đặt Google Calendar bằng nút bên dưới.
 Open Outlook's shared calendar settings with the button below.	Mở cài đặt lịch chia sẻ của Outlook bằng nút bên dưới.

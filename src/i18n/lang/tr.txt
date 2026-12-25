@@ -377,6 +377,26 @@ Only open apps	Yalnızca açık olanlar
 Only read: PixelPerch never changes your calendar.	Salt okunur: PixelPerch takviminizi asla değiştirmez.
 Only that screen's	Yalnızca o ekrandakiler
 Opacity	Opaklık
+Glass rim	Cam kenarı
+None	Yok
+Sheen	Parıltı
+Gradient rim	Gradyan kenar
+Soft halo	Yumuşak hale
+For see-through themes	Saydam temalar için
+Glass edge light	Cam kenar ışığı
+How bright the rim is	Kenarın ne kadar parlak olduğu
+Cursor edge reflection	İmleç kenar yansıması
+The rim lights up near the pointer	Kenar, imlecin yakınında parlar
+Glass blur	Cam bulanıklığı
+On top of Windows' own blur	Windows'un kendi bulanıklığına eklenir
+Glass vibrancy	Cam canlılığı
+How strong the colours behind the glass are	Camın arkasındaki renklerin ne kadar güçlü olduğu
+Glass readability	Cam okunurluğu
+Dims bright windows behind it	Arkadaki parlak pencereleri kısar
+Glass noise	Cam greni
+A fine grain, as on frosted glass	Buzlu camdaki gibi ince bir doku
+Glass as it came	Camın ilk hâli
+Puts these glass settings back	Bu cam ayarlarını başa döndürür
 Open	Aç
 Open Google Calendar's settings with the button below.	Aşağıdaki düğmeyle Google Takvim ayarlarını açın.
 Open Outlook's shared calendar settings with the button below.	Aşağıdaki düğmeyle Outlook paylaşılan takvim ayarlarını açın.

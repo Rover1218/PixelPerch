@@ -1557,6 +1557,7 @@ impl Host {
                 // Whatever the pointer is over, its leaving is heard (a part
                 // also asks for the hover; this leaves that be).
                 track_leave(self.bars[i].hwnd, TME_LEAVE);
+                self.bars[i].visual.set_pointer(Some((x, y)));
                 self.move_lens(i, Some(if self.side.is_vertical() { y } else { x }));
                 if wp.0 & MK_LBUTTON.0 as usize == 0 {
                     self.press = None;
@@ -1565,7 +1566,10 @@ impl Host {
                 }
                 self.set_hover(i, self.bars[i].hit(x, y));
             }
-            WM_MOUSELEAVE => self.on_bar_left(i),
+            WM_MOUSELEAVE => {
+                self.bars[i].visual.set_pointer(None);
+                self.on_bar_left(i);
+            }
             WM_MOUSEHOVER => self.on_bar_hover(i),
             WM_LBUTTONDBLCLK => {
                 let (x, y) = point(lp);

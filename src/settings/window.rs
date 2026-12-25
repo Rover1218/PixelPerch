@@ -114,6 +114,7 @@ enum Hit {
     ChooseBackup,
     Restore,
     ForgetBackup,
+    RestoreGlass,
     Project,
     Support,
     Channel,
@@ -629,6 +630,7 @@ impl Win {
                 }
             }
             Hit::ForgetBackup => backup::forget(),
+            Hit::RestoreGlass => self.write_all("glass", &config::glass::GlassCfg::AS_IT_COMES),
             Hit::Project => shell_open(crate::update::PAGE),
             Hit::Support => shell_open(crate::update::SPONSOR),
             Hit::Channel => shell_open(crate::update::CHANNEL),
@@ -880,6 +882,7 @@ impl View {
             }
             Control::Choice { options, .. } => widgets::segments_width(p, &labels(options)),
             Control::Slider { .. } => SLIDER_W + VALUE_W,
+            Control::RestoreGlass => widgets::button_width(p, tr("Restore")),
             _ => 0.0,
         }
     }
@@ -926,6 +929,11 @@ impl View {
             }
             Control::Slider { .. } => self.draw_slider(p, right, cy, i, row, hits),
             Control::Themes => self.draw_themes(p, r, hits),
+            Control::RestoreGlass => {
+                let label = tr("Restore");
+                let b = widgets::button(p, &self.ptr, right - widgets::button_width(p, label), cy - widgets::BUTTON_H / 2.0, label);
+                hits.push((b, Hit::RestoreGlass));
+            }
             Control::Muted => {
                 let hint = tr("None. Use the bell-off button on a notification to mute its app.");
                 self.draw_chips(p, r, &self.cfg.notifications.muted_apps, hint, Hit::Unmute, hits);
@@ -1490,6 +1498,11 @@ mod tests {
         language.clamp_scroll();
         drawn("settings-language", &language);
         drawn("settings-appearance", &view("Appearance", at(120.0, 98.0)));
+        let mut glass = view("Appearance", Pointer::default());
+        glass.scroll = f32::MAX;
+        glass.clamp_scroll();
+        glass.scroll -= 470.0;
+        drawn("settings-glass", &glass);
         drawn("settings-dock-widgets", &view("Dock widgets", Pointer::default()));
         drawn("settings-taskbar", &view("Taskbar", Pointer { at: Some((697.0, 282.0)), down: true }));
         drawn("settings-tabs", &view("Tabs", at(780.0, 190.0)));

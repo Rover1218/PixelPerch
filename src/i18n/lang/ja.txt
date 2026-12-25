@@ -359,6 +359,26 @@ Only open apps	開いているアプリのみ
 Only read: PixelPerch never changes your calendar.	読み取りのみ：PixelPerch がカレンダーを変更することはありません。
 Only that screen's	その画面のアプリのみ
 Opacity	不透明度
+Glass rim	ガラスの縁
+None	なし
+Sheen	光沢
+Gradient rim	グラデーションの縁
+Soft halo	やわらかな光
+For see-through themes	透けるテーマ用
+Glass edge light	ガラスの縁の光
+How bright the rim is	縁の明るさ
+Cursor edge reflection	カーソル付近の反射
+The rim lights up near the pointer	ポインターの近くで縁が光ります
+Glass blur	ガラスのぼかし
+On top of Windows' own blur	Windows のぼかしに加えて
+Glass vibrancy	ガラスの鮮やかさ
+How strong the colours behind the glass are	ガラスの後ろの色の強さ
+Glass readability	ガラスの読みやすさ
+Dims bright windows behind it	後ろの明るいウィンドウを暗くします
+Glass noise	ガラスの粒子
+A fine grain, as on frosted glass	すりガラスのような細かい粒子
+Glass as it came	最初のガラス
+Puts these glass settings back	これらのガラス設定を元に戻します
 Open	開く
 Open Google Calendar's settings with the button below.	下のボタンで Google カレンダーの設定を開きます。
 Open Outlook's shared calendar settings with the button below.	下のボタンで Outlook の共有カレンダーの設定を開きます。

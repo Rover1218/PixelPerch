@@ -359,6 +359,26 @@ Only open apps	열린 앱만
 Only read: PixelPerch never changes your calendar.	읽기 전용: PixelPerch는 캘린더를 변경하지 않습니다.
 Only that screen's	해당 화면의 앱만
 Opacity	불투명도
+Glass rim	유리 가장자리
+None	없음
+Sheen	광택
+Gradient rim	그라데이션 가장자리
+Soft halo	부드러운 후광
+For see-through themes	비치는 테마용
+Glass edge light	유리 가장자리 빛
+How bright the rim is	가장자리의 밝기
+Cursor edge reflection	커서 가장자리 반사
+The rim lights up near the pointer	포인터 근처에서 가장자리가 빛납니다
+Glass blur	유리 흐림
+On top of Windows' own blur	Windows 자체 흐림에 더해집니다
+Glass vibrancy	유리 생동감
+How strong the colours behind the glass are	유리 뒤 색의 진하기
+Glass readability	유리 가독성
+Dims bright windows behind it	뒤의 밝은 창을 어둡게 합니다
+Glass noise	유리 입자
+A fine grain, as on frosted glass	젖빛 유리 같은 고운 입자
+Glass as it came	처음 유리
+Puts these glass settings back	이 유리 설정을 되돌립니다
 Open	열기
 Open Google Calendar's settings with the button below.	아래 단추로 Google Calendar 설정을 여세요.
 Open Outlook's shared calendar settings with the button below.	아래 단추로 Outlook의 공유 캘린더 설정을 여세요.

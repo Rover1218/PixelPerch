@@ -45,6 +45,17 @@ frame. Content is drawn with Direct2D and DirectWrite through `Painter`
 (`src/ui/painter.rs`), in DIPs, only when something changed. While drawing,
 panels push `HitRegion`s; clicks are matched against those.
 
+**Glass** (`[glass]`, `config/glass.rs`, `render/glass.rs`, the fork's own): every
+theme carries it, so `IslandVisual::set_theme` is all a window needs. What is behind
+(blur, vibrancy, readability) is an effect on the host backdrop; Windows has already
+blurred that, so `blur` only adds. The rim is a line on the same geometry that clips
+the island, so it springs with it; along the shoulders it is a curve of its own. Our
+windows end with the glass, so the soft halo falls inwards. Plain themes have none of
+it. As it comes, nothing is added and no effect is made. The looks are OpenTaskbar's
+(MIT): keep its notice in `render/glass.rs`. `cargo test live_glass --
+--ignored --nocapture --test-threads=1` shows them all (they share a place on
+the screen).
+
 **Panels.** Each tab implements `Panel` (`src/panels/mod.rs`): `draw`,
 `on_open`, `on_close`, `on_action`, `on_event`, and more with defaults
 (`on_press` and `on_press_move` for selecting text, `on_hover` for what the

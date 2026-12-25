@@ -397,6 +397,26 @@ Only icons on the buttons	סמלים בלבד על הלחצנים
 Only read: PixelPerch never changes your calendar.	קריאה בלבד: PixelPerch לעולם לא משנה את לוח השנה שלך.
 Only that screen's	רק של אותו מסך
 Opacity	אטימות
+Glass rim	שפת הזכוכית
+None	ללא
+Sheen	ברק
+Gradient rim	שפה מדורגת
+Soft halo	הילה רכה
+For see-through themes	לערכות נושא שקופות
+Glass edge light	אור בשפת הזכוכית
+How bright the rim is	כמה השפה בהירה
+Cursor edge reflection	השתקפות ליד הסמן
+The rim lights up near the pointer	השפה מוארת ליד הסמן
+Glass blur	טשטוש הזכוכית
+On top of Windows' own blur	בנוסף לטשטוש של Windows
+Glass vibrancy	חיוניות הזכוכית
+How strong the colours behind the glass are	כמה חזקים הצבעים שמאחורי הזכוכית
+Glass readability	קריאות הזכוכית
+Dims bright windows behind it	מעמעם חלונות בהירים שמאחוריה
+Glass noise	גרעיניות הזכוכית
+A fine grain, as on frosted glass	גרעיניות עדינה, כמו בזכוכית חלבית
+Glass as it came	הזכוכית המקורית
+Puts these glass settings back	מחזיר את הגדרות הזכוכית האלה
 Open	פתח
 Open Google Calendar's settings with the button below.	פתח את ההגדרות של Google Calendar באמצעות הלחצן שלמטה.
 Open island	פתח אי

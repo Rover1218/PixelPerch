@@ -359,6 +359,26 @@ Only open apps	仅已打开的应用
 Only read: PixelPerch never changes your calendar.	只读：PixelPerch 绝不会更改你的日历。
 Only that screen's	仅该屏幕上的
 Opacity	不透明度
+Glass rim	玻璃边缘
+None	无
+Sheen	光泽
+Gradient rim	渐变边缘
+Soft halo	柔和光晕
+For see-through themes	适用于透明主题
+Glass edge light	玻璃边缘亮度
+How bright the rim is	边缘有多亮
+Cursor edge reflection	光标边缘反光
+The rim lights up near the pointer	指针附近的边缘会亮起
+Glass blur	玻璃模糊
+On top of Windows' own blur	在 Windows 自带模糊的基础上叠加
+Glass vibrancy	玻璃鲜艳度
+How strong the colours behind the glass are	玻璃后面的颜色有多浓
+Glass readability	玻璃可读性
+Dims bright windows behind it	调暗后面的明亮窗口
+Glass noise	玻璃颗粒
+A fine grain, as on frosted glass	细小的颗粒，如同磨砂玻璃
+Glass as it came	初始玻璃
+Puts these glass settings back	恢复这些玻璃设置
 Open	打开
 Open Google Calendar's settings with the button below.	使用下面的按钮打开 Google 日历的设置。
 Open Outlook's shared calendar settings with the button below.	使用下面的按钮打开 Outlook 的共享日历设置。

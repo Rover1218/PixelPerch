@@ -359,6 +359,26 @@ Only open apps	Solo las abiertas
 Only read: PixelPerch never changes your calendar.	Solo lectura: PixelPerch nunca cambia tu calendario.
 Only that screen's	Solo las de esa pantalla
 Opacity	Opacidad
+Glass rim	Borde del cristal
+None	Ninguno
+Sheen	Brillo
+Gradient rim	Borde degradado
+Soft halo	Halo suave
+For see-through themes	Para temas translúcidos
+Glass edge light	Luz del borde
+How bright the rim is	Lo brillante que es el borde
+Cursor edge reflection	Reflejo junto al puntero
+The rim lights up near the pointer	El borde se ilumina cerca del puntero
+Glass blur	Desenfoque del cristal
+On top of Windows' own blur	Además del desenfoque de Windows
+Glass vibrancy	Viveza del cristal
+How strong the colours behind the glass are	La intensidad de los colores tras el cristal
+Glass readability	Legibilidad del cristal
+Dims bright windows behind it	Atenúa las ventanas claras de detrás
+Glass noise	Grano del cristal
+A fine grain, as on frosted glass	Un grano fino, como en el cristal esmerilado
+Glass as it came	Cristal original
+Puts these glass settings back	Restablece estos ajustes del cristal
 Open	Abrir
 Open Google Calendar's settings with the button below.	Abre la configuración de Google Calendar con el botón de abajo.
 Open Outlook's shared calendar settings with the button below.	Abre la configuración de calendarios compartidos de Outlook con el botón de abajo.

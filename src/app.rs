@@ -2572,6 +2572,9 @@ impl App {
                     let _ = KillTimer(Some(self.hwnd()), TIMER_COLLAPSE);
                 }
                 self.track_leave();
+                if !touch::from_finger() {
+                    self.visual.set_pointer(Some((i32::from(lparam.0 as u16 as i16), i32::from((lparam.0 >> 16) as u16 as i16))));
+                }
                 if self.size == SizeClass::Expanded && !touch::from_finger() {
                     let (x, y) = self.dip_from_lparam(lparam);
                     self.hover.set_pointer(Some((x, y)));
@@ -2585,6 +2588,7 @@ impl App {
             }
             WM_MOUSELEAVE => {
                 self.tracking_leave = false;
+                self.visual.set_pointer(None);
                 self.hover.set_pointer(None);
                 self.apply_hover();
                 self.schedule_collapse();

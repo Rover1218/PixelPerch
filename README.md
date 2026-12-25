@@ -156,6 +156,12 @@ takes its colour from your desktop picture and changes with it. **Windows accent
 colour** uses the one you picked in Windows, and **Opacity** sets how much of
 what is behind shows through the island and the dock.
 
+**Glass**: see-through sets can have a rim that catches the light (**Sheen**,
+**Gradient rim** or **Soft halo**) and lights up near the pointer, more blur,
+stronger colours behind, dimmed bright windows so words stay readable, and a fine
+grain. All of it is in **Settings, Appearance**; **Restore** puts it back. The
+looks follow [OpenTaskbar](https://github.com/alztrk/opentaskbar)'s glass (MIT).
+
 **When nothing is playing**, the closed island can show a clock, a thin line, an
 empty pill, or nothing at all until you point at it (**Hidden**, good for OLED
 screens). That is in **Settings** too.

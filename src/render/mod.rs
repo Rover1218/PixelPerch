@@ -1,4 +1,5 @@
 pub mod device;
+pub mod glass;
 pub mod image;
 pub mod island;
 pub mod lost;

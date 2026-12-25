@@ -5,6 +5,7 @@
 //! └── island (ContainerVisual, rounded geometric clip)
 //!     ├── backdrop (SpriteVisual: host-backdrop blur, or solid colour)
 //!     ├── tint     (SpriteVisual: theme tint colour over the blur)
+//!     ├── light    (rim, sheen and grain, if `[glass]` asks; see glass.rs)
 //!     ├── hl_layer (ContainerVisual, pinned to the window like content)
 //!     │   └── hl   (SpriteVisual: rounded hover highlight; taskbar)
 //!     └── content  (SpriteVisual: D2D drawing surface)
@@ -19,17 +20,20 @@ use windows::Foundation::{IReference, TimeSpan, TypedEventHandler};
 use windows::UI::Color;
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
 use windows::UI::Composition::{
-    AnimationIterationBehavior, CompositionBatchTypes, CompositionBrush, CompositionDrawingSurface, CompositionPropertySet, CompositionRoundedRectangleGeometry,
+    AnimationIterationBehavior, CompositionBatchTypes, CompositionBrush, CompositionDrawingSurface, CompositionGraphicsDevice, CompositionPropertySet, CompositionRoundedRectangleGeometry,
     CompositionStretch, Compositor, ContainerVisual, SpriteVisual, Vector2KeyFrameAnimation, Vector3KeyFrameAnimation,
 };
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+use windows::Win32::Graphics::Direct2D::ID2D1Factory1;
 use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
+use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
 use windows::core::{HSTRING, Interface, Result};
 
 use crate::config::{Backdrop, Rgba, Theme};
 use crate::events::WM_APP_ANIM_DONE;
 use crate::render::device::RenderDevice;
+use crate::render::glass::{self, Light, Look};
 use crate::render::shoulder::{Edge, Shoulders, body_clip};
 
 /// Spring feel: slightly under-damped, quick.
@@ -62,6 +66,14 @@ pub struct IslandVisual {
     hwnd: isize,
     dev_compositor: windows::UI::Composition::Compositor,
     shoulders: Shoulders,
+    graphics: CompositionGraphicsDevice,
+    d2d_factory: ID2D1Factory1,
+    /// What is behind the glass, and the look it was made for: kept, as the
+    /// tint alone changes with the music.
+    behind: Option<(Look, CompositionBrush)>,
+    light: Option<Light>,
+    /// Where the glass was last put, for a light that comes later.
+    place: Option<glass::Place>,
     /// `at`: where the content's corner is in the window. The content stays
     /// there while the island's offset springs.
     anchor: CompositionPropertySet,
@@ -250,6 +262,11 @@ impl IslandVisual {
             hwnd: hwnd.0 as isize,
             dev_compositor: c.clone(),
             shoulders,
+            graphics: dev.graphics.clone(),
+            d2d_factory: dev.d2d_factory.clone(),
+            behind: None,
+            light: None,
+            place: None,
             anchor,
             content_from_island: false,
             content_after: None,
@@ -286,25 +303,85 @@ impl IslandVisual {
         self.pace = pace.clamp(0.25, 4.0);
     }
 
-    pub fn set_theme(&mut self, t: &Theme) -> Result<()> {
+    /// What is behind the glass, as `look` wants it.
+    fn behind(&mut self, look: Look) -> Result<CompositionBrush> {
+        if let Some((_, b)) = self.behind.as_ref().filter(|(l, _)| *l == look) {
+            return Ok(b.clone());
+        }
         let c = &self.dev_compositor;
-        match t.backdrop {
+        let b = match glass::backdrop(c, &look) {
+            Ok(b) => b,
+            // The effects are an extra: without them it is Windows' own blur.
+            Err(e) => {
+                crate::log::debug(&format!("glass effects failed: {e}"));
+                c.CreateHostBackdropBrush()?.cast()?
+            }
+        };
+        self.behind = Some((look, b.clone()));
+        Ok(b)
+    }
+
+    /// Puts the light on the glass, or takes it off. Failing, there is none.
+    fn set_light(&mut self, look: Option<Look>) {
+        if self.light.as_ref().map(Light::look) == look.as_ref() {
+            return;
+        }
+        self.light = None;
+        let Some(look) = look else { return };
+        let made = self.geometry.cast().and_then(|outline| {
+            Light::new(&self.dev_compositor, &self.graphics, &self.d2d_factory, look, &self.island, &self.tint, &outline, &self.shoulders)
+        });
+        match made {
+            Ok(l) => self.light = l,
+            Err(e) => crate::log::debug(&format!("glass light failed: {e}")),
+        }
+        if let Some(p) = self.place {
+            self.put_light(p);
+        }
+    }
+
+    fn put_light(&mut self, p: glass::Place) {
+        if let Some(Err(e)) = self.light.as_mut().map(|l| l.put(p)) {
+            crate::log::debug(&format!("glass light failed: {e}"));
+            self.light = None;
+        }
+    }
+
+    /// The pointer is at (`x`, `y`) in the window (physical px), or gone: the
+    /// rim lights up near it.
+    pub fn set_pointer(&mut self, at: Option<(i32, i32)>) {
+        if let Some(l) = &mut self.light {
+            let _ = l.point(at.map(|(x, y)| Vector2 { x: x as f32, y: y as f32 }));
+        }
+    }
+
+    pub fn set_theme(&mut self, t: &Theme) -> Result<()> {
+        let look = Look::of(t);
+        self.set_light(look);
+        let behind = match look {
+            Some(l) if super::transparency_enabled() => Some(self.behind(l)?),
+            _ => {
+                self.behind = None;
+                None
+            }
+        };
+        let c = &self.dev_compositor;
+        match (t.backdrop, behind) {
             // Transparency effects off: Windows would paint the blur as a flat
             // colour, so show the desktop through a denser tint instead.
-            Backdrop::Glass if !super::transparency_enabled() => {
+            (Backdrop::Glass, None) => {
                 let tint: CompositionBrush = c.CreateColorBrushWithColor(color(super::glass_tint(t.tint, t.chosen)))?.cast()?;
                 self.backdrop.SetBrush(None::<&CompositionBrush>)?;
                 self.tint.SetBrush(&tint)?;
                 self.shoulders.set_brushes(&tint, None)?;
             }
-            Backdrop::Glass => {
-                let back: CompositionBrush = c.CreateHostBackdropBrush()?.cast()?;
+            (Backdrop::Glass, Some(back)) => {
                 let tint: CompositionBrush = c.CreateColorBrushWithColor(color(t.tint))?.cast()?;
                 self.backdrop.SetBrush(&back)?;
                 self.tint.SetBrush(&tint)?;
                 self.shoulders.set_brushes(&back, Some(&tint))?;
             }
-            Backdrop::Solid => {
+            (Backdrop::Solid, _) => {
                 let back: CompositionBrush = c.CreateColorBrushWithColor(color(t.tint))?.cast()?;
                 self.backdrop.SetBrush(&back)?;
                 self.tint.SetBrush(None::<&CompositionBrush>)?;
@@ -358,6 +435,10 @@ impl IslandVisual {
             }
         }
         self.shape_size = size;
+        let scale = unsafe { GetDpiForWindow(HWND(self.hwnd as *mut _)) }.max(96) as f32 / 96.0;
+        let place = glass::Place { size, at: offset, hang, shoulder: sh, scale };
+        self.place = Some(place);
+        self.put_light(place);
         let c = &self.dev_compositor;
         if !animate {
             self.island.SetSize(size)?;
@@ -634,13 +715,41 @@ mod tests {
     }
 
     impl Stage {
+        fn window(at: RectI) -> HWND {
+            let ex = WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_NOREDIRECTIONBITMAP;
+            unsafe { CreateWindowExW(ex, w!("Static"), w!("PixelPerch test"), WS_POPUP, at.left, at.top, W, H, None, None, None, None).unwrap() }
+        }
+
+        /// A window of bright and dark colours right behind the stage's, which
+        /// may look through itself from now on.
+        fn colours_behind(&self) -> (HWND, IslandVisual) {
+            use crate::ui::painter::{TextCache, draw_on};
+            use windows::Win32::Graphics::Dwm::{DWMWA_USE_HOSTBACKDROPBRUSH, DwmSetWindowAttribute};
+            let hwnd = Self::window(self.at);
+            let mut v = IslandVisual::new(&self.dev, hwnd).unwrap();
+            v.set_theme(&solid(Rgba(0x30, 0x34, 0x40, 0xFF))).unwrap();
+            v.set_shape(Vector2 { x: W as f32, y: H as f32 }, Vector2 { x: 0.0, y: 0.0 }, 0.0, None, 0.0, false).unwrap();
+            v.resize_content(&self.dev, W as f32, H as f32).unwrap();
+            let theme = Theme::default();
+            draw_on(v.content_surface(), &self.dev.dwrite, &TextCache::default(), &theme, 1.0, |p| {
+                for (i, c) in [Rgba(255, 255, 255, 255), Rgba(230, 60, 60, 255), Rgba(40, 160, 240, 255), Rgba(250, 200, 40, 255)].into_iter().enumerate() {
+                    p.round_rect(RectF { x: 20.0 + i as f32 * 100.0, y: 10.0, w: 60.0, h: 40.0 }, 6.0, c);
+                }
+            })
+            .unwrap();
+            let on = windows::core::BOOL(1);
+            unsafe {
+                DwmSetWindowAttribute(self.hwnd, DWMWA_USE_HOSTBACKDROPBRUSH, (&raw const on).cast(), size_of_val(&on) as u32).unwrap();
+                SetWindowPos(hwnd, Some(self.hwnd), self.at.left, self.at.top, W, H, SWP_SHOWWINDOW | SWP_NOACTIVATE).unwrap();
+            }
+            (hwnd, v)
+        }
+
         fn new() -> (Stage, IslandVisual) {
             let _queue = crate::ui_thread().unwrap();
             let dev = RenderDevice::new().unwrap();
             let at = RectI { left: 40, top: 200, right: 40 + W, bottom: 200 + H };
-            let ex = WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_NOREDIRECTIONBITMAP;
-            let hwnd =
-                unsafe { CreateWindowExW(ex, w!("Static"), w!("PixelPerch test"), WS_POPUP, at.left, at.top, W, H, None, None, None, None).unwrap() };
+            let hwnd = Self::window(at);
             let mut v = IslandVisual::new(&dev, hwnd).unwrap();
             v.resize_content(&dev, W as f32, H as f32).unwrap();
             unsafe {
@@ -796,6 +905,111 @@ mod tests {
             wait(600);
         }
         assert!(wrong.is_empty(), "(settled, ms, seen): {wrong:?}");
+    }
+
+    /// Each rim, hanging and floating, over a chequered window of ours; the
+    /// pictures go to `NP_SHOTS`. Run:
+    /// cargo test live_glass_has_its_rim -- --ignored --nocapture
+    #[test]
+    #[ignore = "shows a window and reads its pixels"]
+    fn live_glass_has_its_rim() {
+        use crate::config::glass::{GlassCfg, Rim};
+        let (stage, mut v) = Stage::new();
+        let behind = stage.colours_behind();
+        let off = GlassCfg::default();
+        let lit = |rim| GlassCfg { rim, pointer: false, ..off };
+        // Its size, place, radius, edge and shoulders.
+        let shapes = [
+            ("floating", (380.0, 44.0), (20.0, 8.0), 14.0, None, 0.0),
+            ("top", (380.0, 44.0), (20.0, 0.0), 14.0, Some(Edge::Top), 10.0),
+            ("bottom", (380.0, 44.0), (20.0, 16.0), 14.0, Some(Edge::Bottom), 10.0),
+        ];
+        let looks = [
+            ("none", off),
+            ("sheen", lit(Rim::Sheen)),
+            ("gradient", lit(Rim::Gradient)),
+            ("halo", lit(Rim::Halo)),
+            ("pointer", GlassCfg { pointer: true, ..lit(Rim::Sheen) }),
+            ("noise", GlassCfg { noise: 100.0, ..off }),
+        ];
+        let mut wrong = Vec::new();
+        for (shape, size, at, radius, hang, shoulder) in shapes {
+            let mut plain = Vec::new();
+            for (name, glass) in looks {
+                v.set_theme(&Theme { tint: Rgba(0x1C, 0x1C, 0x1E, 0x80), glass, ..Theme::default() }).unwrap();
+                // Sprung there, as the real ones are.
+                v.set_shape(Vector2 { x: 120.0, y: 30.0 }, Vector2 { x: 100.0, y: at.1 }, radius, hang, shoulder, false).unwrap();
+                v.set_shape(Vector2 { x: size.0, y: size.1 }, Vector2 { x: at.0, y: at.1 }, radius, hang, shoulder, true).unwrap();
+                v.set_pointer(glass.pointer.then_some((200, 30)));
+                wait(700);
+                let px = crate::tools::capture::grab(stage.at).unwrap().px;
+                if let Some(dir) = std::env::var_os("NP_SHOTS") {
+                    std::fs::write(std::path::Path::new(&dir).join(format!("glass-{shape}-{name}-{W}x{H}.raw")), &px).unwrap();
+                }
+                // How much it differs from the plain glass, on average.
+                if name == "none" {
+                    plain = px;
+                    continue;
+                }
+                let differs = px.iter().zip(&plain).map(|(a, b)| f64::from(a.abs_diff(*b))).sum::<f64>() / px.len() as f64;
+                println!("{shape} {name}: {differs:.2}");
+                if differs < 0.05 {
+                    wrong.push((shape, name));
+                }
+            }
+        }
+        unsafe {
+            let _ = DestroyWindow(behind.0);
+        }
+        assert!(wrong.is_empty(), "these change nothing: {wrong:?}");
+    }
+
+    /// Blur, vibrancy and readability on colours of our own: a PC without a
+    /// real graphics card shows nothing behind a window, only black.
+    #[test]
+    #[ignore = "shows a window and reads its pixels"]
+    fn live_glass_changes_what_is_behind_it() {
+        use crate::config::glass::GlassCfg;
+        use crate::ui::painter::{TextCache, draw_on};
+        let (stage, mut v) = Stage::new();
+        v.set_shape(Vector2 { x: W as f32, y: H as f32 }, Vector2 { x: 0.0, y: 0.0 }, 0.0, None, 0.0, false).unwrap();
+        let off = GlassCfg::default();
+        let seen = |name: &str, cfg: GlassCfg, dark: bool| {
+            let look = Look { cfg, dark };
+            // Windows takes it for the real thing too.
+            glass::backdrop(&stage.dev.compositor, &look).unwrap();
+            // Left to right: white, a dull red, black.
+            let s = stage.dev.create_surface(W as f32, H as f32).unwrap();
+            draw_on(&s, &stage.dev.dwrite, &TextCache::default(), &Theme::default(), 1.0, |p| {
+                for (i, c) in [Rgba(255, 255, 255, 255), Rgba(160, 100, 100, 255), Rgba(0, 0, 0, 255)].into_iter().enumerate() {
+                    p.round_rect(RectF { x: i as f32 * 140.0, y: 0.0, w: 140.0, h: H as f32 }, 0.0, c);
+                }
+            })
+            .unwrap();
+            let source = stage.dev.compositor.CreateSurfaceBrushWithSurface(&s).unwrap().cast().unwrap();
+            v.backdrop.SetBrush(&glass::through(&stage.dev.compositor, &look, source).unwrap()).unwrap();
+            wait(300);
+            let px = crate::tools::capture::grab(stage.at).unwrap().px;
+            let at = |x: i32| {
+                let k = ((H / 2 * W + x) * 4) as usize;
+                (px[k + 2], px[k + 1], px[k])
+            };
+            let got = (at(70), at(210), at(350), at(285));
+            println!("{name}: white {:?}, red {:?}, black {:?}, beside the red {:?}", got.0, got.1, got.2, got.3);
+            got
+        };
+        let near = |a: u8, b: i32| (i32::from(a) - b).abs() <= 3;
+        let plain = seen("plain", off, true);
+        assert_eq!(plain, ((255, 255, 255), (160, 100, 100), (0, 0, 0), (0, 0, 0)));
+        let blur = seen("blur", GlassCfg { blur: 16.0, ..off }, true);
+        assert!(blur.3.0 > 30 && blur.3.0 < 100, "the red runs over its edge");
+        let vibrant = seen("vibrant", GlassCfg { vibrancy: 200.0, ..off }, true);
+        assert!(vibrant.1.0 > 185 && vibrant.1.1 < 90 && vibrant.0 == plain.0, "colours are stronger, white is white");
+        let dark = seen("readable", GlassCfg { readability: 100.0, ..off }, true);
+        assert!(near(dark.0.0, 128) && dark.2 == plain.2, "white is dimmed, black isn't");
+        let light = seen("readable, light", GlassCfg { readability: 100.0, ..off }, false);
+        assert!(near(light.2.0, 128) && light.0 == plain.0, "black is lifted, white isn't");
+        seen("all", GlassCfg { blur: 16.0, vibrancy: 120.0, readability: 50.0, ..off }, true);
     }
 
     #[test]

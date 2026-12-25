@@ -4,6 +4,7 @@
 1 event
 24 or 12 hours
 7 days
+A fine grain, as on frosted glass
 A note before events
 A small tab above the dock's end: one click hides the dock or brings it back
 A thin strip at the end of the dock
@@ -124,6 +125,7 @@ Ctrl+Print Screen
 Ctrl+Shift+S
 Ctrl+Shift+Space
 Ctrl+Space
+Cursor edge reflection
 DISK
 Daily
 Data & about
@@ -138,6 +140,7 @@ Delete it?
 Delete settings and history too
 Desktop PCs only
 Device Manager
+Dims bright windows behind it
 Disconnect
 Disconnected
 Disk Management
@@ -179,6 +182,7 @@ Folder with 10,000 items or more
 Folder with {} items
 Follow mouse
 Fonts
+For see-through themes
 For the clocks on the island and the dock
 For the weather in the Widgets tab
 Force end
@@ -201,7 +205,15 @@ Getting today's pictures…
 Ghibli
 GitHub couldn't be asked
 Glass
+Glass as it came
+Glass blur
+Glass edge light
+Glass noise
+Glass readability
+Glass rim
+Glass vibrancy
 Google Calendar, Outlook or Todoist, by their secret link
+Gradient rim
 Graphite
 Group Policy
 Hang from the edge like the notch, or float above it
@@ -217,6 +229,7 @@ Hide the dock
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.
 Hold it down and drag
 Hover
+How bright the rim is
 How fast the dock moves
 How large the app icons are
 How long the pointer rests before it opens
@@ -224,6 +237,7 @@ How long volume, caps lock… popups stay
 How much of its limits is used, as Codex notes it on this PC; a click opens its page
 How much of its limits is used, asked of Claude Code every five minutes; it has to be installed and signed in. A click opens its page
 How quickly the island opens and closes
+How strong the colours behind the glass are
 How thick the dock is
 How thick the line is over maximised windows
 IME mode
@@ -358,6 +372,7 @@ No place by that name
 No screenshot
 No sound device
 No wireless displays found
+None
 None. Use the bell-off button on a notification to mute its app.
 None. Use the button on a clipboard item to skip its app.
 Normal
@@ -403,6 +418,7 @@ On GitHub, every hour; they are installed when you say so
 On the closed island, between the cover and the bars
 On the island, 10 minutes before each one starts
 On the left, under “Settings for my calendars”, pick a calendar.
+On top of Windows' own blur
 One moment
 Only icons on the buttons
 Only open apps
@@ -469,6 +485,7 @@ Programs and Features
 Project
 Project page
 Push the pointer against the edge to bring the dock back
+Puts these glass settings back
 Quick
 Quick Controls
 Quick settings
@@ -518,6 +535,7 @@ Settings and clipboard history live here
 Settings error
 Settings, notes, tasks and reminders in one file
 Shape
+Sheen
 Show Windows taskbar
 Show Windows' taskbar
 Show desktop
@@ -536,6 +554,7 @@ Side
 Sign-in options
 Size
 Snow
+Soft halo
 Solid when closed
 Some files are still in use: {}
 Song title on the closed island
@@ -597,6 +616,7 @@ The link didn't answer: check the internet connection, or copy it again.
 The notch already shows the time when nothing is playing
 The one playing
 The picture service didn't answer
+The rim lights up near the pointer
 The shelf is full
 The town typed in the Widgets tab, asked every half hour; a click opens that tab
 The update couldn't be put in place. Nothing has changed.

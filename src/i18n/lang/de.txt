@@ -359,6 +359,26 @@ Only open apps	Nur geöffnete
 Only read: PixelPerch never changes your calendar.	Nur lesend: PixelPerch ändert Ihren Kalender nie.
 Only that screen's	Nur die dieses Bildschirms
 Opacity	Deckkraft
+Glass rim	Glasrand
+None	Keiner
+Sheen	Glanz
+Gradient rim	Verlaufsrand
+Soft halo	Sanfter Schein
+For see-through themes	Für durchsichtige Designs
+Glass edge light	Licht am Glasrand
+How bright the rim is	Wie hell der Rand ist
+Cursor edge reflection	Randreflexion am Zeiger
+The rim lights up near the pointer	Der Rand leuchtet nahe am Zeiger auf
+Glass blur	Glas-Unschärfe
+On top of Windows' own blur	Zusätzlich zur Unschärfe von Windows
+Glass vibrancy	Farbkraft des Glases
+How strong the colours behind the glass are	Wie kräftig die Farben hinter dem Glas sind
+Glass readability	Lesbarkeit des Glases
+Dims bright windows behind it	Dimmt helle Fenster dahinter
+Glass noise	Glaskörnung
+A fine grain, as on frosted glass	Eine feine Körnung wie auf Milchglas
+Glass as it came	Glas wie am Anfang
+Puts these glass settings back	Setzt diese Glas-Einstellungen zurück
 Open	Öffnen
 Open Google Calendar's settings with the button below.	Öffnen Sie mit der Schaltfläche unten die Einstellungen von Google Kalender.
 Open Outlook's shared calendar settings with the button below.	Öffnen Sie mit der Schaltfläche unten die Einstellungen für freigegebene Kalender in Outlook.

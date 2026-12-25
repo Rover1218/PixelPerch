@@ -359,6 +359,26 @@ Only open apps	Только открытые
 Only read: PixelPerch never changes your calendar.	Только чтение: PixelPerch никогда не изменяет ваш календарь.
 Only that screen's	Только этого экрана
 Opacity	Непрозрачность
+Glass rim	Кромка стекла
+None	Нет
+Sheen	Блеск
+Gradient rim	Градиентная кромка
+Soft halo	Мягкий ореол
+For see-through themes	Для прозрачных тем
+Glass edge light	Свет на краю стекла
+How bright the rim is	Насколько яркая кромка
+Cursor edge reflection	Отблеск у курсора
+The rim lights up near the pointer	Кромка светится рядом с указателем
+Glass blur	Размытие стекла
+On top of Windows' own blur	Вдобавок к размытию самой Windows
+Glass vibrancy	Насыщенность стекла
+How strong the colours behind the glass are	Насколько яркие цвета за стеклом
+Glass readability	Читаемость стекла
+Dims bright windows behind it	Приглушает яркие окна за ним
+Glass noise	Зернистость стекла
+A fine grain, as on frosted glass	Мелкое зерно, как на матовом стекле
+Glass as it came	Исходное стекло
+Puts these glass settings back	Возвращает эти настройки стекла
 Open	Открыть
 Open Google Calendar's settings with the button below.	Откройте настройки Google Календаря кнопкой ниже.
 Open Outlook's shared calendar settings with the button below.	Откройте параметры общих календарей Outlook кнопкой ниже.

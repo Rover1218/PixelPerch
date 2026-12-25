@@ -5,6 +5,7 @@
 //! reported instead of silently ignored.
 
 pub mod accent;
+pub mod glass;
 pub mod watch;
 
 use std::collections::BTreeMap;
@@ -287,6 +288,9 @@ pub struct Theme {
     /// The user chose how solid it is: used as it is, even without a blur.
     #[serde(skip)]
     pub chosen: bool,
+    /// `[glass]`, the same for every theme.
+    #[serde(skip)]
+    pub glass: glass::GlassCfg,
 }
 
 const ACCENT: Rgba = Rgba(0x2B, 0xE4, 0xEA, 0xFF);
@@ -305,6 +309,7 @@ impl Default for Theme {
             subtext: WHITE_DIM,
             accent: ACCENT,
             chosen: false,
+            glass: glass::GlassCfg::default(),
         }
     }
 }
@@ -385,7 +390,7 @@ fn builtin_themes() -> [(&'static str, Theme); 11] {
                 text: INK,
                 subtext: INK_DIM,
                 accent: ACCENT,
-                chosen: false,
+                ..Theme::default()
             },
         ),
         ("ocean", glass((0x0B, 0x25, 0x3B), Rgba(0x66, 0xCC, 0xFF, 0xFF))),
@@ -1023,6 +1028,7 @@ impl Default for ScreenshotsCfg {
 pub struct Config {
     pub general: General,
     pub island: IslandCfg,
+    pub glass: glass::GlassCfg,
     pub theme: String,
     pub themes: BTreeMap<String, Theme>,
     pub panels: Vec<String>,
@@ -1049,6 +1055,7 @@ impl Default for Config {
         let mut c = Self {
             general: General::default(),
             island: IslandCfg::default(),
+            glass: glass::GlassCfg::default(),
             theme: "glass".into(),
             themes: BTreeMap::new(),
             panels: PANELS.map(String::from).to_vec(),
@@ -1134,6 +1141,10 @@ pub fn parse(text: &str) -> Result<Config, ConfigError> {
     accent::apply(&mut cfg, text);
     if let Some(percent) = cfg.island.opacity {
         cfg.themes = cfg.themes.iter().map(|(name, t)| (name.clone(), t.with_opacity(percent))).collect();
+    }
+    cfg.glass = cfg.glass.bounded();
+    for t in cfg.themes.values_mut() {
+        t.glass = cfg.glass;
     }
     cfg.add_later_panels();
     Ok(cfg)

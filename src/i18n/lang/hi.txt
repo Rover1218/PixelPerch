@@ -359,6 +359,26 @@ Only open apps	केवल खुले ऐप
 Only read: PixelPerch never changes your calendar.	केवल पढ़ता है: PixelPerch आपका कैलेंडर कभी नहीं बदलता।
 Only that screen's	केवल उस स्क्रीन के
 Opacity	अपारदर्शिता
+Glass rim	ग्लास का किनारा
+None	कोई नहीं
+Sheen	चमक
+Gradient rim	ग्रेडिएंट किनारा
+Soft halo	हल्की आभा
+For see-through themes	पारदर्शी थीम के लिए
+Glass edge light	ग्लास के किनारे की रोशनी
+How bright the rim is	किनारा कितना चमकीला है
+Cursor edge reflection	कर्सर के पास किनारे की चमक
+The rim lights up near the pointer	पॉइंटर के पास किनारा चमकता है
+Glass blur	ग्लास ब्लर
+On top of Windows' own blur	Windows के अपने ब्लर के ऊपर
+Glass vibrancy	ग्लास की जीवंतता
+How strong the colours behind the glass are	ग्लास के पीछे के रंग कितने गहरे हैं
+Glass readability	ग्लास की पठनीयता
+Dims bright windows behind it	पीछे की चमकीली विंडो को मद्धम करता है
+Glass noise	ग्लास का दाना
+A fine grain, as on frosted glass	महीन दाना, जैसे फ़्रॉस्टेड ग्लास पर
+Glass as it came	मूल ग्लास
+Puts these glass settings back	ग्लास की ये सेटिंग वापस पहले जैसी करता है
 Open	खोलें
 Open Google Calendar's settings with the button below.	नीचे दिए बटन से Google Calendar की सेटिंग्स खोलें।
 Open Outlook's shared calendar settings with the button below.	नीचे दिए बटन से Outlook की साझा कैलेंडर सेटिंग्स खोलें।
