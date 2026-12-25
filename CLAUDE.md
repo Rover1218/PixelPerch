@@ -249,7 +249,9 @@ copies ask the newest release for `update-arm64.json`.
   `cargo test live_batteries -- --ignored --nocapture` asks the real ones.
 - **Codex limits on the dock** (`codex.rs`, `[taskbar] codex`, off at first): read
   from the last `token_count` line of Codex's session files (`~\.codex\sessions`),
-  on a thread at the minute tick and only when a file changed. Never from its
+  on a thread at the minute tick and only when a file changed. Codex packs
+  sessions left alone for about a week (`.jsonl.zst`): those are unpacked with
+  `ruzstd`, or the limits would vanish until Codex is used again. Never from its
   sign-in, and nothing online.
 - **Claude limits on the dock** (`claude.rs`, `[taskbar] claude`, off at first):
   Claude Code keeps no file of them, so it is started without a window every five
