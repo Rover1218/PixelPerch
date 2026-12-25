@@ -785,6 +785,8 @@ Weather on the dock	Dock'ta hava durumu
 The town typed in the Widgets tab, asked every half hour; a click opens that tab	Pencere öğeleri sekmesine yazılan şehir, yarım saatte bir sorulur; tıklayınca o sekme açılır
 Codex limits on the dock	Dock'ta Codex kotası
 How much of its limits is used, as Codex notes it on this PC; a click opens its page	Kotanın ne kadarının kullanıldığı, Codex'in bu PC'ye yazdığı kadarıyla; tıklayınca sayfası açılır
+Claude limits on the dock	Dock'ta Claude kotası
+How much of its limits is used, asked of Claude Code every five minutes; it has to be installed and signed in. A click opens its page	Kotanın ne kadarının kullanıldığı, beş dakikada bir Claude Code'a sorulur; kurulu ve oturumu açık olmalı. Tıklayınca sayfası açılır
 {}: {} used	{}: {} kullanıldı
 {}: {} used, resets {}	{}: {} kullanıldı, sıfırlanma {}
 Dock widgets	Dock öğeleri

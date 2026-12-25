@@ -668,13 +668,14 @@ pub enum StatusItem {
     Quick,
     Devices,
     Codex,
+    Claude,
     Weather,
     Clock,
 }
 
-pub const DEFAULT_STATUS_ORDER: [StatusItem; 11] = [
+pub const DEFAULT_STATUS_ORDER: [StatusItem; 12] = [
     StatusItem::Tray, StatusItem::Mic, StatusItem::Language, StatusItem::Network,
-    StatusItem::Sound, StatusItem::Quick, StatusItem::Battery, StatusItem::Devices, StatusItem::Codex, StatusItem::Weather, StatusItem::Clock,
+    StatusItem::Sound, StatusItem::Quick, StatusItem::Battery, StatusItem::Devices, StatusItem::Codex, StatusItem::Claude, StatusItem::Weather, StatusItem::Clock,
 ];
 
 impl StatusItem {
@@ -690,6 +691,7 @@ impl StatusItem {
             StatusItem::Quick => "quick",
             StatusItem::Devices => "devices",
             StatusItem::Codex => "codex",
+            StatusItem::Claude => "claude",
             StatusItem::Weather => "weather",
             StatusItem::Clock => "clock",
         }
@@ -707,7 +709,7 @@ pub fn normalize_status_order(configured: &[StatusItem]) -> Vec<StatusItem> {
     order
 }
 
-pub fn resolved_status_order(configured: &[StatusItem]) -> [StatusItem; 11] {
+pub fn resolved_status_order(configured: &[StatusItem]) -> [StatusItem; 12] {
     normalize_status_order(configured).try_into().expect("each status item appears once")
 }
 
@@ -786,6 +788,8 @@ pub struct TaskbarCfg {
     pub devices: bool,
     /// How much of its limits Codex has used (see `taskbar/codex.rs`).
     pub codex: bool,
+    /// How much of its limits Claude has used (see `taskbar/claude.rs`).
+    pub claude: bool,
     /// The weather at `[widgets] place` (see `taskbar/weather.rs`).
     pub weather: bool,
     /// The mouse wheel over the dock turns the volume.
@@ -848,6 +852,7 @@ impl Default for TaskbarCfg {
             clock: false,
             devices: false,
             codex: false,
+            claude: false,
             weather: false,
             wheel_volume: false,
             height: 48.0,
@@ -872,7 +877,7 @@ impl TaskbarCfg {
     /// The order of the items after the divider, also one dragged before
     /// `status_order` came: the tray icons were first then, and names it
     /// doesn't know were skipped.
-    pub fn order(&self) -> [StatusItem; 11] {
+    pub fn order(&self) -> [StatusItem; 12] {
         if self.status_order.is_empty() && !self.system_order.is_empty() {
             let known = |n: &String| DEFAULT_STATUS_ORDER.into_iter().find(|s| s.name() == n);
             let old: Vec<StatusItem> = [StatusItem::Tray].into_iter().chain(self.system_order.iter().filter_map(known)).collect();
@@ -1200,8 +1205,8 @@ mod tests {
     #[test]
     fn the_dock_accepts_a_new_order_for_all_its_status_items() {
         use StatusItem::*;
-        let t = parse("[taskbar]\nstatus_order = ['clock', 'sound', 'network', 'battery', 'mic', 'tray', 'quick', 'language', 'devices', 'codex', 'weather']").unwrap().taskbar;
-        let order = [Clock, Sound, Network, Battery, Mic, Tray, Quick, Language, Devices, Codex, Weather];
+        let t = parse("[taskbar]\nstatus_order = ['clock', 'sound', 'network', 'battery', 'mic', 'tray', 'quick', 'language', 'devices', 'codex', 'claude', 'weather']").unwrap().taskbar;
+        let order = [Clock, Sound, Network, Battery, Mic, Tray, Quick, Language, Devices, Codex, Claude, Weather];
         assert_eq!(t.status_order, order);
         assert_eq!(resolved_status_order(&t.status_order), order);
     }
@@ -1210,14 +1215,14 @@ mod tests {
     fn a_repeated_status_item_keeps_its_first_place() {
         use StatusItem::*;
         let t = parse("[taskbar]\nstatus_order = ['sound', 'clock', 'sound', 'tray', 'clock']").unwrap().taskbar;
-        assert_eq!(normalize_status_order(&t.status_order), [Sound, Clock, Tray, Mic, Language, Network, Quick, Battery, Devices, Codex, Weather]);
+        assert_eq!(normalize_status_order(&t.status_order), [Sound, Clock, Tray, Mic, Language, Network, Quick, Battery, Devices, Codex, Claude, Weather]);
     }
 
     #[test]
     fn missing_status_items_follow_in_their_usual_order() {
         use StatusItem::*;
         let t = parse("[taskbar]\nstatus_order = ['battery', 'network']").unwrap().taskbar;
-        assert_eq!(normalize_status_order(&t.status_order), [Battery, Network, Tray, Mic, Language, Sound, Quick, Devices, Codex, Weather, Clock]);
+        assert_eq!(normalize_status_order(&t.status_order), [Battery, Network, Tray, Mic, Language, Sound, Quick, Devices, Codex, Claude, Weather, Clock]);
     }
 
     #[test]
@@ -1225,7 +1230,7 @@ mod tests {
         use StatusItem::*;
         let order = |text: &str| parse(text).unwrap().taskbar.order();
         let old = "[taskbar]\nsystem_order = ['clock', 'wifi', 'clock', 'mic']";
-        assert_eq!(order(old), [Tray, Clock, Mic, Language, Network, Sound, Quick, Battery, Devices, Codex, Weather]);
+        assert_eq!(order(old), [Tray, Clock, Mic, Language, Network, Sound, Quick, Battery, Devices, Codex, Claude, Weather]);
         // The new key wins once there is one.
         assert_eq!(order(&format!("{old}\nstatus_order = ['sound']"))[..2], [Sound, Tray]);
         assert_eq!(order(""), DEFAULT_STATUS_ORDER);

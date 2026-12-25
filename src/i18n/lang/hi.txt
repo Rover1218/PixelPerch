@@ -785,6 +785,8 @@ Weather on the dock	डॉक पर मौसम
 The town typed in the Widgets tab, asked every half hour; a click opens that tab	विजेट टैब में लिखा शहर, हर आधे घंटे में पूछा जाता है; क्लिक से वह टैब खुलता है
 Codex limits on the dock	डॉक पर Codex की सीमाएँ
 How much of its limits is used, as Codex notes it on this PC; a click opens its page	सीमाओं का कितना हिस्सा इस्तेमाल हुआ, जैसा Codex इस PC पर लिखता है; क्लिक से उसका पेज खुलता है
+Claude limits on the dock	डॉक पर Claude की सीमाएँ
+How much of its limits is used, asked of Claude Code every five minutes; it has to be installed and signed in. A click opens its page	इसकी सीमाओं का कितना हिस्सा इस्तेमाल हुआ, हर पाँच मिनट में Claude Code से पूछा जाता है; वह इंस्टॉल और साइन इन होना चाहिए। क्लिक करने पर उसका पेज खुलता है
 {}: {} used	{}: {} इस्तेमाल
 {}: {} used, resets {}	{}: {} इस्तेमाल, {} को रीसेट
 Dock widgets	डॉक विजेट

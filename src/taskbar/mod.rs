@@ -17,6 +17,7 @@ mod ontop;
 pub mod badges;
 pub mod bar;
 mod buttons;
+pub mod claude;
 pub mod clock;
 pub mod codex;
 pub mod devices;
@@ -213,6 +214,8 @@ enum Deferred {
     Devices(hid::Found),
     /// Codex noted its limits anew.
     Codex(codex::News),
+    /// Claude Code was asked for Claude's limits.
+    Claude(claude::News),
     /// Every notification Windows holds.
     Notifications(Vec<NotifItem>),
     /// Win and a digit (the app, and whether for a new window).
@@ -375,6 +378,8 @@ struct Host {
     devices: devices::Devices,
     /// Codex's limits, when that is on.
     codex: codex::Codex,
+    /// Claude's limits, when that is on.
+    claude: claude::Claude,
 }
 
 /// Runs `f` on the host unless it is already running; `None` when busy.
@@ -438,6 +443,13 @@ fn run(job: Deferred) {
                 h.redraw_all();
             }
         }
+        Deferred::Claude(news) => {
+            if let Some(h) = slot.as_mut()
+                && h.claude.take(news)
+            {
+                h.redraw_all();
+            }
+        }
         Deferred::Weather(place, answer) => {
             if let Some(h) = slot.as_mut()
                 && h.weather.answered(&place, answer)
@@ -495,6 +507,8 @@ fn sync_in_place(h: &mut Host, cfg: &Config, pins_changed: bool) {
     h.devices.look(&h.tx);
     h.codex.follow(cfg.taskbar.codex);
     h.codex.look(&h.tx);
+    h.claude.follow(cfg.taskbar.claude);
+    h.claude.ask_if_due(&h.tx);
     h.redraw_all();
     h.refresh_hub();
     h.keep_space();
@@ -520,6 +534,7 @@ pub fn on_event(e: &AppEvent) {
         }
         AppEvent::Devices(found) => run(Deferred::Devices(found.clone())),
         AppEvent::Codex(news) => run(Deferred::Codex(news.clone())),
+        AppEvent::Claude(news) => run(Deferred::Claude(news.clone())),
         AppEvent::Weather { place, answer } => run(Deferred::Weather(place.clone(), answer.clone())),
         _ => {}
     }
@@ -677,6 +692,7 @@ impl Host {
             weather: weather::Weather::default(),
             devices: devices::Devices::default(),
             codex: codex::Codex::default(),
+            claude: claude::Claude::default(),
         };
         h.weather.follow(&cfg.widgets, cfg.taskbar.weather);
         h.weather.ask_if_due(tx);
@@ -684,6 +700,8 @@ impl Host {
         h.devices.look(tx);
         h.codex.follow(cfg.taskbar.codex);
         h.codex.look(tx);
+        h.claude.follow(cfg.taskbar.claude);
+        h.claude.ask_if_due(tx);
         if mode == Mode::Real {
             // The watchdog first: from the moment Windows' bar is hidden,
             // something outside this process can put it back.
@@ -935,6 +953,7 @@ impl Host {
             weather: self.weather.now(),
             devices: self.devices.now(),
             codex: self.codex.now(),
+            claude: self.claude.now(),
             net: self.cfg.network.then_some(self.net),
             net_rates: self.live.as_ref().map(|l| l.rates),
             sound: self.sound.filter(|_| self.cfg.sound),
@@ -1092,6 +1111,7 @@ impl Host {
         self.weather.ask_if_due(&self.tx);
         self.devices.look(&self.tx);
         self.codex.look(&self.tx);
+        self.claude.ask_if_due(&self.tx);
         self.redraw_all();
         // A theHUB that crashed said nothing: its room goes now.
         self.refresh_hub();
@@ -1700,6 +1720,7 @@ fn click(h: BarHit, tx: &EventSender, battery: BatteryOpens, quick_was_open: boo
         BarHit::Weather => tx.send(AppEvent::OpenWidgets),
         BarHit::Devices => crate::controls::system::open(devices::PAGE),
         BarHit::Codex => crate::controls::system::open(codex::PAGE),
+        BarHit::Claude => crate::controls::system::open(claude::PAGE),
         BarHit::Battery | BarHit::Quick | BarHit::Sound => match battery {
             BatteryOpens::Island => tx.send(AppEvent::OpenControls),
             BatteryOpens::Windows => quick::toggle(quick_was_open),

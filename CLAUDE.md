@@ -249,9 +249,19 @@ copies ask the newest release for `update-arm64.json`.
   `cargo test live_batteries -- --ignored --nocapture` asks the real ones.
 - **Codex limits on the dock** (`codex.rs`, `[taskbar] codex`, off at first): read
   from the last `token_count` line of Codex's session files (`~\.codex\sessions`),
-  on a thread at the minute tick and only when a file changed. Never from its
-  sign-in, and nothing online. Claude has no such file: its limits would need
-  Claude Code's sign-in token, so they are left out.
+  on a thread at the minute tick and only when a file changed. Codex packs
+  sessions left alone for about a week (`.jsonl.zst`): those are unpacked with
+  `ruzstd`, or the limits would vanish until Codex is used again. Never from its
+  sign-in, and nothing online.
+- **Claude limits on the dock** (`claude.rs`, `[taskbar] claude`, off at first):
+  Claude Code keeps no file of them, so it is started without a window every five
+  minutes with its own `/usage` (`ASK`), and the `usage_report` in its answer is
+  read (typed as `SDKUsageReport` in Anthropic's Agent SDK, marked experimental;
+  Claude Code from 2.1.273). No model is asked and nothing is used up. **Never read
+  or use Claude Code's sign-in token ourselves**: other programs may not. The
+  status line's `rate_limits` was passed over: it needs a script in the user's
+  settings and runs in the terminal only. It draws with `codex.rs`.
+  `cargo test live_claude -- --ignored --nocapture` asks the real one.
 - **Weather on the dock** (`weather.rs`, `[taskbar] weather`, off at first): for
   `[widgets] place`, asked by the minute tick once half an hour has passed. The
   answer is the Widgets tab's own `AppEvent::Weather`, so either one's request

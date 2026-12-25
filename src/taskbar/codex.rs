@@ -6,7 +6,7 @@
 
 use std::cell::RefCell;
 use std::fs::{self, File};
-use std::io::{Read, Seek, SeekFrom};
+use std::io::{BufReader, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -32,6 +32,9 @@ const DAYS: usize = 8;
 const FILES: usize = 4;
 /// The end of a file that is read.
 const TAIL: u64 = 1024 * 1024;
+/// Codex packs a session with zstd once it was left alone for some days. Its
+/// end can only be read by unpacking all of it, so larger ones are left out.
+const PACKED: u64 = 32 * 1024 * 1024;
 /// Rows the dock has room for.
 const ROWS: usize = 2;
 
@@ -123,19 +126,29 @@ impl Codex {
 
     /// `None` when it is off, or Codex has noted nothing here.
     pub fn now(&self) -> Option<Vec<Limit>> {
-        let now = unix_now();
-        (!self.limits.is_empty()).then(|| self.limits.iter().map(|l| l.at(now)).collect())
+        (!self.limits.is_empty()).then(|| as_of_now(&self.limits))
     }
 
     /// "Codex  5h: 31% used, resets 24 Dec 21:30"
     pub fn tip(&self) -> String {
-        let one = |l: &Limit| match l.resets.and_then(when) {
-            Some(t) => trf("{}: {} used, resets {}", &[&l.name(), &l.percent(), &t]),
-            None => trf("{}: {} used", &[&l.name(), &l.percent()]),
-        };
-        let all: Vec<String> = self.now().unwrap_or_default().iter().map(one).collect();
-        if all.is_empty() { String::new() } else { format!("Codex  {}", all.join(" \u{00B7} ")) }
+        tip("Codex", &self.now().unwrap_or_default())
     }
+}
+
+/// The limits as they are by now: those that started anew are unused.
+pub fn as_of_now(limits: &[Limit]) -> Vec<Limit> {
+    let now = unix_now();
+    limits.iter().map(|l| l.at(now)).collect()
+}
+
+/// `of` and each of its limits; empty without any.
+pub fn tip(of: &str, limits: &[Limit]) -> String {
+    let one = |l: &Limit| match l.resets.and_then(when) {
+        Some(t) => trf("{}: {} used, resets {}", &[&l.name(), &l.percent(), &t]),
+        None => trf("{}: {} used", &[&l.name(), &l.percent()]),
+    };
+    let all: Vec<String> = limits.iter().map(one).collect();
+    if all.is_empty() { String::new() } else { format!("{of}  {}", all.join(" \u{00B7} ")) }
 }
 
 fn unix_now() -> i64 {
@@ -175,7 +188,7 @@ fn newest(sessions: &Path) -> Vec<Seen> {
     // Asked of the file itself: its folder may not know yet of a file still
     // being written.
     let mut all: Vec<Seen> = files
-        .filter(|p| p.extension().is_some_and(|e| e == "jsonl"))
+        .filter(|p| p.extension().is_some_and(|e| e == "jsonl") || is_packed(p))
         .filter_map(|p| fs::metadata(&p).and_then(|m| m.modified()).ok().map(|t| (p, t)))
         .collect();
     all.sort_unstable_by(|a, b| b.1.cmp(&a.1));
@@ -190,13 +203,39 @@ fn news(sessions: &Path, seen: Option<&Seen>) -> Option<News> {
     Some(News { seen: first, limits })
 }
 
+/// "….jsonl.zst"
+fn is_packed(file: &Path) -> bool {
+    file.file_name().is_some_and(|n| n.to_string_lossy().ends_with(".jsonl.zst"))
+}
+
 fn tail(file: &Path) -> Option<String> {
     let mut f = File::open(file).ok()?;
     let len = f.metadata().ok()?.len();
+    if is_packed(file) {
+        let all = ruzstd::decoding::StreamingDecoder::new(BufReader::new(f)).ok().filter(|_| len <= PACKED)?;
+        return Some(String::from_utf8_lossy(&end_of(all)?).into_owned());
+    }
     f.seek(SeekFrom::Start(len.saturating_sub(TAIL))).ok()?;
     let mut end = Vec::new();
     f.take(TAIL).read_to_end(&mut end).ok()?;
     Some(String::from_utf8_lossy(&end).into_owned())
+}
+
+/// The last `TAIL` bytes of what can only be read from its start.
+fn end_of(mut all: impl Read) -> Option<Vec<u8>> {
+    let tail = TAIL as usize;
+    let (mut end, mut piece) = (Vec::new(), vec![0; 64 * 1024]);
+    loop {
+        match all.read(&mut piece).ok()? {
+            0 => break,
+            n => end.extend_from_slice(&piece[..n]),
+        }
+        if end.len() > 2 * tail {
+            end.drain(..end.len() - tail);
+        }
+    }
+    end.drain(..end.len().saturating_sub(tail));
+    Some(end)
 }
 
 /// The last limits noted in these lines.
@@ -233,11 +272,11 @@ thread_local! {
     static LOGOS: RefCell<Brands> = RefCell::default();
 }
 
-/// Codex's logo with a bar for each limit beside it; down a side, the logo
+/// The logo of whose limits they are, with a bar for each limit beside it; down a side, the logo
 /// over the fullest one's percentage.
-pub fn draw(p: &mut Painter, cell: RectF, limits: &[Limit], theme: &Theme, narrow: bool) {
+pub fn draw(p: &mut Painter, cell: RectF, of: Brand, limits: &[Limit], theme: &Theme, narrow: bool) {
     let mid = cell.y + cell.h / 2.0;
-    let logo = |p: &mut Painter, x: f32, y: f32| LOGOS.with_borrow_mut(|l| l.draw(p, Brand::ChatGpt, RectF { x, y, w: LOGO, h: LOGO }));
+    let logo = |p: &mut Painter, x: f32, y: f32| LOGOS.with_borrow_mut(|l| l.draw(p, of, RectF { x, y, w: LOGO, h: LOGO }));
     let st = TextStyle { size: TEXT, color: theme.text, align: Align::Left, ..TextStyle::default() };
     if narrow {
         let Some(most) = limits.iter().max_by(|a, b| a.used.total_cmp(&b.used)) else { return };
@@ -336,6 +375,32 @@ mod tests {
         let second = news(&dir, Some(&first.seen)).unwrap();
         assert_eq!((&second.seen.0, second.limits[0].used), (&b, 10.0));
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_session_codex_has_packed_is_read_too() {
+        use ruzstd::encoding::{CompressionLevel, compress_to_vec};
+        let dir = std::env::temp_dir().join(format!("pixelperch-codex-zst-{}", std::process::id()));
+        let day = dir.join("2026").join("12").join("02");
+        fs::create_dir_all(&day).unwrap();
+        let text = format!("{}\n{}\n", "x".repeat(3 * TAIL as usize), line("\"codex\"", &window(65.0, 43_200), "null"));
+        let packed = compress_to_vec(text.as_bytes(), CompressionLevel::Fastest);
+        fs::write(day.join("a.jsonl.zst"), &packed).unwrap();
+        assert_eq!(news(&dir, None).unwrap().limits, [Limit { used: 65.0, minutes: 43_200, resets: Some(2000) }]);
+        // Cut short, or no such file at all.
+        fs::write(day.join("a.jsonl.zst"), &packed[..packed.len() / 2]).unwrap();
+        assert!(news(&dir, None).unwrap().limits.is_empty());
+        fs::write(day.join("a.jsonl.zst"), "no zstd").unwrap();
+        assert!(news(&dir, None).unwrap().limits.is_empty());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn only_the_end_of_a_long_session_is_kept() {
+        let tail = TAIL as usize;
+        let long: Vec<u8> = (0..5 * tail + 7).map(|i| (i % 251) as u8).collect();
+        assert_eq!(end_of(&long[..]).unwrap(), long[4 * tail + 7..]);
+        assert_eq!(end_of(&long[..9]).unwrap(), long[..9]);
     }
 
     #[test]

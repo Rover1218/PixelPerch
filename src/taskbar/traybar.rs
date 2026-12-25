@@ -429,6 +429,7 @@ impl Host {
             BarHit::Weather => self.weather.tip(),
             BarHit::Devices => self.devices.tip(),
             BarHit::Codex => self.codex.tip(),
+            BarHit::Claude => self.claude.tip(),
             // While its speed shows, that is the tip.
             BarHit::Net if self.speed.is_some() => return,
             BarHit::Net => self.speed_tip(None),

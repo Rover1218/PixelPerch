@@ -557,6 +557,7 @@ pub fn pages() -> Vec<Page> {
             rows: vec![
                 row(k!("Mouse and headset batteries"), k!("Logitech and SteelSeries devices with their own USB receiver"), toggle("taskbar", "devices", |c| c.taskbar.devices)),
                 row(k!("Codex limits on the dock"), k!("How much of its limits is used, as Codex notes it on this PC; a click opens its page"), toggle("taskbar", "codex", |c| c.taskbar.codex)),
+                row(k!("Claude limits on the dock"), k!("How much of its limits is used, asked of Claude Code every five minutes; it has to be installed and signed in. A click opens its page"), toggle("taskbar", "claude", |c| c.taskbar.claude)),
                 row(k!("Weather on the dock"), k!("The town typed in the Widgets tab, asked every half hour; a click opens that tab"), toggle("taskbar", "weather", |c| c.taskbar.weather)),
             ],
         },
