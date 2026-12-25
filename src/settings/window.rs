@@ -38,6 +38,7 @@ use super::calendars::{self, CalHit, PROVIDERS};
 use super::colour::{self, Part, Picker};
 use super::edit::{SaveError, toml_array, toml_string};
 use crate::calendar::feeds::{self, Check};
+use crate::taskbar::keyed::{self, Service};
 use super::model::{Control, Page, Row, cards, chosen_language, languages, needs, pages, slider_toml, slider_value, toggle_panel};
 use super::widgets::{self, INSET, Look, Pointer, R_CARD, R_CONTROL, WHITE, faint, lit};
 use crate::backup;
@@ -123,6 +124,8 @@ enum Hit {
     Restore,
     ForgetBackup,
     RestoreGlass,
+    /// Pastes a service's key, or removes it.
+    Key(Service),
     Project,
     Support,
     Channel,
@@ -479,7 +482,8 @@ impl Win {
                 self.redraw();
             }
             WM_TIMER if wparam.0 == TIMER_CHECK => {
-                if feeds::check() != Check::Checking {
+                let keys = [Service::OpenCode, Service::DeepSeek];
+                if feeds::check() != Check::Checking && keys.iter().all(|of| keyed::check(*of) != keyed::Check::Checking) {
                     unsafe {
                         let _ = KillTimer(Some(self.hwnd), TIMER_CHECK);
                     }
@@ -657,6 +661,7 @@ impl Win {
                 }
             }
             Hit::ForgetBackup => backup::forget(),
+            Hit::Key(of) => self.on_key(of),
             Hit::RestoreGlass => {
                 self.view.picker = None;
                 self.write_all("glass", &config::glass::GlassCfg::AS_IT_COMES);
@@ -734,6 +739,24 @@ impl Win {
                 }
             }
             AppsHit::Player(id) => self.write("music", "player", &toml_string(&id)),
+        }
+    }
+
+    /// Pastes the key, or removes the one there is.
+    fn on_key(&mut self, of: Service) {
+        if keyed::key_number(of).is_some() {
+            keyed::remove(of);
+            return;
+        }
+        // Only on a press: the clipboard is read once and not kept.
+        let text = crate::clipboard::watch::read_text(self.hwnd).unwrap_or_default();
+        keyed::add(of, &text);
+        if keyed::check(of) == keyed::Check::Checking {
+            // Whoever gives the key wants to see it on the dock.
+            self.write("taskbar", of.name(), "true");
+        }
+        unsafe {
+            SetTimer(Some(self.hwnd), TIMER_CHECK, CHECK_MS, None);
         }
     }
 
@@ -1020,6 +1043,7 @@ impl View {
             Control::Slider { .. } => SLIDER_W + VALUE_W,
             Control::Colour { .. } => colour::CONTROL_W,
             Control::RestoreGlass => widgets::button_width(p, tr("Restore")),
+            Control::Key(of) => widgets::button_width(p, key_button(*of)),
             _ => 0.0,
         }
     }
@@ -1080,6 +1104,11 @@ impl View {
                 let b = widgets::button(p, &self.ptr, right - widgets::button_width(p, label), cy - widgets::BUTTON_H / 2.0, label);
                 hits.push((b, Hit::RestoreGlass));
             }
+            Control::Key(of) => {
+                let label = key_button(*of);
+                let b = widgets::button(p, &self.ptr, right - widgets::button_width(p, label), cy - widgets::BUTTON_H / 2.0, label);
+                hits.push((b, Hit::Key(*of)));
+            }
             Control::Muted => {
                 let hint = tr("None. Use the bell-off button on a notification to mute its app.");
                 self.draw_chips(p, r, &self.cfg.notifications.muted_apps, hint, Hit::Unmute, hits);
@@ -1114,13 +1143,17 @@ impl View {
     fn draw_label(&self, p: &mut Painter, r: RectF, row: &Row) {
         let room = self.control_w(p, row);
         let w = r.w - 2.0 * INSET - if room > 0.0 { room + 16.0 } else { 0.0 };
-        let has_desc = !row.desc.is_empty();
+        let (desc, colour) = match row.control {
+            Control::Key(of) => key_words(of),
+            _ => (tr(row.desc), faint(0xA8)),
+        };
+        let has_desc = !row.desc.is_empty() || matches!(row.control, Control::Key(_));
         let top = if row.control.is_block() || has_desc { r.y + 12.0 } else { r.y + (r.h - 20.0) / 2.0 };
         let label = TextStyle { size: 14.0, color: WHITE, ..TextStyle::default() };
         p.text(tr(row.label), RectF { x: r.x + INSET, y: top, w, h: 20.0 }, &label);
         if has_desc {
-            let d = TextStyle { size: 12.0, color: faint(0xA8), ..TextStyle::default() };
-            p.text(tr(row.desc), RectF { x: r.x + INSET, y: top + 21.0, w, h: 18.0 }, &d);
+            let d = TextStyle { size: 12.0, color: colour, ..TextStyle::default() };
+            p.text(desc, RectF { x: r.x + INSET, y: top + 21.0, w, h: 18.0 }, &d);
         }
     }
 
@@ -1336,6 +1369,24 @@ fn dock_items(cfg: &Config) -> Vec<StatusItem> {
 }
 
 /// How many fit side by side in a row this wide.
+fn key_button(of: Service) -> &'static str {
+    if keyed::key_number(of).is_some() { tr("Remove") } else { tr("Paste key") }
+}
+
+/// How the key for `of` is doing, and in what colour.
+fn key_words(of: Service) -> (&'static str, Rgba) {
+    use keyed::Check::*;
+    match keyed::check(of) {
+        Idle if keyed::key_number(of).is_some() => (tr("Kept on this PC, sealed for your Windows account"), faint(0xA8)),
+        Idle => (tr("Copy your API key, then press Paste key: it is kept sealed on this PC"), faint(0xA8)),
+        Checking => (tr("Checking the key\u{2026}"), faint(0xA8)),
+        Works => (tr("The key works \u{2713}"), calendars::GOOD),
+        NotAKey => (tr("That isn't a key: copy it first, then press Paste key"), calendars::TROUBLE),
+        Refused => (tr("That key was refused, or has no subscription"), calendars::TROUBLE),
+        NoAnswer => (tr("No answer yet: the key is kept and tried again"), calendars::TROUBLE),
+    }
+}
+
 fn themes_in_row(w: f32) -> usize {
     ((w - 2.0 * INSET + SWATCH_GAP) / (SWATCH_W + SWATCH_GAP)).max(1.0) as usize
 }
@@ -1356,6 +1407,7 @@ fn row_height(r: &Row, w: f32, cfg: &Config) -> f32 {
         Control::Calendars => calendars::height(feeds::feeds().len()),
         Control::Language => chips_height(w, LANG_W, languages().len()),
         Control::SecondScreen => chips_height(w, ITEM_W, dock_items(cfg).len()),
+        Control::Key(_) => ROW_DESC_H,
         _ if r.desc.is_empty() => ROW_H,
         _ => ROW_DESC_H,
     }

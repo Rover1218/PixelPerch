@@ -454,6 +454,9 @@ impl Host {
             BarHit::Devices => self.devices.tip(),
             BarHit::Codex => self.codex.tip(),
             BarHit::Claude => self.claude.tip(),
+            BarHit::Gemini => self.gemini.tip(),
+            BarHit::OpenCode => super::codex::tip("OpenCode Go", &self.opencode_now().unwrap_or_default()),
+            BarHit::DeepSeek => super::keyed::tip(self.deepseek.now()),
             // While its speed shows, that is the tip.
             BarHit::Net if self.speed.is_some() => return,
             BarHit::Net => self.speed_tip(None),

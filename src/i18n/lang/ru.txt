@@ -821,6 +821,24 @@ Codex limits on the dock	Лимиты Codex в доке
 How much of its limits is used, as Codex notes it on this PC; a click opens its page	Сколько лимитов израсходовано, по записям Codex на этом ПК; щелчок открывает его страницу
 Claude limits on the dock	Лимиты Claude в доке
 How much of its limits is used, asked of Claude Code every five minutes; it has to be installed and signed in. A click opens its page	Сколько лимитов израсходовано: каждые пять минут спрашивается у Claude Code; он должен быть установлен, и в нём нужно войти в аккаунт. Щелчок открывает его страницу
+Gemini limits on the dock	Лимиты Gemini в доке
+Told by Antigravity's agy while it runs, through a status line added to its settings	Их сообщает agy из Antigravity во время работы: в его настройки добавляется строка состояния
+OpenCode Go limits on the dock	Лимиты OpenCode Go в доке
+How much of its limits is used, asked every five minutes with your key; a click opens its page	Сколько лимитов израсходовано: спрашивается каждые пять минут с вашим ключом; щелчок открывает страницу
+OpenCode Go key	Ключ OpenCode Go
+DeepSeek balance on the dock	Баланс DeepSeek в доке
+What is left on your account, asked every five minutes with your key; a click opens its page	Сколько осталось на счёте: спрашивается каждые пять минут с вашим ключом; щелчок открывает страницу
+DeepSeek key	Ключ DeepSeek
+Paste key	Вставить ключ
+Copy your API key, then press Paste key: it is kept sealed on this PC	Скопируйте ключ API и нажмите «Вставить ключ»: он хранится на этом ПК в зашифрованном виде
+Kept on this PC, sealed for your Windows account	Хранится на этом ПК, зашифрован для вашей учётной записи Windows
+Checking the key…	Проверка ключа…
+The key works ✓	Ключ работает ✓
+That isn't a key: copy it first, then press Paste key	Это не ключ: сначала скопируйте его, затем нажмите «Вставить ключ»
+That key was refused, or has no subscription	Ключ отклонён, или у него нет подписки
+No answer yet: the key is kept and tried again	Ответа пока нет: ключ сохранён, попытка повторится
+{} left	Осталось {}
+Balance	Баланс
 {}: {} used	{}: использовано {}
 {}: {} used, resets {}	{}: использовано {}, сброс {}
 Dock widgets	Виджеты дока

@@ -821,6 +821,24 @@ Codex limits on the dock	Giới hạn Codex trên dock
 How much of its limits is used, as Codex notes it on this PC; a click opens its page	Đã dùng bao nhiêu giới hạn, theo ghi chép của Codex trên PC này; nhấp để mở trang của nó
 Claude limits on the dock	Giới hạn Claude trên dock
 How much of its limits is used, asked of Claude Code every five minutes; it has to be installed and signed in. A click opens its page	Đã dùng bao nhiêu giới hạn, hỏi Claude Code mỗi năm phút; cần cài đặt và đăng nhập sẵn. Nhấp để mở trang của nó
+Gemini limits on the dock	Giới hạn Gemini trên dock
+Told by Antigravity's agy while it runs, through a status line added to its settings	agy của Antigravity báo khi đang chạy, qua một dòng trạng thái thêm vào cài đặt của nó
+OpenCode Go limits on the dock	Giới hạn OpenCode Go trên dock
+How much of its limits is used, asked every five minutes with your key; a click opens its page	Đã dùng bao nhiêu giới hạn, hỏi mỗi năm phút bằng khóa của bạn; nhấp để mở trang của nó
+OpenCode Go key	Khóa OpenCode Go
+DeepSeek balance on the dock	Số dư DeepSeek trên dock
+What is left on your account, asked every five minutes with your key; a click opens its page	Số còn lại trong tài khoản, hỏi mỗi năm phút bằng khóa của bạn; nhấp để mở trang của nó
+DeepSeek key	Khóa DeepSeek
+Paste key	Dán khóa
+Copy your API key, then press Paste key: it is kept sealed on this PC	Sao chép khóa API rồi nhấn Dán khóa: khóa được mã hóa và lưu trên PC này
+Kept on this PC, sealed for your Windows account	Lưu trên PC này, mã hóa cho tài khoản Windows của bạn
+Checking the key…	Đang kiểm tra khóa…
+The key works ✓	Khóa hoạt động ✓
+That isn't a key: copy it first, then press Paste key	Đó không phải là khóa: hãy sao chép trước rồi nhấn Dán khóa
+That key was refused, or has no subscription	Khóa bị từ chối hoặc không có gói đăng ký
+No answer yet: the key is kept and tried again	Chưa có trả lời: khóa được giữ lại và sẽ thử lại
+{} left	Còn {}
+Balance	Số dư
 {}: {} used	{}: đã dùng {}
 {}: {} used, resets {}	{}: đã dùng {}, đặt lại lúc {}
 Dock widgets	Tiện ích trên dock

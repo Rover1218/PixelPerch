@@ -5,7 +5,8 @@
 use windows::Foundation::Uri;
 use windows::Storage::Streams::{DataReader, InputStreamOptions};
 use windows::Web::Http::Filters::{HttpBaseProtocolFilter, HttpCacheReadBehavior, HttpCacheWriteBehavior, HttpCookieUsageBehavior};
-use windows::Web::Http::{HttpClient, HttpCompletionOption, HttpResponseMessage};
+use windows::Web::Http::Headers::HttpCredentialsHeaderValue;
+use windows::Web::Http::{HttpClient, HttpCompletionOption, HttpMethod, HttpRequestMessage, HttpResponseMessage};
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 use windows::core::{HSTRING, Result};
 
@@ -19,8 +20,18 @@ pub struct Net(HttpClient);
 
 impl Net {
     pub fn new() -> Result<Net> {
+        Net::with_redirects(true)
+    }
+
+    /// One that never goes on to another address than the one asked.
+    pub fn new_direct() -> Result<Net> {
+        Net::with_redirects(false)
+    }
+
+    fn with_redirects(on: bool) -> Result<Net> {
         let filter = HttpBaseProtocolFilter::new()?;
         filter.SetAllowUI(false)?;
+        filter.SetAllowAutoRedirect(on)?;
         // Windows' own unpacking fails on the weather service's compressed
         // answers (0x80072F8F: decoding failed), so plain ones are asked for.
         filter.SetAutomaticDecompression(false)?;
@@ -43,6 +54,16 @@ impl Net {
         let Some(resp) = self.get(url)? else { return Ok(None) };
         let body = resp.Content()?.ReadAsStringAsync()?.join()?;
         Ok(serde_json::from_str(&body.to_string_lossy()).ok())
+    }
+
+    /// The status, and what is said, to a request with the user's own key. For
+    /// `new_direct` only, so that the key never goes anywhere else.
+    pub fn json_with_key(&self, url: &str, key: &str) -> Result<(i32, Option<serde_json::Value>)> {
+        let ask = HttpRequestMessage::Create(&HttpMethod::Get()?, &Uri::CreateUri(&HSTRING::from(url))?)?;
+        ask.Headers()?.SetAuthorization(&HttpCredentialsHeaderValue::CreateFromSchemeWithToken(&HSTRING::from("Bearer"), &HSTRING::from(key))?)?;
+        let resp = self.0.SendRequestAsync(&ask)?.join()?;
+        let body = resp.Content()?.ReadAsStringAsync()?.join()?;
+        Ok((resp.StatusCode()?.0, serde_json::from_str(&body.to_string_lossy()).ok()))
     }
 
     pub fn bytes(&self, url: &str) -> Result<Option<Vec<u8>>> {

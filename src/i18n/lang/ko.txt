@@ -821,6 +821,24 @@ Codex limits on the dock	독에 Codex 한도 표시
 How much of its limits is used, as Codex notes it on this PC; a click opens its page	Codex가 이 PC에 기록한 한도 사용량입니다. 클릭하면 해당 페이지가 열립니다
 Claude limits on the dock	독에 Claude 한도 표시
 How much of its limits is used, asked of Claude Code every five minutes; it has to be installed and signed in. A click opens its page	한도를 얼마나 썼는지 5분마다 Claude Code에 물어봅니다. 설치와 로그인이 되어 있어야 합니다. 클릭하면 해당 페이지가 열립니다
+Gemini limits on the dock	독에 Gemini 한도 표시
+Told by Antigravity's agy while it runs, through a status line added to its settings	Antigravity의 agy가 실행 중에 알려 줍니다. agy 설정에 상태 표시줄을 추가합니다
+OpenCode Go limits on the dock	독에 OpenCode Go 한도 표시
+How much of its limits is used, asked every five minutes with your key; a click opens its page	한도를 얼마나 썼는지 내 키로 5분마다 물어봅니다. 클릭하면 해당 페이지가 열립니다
+OpenCode Go key	OpenCode Go 키
+DeepSeek balance on the dock	독에 DeepSeek 잔액 표시
+What is left on your account, asked every five minutes with your key; a click opens its page	계정에 남은 금액을 내 키로 5분마다 물어봅니다. 클릭하면 해당 페이지가 열립니다
+DeepSeek key	DeepSeek 키
+Paste key	키 붙여넣기
+Copy your API key, then press Paste key: it is kept sealed on this PC	API 키를 복사한 다음 키 붙여넣기를 누르세요. 이 PC에 암호화되어 저장됩니다
+Kept on this PC, sealed for your Windows account	이 PC에 내 Windows 계정용으로 암호화되어 저장됨
+Checking the key…	키 확인 중…
+The key works ✓	키가 작동합니다 ✓
+That isn't a key: copy it first, then press Paste key	키가 아닙니다. 먼저 복사한 다음 키 붙여넣기를 누르세요
+That key was refused, or has no subscription	키가 거부되었거나 구독이 없습니다
+No answer yet: the key is kept and tried again	아직 응답이 없습니다. 키를 보관하고 다시 시도합니다
+{} left	{} 남음
+Balance	잔액
 {}: {} used	{}: {} 사용
 {}: {} used, resets {}	{}: {} 사용, {}에 초기화
 Dock widgets	독 위젯

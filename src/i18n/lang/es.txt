@@ -821,6 +821,24 @@ Codex limits on the dock	Límites de Codex en el dock
 How much of its limits is used, as Codex notes it on this PC; a click opens its page	Cuánto se ha usado de los límites, según lo anota Codex en este PC; un clic abre su página
 Claude limits on the dock	Límites de Claude en el dock
 How much of its limits is used, asked of Claude Code every five minutes; it has to be installed and signed in. A click opens its page	Cuánto de sus límites se ha usado, preguntado a Claude Code cada cinco minutos; debe estar instalado y con la sesión iniciada. Un clic abre su página
+Gemini limits on the dock	Límites de Gemini en el dock
+Told by Antigravity's agy while it runs, through a status line added to its settings	Los indica agy de Antigravity mientras funciona, con una línea de estado añadida a sus ajustes
+OpenCode Go limits on the dock	Límites de OpenCode Go en el dock
+How much of its limits is used, asked every five minutes with your key; a click opens its page	Cuánto se ha usado de los límites, preguntado cada cinco minutos con tu clave; un clic abre su página
+OpenCode Go key	Clave de OpenCode Go
+DeepSeek balance on the dock	Saldo de DeepSeek en el dock
+What is left on your account, asked every five minutes with your key; a click opens its page	Lo que queda en tu cuenta, preguntado cada cinco minutos con tu clave; un clic abre su página
+DeepSeek key	Clave de DeepSeek
+Paste key	Pegar clave
+Copy your API key, then press Paste key: it is kept sealed on this PC	Copia tu clave de API y pulsa Pegar clave: se guarda cifrada en este PC
+Kept on this PC, sealed for your Windows account	Guardada en este PC, cifrada para tu cuenta de Windows
+Checking the key…	Comprobando la clave…
+The key works ✓	La clave funciona ✓
+That isn't a key: copy it first, then press Paste key	Eso no es una clave: cópiala primero y pulsa Pegar clave
+That key was refused, or has no subscription	La clave fue rechazada o no tiene suscripción
+No answer yet: the key is kept and tried again	Aún sin respuesta: la clave se guarda y se volverá a probar
+{} left	Quedan {}
+Balance	Saldo
 {}: {} used	{}: {} usado
 {}: {} used, resets {}	{}: {} usado, se renueva el {}
 Dock widgets	Widgets del dock

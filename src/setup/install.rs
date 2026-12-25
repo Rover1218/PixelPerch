@@ -298,6 +298,7 @@ pub fn uninstall(dir: &Path, data: bool) -> Result<(), String> {
     if let Some(link) = shortcut_file() {
         let _ = std::fs::remove_file(link);
     }
+    crate::taskbar::gemini::take_out();
     remove_files(dir, data).map_err(|e| trf("Some files are still in use: {}", &[&e]))?;
     let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, APPS_KEY) };
     Ok(())

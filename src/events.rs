@@ -109,6 +109,14 @@ pub enum AppEvent {
     Codex(crate::taskbar::codex::News),
     /// Claude's limits, for the dock.
     Claude(crate::taskbar::claude::News),
+    /// Gemini's limits, for the dock.
+    Gemini(crate::taskbar::gemini::News),
+    /// OpenCode Go's limits, for the dock; `None` without an answer.
+    OpenCode(Option<Vec<crate::taskbar::codex::Limit>>),
+    /// What is left on a DeepSeek account, for the dock.
+    DeepSeek(Option<crate::taskbar::keyed::Balance>),
+    /// A key was pasted or removed in Settings.
+    KeysChanged,
     /// Found by the Search tab's background threads.
     Search(crate::search::News),
     /// A file was loaded for the preview.

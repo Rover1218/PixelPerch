@@ -821,6 +821,24 @@ Codex limits on the dock	Dock'ta Codex kotası
 How much of its limits is used, as Codex notes it on this PC; a click opens its page	Kotanın ne kadarının kullanıldığı, Codex'in bu PC'ye yazdığı kadarıyla; tıklayınca sayfası açılır
 Claude limits on the dock	Dock'ta Claude kotası
 How much of its limits is used, asked of Claude Code every five minutes; it has to be installed and signed in. A click opens its page	Kotanın ne kadarının kullanıldığı, beş dakikada bir Claude Code'a sorulur; kurulu ve oturumu açık olmalı. Tıklayınca sayfası açılır
+Gemini limits on the dock	Dock'ta Gemini kotası
+Told by Antigravity's agy while it runs, through a status line added to its settings	Antigravity'nin agy'si çalışırken söyler; bunun için ayarlarına bir durum satırı eklenir
+OpenCode Go limits on the dock	Dock'ta OpenCode Go kotası
+How much of its limits is used, asked every five minutes with your key; a click opens its page	Kotanın ne kadarının kullanıldığı, anahtarınla beş dakikada bir sorulur; tıklayınca sayfası açılır
+OpenCode Go key	OpenCode Go anahtarı
+DeepSeek balance on the dock	Dock'ta DeepSeek bakiyesi
+What is left on your account, asked every five minutes with your key; a click opens its page	Hesabında kalan, anahtarınla beş dakikada bir sorulur; tıklayınca sayfası açılır
+DeepSeek key	DeepSeek anahtarı
+Paste key	Anahtarı yapıştır
+Copy your API key, then press Paste key: it is kept sealed on this PC	API anahtarını kopyala, sonra Anahtarı yapıştır'a bas: bu PC'de şifreli saklanır
+Kept on this PC, sealed for your Windows account	Bu PC'de, Windows hesabına özel şifreli saklanıyor
+Checking the key…	Anahtar denetleniyor…
+The key works ✓	Anahtar çalışıyor ✓
+That isn't a key: copy it first, then press Paste key	Bu bir anahtar değil: önce kopyala, sonra Anahtarı yapıştır'a bas
+That key was refused, or has no subscription	Anahtar reddedildi ya da aboneliği yok
+No answer yet: the key is kept and tried again	Henüz yanıt yok: anahtar saklandı, yeniden denenecek
+{} left	{} kaldı
+Balance	Bakiye
 {}: {} used	{}: {} kullanıldı
 {}: {} used, resets {}	{}: {} kullanıldı, sıfırlanma {}
 Dock widgets	Dock öğeleri

@@ -821,6 +821,24 @@ Codex limits on the dock	डॉक पर Codex की सीमाएँ
 How much of its limits is used, as Codex notes it on this PC; a click opens its page	सीमाओं का कितना हिस्सा इस्तेमाल हुआ, जैसा Codex इस PC पर लिखता है; क्लिक से उसका पेज खुलता है
 Claude limits on the dock	डॉक पर Claude की सीमाएँ
 How much of its limits is used, asked of Claude Code every five minutes; it has to be installed and signed in. A click opens its page	इसकी सीमाओं का कितना हिस्सा इस्तेमाल हुआ, हर पाँच मिनट में Claude Code से पूछा जाता है; वह इंस्टॉल और साइन इन होना चाहिए। क्लिक करने पर उसका पेज खुलता है
+Gemini limits on the dock	डॉक पर Gemini की सीमाएँ
+Told by Antigravity's agy while it runs, through a status line added to its settings	Antigravity का agy चलते समय बताता है; इसके लिए उसकी सेटिंग में एक स्टेटस लाइन जुड़ती है
+OpenCode Go limits on the dock	डॉक पर OpenCode Go की सीमाएँ
+How much of its limits is used, asked every five minutes with your key; a click opens its page	सीमाओं का कितना हिस्सा इस्तेमाल हुआ, हर पाँच मिनट में आपकी कुंजी से पूछा जाता है; क्लिक करने पर उसका पेज खुलता है
+OpenCode Go key	OpenCode Go की कुंजी
+DeepSeek balance on the dock	डॉक पर DeepSeek का बैलेंस
+What is left on your account, asked every five minutes with your key; a click opens its page	आपके खाते में कितना बचा है, हर पाँच मिनट में आपकी कुंजी से पूछा जाता है; क्लिक करने पर उसका पेज खुलता है
+DeepSeek key	DeepSeek की कुंजी
+Paste key	कुंजी पेस्ट करें
+Copy your API key, then press Paste key: it is kept sealed on this PC	अपनी API कुंजी कॉपी करें, फिर कुंजी पेस्ट करें दबाएँ: यह इस PC पर एन्क्रिप्ट करके रखी जाती है
+Kept on this PC, sealed for your Windows account	इस PC पर, आपके Windows खाते के लिए एन्क्रिप्ट करके रखी गई
+Checking the key…	कुंजी जाँची जा रही है…
+The key works ✓	कुंजी काम करती है ✓
+That isn't a key: copy it first, then press Paste key	यह कुंजी नहीं है: पहले उसे कॉपी करें, फिर कुंजी पेस्ट करें दबाएँ
+That key was refused, or has no subscription	कुंजी अस्वीकार हुई, या उसकी सदस्यता नहीं है
+No answer yet: the key is kept and tried again	अभी कोई जवाब नहीं: कुंजी रखी गई है और फिर कोशिश होगी
+{} left	{} बाकी
+Balance	बैलेंस
 {}: {} used	{}: {} इस्तेमाल
 {}: {} used, resets {}	{}: {} इस्तेमाल, {} को रीसेट
 Dock widgets	डॉक विजेट

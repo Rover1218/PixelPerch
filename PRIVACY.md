@@ -18,6 +18,7 @@ PC.
 | What plays on your PC | the music tab | not saved |
 | Notes and reminders you write | to show them and remind you | until you delete them; reminders until a week after their time |
 | The link of each calendar you follow | to show its events | until you remove it, always encrypted for your Windows account; the events are not saved |
+| Your keys for OpenCode and DeepSeek, if you paste them in Settings | to ask those two for your limits and balance | until you remove them, always encrypted for your Windows account |
 | Files you put on the shelf | to drag them out again | only where they are, not the files |
 | Screenshots you take, wallpapers you pick | to show and use them | until you delete them |
 | The last things you opened from Search | to offer them again | the last 10 |
@@ -43,6 +44,8 @@ last five restores.
 |---|---|---|
 | [Open-Meteo](https://open-meteo.com) | in the Widgets tab, once you typed a place; every half hour with "Weather on the dock" on (off at first) | that place |
 | [Anthropic](https://www.anthropic.com) | every five minutes with "Claude limits on the dock" on (off at first) | what your own Claude Code sends to look up its limits; PixelPerch never sees its sign-in |
+| [OpenCode](https://opencode.ai) | every five minutes with "OpenCode Go limits on the dock" on (off at first), once you pasted your key | your OpenCode key |
+| [DeepSeek](https://www.deepseek.com) | every five minutes with "DeepSeek balance on the dock" on (off at first), once you pasted your key | your DeepSeek key |
 | [Wallhaven](https://wallhaven.cc), [Picsum](https://picsum.photos), [Bing](https://www.bing.com) | in the Wallpapers tab, and once a day with "Daily" on | the section you look at |
 | [LRCLIB](https://lrclib.net) | while music plays, with "Synced lyrics" on (off at first) | the song's title and artist |
 | Your calendar's service (Google Calendar, Outlook, Todoist) | every half hour, once you pasted a calendar's link in Settings | a request for that calendar, by its link |

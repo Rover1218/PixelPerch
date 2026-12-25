@@ -1648,7 +1648,7 @@ impl App {
             AppEvent::OpenControls => self.open_controls(),
             AppEvent::OpenWidgets => self.open_widgets(),
             // The dock took it already.
-            AppEvent::Codex(_) | AppEvent::Claude(_) | AppEvent::Devices(_) => {}
+            AppEvent::Codex(_) | AppEvent::Claude(_) | AppEvent::Gemini(_) | AppEvent::OpenCode(_) | AppEvent::DeepSeek(_) | AppEvent::KeysChanged | AppEvent::Devices(_) => {}
             AppEvent::CloseIsland => self.collapse(),
             AppEvent::Tool(n) => {
                 self.on_tool(&n);
