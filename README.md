@@ -276,7 +276,8 @@ Windows' taskbar:
   attention brings it out for a few seconds
 - room kept for it, so maximised windows stop above it (**Keep room for the
   dock**, on at first); fullscreen apps and games still get the whole screen.
-  Switching **Auto-hide** on over maximised windows gives that room up again
+  Switching **Auto-hide** on over maximised windows gives that room up again, and
+  so does **Windows go under the dock**
 
 With **Tray icons** set to **Main screen**, only the date and time follow
 the apps on other docks. Choose **Every screen** for all system controls.

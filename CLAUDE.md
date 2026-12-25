@@ -168,7 +168,8 @@ copies ask the newest release for `update-arm64.json`.
   tucks for them. Fullscreen still sends it away; `hide = "always"` keeps no
   room. Room and hiding over maximised windows exclude each other, so Settings
   and the dock's menu show Auto-hide by `tucking`, and switching it on there
-  switches `room` off (`needs` in `settings/model.rs`).
+  switches `room` off (`needs` in `settings/model.rs`). `under` keeps no room
+  either: Settings then shows `room` as off, and switching it on ends `under`.
 - **Win+D must leave nothing on top** (#194, #197). Windows brings each window
   back behind the one it was behind before; behind a dock that has just come to
   the front, it stays above everything for good. So a dock keeps its place when

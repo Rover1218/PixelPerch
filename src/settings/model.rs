@@ -486,7 +486,7 @@ pub fn pages() -> Vec<Page> {
                 row(
                     k!("Keep room for the dock"),
                     k!("Maximised windows stop above it; fullscreen apps still get the whole screen"),
-                    toggle("taskbar", "room", |c| c.taskbar.room),
+                    toggle("taskbar", "room", |c| c.taskbar.room && !c.taskbar.under),
                 ),
                 row(k!("Windows go under the dock"), k!("With Auto-hide off: maximised windows fill the screen"), toggle("taskbar", "under", |c| c.taskbar.under)),
                 row(
@@ -786,6 +786,8 @@ pub fn needs(now: &TaskbarCfg, table: &str, key: &str, value: &str) -> Option<(&
         ("hide", "\"maximized\"") if now.autohide && now.room => Some(("room", "false")),
         // It is for a dock that stays, which this one does only for the room.
         ("under", "true") if now.autohide && now.tucking() == BarHide::Off => Some(("autohide", "false")),
+        // Windows that go under the dock leave it no room.
+        ("room", "true") if now.under => Some(("under", "false")),
         _ => None,
     }
 }
@@ -863,6 +865,23 @@ mod tests {
         // Auto-hide shows as off here, so windows go under a dock that stays.
         let under = click("", "under", "true");
         assert!(under.tucking() == BarHide::Off && !under.keeps_room());
+    }
+
+    #[test]
+    fn room_for_the_dock_and_windows_under_it_are_never_both_on() {
+        let room = pages().into_iter().flat_map(|p| p.rows).find_map(|r| match r.control {
+            Control::Toggle { table: "taskbar", key: "room", get } => Some(get),
+            _ => None,
+        });
+        let room = room.expect("its row");
+        let text = "[taskbar]\nautohide = false\nroom = true\nunder = true";
+        let c = crate::config::parse(text).unwrap();
+        assert!(!room(&c) && !c.taskbar.keeps_room());
+        // Switching it on takes the windows out from under the dock.
+        assert_eq!(needs(&c.taskbar, "taskbar", "room", "true"), Some(("under", "false")));
+        let c = crate::config::parse(&set_value(text, "taskbar", "under", "false")).unwrap();
+        assert!(room(&c) && c.taskbar.keeps_room());
+        assert_eq!(needs(&c.taskbar, "taskbar", "room", "true"), None);
     }
 
     #[test]
