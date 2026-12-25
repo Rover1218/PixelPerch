@@ -704,7 +704,7 @@ impl Host {
     /// PixelPerch's own commands are here as well as on the tray icon, so the
     /// icon can be hidden without losing Settings, Pause, Restart and Quit.
     pub(super) fn dock_menu(&mut self, i: usize, x: i32, y: i32) {
-        let hides = self.cfg.hiding() != BarHide::Off;
+        let hides = self.cfg.tucking() != BarHide::Off;
         let update = matches!(crate::update::status(), crate::update::Status::Ready(_));
         let items = dock_lines(super::paused(), hides, super::enabled(), update)
             .into_iter()
@@ -828,7 +828,12 @@ impl Host {
             }
             MenuCmd::Run(c) => self.tx.send(AppEvent::Run(c)),
             MenuCmd::Start(exe) => crate::controls::system::open(&exe),
-            MenuCmd::SetAutohide(on) => self.save("autohide", if on { "true" } else { "false" }),
+            MenuCmd::SetAutohide(on) => {
+                if on && self.cfg.room_stops_hiding() {
+                    self.save("room", "false");
+                }
+                self.save("autohide", if on { "true" } else { "false" });
+            }
             MenuCmd::Language(hkl) => {
                 lang::switch_to(self.lang_target, hkl);
                 // The app takes it a moment later; the label follows then.

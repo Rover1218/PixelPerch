@@ -7,9 +7,7 @@ use windows::Win32::Globalization::{DATE_LONGDATE, DATE_SHORTDATE, ENUM_DATE_FOR
 use windows::Win32::System::SystemInformation::GetLocalTime;
 use windows::core::{HSTRING, PCWSTR, w};
 
-use crate::config::{SYSTEM_FORMAT, TimeFormat};
-
-use crate::config::ClockDate;
+use crate::config::{ClockDate, SYSTEM_FORMAT, TimeFormat};
 
 const MINUTE_MS: u32 = 60_000;
 

@@ -173,6 +173,23 @@ impl Contents {
     };
 }
 
+/// So many apps keep their buttons before the widgets do.
+const APPS_FIRST: usize = 4;
+
+impl Contents {
+    /// Without the next widget to go when the dock is too short; `None` once
+    /// all are gone.
+    fn with_a_widget_less(self) -> Option<Self> {
+        match self {
+            Self { weather: true, .. } => Some(Self { weather: false, ..self }),
+            Self { devices: 1.., .. } => Some(Self { devices: 0, ..self }),
+            Self { codex: true, .. } => Some(Self { codex: false, ..self }),
+            Self { claude: true, .. } => Some(Self { claude: false, ..self }),
+            _ => None,
+        }
+    }
+}
+
 impl Default for Contents {
     fn default() -> Self {
         Self::EMPTY
@@ -221,6 +238,13 @@ pub fn layout_dock(thick: f32, max_len: f32, vertical: bool, contents: Contents,
     let search_len = if search { button } else { 0.0 };
     let start_len = if no_start { 0.0 } else { button };
     let fixed = DOCK_PAD + start_len + search_len + tail + DOCK_PAD;
+
+    // The apps come first: on a short dock the widgets make room for them.
+    if fixed + button * tasks.min(APPS_FIRST) as f32 > max_len
+        && let Some(less) = contents.with_a_widget_less()
+    {
+        return layout_dock(thick, max_len, vertical, less, button);
+    }
 
     // When the apps don't fit, keep a slot for "more".
     let (shown, more) = if fixed + button * tasks as f32 <= max_len {
@@ -498,6 +522,25 @@ mod tests {
         // On its own it still has a divider before it.
         let alone = layout_dock(48.0, 1536.0, false, Contents { hub: 400.0, ..Contents::default() }, BUTTON_W);
         assert_eq!(alone.divider.w, DIVIDER);
+    }
+
+    #[test]
+    fn widgets_make_room_for_the_apps_on_a_short_dock() {
+        let all = Contents { tasks: 9, tray: 3, devices: 2, codex: true, claude: true, weather: true, ..ENDS };
+        for vertical in [false, true] {
+            let full = layout_dock(48.0, 4000.0, vertical, all, BUTTON_W);
+            assert!(full.weather.is_some() && full.claude.is_some() && full.more.is_none());
+            // With a little less than all of it, only apps go under "more".
+            let less = layout_dock(48.0, full.len - 1.0, vertical, all, BUTTON_W);
+            assert!(less.weather.is_some() && less.more.is_some());
+            for max in (400..1200).step_by(20) {
+                let p = layout_dock(48.0, max as f32, vertical, all, BUTTON_W);
+                assert!(p.len <= max as f32, "{max}: it stays on the screen");
+                let widgets = [p.weather, p.devices, p.codex, p.claude].iter().flatten().count();
+                assert!(widgets == 0 || p.tasks.len() + 1 >= APPS_FIRST, "{max}: {} apps, {widgets} widgets", p.tasks.len());
+                assert!(p.clock.is_some() && p.battery.is_some(), "{max}: the rest stays");
+            }
+        }
     }
 
     #[test]

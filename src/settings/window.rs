@@ -610,12 +610,9 @@ impl Win {
             Hit::Toggle(t, k, on) => {
                 self.start_slide(t, k, on);
                 let value = on.to_string();
-                match needs(t, k, on) {
-                    Some(other) => self.write_all(t, &[(k, &value), (other, "true")]),
-                    None => self.write(t, k, &value),
-                }
+                self.write_with(t, k, &value);
             }
-            Hit::Choice(t, k, v) => self.write(t, k, &toml_string(v)),
+            Hit::Choice(t, k, v) => self.write_with(t, k, &toml_string(v)),
             Hit::Panel(name, on) => {
                 let list = toggle_panel(&self.view.cfg.panels, name, on);
                 if list.is_empty() {
@@ -819,6 +816,13 @@ impl Win {
             }
         }
         self.redraw();
+    }
+
+    /// Sets one key, and with it the one it `needs`.
+    fn write_with(&mut self, table: &str, key: &str, value: &str) {
+        let mut keys = vec![(key, value)];
+        keys.extend(needs(&self.view.cfg.taskbar, table, key, value));
+        self.write_all(table, &keys);
     }
 
     /// Sets one key in config.toml (the island reloads it by itself).

@@ -1,7 +1,7 @@
 //! The hide tab (`[taskbar] handle`): a small glass pill above the dock's
 //! end, over theHUB's room when it has one. A click switches Auto-hide on
-//! with "Always", so the dock tucks away at once; the next click switches
-//! it off and the dock comes back. While the dock is tucked the tab stays
+//! with "Always", so the dock tucks away at once; the next click puts both
+//! settings back as they were and the dock comes out. While the dock is tucked the tab stays
 //! against the screen's edge, the only part left to see and click.
 //!
 //! It only writes the two settings, as Settings' own switches do; the dock
@@ -29,6 +29,7 @@ use crate::log;
 use crate::render::device::RenderDevice;
 use crate::render::island::IslandVisual;
 use crate::render::shoulder::Edge;
+use crate::settings::edit::toml_string;
 use crate::ui::painter::{TextCache, draw_on};
 use windows::Win32::UI::Input::KeyboardAndMouse::TME_LEAVE;
 
@@ -99,12 +100,31 @@ pub fn tab_rect(dock: RectI, near: RectI, screen: RectI, side: Side, tucked: boo
     }
 }
 
-/// The settings a click writes, in this order: with the dock hidden now
-/// (always hiding, or tucked), Auto-hide goes off; otherwise it goes on and
-/// hides always. `hide` is written first, so a config read between the two
-/// never tucks the dock with the wrong mode.
-pub fn click_keys(hiding: BarHide, out: bool) -> &'static [(&'static str, &'static str)] {
-    if hiding == BarHide::Always || !out { &[("autohide", "false")] } else { &[("hide", "always"), ("autohide", "true")] }
+/// `autohide` and `hide` as they were before the tab hid the dock.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Before {
+    pub autohide: bool,
+    pub hide: BarHide,
+}
+
+/// Whether a click hides the dock; otherwise it is hidden now (always
+/// hiding, or tucked) and comes back.
+fn hides(hiding: BarHide, out: bool) -> bool {
+    hiding != BarHide::Always && out
+}
+
+/// The settings a click writes, in this order: Auto-hide on and always, or
+/// back to `before` (just off when that isn't known, or was no different).
+/// `hide` is written first, so a config read between the two never tucks the
+/// dock with the wrong mode.
+fn click_keys(hides: bool, before: Option<Before>) -> Vec<(&'static str, String)> {
+    let hide = |h: BarHide| ("hide", toml_string(h.name()));
+    let autohide = |on: bool| ("autohide", on.to_string());
+    match before {
+        _ if hides => vec![hide(BarHide::Always), autohide(true)],
+        Some(b) if !(b.autohide && b.hide == BarHide::Always) => vec![hide(b.hide), autohide(b.autohide)],
+        _ => vec![autohide(false)],
+    }
 }
 
 /// The grip line in a tab `w` by `h` (DIP).
@@ -280,9 +300,20 @@ impl Host {
             WM_MOUSEMOVE => self.hover_handle(i, true),
             WM_MOUSELEAVE => self.hover_handle(i, false),
             WM_LBUTTONUP => {
-                let out = self.bars[i].hiding.place() == Place::Out;
-                for (key, value) in click_keys(self.cfg.hiding(), out) {
-                    self.save(key, value);
+                let hides = hides(self.cfg.hiding(), self.bars[i].hiding.place() == Place::Out);
+                let before = self.before_tab.take();
+                for (key, value) in click_keys(hides, before) {
+                    self.save(key, &value);
+                }
+                if hides {
+                    self.before_tab = Some(Before { autohide: self.cfg.autohide, hide: self.cfg.hide });
+                    // Now, not only once the file is read again: a window
+                    // coming forward meanwhile would bring the dock back.
+                    (self.cfg.autohide, self.cfg.hide) = (true, BarHide::Always);
+                    self.send_away();
+                } else {
+                    // A maximised window may keep it tucked with the old settings.
+                    self.call_out(i);
                 }
             }
             _ => return None,
@@ -352,11 +383,27 @@ mod tests {
 
     #[test]
     fn a_click_hides_a_dock_that_is_out_and_brings_back_a_hidden_one() {
-        assert_eq!(click_keys(BarHide::Off, true), [("hide", "always"), ("autohide", "true")]);
-        assert_eq!(click_keys(BarHide::Maximized, true), [("hide", "always"), ("autohide", "true")]);
+        assert!(hides(BarHide::Off, true) && hides(BarHide::Maximized, true));
         // Called out by the pointer while hiding always: the click keeps it.
-        assert_eq!(click_keys(BarHide::Always, true), [("autohide", "false")]);
+        assert!(!hides(BarHide::Always, true));
         // Tucked over a maximised window.
-        assert_eq!(click_keys(BarHide::Maximized, false), [("autohide", "false")]);
+        assert!(!hides(BarHide::Maximized, false));
+    }
+
+    #[test]
+    fn hiding_and_bringing_back_leaves_auto_hide_as_it_was() {
+        use crate::settings::edit::set_value;
+        let click = |text: &str, hides, before| click_keys(hides, before).iter().fold(text.to_string(), |t, (k, v)| set_value(&t, "taskbar", k, v));
+        let read = |text: &str| crate::config::parse(text).unwrap().taskbar;
+        for (autohide, hide) in [(true, BarHide::Maximized), (false, BarHide::Maximized), (false, BarHide::Always)] {
+            let text = format!("[taskbar]\nautohide = {autohide}\nhide = \"{}\"\n", hide.name());
+            let hidden = click(&text, true, None);
+            assert_eq!(read(&hidden).hiding(), BarHide::Always);
+            assert_eq!(read(&click(&hidden, false, Some(Before { autohide, hide }))), read(&text));
+        }
+        // Started again in between, or hidden always before: it must come back.
+        for before in [None, Some(Before { autohide: true, hide: BarHide::Always })] {
+            assert_eq!(read(&click("[taskbar]\nhide = \"always\"\n", false, before)).hiding(), BarHide::Off);
+        }
     }
 }

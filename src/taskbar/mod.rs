@@ -373,6 +373,8 @@ struct Host {
     number_keys: Option<numkeys::NumberKeys>,
     /// theHUB's mini bar at the dock's end, when that is on.
     hub: hub::Link,
+    /// Auto-hide as it was before the hide tab switched it (`handle`).
+    before_tab: Option<handle::Before>,
     /// The weather, when that is on.
     weather: weather::Weather,
     /// The batteries of wireless devices, when that is on.
@@ -431,31 +433,23 @@ fn run(job: Deferred) {
         Deferred::Net => slot.iter_mut().for_each(Host::on_net_changed),
         Deferred::Hub => slot.iter_mut().for_each(Host::refresh_hub),
         Deferred::Devices(found) => {
-            if let Some(h) = slot.as_mut()
-                && h.devices.take(found)
-            {
-                h.redraw_all();
+            if let Some(h) = slot {
+                h.redraw_if(|h| h.devices.take(found));
             }
         }
         Deferred::Codex(news) => {
-            if let Some(h) = slot.as_mut()
-                && h.codex.take(news)
-            {
-                h.redraw_all();
+            if let Some(h) = slot {
+                h.redraw_if(|h| h.codex.take(news));
             }
         }
         Deferred::Claude(news) => {
-            if let Some(h) = slot.as_mut()
-                && h.claude.take(news)
-            {
-                h.redraw_all();
+            if let Some(h) = slot {
+                h.redraw_if(|h| h.claude.take(news));
             }
         }
         Deferred::Weather(place, answer) => {
-            if let Some(h) = slot.as_mut()
-                && h.weather.answered(&place, answer)
-            {
-                h.redraw_all();
+            if let Some(h) = slot {
+                h.redraw_if(|h| h.weather.answered(&place, answer));
             }
         }
     });
@@ -490,7 +484,7 @@ fn sync_in_place(h: &mut Host, cfg: &Config, pins_changed: bool) {
     PACE.with(|p| p.set(h.cfg.speed.pace()));
     for b in &mut h.bars {
         b.visual.set_pace(h.cfg.speed.pace());
-        b.set_status_order(&h.cfg.order());
+        b.set_status_order(h.cfg.order());
     }
     if pins_changed {
         h.load_pins();
@@ -502,14 +496,7 @@ fn sync_in_place(h: &mut Host, cfg: &Config, pins_changed: bool) {
         h.close_flyout();
     }
     h.arm_live_speed();
-    h.weather.follow(&cfg.widgets, cfg.taskbar.weather);
-    h.weather.ask_if_due(&h.tx);
-    h.devices.follow(cfg.taskbar.devices);
-    h.devices.look(&h.tx);
-    h.codex.follow(cfg.taskbar.codex);
-    h.codex.look(&h.tx);
-    h.claude.follow(cfg.taskbar.claude);
-    h.claude.ask_if_due(&h.tx);
+    h.follow_widgets(cfg);
     h.redraw_all();
     h.refresh_hub();
     h.keep_space();
@@ -690,19 +677,13 @@ impl Host {
             over: drop::DragOver::default(),
             number_keys: None,
             hub: hub::Link::default(),
+            before_tab: None,
             weather: weather::Weather::default(),
             devices: devices::Devices::default(),
             codex: codex::Codex::default(),
             claude: claude::Claude::default(),
         };
-        h.weather.follow(&cfg.widgets, cfg.taskbar.weather);
-        h.weather.ask_if_due(tx);
-        h.devices.follow(cfg.taskbar.devices);
-        h.devices.look(tx);
-        h.codex.follow(cfg.taskbar.codex);
-        h.codex.look(tx);
-        h.claude.follow(cfg.taskbar.claude);
-        h.claude.ask_if_due(tx);
+        h.follow_widgets(cfg);
         if mode == Mode::Real {
             // The watchdog first: from the moment Windows' bar is hidden,
             // something outside this process can put it back.
@@ -1011,6 +992,13 @@ impl Host {
         self.hub.publish(&rooms);
     }
 
+    /// Draws the docks again when `news` says there is something new.
+    fn redraw_if(&mut self, news: impl FnOnce(&mut Self) -> bool) {
+        if news(self) {
+            self.redraw_all();
+        }
+    }
+
     fn redraw_all(&mut self) {
         for i in 0..self.bars.len() {
             self.redraw(i);
@@ -1105,6 +1093,24 @@ impl Host {
         changed
     }
 
+    /// The weather, batteries and limits follow the config, and are asked for
+    /// at once where they were switched on.
+    fn follow_widgets(&mut self, cfg: &Config) {
+        self.weather.follow(&cfg.widgets, cfg.taskbar.weather);
+        self.devices.follow(cfg.taskbar.devices);
+        self.codex.follow(cfg.taskbar.codex);
+        self.claude.follow(cfg.taskbar.claude);
+        self.ask_widgets();
+    }
+
+    /// Asks for whatever is switched on and due.
+    fn ask_widgets(&mut self) {
+        self.weather.ask_if_due(&self.tx);
+        self.devices.look(&self.tx);
+        self.codex.look(&self.tx);
+        self.claude.ask_if_due(&self.tx);
+    }
+
     fn tick(&mut self) {
         // Explorer may have taken its strip back without a word.
         self.keep_space();
@@ -1112,10 +1118,7 @@ impl Host {
         self.read_lang();
         // Signal bars change without a word from Windows.
         self.net = net::link();
-        self.weather.ask_if_due(&self.tx);
-        self.devices.look(&self.tx);
-        self.codex.look(&self.tx);
-        self.claude.ask_if_due(&self.tx);
+        self.ask_widgets();
         self.redraw_all();
         // A theHUB that crashed said nothing: its room goes now.
         self.refresh_hub();

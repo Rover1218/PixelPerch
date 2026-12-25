@@ -4,6 +4,8 @@
 //! and system buttons keep their new order for good; the rest, until they
 //! close.
 
+use std::cmp::Ordering;
+
 use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture};
 use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXDRAG};
 
@@ -22,8 +24,8 @@ pub(super) struct Press {
     dragging: bool,
     /// A tray icon, `key` its order key.
     tray: bool,
-    /// A system button.
-    sys: Option<StatusItem>,
+    /// A system button, and the part of the dock it is.
+    sys: Option<(StatusItem, BarHit)>,
 }
 
 /// The button a pointer at `pos` (along the dock) is on, the ends reaching
@@ -32,6 +34,21 @@ pub fn slot_at(cells: &[RectF], pos: f32, vertical: bool) -> Option<usize> {
     let end = |r: &RectF| if vertical { r.y + r.h } else { r.x + r.w };
     let last = cells.len().checked_sub(1)?;
     Some(cells.iter().position(|r| pos < end(r)).unwrap_or(last))
+}
+
+/// Where the cell at `from` goes with the pointer at `pos`. Cells differ in
+/// length here: it takes a longer one's place only once it would then lie
+/// under the pointer, or the two would change places with every move.
+fn slot_for(cells: &[RectF], from: usize, pos: f32, vertical: bool) -> Option<usize> {
+    let along = |r: &RectF| if vertical { (r.y, r.h) } else { (r.x, r.w) };
+    let to = slot_at(cells, pos, vertical)?;
+    let (_, own) = along(cells.get(from)?);
+    let (start, len) = along(&cells[to]);
+    Some(match to.cmp(&from) {
+        Ordering::Greater if pos < start + len - own => to - 1,
+        Ordering::Less if pos >= start + own => to + 1,
+        _ => to,
+    })
 }
 
 /// The tray order after icon `from` is dragged to `to`, on the dock or (`in_more`)
@@ -112,7 +129,7 @@ impl Host {
         self.press = match self.bars[i].hit(x, y) {
             Some(BarHit::Task(g)) => self.bar_groups(i).get(g).map(|g| Press { bar: i, key: g.key.clone(), at: (x, y), dragging: false, tray: false, sys: None }),
             Some(BarHit::Tray(k)) => self.tray_view.shown.get(k).map(|ic| Press { bar: i, key: order_key(ic), at: (x, y), dragging: false, tray: true, sys: None }),
-            Some(h) => sys_item(h).map(|s| Press { bar: i, key: String::new(), at: (x, y), dragging: false, tray: false, sys: Some(s) }),
+            Some(h) => sys_item(h).map(|s| Press { bar: i, key: String::new(), at: (x, y), dragging: false, tray: false, sys: Some((s, h)) }),
             None => None,
         };
     }
@@ -141,8 +158,8 @@ impl Host {
         let Some((key, tray, sys)) = self.press.as_ref().map(|p| (p.key.clone(), p.tray, p.sys)) else { return };
         let vertical = self.side.is_vertical();
         let pos = if vertical { y } else { x } as f32 / self.bars[i].monitor.scale;
-        if let Some(s) = sys {
-            return self.drag_sys_to(i, s, pos, vertical);
+        if let Some((item, part)) = sys {
+            return self.drag_sys_to(i, item, part, pos, vertical);
         }
         if tray {
             return self.drag_tray_to(i, &key, pos, vertical);
@@ -182,19 +199,20 @@ impl Host {
         self.set_hover(i, Some(BarHit::Tray(to)));
     }
 
-    fn drag_sys_to(&mut self, i: usize, item: StatusItem, pos: f32, vertical: bool) {
+    fn drag_sys_to(&mut self, i: usize, item: StatusItem, part: BarHit, pos: f32, vertical: bool) {
         let order = self.cfg.order();
         let cells = self.bars[i].parts.sys_cells(&order);
         let rects: Vec<RectF> = cells.iter().map(|(_, r)| *r).collect();
-        let Some(to) = slot_at(&rects, pos, vertical) else { return };
+        let Some(from) = cells.iter().position(|(s, _)| *s == item) else { return };
+        let Some(to) = slot_for(&rects, from, pos, vertical) else { return };
         let target = cells[to].0;
         if target == item {
             return;
         }
         self.cfg.status_order = item_moved(&order, item, target);
-        self.bars.iter_mut().for_each(|b| b.set_status_order(&self.cfg.status_order));
+        self.bars.iter_mut().for_each(|b| b.set_status_order(self.cfg.order()));
         self.redraw_all();
-        self.set_hover(i, Some(sys_hit(target)));
+        self.set_hover(i, Some(part));
     }
 
     /// The button came up, or the drag was broken off. Whether it ends a
@@ -247,23 +265,6 @@ fn sys_item(h: BarHit) -> Option<StatusItem> {
     })
 }
 
-fn sys_hit(s: StatusItem) -> BarHit {
-    match s {
-        StatusItem::Tray => BarHit::Chevron,
-        StatusItem::Mic => BarHit::Mic,
-        StatusItem::Language => BarHit::Lang,
-        StatusItem::Network => BarHit::Net,
-        StatusItem::Sound => BarHit::Sound,
-        StatusItem::Quick => BarHit::Quick,
-        StatusItem::Battery => BarHit::Battery,
-        StatusItem::Devices => BarHit::Devices,
-        StatusItem::Codex => BarHit::Codex,
-        StatusItem::Claude => BarHit::Claude,
-        StatusItem::Weather => BarHit::Weather,
-        StatusItem::Clock => BarHit::Clock,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -277,6 +278,32 @@ mod tests {
         // To the left: before the network.
         assert_eq!(item_moved(&o, Clock, Network)[..5], [Tray, Mic, Language, Clock, Network]);
         assert_eq!(item_moved(&o, Sound, Sound), o);
+    }
+
+    #[test]
+    fn a_dragged_button_stays_put_while_the_pointer_rests_on_a_longer_one() {
+        // The sound (36), the weather (96) and the clock (74), side by side.
+        let lens = [36.0, 96.0, 74.0];
+        let laid = |order: &[usize]| {
+            let mut x = 0.0;
+            order.iter().map(|i| { x += lens[*i]; RectF { x: x - lens[*i], y: 0.0, w: lens[*i], h: 48.0 } }).collect::<Vec<_>>()
+        };
+        for dragged in 0..3 {
+            for pos in 0..210 {
+                let mut order = vec![0, 1, 2];
+                let mut step = || {
+                    let from = order.iter().position(|i| *i == dragged).unwrap();
+                    let to = slot_for(&laid(&order), from, pos as f32, false).unwrap();
+                    order = moved(&order, from, to);
+                    order.clone()
+                };
+                let first = step();
+                assert_eq!(step(), first, "{dragged} at {pos}");
+            }
+        }
+        // It still gets to both ends.
+        assert_eq!(slot_for(&laid(&[0, 1, 2]), 0, 500.0, false), Some(2));
+        assert_eq!(slot_for(&laid(&[1, 2, 0]), 2, -5.0, false), Some(0));
     }
 
     #[test]

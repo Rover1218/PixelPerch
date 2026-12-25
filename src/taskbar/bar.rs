@@ -32,7 +32,7 @@ use super::drop;
 use super::layout::{BUTTON_W, Contents, DOCK_PAD, DockParts, TRAY_W, layout_dock, stretch};
 use super::lens::{GROWTH, Lens};
 use crate::config::glass::Rim;
-use crate::config::{BarShape, Rgba, StartLogo, StatusItem, TaskbarCfg, Theme, VerticalAlign, resolved_status_order};
+use crate::config::{BarShape, Rgba, StartLogo, StatusItem, TaskbarCfg, Theme, VerticalAlign};
 use crate::controls::panel::{battery_color, battery_glyph};
 use crate::widgets::sky;
 use crate::layout::{RectF, RectI};
@@ -527,7 +527,7 @@ impl Bar {
             full,
             handle: None,
             top,
-            status_order: resolved_status_order(&cfg.order()),
+            status_order: cfg.order(),
         };
         bar.place(dev)?;
         drop::accept(hwnd);
@@ -771,8 +771,8 @@ impl Bar {
         self.repaint(dev, text, theme);
     }
 
-    pub fn set_status_order(&mut self, order: &[StatusItem]) {
-        self.status_order = resolved_status_order(order);
+    pub fn set_status_order(&mut self, order: [StatusItem; 12]) {
+        self.status_order = order;
     }
 
     pub fn draw(&mut self, dev: &RenderDevice, text: &TextCache, theme: &Theme, scene: BarScene) {
@@ -1391,7 +1391,7 @@ fn weather(p: &mut Painter, cell: RectF, now: &super::weather::Now, theme: &Them
         return;
     }
     let st = TextStyle { align: Align::Left, ..st };
-    let sub = TextStyle { color: theme.subtext, ..st.clone() };
+    let sub = TextStyle { color: theme.subtext, ..st };
     let text_w = p.text_width(&now.degrees, &st).max(p.text_width(&now.today, &sub)).ceil();
     let x = cell.x + ((cell.w - WEATHER_ICON - WEATHER_GAP - text_w) / 2.0).max(0.0);
     sky::draw(p, RectF { x, w: WEATHER_ICON, ..cell }, now.sky, now.is_day);

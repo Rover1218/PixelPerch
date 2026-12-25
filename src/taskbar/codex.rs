@@ -191,7 +191,7 @@ fn newest(sessions: &Path) -> Vec<Seen> {
         .filter(|p| p.extension().is_some_and(|e| e == "jsonl") || is_packed(p))
         .filter_map(|p| fs::metadata(&p).and_then(|m| m.modified()).ok().map(|t| (p, t)))
         .collect();
-    all.sort_unstable_by(|a, b| b.1.cmp(&a.1));
+    all.sort_unstable_by_key(|f| std::cmp::Reverse(f.1));
     all
 }
 
@@ -288,7 +288,7 @@ pub fn draw(p: &mut Painter, cell: RectF, of: Brand, limits: &[Limit], theme: &T
     let wide = LOGO + GAP + LABEL_W + BAR_W + GAP + PERCENT_W;
     let x = cell.x + (cell.w - wide) / 2.0;
     logo(p, x, mid - LOGO / 2.0);
-    let sub = TextStyle { color: theme.subtext, ..st.clone() };
+    let sub = TextStyle { color: theme.subtext, ..st };
     for (i, l) in limits.iter().take(rows).enumerate() {
         let y = mid + (i as f32 - rows as f32 / 2.0) * ROW_H;
         let at = x + LOGO + GAP;

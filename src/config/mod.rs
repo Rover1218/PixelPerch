@@ -570,6 +570,17 @@ pub enum BarHide {
     Always,
 }
 
+impl BarHide {
+    /// Its name in the config.
+    pub fn name(self) -> &'static str {
+        match self {
+            BarHide::Off => "off",
+            BarHide::Maximized => "maximized",
+            BarHide::Always => "always",
+        }
+    }
+}
+
 /// What a click on the dock's battery opens.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
@@ -915,10 +926,13 @@ impl TaskbarCfg {
     /// When the dock tucks itself away. Kept room means maximised windows
     /// stop above it, so they never need it out of the way.
     pub fn tucking(&self) -> BarHide {
-        match self.hiding() {
-            BarHide::Maximized if self.room && !self.under => BarHide::Off,
-            h => h,
-        }
+        if self.autohide && self.room_stops_hiding() { BarHide::Off } else { self.hiding() }
+    }
+
+    /// Whether Auto-hide would do nothing, as `room` keeps maximised windows
+    /// clear of the dock: who switches it on by hand gives that room up.
+    pub fn room_stops_hiding(&self) -> bool {
+        self.hide == BarHide::Maximized && self.room && !self.under
     }
 
     pub fn hiding(&self) -> BarHide {
@@ -1414,6 +1428,13 @@ speed = \"quick\"
         assert!(room("[taskbar]\nautohide = false\nroom = false"));
         assert!(!room("[taskbar]\nautohide = false\nunder = true"));
         assert!(!room("[taskbar]\nunder = true"));
+    }
+
+    #[test]
+    fn a_name_of_when_the_dock_hides_reads_back_the_same() {
+        for h in [BarHide::Off, BarHide::Maximized, BarHide::Always] {
+            assert_eq!(parse(&format!("[taskbar]\nhide = \"{}\"", h.name())).unwrap().taskbar.hide, h);
+        }
     }
 
     #[test]

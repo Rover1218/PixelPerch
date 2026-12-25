@@ -267,6 +267,15 @@ impl Host {
         self.apply_hiding(i, next);
     }
 
+    /// The hide tab was clicked: every dock that is out goes, as the setting is
+    /// for all of them.
+    pub(super) fn send_away(&mut self) {
+        for i in 0..self.bars.len() {
+            let next = self.bars[i].hiding.send_away();
+            self.apply_hiding(i, next);
+        }
+    }
+
     /// Window `w` began to flash: the tucked docks with its button come out
     /// for a moment. The one in front needs no showing.
     pub(super) fn show_flash(&mut self, w: isize) {

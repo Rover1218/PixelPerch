@@ -4,7 +4,7 @@
 use std::ops::Range;
 
 use crate::config::glass::{self, Rim};
-use crate::config::{Backdrop, Rgba, BarApps, BatteryOpens, QuickButton, StartLogo, BarEdge, BarHide, BarMonitors, BarShape, BarSpeed, BarWidth, ClockDate, Config, Dodge, FollowMode, Idle, OpenOn, PANELS, Shape, SortBy, TimeFormat, VerticalAlign, with_panel};
+use crate::config::{Backdrop, Rgba, BarApps, BatteryOpens, QuickButton, StartLogo, BarEdge, BarHide, BarMonitors, BarShape, BarSpeed, BarWidth, ClockDate, Config, Dodge, FollowMode, Idle, OpenOn, PANELS, Shape, SortBy, TaskbarCfg, TimeFormat, VerticalAlign, with_panel};
 use crate::i18n::Lang;
 use crate::layout::{OPEN_WIDTH_MIN, SLIM_H_MAX, SLIM_H_MIN};
 use crate::panels::PanelId;
@@ -450,7 +450,7 @@ pub fn pages() -> Vec<Page> {
                 row(
                     k!("Auto-hide"),
                     k!("Push the pointer against the edge to bring the dock back"),
-                    toggle("taskbar", "autohide", |c| c.taskbar.hiding() != BarHide::Off),
+                    toggle("taskbar", "autohide", |c| c.taskbar.tucking() != BarHide::Off),
                 ).apart(),
                 row(
                     k!("Hide the dock"),
@@ -758,9 +758,22 @@ pub fn chosen_language(value: &str) -> &'static str {
     Lang::from_code(value).map_or(crate::i18n::SYSTEM, Lang::code)
 }
 
-/// What a switch turned `on` needs on too: the line is on the Show desktop strip.
-pub fn needs(table: &str, key: &str, on: bool) -> Option<&'static str> {
-    (on && (table, key) == ("taskbar", "desktop_line")).then_some("desktop")
+/// What has to change along with a setting for it to do anything, as (key,
+/// value) in the same table; `now` is the dock before.
+pub fn needs(now: &TaskbarCfg, table: &str, key: &str, value: &str) -> Option<(&'static str, &'static str)> {
+    if table != "taskbar" {
+        return None;
+    }
+    match (key, value) {
+        // The line is on the Show desktop strip.
+        ("desktop_line", "true") => Some(("desktop", "true")),
+        // Room kept for the dock leaves nothing to hide it over.
+        ("autohide", "true") if now.room_stops_hiding() => Some(("room", "false")),
+        ("hide", "\"maximized\"") if now.autohide && now.room => Some(("room", "false")),
+        // It is for a dock that stays, which this one does only for the room.
+        ("under", "true") if now.autohide && now.tucking() == BarHide::Off => Some(("autohide", "false")),
+        _ => None,
+    }
 }
 
 /// Is this theme a glass (see-through) one, for its preview card.
@@ -793,8 +806,9 @@ mod tests {
                     assert_eq!(parsed.unwrap().active_theme().tint, c.active_theme().tint);
                     continue;
                 }
-                // Off while Show desktop is, whatever it is set to.
-                if key == "desktop_line" {
+                // Off while Show desktop is, or while room is kept, whatever
+                // they are set to.
+                if key == "desktop_line" || key == "autohide" {
                     continue;
                 }
                 assert_eq!(parsed.unwrap(), c, "{table}.{key} default must round-trip");
@@ -813,8 +827,28 @@ mod tests {
         assert!(!c.taskbar.desktop && !line(&c), "no strip, no line");
         c.taskbar.desktop = true;
         assert!(line(&c));
-        assert_eq!(needs("taskbar", "desktop_line", true), Some("desktop"));
-        assert_eq!((needs("taskbar", "desktop_line", false), needs("taskbar", "clock", true)), (None, None));
+        assert_eq!(needs(&c.taskbar, "taskbar", "desktop_line", "true"), Some(("desktop", "true")));
+        assert_eq!(needs(&c.taskbar, "taskbar", "desktop_line", "false"), None);
+        assert_eq!(needs(&c.taskbar, "taskbar", "clock", "true"), None);
+    }
+
+    #[test]
+    fn auto_hide_switched_on_by_hand_really_hides() {
+        // What a click in Settings makes of the dock.
+        let click = |text: &str, key: &str, value: &str| {
+            let now = crate::config::parse(text).unwrap().taskbar;
+            let also = needs(&now, "taskbar", key, value);
+            let text = [(key, value)].into_iter().chain(also).fold(text.to_string(), |t, (k, v)| set_value(&t, "taskbar", k, v));
+            crate::config::parse(&text).unwrap().taskbar
+        };
+        assert_eq!(click("", "autohide", "true").tucking(), BarHide::Maximized);
+        assert_eq!(click("[taskbar]\nhide = \"always\"", "hide", "\"maximized\"").tucking(), BarHide::Maximized);
+        assert_eq!(click("[taskbar]\nroom = false", "room", "true").tucking(), BarHide::Off);
+        // Always hidden keeps no room anyway: that stays for later.
+        assert!(click("[taskbar]\nautohide = false\nhide = \"always\"", "autohide", "true").room);
+        // Auto-hide shows as off here, so windows go under a dock that stays.
+        let under = click("", "under", "true");
+        assert!(under.tucking() == BarHide::Off && !under.keeps_room());
     }
 
     #[test]

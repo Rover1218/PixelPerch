@@ -164,7 +164,9 @@ copies ask the newest release for `update-arm64.json`.
   `[taskbar] room` (on by default) keeps that strip also with auto-hide
   "over maximised windows": `TaskbarCfg::tucking` then says the dock never
   tucks for them. Fullscreen still sends it away; `hide = "always"` keeps no
-  room.
+  room. Room and hiding over maximised windows exclude each other, so Settings
+  and the dock's menu show Auto-hide by `tucking`, and switching it on there
+  switches `room` off (`needs` in `settings/model.rs`).
 - **Win+D must leave nothing on top** (#194, #197). Windows brings each window
   back behind the one it was behind before; behind a dock that has just come to
   the front, it stays above everything for good. So a dock keeps its place when
@@ -247,6 +249,7 @@ copies ask the newest release for `update-arm64.json`.
   buttons (mic to clock) are dragged into place and saved when the button comes
   up. The system buttons go into upstream's `status_order`; the fork's older
   `system_order` is only read, while that is empty (`TaskbarCfg::order`).
+  These differ in length: `slot_for` keeps two from changing places for ever.
   theHUB's room and Show desktop stay at the end.
 - **theHUB at the dock's end** (`hub.rs`, `[taskbar] thehub`): theHUB, the
   owner's own Tauri app, writes the room its mini bar wants to `hub.json` and
@@ -257,7 +260,8 @@ copies ask the newest release for `update-arm64.json`.
   minute tick notices a crashed theHUB). The Store's copy has its AppData
   written to a private place, so there theHUB can't see `slot.json`.
 - **What the fork adds beside the clock** has a Settings page of its own, Dock
-  widgets, as the owner asked: not among the Taskbar page's rows.
+  widgets, as the owner asked: not among the Taskbar page's rows. On a short dock
+  these go before the apps do (`with_a_widget_less` in `layout.rs`).
 - **Batteries on the dock** (`devices.rs`, `hid.rs`, `[taskbar] devices`, off at
   first): Logitech by HID++ 2.0 and SteelSeries' Arctis Nova 7 family, asked every
   other minute on a thread. Only devices of these two makers are ever opened, only
@@ -290,8 +294,10 @@ copies ask the newest release for `update-arm64.json`.
   is none. In Settings they are `Control::Colour`, with the picker in
   `settings/colour.rs`; the window's one text field is the picker's code.
 - **The hide tab** (`handle.rs`, `[taskbar] handle`): a small window of its
-  own above the dock's end, over theHUB's room. A click only writes
-  `autohide` and `hide`, as Settings does. While the dock is tucked it lies
+  own above the dock's end, over theHUB's room. A click writes `autohide` and
+  `hide`, as Settings does, and the next one puts back what they were
+  (`before_tab`, forgotten when PixelPerch ends: then Auto-hide just goes off).
+  While the dock is tucked it lies
   on the screen's edge above the strip, so it can still be clicked.
 - `[taskbar] preview = true` draws the dock over Windows' taskbar without
   hiding it. Use that to look at changes.
