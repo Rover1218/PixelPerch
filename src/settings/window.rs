@@ -1591,7 +1591,8 @@ mod tests {
         use windows::Win32::UI::WindowsAndMessaging::SendMessageW;
         let _queue = crate::ui_thread().unwrap();
         let dev = RenderDevice::new().unwrap();
-        create(&dev).unwrap();
+        let (tx, _rx) = EventSender::new(HWND::default());
+        create(&dev, &tx).unwrap();
         let hwnd = HWND(OPEN.get() as *mut _);
         let send = |msg: u32, w: usize, l: isize| unsafe { SendMessageW(hwnd, msg, Some(WPARAM(w)), Some(LPARAM(l))) };
         let mouse = |msg: u32, r: RectF, x: f32, y: f32| {
