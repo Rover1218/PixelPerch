@@ -42,6 +42,7 @@ use super::model::{Control, Page, Row, cards, chosen_language, languages, needs,
 use super::widgets::{self, INSET, Look, Pointer, R_CARD, R_CONTROL, WHITE, faint, lit};
 use crate::backup;
 use crate::config::{self, Config, Rgba, Theme};
+use crate::events::{AppEvent, EventSender};
 use crate::i18n::{tr, trf};
 use crate::layout::RectF;
 use crate::log;
@@ -149,6 +150,8 @@ const SLIDE_FRAME_MS: u32 = 15;
 struct Win {
     hwnd: HWND,
     dev: RenderDevice,
+    /// Tells the island what was saved.
+    tx: EventSender,
     _target: DesktopWindowTarget,
     content: SpriteVisual,
     surface: CompositionDrawingSurface,
@@ -187,7 +190,7 @@ struct View {
 }
 
 /// Opens the Settings window, or brings it forward if it is already open.
-pub fn open(dev: &RenderDevice) {
+pub fn open(dev: &RenderDevice, tx: &EventSender) {
     let open = OPEN.with(|o| o.get());
     if open != 0 {
         let h = HWND(open as *mut _);
@@ -199,7 +202,7 @@ pub fn open(dev: &RenderDevice) {
         }
         return;
     }
-    if let Err(e) = create(dev) {
+    if let Err(e) = create(dev, tx) {
         log::debug(&format!("settings window failed: {e}"));
     }
 }
@@ -220,7 +223,7 @@ pub fn reread() {
     }
 }
 
-fn create(dev: &RenderDevice) -> Result<()> {
+fn create(dev: &RenderDevice, tx: &EventSender) -> Result<()> {
     unsafe {
         let instance = GetModuleHandleW(None)?;
         let wc = WNDCLASSEXW {
@@ -255,7 +258,7 @@ fn create(dev: &RenderDevice) -> Result<()> {
         let scale = GetDpiForWindow(hwnd) as f32 / 96.0;
         let _ = SetWindowPos(hwnd, None, 0, 0, (START_W * scale) as i32, (START_H * scale) as i32, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOMOVE);
         glass(hwnd);
-        let win = Win::new(hwnd, dev.clone(), scale)?;
+        let win = Win::new(hwnd, dev.clone(), tx.clone(), scale)?;
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(Box::new(win)) as isize);
         OPEN.with(|o| o.set(hwnd.0 as isize));
         let _ = ShowWindow(hwnd, SW_SHOWNORMAL);
@@ -335,7 +338,7 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
 }
 
 impl Win {
-    fn new(hwnd: HWND, dev: RenderDevice, scale: f32) -> Result<Win> {
+    fn new(hwnd: HWND, dev: RenderDevice, tx: EventSender, scale: f32) -> Result<Win> {
         // What an earlier window was told is no news; a dialog still up is.
         backup::forget();
         if backup::state() == backup::State::Choosing {
@@ -355,6 +358,7 @@ impl Win {
         Ok(Win {
             hwnd,
             dev,
+            tx,
             _target: target,
             content,
             surface,
@@ -846,6 +850,8 @@ impl Win {
                 }
                 self.view.cfg = c;
                 self.view.unsaved = None;
+                // Watching the folder tells it too, but not on every PC.
+                self.tx.send(AppEvent::ConfigChanged);
             }
             Err(e) => {
                 log::debug(&format!("settings: {e}"));

@@ -98,7 +98,9 @@ right to left: `Painter` turns the reading direction, so use `Align::Left` and
 `Align::Right` as for English.
 
 **Config.** `data\config.toml` next to the exe. Every key is optional, unknown
-keys are reported, and edits take effect at once (`config/watch.rs`). The
+keys are reported, and edits take effect at once (`config/watch.rs`; the
+Settings window also says so itself). A file another program has open is read
+again a moment later, never taken as empty. The
 Settings window only changes single keys in the text (`settings/edit.rs`), so
 comments and order stay.
 
