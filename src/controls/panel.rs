@@ -41,6 +41,7 @@ pub enum TileId {
     Cast,
     Project,
     Mic,
+    StudioEffects,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -405,7 +406,7 @@ pub fn tiles(st: &ControlsState) -> Vec<TileSpec> {
         Some(m) => switch(Some(!m)),
         None => TileState::Missing,
     };
-    vec![
+    let mut all = vec![
         t(TileId::Wifi, '\u{E701}', wifi_label, switch(st.wifi), TileKind::Split),
         TileSpec { id: TileId::Bluetooth, glyph: '\u{E702}', label: bt_label, suffix: bt_suffix, state: switch(st.bluetooth), kind: TileKind::Split },
         t(TileId::Airplane, '\u{E709}', tr("Airplane mode"), switch(st.airplane), TileKind::Switch),
@@ -418,7 +419,15 @@ pub fn tiles(st: &ControlsState) -> Vec<TileSpec> {
         t(TileId::Cast, '\u{EC15}', tr("Cast"), TileState::Off, TileKind::Open(true)),
         t(TileId::Project, '\u{EBC6}', tr("Project"), TileState::Off, TileKind::Open(true)),
         t(TileId::Mic, if st.mic_muted == Some(true) { '\u{EC54}' } else { '\u{E720}' }, tr("Microphone"), mic, TileKind::Switch),
-    ]
+    ];
+    // Only where the PC has it: not greyed like missing hardware, for then it
+    // would add a page everywhere for nothing. No switch of its own either —
+    // the effects live in the camera driver and reading them would light the
+    // camera's lamp — so it only opens Windows' own panel.
+    if st.studio_effects {
+        all.push(t(TileId::StudioEffects, '\u{E722}', tr("Studio effects"), TileState::Off, TileKind::Open(false)));
+    }
+    all
 }
 
 /// What this PC doesn't have goes to the end; the rest keeps its order.
@@ -447,7 +456,7 @@ fn flip(st: &mut ControlsState, id: TileId) -> Option<ControlAction> {
             st.live_captions = !st.live_captions;
             ControlAction::LiveCaptions(st.live_captions)
         }
-        TileId::Accessibility | TileId::Cast | TileId::Project => return None,
+        TileId::Accessibility | TileId::Cast | TileId::Project | TileId::StudioEffects => return None,
     })
 }
 
@@ -1253,6 +1262,10 @@ impl Panel for ControlsPanel {
                 true
             }
             CtlAction::More(id) => {
+                if *id == TileId::StudioEffects {
+                    self.act(ControlAction::Open("ms-controlcenter:studioeffects"));
+                    return false;
+                }
                 match detail_kind_of(*id) {
                     Some(kind) => self.open_detail(kind),
                     None => false,
@@ -1518,6 +1531,18 @@ mod tests {
         assert_eq!(flip(&mut st, TileId::Bluetooth), Some(ControlAction::Bluetooth(true)));
         assert_eq!(st.bluetooth, Some(true));
         assert_eq!(flip(&mut st, TileId::Mic), Some(ControlAction::MicMute(true)));
+    }
+
+    #[test]
+    fn the_studio_effects_tile_is_only_where_the_pc_has_it() {
+        assert!(!tiles(&state()).iter().any(|t| t.id == TileId::StudioEffects));
+        let st = ControlsState { studio_effects: true, ..state() };
+        let tile = tiles(&st).into_iter().find(|t| t.id == TileId::StudioEffects).expect("tile");
+        assert_eq!(tile.kind, TileKind::Open(false));
+        assert_eq!(tile.state, TileState::Off);
+        // Not a switch: flipping it does nothing.
+        let mut st = st;
+        assert_eq!(flip(&mut st, TileId::StudioEffects), None);
     }
 
     #[test]

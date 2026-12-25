@@ -544,6 +544,7 @@ Sticky keys
 Sticky keys aren't available
 Stopped; the rest wasn't converted
 Storage
+Studio effects
 Sunset
 Support PixelPerch
 Synced lyrics

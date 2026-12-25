@@ -475,6 +475,7 @@ Sticky keys	固定キー
 Sticky keys aren't available	固定キーは利用できません
 Stopped; the rest wasn't converted	停止しました。残りは変換されていません
 Storage	ストレージ
+Studio effects	スタジオ エフェクト
 Sunset	サンセット
 Synced lyrics	同期歌詞
 System properties	システムのプロパティ

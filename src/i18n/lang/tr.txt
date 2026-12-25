@@ -497,6 +497,7 @@ Sticky keys	Yapışkan Tuşlar
 Sticky keys aren't available	Yapışkan Tuşlar kullanılamıyor
 Stopped; the rest wasn't converted	Durduruldu; kalanlar dönüştürülmedi
 Storage	Depolama
+Studio effects	Stüdyo efektleri
 Sunset	Gün batımı
 Synced lyrics	Eşitlenmiş şarkı sözleri
 System properties	Sistem özellikleri

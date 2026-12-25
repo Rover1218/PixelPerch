@@ -475,6 +475,7 @@ Sticky keys	Einrastfunktion
 Sticky keys aren't available	Einrastfunktion nicht verfügbar
 Stopped; the rest wasn't converted	Angehalten; der Rest wurde nicht konvertiert
 Storage	Speicher
+Studio effects	Studioeffekte
 Sunset	Abendrot
 Synced lyrics	Synchronisierte Songtexte
 System properties	Systemeigenschaften

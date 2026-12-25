@@ -475,6 +475,7 @@ Sticky keys	स्टिकी कुंजियाँ
 Sticky keys aren't available	स्टिकी कुंजियाँ उपलब्ध नहीं हैं
 Stopped; the rest wasn't converted	रोका गया; बाकी कन्वर्ट नहीं हुए
 Storage	संग्रहण
+Studio effects	स्टूडियो इफ़ेक्ट्स
 Sunset	सूर्यास्त
 Synced lyrics	सिंक किए गए बोल
 System properties	सिस्टम गुण

@@ -475,6 +475,7 @@ Sticky keys	Teclas de aderência
 Sticky keys aren't available	Teclas de aderência não disponíveis
 Stopped; the rest wasn't converted	Parado; o resto não foi convertido
 Storage	Armazenamento
+Studio effects	Efeitos de Estúdio
 Sunset	Pôr do sol
 Synced lyrics	Letras sincronizadas
 System properties	Propriedades do sistema

@@ -205,9 +205,33 @@ pub fn set_nearby(on: bool) -> Result<(), String> {
     super::registry::write_number(CDP_KEY, NEAR_SHARE, if on { NEAR_SHARE_MY_DEVICES } else { 0 })
 }
 
+/// This PC has Windows Studio Effects (its quick settings panel answers to
+/// `ms-controlcenter:studioeffects`). The effects themselves belong to the
+/// camera driver and can only be read with the camera open, which would light
+/// its lamp; the tile only opens Windows' own panel, it can't be a switch.
+pub fn studio_effects() -> bool {
+    use windows::Foundation::Uri;
+    use windows::System::{LaunchQuerySupportStatus, LaunchQuerySupportType, Launcher};
+    // A property of the PC, not something that comes and goes: ask once.
+    static HAS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *HAS.get_or_init(|| {
+        let Ok(uri) = Uri::CreateUri(&HSTRING::from("ms-controlcenter:studioeffects")) else { return false };
+        Launcher::QueryUriSupportAsync(&uri, LaunchQuerySupportType::Uri)
+            .and_then(|op| op.join())
+            .map(|s| s == LaunchQuerySupportStatus::Available)
+            .unwrap_or(false)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[ignore]
+    fn live_studio_effects_probe() {
+        println!("studio_effects: {}", studio_effects());
+    }
 
     #[test]
     fn energy_saver_sends_the_settings_switch_values_and_reads_any_saving_level_as_on() {
