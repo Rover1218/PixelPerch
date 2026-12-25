@@ -1,0 +1,34 @@
+name: Try
+on:
+  push:
+    branches: [claude/project-thread-9uc1wp]
+permissions:
+  contents: read
+jobs:
+  suite:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        features: ["", "--features store"]
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --quiet ${{ matrix.features }}
+  app:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        src: [HEAD, 7f536f628bbe5f66f9cc9d8fbac3a1dff885c572]
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - shell: pwsh
+        run: |
+          copy .github/try/try.ps1 $env:RUNNER_TEMP
+          git checkout -q ${{ matrix.src }}
+          cargo build --quiet
+          powershell -ExecutionPolicy Bypass -File $env:RUNNER_TEMP\try.ps1
+          exit 0
