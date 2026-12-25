@@ -163,6 +163,10 @@ copies ask the newest release for `update-arm64.json`.
 - **Windows of programs run as administrator** (`winwatch.rs`): `ShowWindow`
   does nothing to them, so `activate` opens a minimised one with
   `SwitchToThisWindow` (#160).
+- **Start on the clicked dock's screen** (`start.rs`): Explorer's hidden taskbar
+  opens it on the main screen only. With several screens the shell's own
+  launcher (undocumented COM, asked on a thread) is told the screen first; any
+  failure, Open-Shell or StartAllBack falls back to the usual way.
 - **A click past the Start menu** (`PAST_PANEL` in `winwatch.rs`, #304): when
   Start or Search closes, Windows gives the front back to the window that had it
   before, which may be a fullscreen game covering the app just clicked. So for
