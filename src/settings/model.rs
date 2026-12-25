@@ -578,7 +578,6 @@ pub fn pages() -> Vec<Page> {
                 row(k!("Volume with the wheel"), k!("Scroll over the dock to turn the volume"), toggle("taskbar", "wheel_volume", |c| c.taskbar.wheel_volume)),
                 row(k!("Show desktop"), k!("A thin strip at the end of the dock"), toggle("taskbar", "desktop", |c| c.taskbar.desktop)),
                 row(k!("Line on Show desktop"), k!("Without it, the strip lights up only under the pointer"), toggle("taskbar", "desktop_line", |c| c.taskbar.desktop && c.taskbar.desktop_line)),
-                row(k!("theHUB on the dock"), k!("While theHUB runs in its mini layout, its bar sits at the dock's end"), toggle("taskbar", "thehub", |c| c.taskbar.thehub)),
                 row(k!("Icon zoom"), k!("Icons grow under the pointer"), toggle("taskbar", "zoom", |c| c.taskbar.zoom)).apart(),
                 row(
                     k!("Animation speed"),
@@ -609,6 +608,7 @@ pub fn pages() -> Vec<Page> {
                 row(k!("Codex limits on the dock"), k!("How much of its limits is used, as Codex notes it on this PC; a click opens its page"), toggle("taskbar", "codex", |c| c.taskbar.codex)),
                 row(k!("Claude limits on the dock"), k!("How much of its limits is used, asked of Claude Code every five minutes; it has to be installed and signed in. A click opens its page"), toggle("taskbar", "claude", |c| c.taskbar.claude)),
                 row(k!("Weather on the dock"), k!("The town typed in the Widgets tab, asked every half hour; a click opens that tab"), toggle("taskbar", "weather", |c| c.taskbar.weather)),
+                row(k!("theHUB on the dock"), k!("While theHUB runs in its mini layout, its bar sits at the dock's end"), toggle("taskbar", "thehub", |c| c.taskbar.thehub)),
                 row(k!("HORUS on the dock"), k!("While HORUS' mini bar is locked, it sits beside the dock's clock"), toggle("taskbar", "horus", |c| c.taskbar.horus)),
                 row(k!("Bubbles"), k!("A rounded box behind each item beside the dock's clock"), toggle("taskbar", "bubbles", |c| c.taskbar.bubbles)).apart(),
             ],
@@ -881,7 +881,7 @@ mod tests {
             .collect();
         assert_eq!(
             keys,
-            ["enabled", "shape", "width", "edge", "align", "vertical_align", "autohide", "hide", "handle", "room", "under", "monitors", "apps", "tray", "badges", "start_logo", "start_color", "search_color", "start", "search", "mic", "network", "net_speed", "sound", "language", "ime", "battery", "quick", "clock", "wheel_volume", "desktop", "desktop_line", "thehub", "zoom", "speed", "height", "icons", "gap"]
+            ["enabled", "shape", "width", "edge", "align", "vertical_align", "autohide", "hide", "handle", "room", "under", "monitors", "apps", "tray", "badges", "start_logo", "start_color", "search_color", "start", "search", "mic", "network", "net_speed", "sound", "language", "ime", "battery", "quick", "clock", "wheel_volume", "desktop", "desktop_line", "zoom", "speed", "height", "icons", "gap"]
         );
     }
 
