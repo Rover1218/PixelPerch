@@ -397,6 +397,26 @@ Only icons on the buttons	סמלים בלבד על הלחצנים
 Only read: PixelPerch never changes your calendar.	קריאה בלבד: PixelPerch לעולם לא משנה את לוח השנה שלך.
 Only that screen's	רק של אותו מסך
 Opacity	אטימות
+Glass rim	שפת הזכוכית
+None	ללא
+Sheen	ברק
+Gradient rim	שפה מדורגת
+Soft halo	הילה רכה
+For see-through themes	לערכות נושא שקופות
+Rim colour	צבע השפה
+For every glass rim; white without one	לכל שפות הזכוכית; לבן בלי צבע
+Glass edge light	אור בשפת הזכוכית
+How bright the rim is	כמה השפה בהירה
+Cursor edge reflection	השתקפות ליד הסמן
+The rim lights up near the pointer	השפה מוארת ליד הסמן
+Glass blur	טשטוש הזכוכית
+On top of Windows' own blur	בנוסף לטשטוש של Windows
+Glass vibrancy	חיוניות הזכוכית
+How strong the colours behind the glass are	כמה חזקים הצבעים שמאחורי הזכוכית
+Glass readability	קריאות הזכוכית
+Dims bright windows behind it	מעמעם חלונות בהירים שמאחוריה
+Glass as it came	הזכוכית המקורית
+Puts these glass settings back	מחזיר את הגדרות הזכוכית האלה
 Open	פתח
 Open Google Calendar's settings with the button below.	פתח את ההגדרות של Google Calendar באמצעות הלחצן שלמטה.
 Open island	פתח אי
@@ -566,6 +586,10 @@ That picture couldn't be written	לא ניתן היה לשמור את התמונ
 That time is over	הזמן הזה כבר עבר
 The AI tab is full: hide one to add another.	כרטיסיית הבינה המלאכותית מלאה: הסתר אחד כדי להוסיף אחר.
 The Windows logo in your accent colour, or in Windows' blue	הסמל של Windows בצבע ההדגשה שלך, או בכחול של Windows
+Start button colour	צבע לחצן התחל
+The Windows logo in a colour of your own	הלוגו של Windows בצבע משלך
+Search icon colour	צבע סמל החיפוש
+The dock's search icon in a colour of your own	סמל החיפוש בתחנת העגינה בצבע משלך
 The clipboard has no link or program path.	אין בלוח ההעתקה קישור או נתיב של תוכנה.
 The closed island stays a thin line; hover it to see the music	האי הסגור נשאר קו דק; רחף מעליו כדי לראות את המוזיקה
 The dock sits in the middle of this edge	תחנת העגינה ממוקמת באמצע הקצה הזה
@@ -756,6 +780,8 @@ under 1 min	פחות מדקה
 {}m	{} דק'
 Centred	ממורכז
 From the top	מלמעלה
+Icon alignment	יישור הסמלים
+Centred, or from the left like Windows' taskbar can, on a dock along the bottom or top	ממורכזים או מצד שמאל, כמו ששורת המשימות של Windows מאפשרת, בדוק בתחתית או למעלה
 Icons on a side dock	סמלים בדוק צדדי
 Start at the top and add below, or centred along the side	להתחיל מלמעלה ולהוסיף מתחת, או למרכז לאורך הצד
 Player doesn't report progress	הנגן אינו מדווח על התקדמות
@@ -782,6 +808,8 @@ This replaces your settings, notes, tasks and reminders.	הפעולה מחליפ
 The backup couldn't be saved.	לא ניתן היה לשמור את הגיבוי.
 This is no PixelPerch backup, or it is damaged.	זה אינו גיבוי של PixelPerch, או שהוא פגום.
 The backup couldn't be restored. Nothing was changed.	לא ניתן היה לשחזר את הגיבוי. דבר לא השתנה.
+Bubbles	בועות
+A rounded box behind each item beside the dock's clock	תיבה מעוגלת מאחורי כל פריט ליד השעון
 Weather on the dock	מזג האוויר בתחנת העגינה
 The town typed in the Widgets tab, asked every half hour; a click opens that tab	העיר שהוקלדה בלשונית הווידג'טים, נבדקת כל חצי שעה; לחיצה פותחת את הלשונית
 Codex limits on the dock	מגבלות Codex בתחנת העגינה

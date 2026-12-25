@@ -359,6 +359,26 @@ Only open apps	Ouvertes seulement
 Only read: PixelPerch never changes your calendar.	Lecture seule : PixelPerch ne modifie jamais votre calendrier.
 Only that screen's	Celles de cet écran
 Opacity	Opacité
+Glass rim	Bord du verre
+None	Aucun
+Sheen	Éclat
+Gradient rim	Bord dégradé
+Soft halo	Halo doux
+For see-through themes	Pour les thèmes translucides
+Rim colour	Couleur du bord
+For every glass rim; white without one	Pour chaque bord du verre ; blanc sans couleur
+Glass edge light	Lumière du bord
+How bright the rim is	La luminosité du bord
+Cursor edge reflection	Reflet près du pointeur
+The rim lights up near the pointer	Le bord s'éclaire près du pointeur
+Glass blur	Flou du verre
+On top of Windows' own blur	En plus du flou de Windows
+Glass vibrancy	Vivacité du verre
+How strong the colours behind the glass are	L'intensité des couleurs derrière le verre
+Glass readability	Lisibilité du verre
+Dims bright windows behind it	Assombrit les fenêtres claires derrière
+Glass as it came	Verre d'origine
+Puts these glass settings back	Rétablit ces réglages du verre
 Open	Ouvrir
 Open Google Calendar's settings with the button below.	Ouvrez les paramètres de Google Agenda avec le bouton ci-dessous.
 Open Outlook's shared calendar settings with the button below.	Ouvrez les paramètres des calendriers partagés d'Outlook avec le bouton ci-dessous.
@@ -683,6 +703,10 @@ Keyboard language	Langue du clavier
 Shown when you have more than one; a click switches	Visible si le clavier a plusieurs langues. Cliquez pour changer de langue
 Start button	Bouton Démarrer
 The Windows logo in your accent colour, or in Windows' blue	Le logo Windows dans votre couleur d'accentuation ou en bleu Windows
+Start button colour	Couleur du bouton Démarrer
+The Windows logo in a colour of your own	Le logo Windows dans la couleur de votre choix
+Search icon colour	Couleur de l'icône de recherche
+The dock's search icon in a colour of your own	L'icône de recherche du dock dans la couleur de votre choix
 Windows blue	Bleu Windows
 Keep room for the island	Réserver de la place pour l'îlot
 Maximised and snapped windows stop below it	Les fenêtres agrandies et ancrées s'arrêtent en dessous
@@ -761,6 +785,8 @@ Tray icons	Icônes de notification
 Hidden	Masqué
 Centred	Centré
 From the top	En haut
+Icon alignment	Alignement des icônes
+Centred, or from the left like Windows' taskbar can, on a dock along the bottom or top	Centrées ou à partir de la gauche, comme le permet la barre des tâches de Windows, sur un dock en bas ou en haut
 Icons on a side dock	Icônes sur un dock latéral
 Start at the top and add below, or centred along the side	Commencer en haut et ajouter en dessous, ou centrer le long du côté
 Player doesn't report progress	Le lecteur ne transmet pas la progression
@@ -781,6 +807,8 @@ This replaces your settings, notes, tasks and reminders.	Cela remplace vos param
 The backup couldn't be saved.	La sauvegarde n’a pas pu être enregistrée.
 This is no PixelPerch backup, or it is damaged.	Ce n’est pas une sauvegarde PixelPerch, ou elle est endommagée.
 The backup couldn't be restored. Nothing was changed.	La sauvegarde n’a pas pu être restaurée. Rien n’a été modifié.
+Bubbles	Bulles
+A rounded box behind each item beside the dock's clock	Un cadre arrondi derrière chaque élément à côté de l'horloge du dock
 Weather on the dock	Météo dans le dock
 The town typed in the Widgets tab, asked every half hour; a click opens that tab	La ville saisie dans l'onglet Widgets, demandée toutes les demi-heures ; un clic ouvre cet onglet
 Codex limits on the dock	Limites de Codex dans le dock

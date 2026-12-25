@@ -276,14 +276,23 @@ pub fn slider(p: &mut Painter, track: RectF, frac: f32, look: Look) {
     p.circle(x, cy, dot, accent);
 }
 
-const BUTTON_H: f32 = 30.0;
+pub const BUTTON_H: f32 = 30.0;
 /// Room on each side of a button's words.
 const BUTTON_ROOM: f32 = 16.0;
 
+fn button_words() -> TextStyle {
+    TextStyle { size: 13.0, color: WHITE, align: Align::Center, ..TextStyle::default() }
+}
+
+/// How wide `button` draws one that says `label`.
+pub fn button_width(p: &Painter, label: &str) -> f32 {
+    p.text_width(label, &button_words()).ceil() + 2.0 * BUTTON_ROOM
+}
+
 /// A button at (`x`, `y`); returns where it is.
 pub fn button(p: &mut Painter, ptr: &Pointer, x: f32, y: f32, label: &str) -> RectF {
-    let st = TextStyle { size: 13.0, color: WHITE, align: Align::Center, ..TextStyle::default() };
-    let b = RectF { x, y, w: p.text_width(label, &st).ceil() + 2.0 * BUTTON_ROOM, h: BUTTON_H };
+    let st = button_words();
+    let b = RectF { x, y, w: button_width(p, label), h: BUTTON_H };
     let look = ptr.look(b);
     let fill = match look {
         Look::Idle => 0x0F,

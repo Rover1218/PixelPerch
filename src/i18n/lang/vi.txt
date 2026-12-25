@@ -361,6 +361,26 @@ Only open apps	Chỉ ứng dụng đang mở
 Only read: PixelPerch never changes your calendar.	Chỉ đọc: PixelPerch không bao giờ thay đổi lịch của bạn.
 Only that screen's	Chỉ của màn hình đó
 Opacity	Độ mờ đục
+Glass rim	Viền kính
+None	Không
+Sheen	Ánh bóng
+Gradient rim	Viền chuyển màu
+Soft halo	Quầng sáng dịu
+For see-through themes	Cho chủ đề trong suốt
+Rim colour	Màu viền
+For every glass rim; white without one	Cho mọi viền kính; không chọn thì màu trắng
+Glass edge light	Ánh sáng viền kính
+How bright the rim is	Viền sáng đến mức nào
+Cursor edge reflection	Phản chiếu gần con trỏ
+The rim lights up near the pointer	Viền sáng lên khi con trỏ ở gần
+Glass blur	Độ mờ của kính
+On top of Windows' own blur	Thêm vào độ mờ sẵn có của Windows
+Glass vibrancy	Độ rực của kính
+How strong the colours behind the glass are	Màu phía sau kính đậm đến mức nào
+Glass readability	Độ dễ đọc của kính
+Dims bright windows behind it	Làm tối các cửa sổ sáng phía sau
+Glass as it came	Kính ban đầu
+Puts these glass settings back	Đưa các cài đặt kính này về như cũ
 Open	Mở
 Open Google Calendar's settings with the button below.	Mở cài đặt Google Calendar bằng nút bên dưới.
 Open Outlook's shared calendar settings with the button below.	Mở cài đặt lịch chia sẻ của Outlook bằng nút bên dưới.
@@ -693,6 +713,10 @@ Quick settings	Cài đặt nhanh
 Shown when you have more than one; a click switches	Hiện khi có nhiều ngôn ngữ bàn phím. Nhấp để chuyển ngôn ngữ
 Start button	Nút Start
 The Windows logo in your accent colour, or in Windows' blue	Logo Windows theo màu nhấn của bạn, hoặc màu xanh của Windows
+Start button colour	Màu nút Start
+The Windows logo in a colour of your own	Logo Windows theo màu bạn chọn
+Search icon colour	Màu biểu tượng tìm kiếm
+The dock's search icon in a colour of your own	Biểu tượng tìm kiếm trên dock theo màu bạn chọn
 Volume per app	Âm lượng theo ứng dụng
 Wi-Fi or cable; a click shows how fast it is	Wi-Fi hoặc cáp; nhấp để xem tốc độ
 Network speed always shown	Luôn hiện tốc độ mạng
@@ -761,6 +785,8 @@ Tray icons	Biểu tượng khay hệ thống
 Hidden	Ẩn
 Centred	Căn giữa
 From the top	Từ trên xuống
+Icon alignment	Căn chỉnh biểu tượng
+Centred, or from the left like Windows' taskbar can, on a dock along the bottom or top	Căn giữa hoặc bắt đầu từ bên trái như thanh tác vụ Windows, trên dock ở dưới hoặc trên
 Icons on a side dock	Biểu tượng trên dock cạnh
 Start at the top and add below, or centred along the side	Bắt đầu từ trên và thêm xuống dưới, hoặc căn giữa dọc theo cạnh
 Player doesn't report progress	Trình phát không báo cáo tiến độ
@@ -781,6 +807,8 @@ This replaces your settings, notes, tasks and reminders.	Thao tác này thay th�
 The backup couldn't be saved.	Không thể lưu bản sao lưu.
 This is no PixelPerch backup, or it is damaged.	Đây không phải bản sao lưu của PixelPerch, hoặc tệp đã hỏng.
 The backup couldn't be restored. Nothing was changed.	Không thể khôi phục bản sao lưu. Chưa có gì thay đổi.
+Bubbles	Bong bóng
+A rounded box behind each item beside the dock's clock	Một khung bo tròn sau mỗi mục cạnh đồng hồ của dock
 Weather on the dock	Thời tiết trên dock
 The town typed in the Widgets tab, asked every half hour; a click opens that tab	Thành phố đã nhập trong thẻ Tiện ích, hỏi lại mỗi nửa giờ; nhấp để mở thẻ đó
 Codex limits on the dock	Giới hạn Codex trên dock

@@ -45,6 +45,19 @@ frame. Content is drawn with Direct2D and DirectWrite through `Painter`
 (`src/ui/painter.rs`), in DIPs, only when something changed. While drawing,
 panels push `HitRegion`s; clicks are matched against those.
 
+**Glass** (`[glass]`, `config/glass.rs`, `render/glass.rs`, the fork's own): every
+theme carries it, so `IslandVisual::set_theme` is all a window needs. What is behind
+(blur, vibrancy, readability) is an effect on the host backdrop; Windows has already
+blurred that, so `blur` only adds. The rim is a line on the same geometry that clips
+the island, so it springs with it; along the shoulders it is a curve of its own. Our
+windows end with the glass, so the soft halo falls inwards. Plain themes have none of
+it. `rim_color` colours the whole rim, a little stronger than white (`COLOURED`), and
+the dock's own fine line with it. Grain was tried and taken out: the owner found it
+ugly; `noise` in a file is still read, and ignored. As it comes, nothing is added and no effect is made. The looks are OpenTaskbar's
+(MIT): keep its notice in `render/glass.rs`. `cargo test live_glass --
+--ignored --nocapture --test-threads=1` shows them all (they share a place on
+the screen).
+
 **Panels.** Each tab implements `Panel` (`src/panels/mod.rs`): `draw`,
 `on_open`, `on_close`, `on_action`, `on_event`, and more with defaults
 (`on_press` and `on_press_move` for selecting text, `on_hover` for what the
@@ -85,7 +98,9 @@ right to left: `Painter` turns the reading direction, so use `Align::Left` and
 `Align::Right` as for English.
 
 **Config.** `data\config.toml` next to the exe. Every key is optional, unknown
-keys are reported, and edits take effect at once (`config/watch.rs`). The
+keys are reported, and edits take effect at once (`config/watch.rs`; the
+Settings window also says so itself). A file another program has open is read
+again a moment later, never taken as empty. The
 Settings window only changes single keys in the text (`settings/edit.rs`), so
 comments and order stay.
 
@@ -151,7 +166,9 @@ copies ask the newest release for `update-arm64.json`.
   `[taskbar] room` (on by default) keeps that strip also with auto-hide
   "over maximised windows": `TaskbarCfg::tucking` then says the dock never
   tucks for them. Fullscreen still sends it away; `hide = "always"` keeps no
-  room.
+  room. Room and hiding over maximised windows exclude each other, so Settings
+  and the dock's menu show Auto-hide by `tucking`, and switching it on there
+  switches `room` off (`needs` in `settings/model.rs`).
 - **Win+D must leave nothing on top** (#194, #197). Windows brings each window
   back behind the one it was behind before; behind a dock that has just come to
   the front, it stays above everything for good. So a dock keeps its place when
@@ -180,6 +197,9 @@ copies ask the newest release for `update-arm64.json`.
 - **Items beside the clock** (`[taskbar] status_order`, #254) have an order of
   their own; what the list leaves out follows in the usual order. **IME mode**
   (`[taskbar] ime`, `lang.rs`, #274) is off at first.
+- **Where its icons start** (`TaskbarCfg::starts_at_end`): `[taskbar] align` for a
+  dock along the bottom or top (the fork's own), `vertical_align` down a side.
+  A full-width dock moves only Start and the apps, a fitted one moves whole.
 - **Which apps a dock shows** (`[taskbar] apps`): all, only those open on its
   screen with the pins ("screen"), or without them ("open", #185).
 - **Right-clicking the dock** (`buttons.rs`, `dock_lines`) also offers
@@ -234,6 +254,7 @@ copies ask the newest release for `update-arm64.json`.
   buttons (mic to clock) are dragged into place and saved when the button comes
   up. The system buttons go into upstream's `status_order`; the fork's older
   `system_order` is only read, while that is empty (`TaskbarCfg::order`).
+  These differ in length: `slot_for` keeps two from changing places for ever.
   theHUB's room and Show desktop stay at the end.
 - **theHUB at the dock's end** (`hub.rs`, `[taskbar] thehub`): theHUB, the
   owner's own Tauri app, writes the room its mini bar wants to `hub.json` and
@@ -244,7 +265,8 @@ copies ask the newest release for `update-arm64.json`.
   minute tick notices a crashed theHUB). The Store's copy has its AppData
   written to a private place, so there theHUB can't see `slot.json`.
 - **What the fork adds beside the clock** has a Settings page of its own, Dock
-  widgets, as the owner asked: not among the Taskbar page's rows.
+  widgets, as the owner asked: not among the Taskbar page's rows. On a short dock
+  these go before the apps do (`with_a_widget_less` in `layout.rs`).
 - **Batteries on the dock** (`devices.rs`, `hid.rs`, `[taskbar] devices`, off at
   first): Logitech by HID++ 2.0 and SteelSeries' Arctis Nova 7 family, asked every
   other minute on a thread. Only devices of these two makers are ever opened, only
@@ -270,9 +292,17 @@ copies ask the newest release for `update-arm64.json`.
   `[widgets] place`, asked by the minute tick once half an hour has passed. The
   answer is the Widgets tab's own `AppEvent::Weather`, so either one's request
   serves both. It goes after three hours without a newer answer.
+- **Bubbles** (`DockParts::bubbles`, `[taskbar] bubbles`, off at first): a box
+  behind each item after the divider; plain icons in a row share one, tray icons
+  have none.
+- **Colours of the user's own** (`rim_color`, `start_color`, `search_color`): `""`
+  is none. In Settings they are `Control::Colour`, with the picker in
+  `settings/colour.rs`; the window's one text field is the picker's code.
 - **The hide tab** (`handle.rs`, `[taskbar] handle`): a small window of its
-  own above the dock's end, over theHUB's room. A click only writes
-  `autohide` and `hide`, as Settings does. While the dock is tucked it lies
+  own above the dock's end, over theHUB's room. A click writes `autohide` and
+  `hide`, as Settings does, and the next one puts back what they were
+  (`before_tab`, forgotten when PixelPerch ends: then Auto-hide just goes off).
+  While the dock is tucked it lies
   on the screen's edge above the strip, so it can still be clicked.
 - `[taskbar] preview = true` draws the dock over Windows' taskbar without
   hiding it. Use that to look at changes.

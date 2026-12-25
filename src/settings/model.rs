@@ -3,7 +3,8 @@
 
 use std::ops::Range;
 
-use crate::config::{Backdrop, Rgba, BarApps, BatteryOpens, QuickButton, StartLogo, BarEdge, BarHide, BarMonitors, BarShape, BarSpeed, BarWidth, ClockDate, Config, Dodge, FollowMode, Idle, OpenOn, PANELS, Shape, SortBy, TimeFormat, VerticalAlign, with_panel};
+use crate::config::glass::{self, Rim};
+use crate::config::{Align, Backdrop, Rgba, BarApps, BatteryOpens, QuickButton, StartLogo, BarEdge, BarHide, BarMonitors, BarShape, BarSpeed, BarWidth, ClockDate, Config, Dodge, FollowMode, Idle, OpenOn, PANELS, Shape, SortBy, TaskbarCfg, TimeFormat, VerticalAlign, with_panel};
 use crate::i18n::Lang;
 use crate::layout::{OPEN_WIDTH_MIN, SLIM_H_MAX, SLIM_H_MIN};
 use crate::panels::PanelId;
@@ -33,6 +34,8 @@ pub enum Control {
     Toggle { table: &'static str, key: &'static str, get: fn(&Config) -> bool },
     Choice { table: &'static str, key: &'static str, options: &'static [(&'static str, &'static str)], get: fn(&Config) -> &'static str },
     Slider { table: &'static str, key: &'static str, min: f32, max: f32, step: f32, unit: &'static str, get: fn(&Config) -> f32 },
+    /// A colour of the user's own, or none.
+    Colour { table: &'static str, key: &'static str, get: fn(&Config) -> Option<Rgba> },
     /// One tab on or off (the top-level `panels` list).
     Panel(&'static str),
     /// Theme cards with colour swatches (top-level `theme`).
@@ -57,6 +60,8 @@ pub enum Control {
     Player,
     /// The languages as chips (`general.language`).
     Language,
+    /// A button that puts `[glass]` back as it comes.
+    RestoreGlass,
 }
 
 pub struct Row {
@@ -138,6 +143,10 @@ fn toggle(table: &'static str, key: &'static str, get: fn(&Config) -> bool) -> C
 #[allow(clippy::too_many_arguments)]
 fn slider(table: &'static str, key: &'static str, min: f32, max: f32, step: f32, unit: &'static str, get: fn(&Config) -> f32) -> Control {
     Control::Slider { table, key, min, max, step, unit, get }
+}
+
+fn colour(table: &'static str, key: &'static str, get: fn(&Config) -> Option<Rgba>) -> Control {
+    Control::Colour { table, key, get }
 }
 
 pub fn pages() -> Vec<Page> {
@@ -285,6 +294,32 @@ pub fn pages() -> Vec<Page> {
                         get: |c| if c.island.shape == Shape::Hanging { "hanging" } else { "floating" },
                     },
                 ),
+                row(
+                    k!("Glass rim"),
+                    k!("For see-through themes"),
+                    Control::Choice {
+                        table: "glass",
+                        key: "rim",
+                        options: &[("none", k!("None")), ("sheen", k!("Sheen")), ("gradient", k!("Gradient rim")), ("halo", k!("Soft halo"))],
+                        get: |c| match c.glass.rim {
+                            Rim::None => "none",
+                            Rim::Sheen => "sheen",
+                            Rim::Gradient => "gradient",
+                            Rim::Halo => "halo",
+                        },
+                    },
+                ).apart(),
+                row(k!("Rim colour"), k!("For every glass rim; white without one"), colour("glass", "rim_color", |c| c.glass.rim_color)),
+                row(k!("Glass edge light"), k!("How bright the rim is"), slider("glass", "edge_light", 0.0, 100.0, 1.0, "%", |c| c.glass.edge_light)),
+                row(k!("Cursor edge reflection"), k!("The rim lights up near the pointer"), toggle("glass", "pointer", |c| c.glass.pointer)),
+                row(k!("Glass blur"), k!("On top of Windows' own blur"), slider("glass", "blur", 0.0, glass::BLUR_MAX, 1.0, " px", |c| c.glass.blur)),
+                row(k!("Glass vibrancy"), k!("How strong the colours behind the glass are"), slider("glass", "vibrancy", glass::VIBRANCY_MIN, glass::VIBRANCY_MAX, 5.0, "%", |c| c.glass.vibrancy)),
+                row(
+                    k!("Glass readability"),
+                    k!("Dims bright windows behind it"),
+                    slider("glass", "readability", 0.0, 100.0, 5.0, "%", |c| c.glass.readability),
+                ),
+                row(k!("Glass as it came"), k!("Puts these glass settings back"), Control::RestoreGlass),
                 row(k!("Closed width"), "", slider("island", "collapsed_w", 140.0, 320.0, 2.0, "", |c| c.island.collapsed_w)).apart(),
                 row(k!("Closed height"), "", slider("island", "collapsed_h", 26.0, 44.0, 1.0, "", |c| c.island.collapsed_h)),
                 row(k!("Clock size"), "", slider("island", "clock_size", crate::config::CLOCK_SIZE_MIN, crate::config::CLOCK_SIZE_MAX, 5.0, "%", |c| c.island.clock_size)),
@@ -400,6 +435,19 @@ pub fn pages() -> Vec<Page> {
                     },
                 ),
                 row(
+                    k!("Icon alignment"),
+                    k!("Centred, or from the left like Windows' taskbar can, on a dock along the bottom or top"),
+                    Control::Choice {
+                        table: "taskbar",
+                        key: "align",
+                        options: &[("centre", k!("Centred")), ("left", k!("Left"))],
+                        get: |c| match c.taskbar.align {
+                            Align::Left => "left",
+                            Align::Centre => "centre",
+                        },
+                    },
+                ),
+                row(
                     k!("Icons on a side dock"),
                     k!("Start at the top and add below, or centred along the side"),
                     Control::Choice {
@@ -415,7 +463,7 @@ pub fn pages() -> Vec<Page> {
                 row(
                     k!("Auto-hide"),
                     k!("Push the pointer against the edge to bring the dock back"),
-                    toggle("taskbar", "autohide", |c| c.taskbar.hiding() != BarHide::Off),
+                    toggle("taskbar", "autohide", |c| c.taskbar.tucking() != BarHide::Off),
                 ).apart(),
                 row(
                     k!("Hide the dock"),
@@ -492,6 +540,8 @@ pub fn pages() -> Vec<Page> {
                         get: |c| if c.taskbar.start_logo == StartLogo::Windows { "windows" } else { "accent" },
                     },
                 ),
+                row(k!("Start button colour"), k!("The Windows logo in a colour of your own"), colour("taskbar", "start_color", |c| c.taskbar.start_color)),
+                row(k!("Search icon colour"), k!("The dock's search icon in a colour of your own"), colour("taskbar", "search_color", |c| c.taskbar.search_color)),
                 row(k!("Start on the dock"), k!("Off: the Windows key still opens Start"), toggle("taskbar", "start", |c| c.taskbar.start)),
                 row(k!("Search on the dock"), k!("Opens Windows' search"), toggle("taskbar", "search", |c| c.taskbar.search)),
                 row(k!("Microphone on the dock"), k!("Shows when it's muted or in use; a click opens its settings"), toggle("taskbar", "mic", |c| c.taskbar.mic)),
@@ -559,6 +609,7 @@ pub fn pages() -> Vec<Page> {
                 row(k!("Codex limits on the dock"), k!("How much of its limits is used, as Codex notes it on this PC; a click opens its page"), toggle("taskbar", "codex", |c| c.taskbar.codex)),
                 row(k!("Claude limits on the dock"), k!("How much of its limits is used, asked of Claude Code every five minutes; it has to be installed and signed in. A click opens its page"), toggle("taskbar", "claude", |c| c.taskbar.claude)),
                 row(k!("Weather on the dock"), k!("The town typed in the Widgets tab, asked every half hour; a click opens that tab"), toggle("taskbar", "weather", |c| c.taskbar.weather)),
+                row(k!("Bubbles"), k!("A rounded box behind each item beside the dock's clock"), toggle("taskbar", "bubbles", |c| c.taskbar.bubbles)).apart(),
             ],
         },
         Page {
@@ -720,9 +771,22 @@ pub fn chosen_language(value: &str) -> &'static str {
     Lang::from_code(value).map_or(crate::i18n::SYSTEM, Lang::code)
 }
 
-/// What a switch turned `on` needs on too: the line is on the Show desktop strip.
-pub fn needs(table: &str, key: &str, on: bool) -> Option<&'static str> {
-    (on && (table, key) == ("taskbar", "desktop_line")).then_some("desktop")
+/// What has to change along with a setting for it to do anything, as (key,
+/// value) in the same table; `now` is the dock before.
+pub fn needs(now: &TaskbarCfg, table: &str, key: &str, value: &str) -> Option<(&'static str, &'static str)> {
+    if table != "taskbar" {
+        return None;
+    }
+    match (key, value) {
+        // The line is on the Show desktop strip.
+        ("desktop_line", "true") => Some(("desktop", "true")),
+        // Room kept for the dock leaves nothing to hide it over.
+        ("autohide", "true") if now.room_stops_hiding() => Some(("room", "false")),
+        ("hide", "\"maximized\"") if now.autohide && now.room => Some(("room", "false")),
+        // It is for a dock that stays, which this one does only for the room.
+        ("under", "true") if now.autohide && now.tucking() == BarHide::Off => Some(("autohide", "false")),
+        _ => None,
+    }
 }
 
 /// Is this theme a glass (see-through) one, for its preview card.
@@ -744,6 +808,7 @@ mod tests {
                     Control::Toggle { table, key, get } => (table, key, get(&c).to_string()),
                     Control::Choice { table, key, get, .. } => (table, key, toml_string(get(&c))),
                     Control::Slider { table, key, step, get, .. } => (table, key, slider_toml(get(&c), step)),
+                    Control::Colour { table, key, get } => (table, key, toml_string(&get(&c).map_or_else(String::new, crate::settings::colour::code))),
                     _ => continue,
                 };
                 let text = set_value("", table, key, &value);
@@ -754,8 +819,9 @@ mod tests {
                     assert_eq!(parsed.unwrap().active_theme().tint, c.active_theme().tint);
                     continue;
                 }
-                // Off while Show desktop is, whatever it is set to.
-                if key == "desktop_line" {
+                // Off while Show desktop is, or while room is kept, whatever
+                // they are set to.
+                if key == "desktop_line" || key == "autohide" {
                     continue;
                 }
                 assert_eq!(parsed.unwrap(), c, "{table}.{key} default must round-trip");
@@ -774,8 +840,28 @@ mod tests {
         assert!(!c.taskbar.desktop && !line(&c), "no strip, no line");
         c.taskbar.desktop = true;
         assert!(line(&c));
-        assert_eq!(needs("taskbar", "desktop_line", true), Some("desktop"));
-        assert_eq!((needs("taskbar", "desktop_line", false), needs("taskbar", "clock", true)), (None, None));
+        assert_eq!(needs(&c.taskbar, "taskbar", "desktop_line", "true"), Some(("desktop", "true")));
+        assert_eq!(needs(&c.taskbar, "taskbar", "desktop_line", "false"), None);
+        assert_eq!(needs(&c.taskbar, "taskbar", "clock", "true"), None);
+    }
+
+    #[test]
+    fn auto_hide_switched_on_by_hand_really_hides() {
+        // What a click in Settings makes of the dock.
+        let click = |text: &str, key: &str, value: &str| {
+            let now = crate::config::parse(text).unwrap().taskbar;
+            let also = needs(&now, "taskbar", key, value);
+            let text = [(key, value)].into_iter().chain(also).fold(text.to_string(), |t, (k, v)| set_value(&t, "taskbar", k, v));
+            crate::config::parse(&text).unwrap().taskbar
+        };
+        assert_eq!(click("", "autohide", "true").tucking(), BarHide::Maximized);
+        assert_eq!(click("[taskbar]\nhide = \"always\"", "hide", "\"maximized\"").tucking(), BarHide::Maximized);
+        assert_eq!(click("[taskbar]\nroom = false", "room", "true").tucking(), BarHide::Off);
+        // Always hidden keeps no room anyway: that stays for later.
+        assert!(click("[taskbar]\nautohide = false\nhide = \"always\"", "autohide", "true").room);
+        // Auto-hide shows as off here, so windows go under a dock that stays.
+        let under = click("", "under", "true");
+        assert!(under.tucking() == BarHide::Off && !under.keeps_room());
     }
 
     #[test]
@@ -787,13 +873,14 @@ mod tests {
             .filter_map(|r| match r.control {
                 Control::Toggle { table: "taskbar", key, .. }
                 | Control::Choice { table: "taskbar", key, .. }
+                | Control::Colour { table: "taskbar", key, .. }
                 | Control::Slider { table: "taskbar", key, .. } => Some(key),
                 _ => None,
             })
             .collect();
         assert_eq!(
             keys,
-            ["enabled", "shape", "width", "edge", "vertical_align", "autohide", "hide", "handle", "room", "under", "monitors", "apps", "tray", "badges", "start_logo", "start", "search", "mic", "network", "net_speed", "sound", "language", "ime", "battery", "quick", "clock", "wheel_volume", "desktop", "desktop_line", "thehub", "zoom", "speed", "height", "icons", "gap"]
+            ["enabled", "shape", "width", "edge", "align", "vertical_align", "autohide", "hide", "handle", "room", "under", "monitors", "apps", "tray", "badges", "start_logo", "start_color", "search_color", "start", "search", "mic", "network", "net_speed", "sound", "language", "ime", "battery", "quick", "clock", "wheel_volume", "desktop", "desktop_line", "thehub", "zoom", "speed", "height", "icons", "gap"]
         );
     }
 
@@ -825,8 +912,8 @@ mod tests {
     #[test]
     fn rows_are_grouped_into_cards() {
         assert_eq!(cards_of("General"), [0..3, 3..9, 9..13, 13..15, 15..16]);
-        // The theme cards stand alone; sizes and corners each have their own card.
-        assert_eq!(cards_of("Appearance"), [0..1, 1..5, 5..10, 10..13]);
+        // The theme cards stand alone; the glass, sizes and corners each have their own card.
+        assert_eq!(cards_of("Appearance"), [0..1, 1..5, 5..13, 13..18, 18..21]);
         let behaviour = cards_of("Behaviour");
         assert_eq!((behaviour.len(), behaviour[0].clone()), (1, 0..5));
         assert_eq!(cards_of("Data & about"), [0..1, 1..2, 2..3]);

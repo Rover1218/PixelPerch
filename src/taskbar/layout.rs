@@ -95,6 +95,27 @@ impl DockParts {
         order.iter().filter_map(|s| self.sys_cell(*s).map(|r| (*s, r))).collect()
     }
 
+    /// What shares a box when the items beside the clock have one each: a
+    /// widget is alone in its own, plain icons in a row are together. The tray
+    /// icons, which bring looks of their own, have none.
+    pub fn bubbles(&self, vertical: bool) -> Vec<RectF> {
+        let along = |r: &RectF| if vertical { (r.y, r.h) } else { (r.x, r.w) };
+        let mut cells = self.sys_cells(&DEFAULT_STATUS_ORDER);
+        cells.sort_by(|a, b| along(&a.1).0.total_cmp(&along(&b.1).0));
+        let icon = |s: StatusItem| matches!(s, StatusItem::Mic | StatusItem::Network | StatusItem::Sound | StatusItem::Quick);
+        let mut out: Vec<(bool, RectF)> = Vec::new();
+        for (s, r) in cells {
+            match out.last_mut() {
+                // Side by side: with a tray icon between them they are apart.
+                Some((true, last)) if icon(s) && (along(last).0 + along(last).1 - along(&r).0).abs() < 0.5 => {
+                    if vertical { last.h += r.h } else { last.w += r.w }
+                }
+                _ => out.push((icon(s), r)),
+            }
+        }
+        out.into_iter().map(|(_, r)| r).collect()
+    }
+
     fn sys_cell(&self, s: StatusItem) -> Option<RectF> {
         match s {
             StatusItem::Tray => None,
@@ -152,6 +173,23 @@ impl Contents {
     };
 }
 
+/// So many apps keep their buttons before the widgets do.
+const APPS_FIRST: usize = 4;
+
+impl Contents {
+    /// Without the next widget to go when the dock is too short; `None` once
+    /// all are gone.
+    fn with_a_widget_less(self) -> Option<Self> {
+        match self {
+            Self { weather: true, .. } => Some(Self { weather: false, ..self }),
+            Self { devices: 1.., .. } => Some(Self { devices: 0, ..self }),
+            Self { codex: true, .. } => Some(Self { codex: false, ..self }),
+            Self { claude: true, .. } => Some(Self { claude: false, ..self }),
+            _ => None,
+        }
+    }
+}
+
 impl Default for Contents {
     fn default() -> Self {
         Self::EMPTY
@@ -201,6 +239,13 @@ pub fn layout_dock(thick: f32, max_len: f32, vertical: bool, contents: Contents,
     let start_len = if no_start { 0.0 } else { button };
     let fixed = DOCK_PAD + start_len + search_len + tail + DOCK_PAD;
 
+    // The apps come first: on a short dock the widgets make room for them.
+    if fixed + button * tasks.min(APPS_FIRST) as f32 > max_len
+        && let Some(less) = contents.with_a_widget_less()
+    {
+        return layout_dock(thick, max_len, vertical, less, button);
+    }
+
     // When the apps don't fit, keep a slot for "more".
     let (shown, more) = if fixed + button * tasks as f32 <= max_len {
         (tasks, false)
@@ -248,9 +293,9 @@ pub fn layout_dock(thick: f32, max_len: f32, vertical: bool, contents: Contents,
 /// The same dock stretched to `span` (DIP): Start and the apps
 /// centred on it, and from the divider on at its far end, as Windows'
 /// taskbar has them. Apps that can't be centred stop before the divider.
-/// Down a side dock with `top`, Start and the apps stay at the top instead,
-/// and new apps are added below the last one, so no gap opens above them.
-pub fn stretch(parts: &DockParts, span: f32, vertical: bool, top: bool) -> DockParts {
+/// With `from_start`, Start and the apps stay at the top (or left) end instead,
+/// and new apps are added after the last one, so no gap opens before them.
+pub fn stretch(parts: &DockParts, span: f32, vertical: bool, from_start: bool) -> DockParts {
     let room = span - parts.len;
     if room <= 0.0 {
         return parts.clone();
@@ -259,7 +304,7 @@ pub fn stretch(parts: &DockParts, span: f32, vertical: bool, top: bool) -> DockP
     let last = parts.more.or(parts.tasks.last().copied()).unwrap_or(parts.start);
     let (from, _) = along(&parts.start);
     let (at, len) = along(&last);
-    let head = if vertical && top { 0.0 } else { ((span - from - (at + len)) / 2.0).clamp(0.0, room) };
+    let head = if from_start { 0.0 } else { ((span - from - (at + len)) / 2.0).clamp(0.0, room) };
     let shift = |by: f32| move |r: RectF| if vertical { RectF { y: r.y + by, ..r } } else { RectF { x: r.x + by, ..r } };
     let (h, t) = (shift(head), shift(room));
     DockParts {
@@ -429,6 +474,21 @@ mod tests {
     }
 
     #[test]
+    fn icons_in_a_row_share_a_bubble_and_each_widget_has_its_own() {
+        let c = Contents { tray: 2, mic: true, net: true, sound: true, weather: true, clock: true, desktop: true, ..Contents::default() };
+        for vertical in [false, true] {
+            let p = layout_dock(48.0, 2000.0, vertical, c, BUTTON_W);
+            let len = |r: &RectF| if vertical { r.h } else { r.w };
+            let b = p.bubbles(vertical);
+            assert_eq!(b.iter().map(len).collect::<Vec<_>>(), [3.0 * TRAY_W, len(&p.weather.unwrap()), len(&p.clock.unwrap())]);
+            // The tray dragged in between: the icons are no row any more.
+            let split = Contents { status_order: crate::config::resolved_status_order(&[StatusItem::Mic, StatusItem::Tray]), ..c };
+            assert_eq!(layout_dock(48.0, 2000.0, vertical, split, BUTTON_W).bubbles(vertical).len(), 4);
+        }
+        assert!(layout_dock(48.0, 2000.0, false, Contents { tasks: 3, ..Contents::default() }, BUTTON_W).bubbles(false).is_empty());
+    }
+
+    #[test]
     fn the_show_desktop_strip_ends_the_dock() {
         let all = Contents { tasks: 3, tray: 1, chevron: true, mic: true, ..ENDS };
         let without = layout_dock(48.0, 1536.0, false, all, BUTTON_W);
@@ -462,6 +522,25 @@ mod tests {
         // On its own it still has a divider before it.
         let alone = layout_dock(48.0, 1536.0, false, Contents { hub: 400.0, ..Contents::default() }, BUTTON_W);
         assert_eq!(alone.divider.w, DIVIDER);
+    }
+
+    #[test]
+    fn widgets_make_room_for_the_apps_on_a_short_dock() {
+        let all = Contents { tasks: 9, tray: 3, devices: 2, codex: true, claude: true, weather: true, ..ENDS };
+        for vertical in [false, true] {
+            let full = layout_dock(48.0, 4000.0, vertical, all, BUTTON_W);
+            assert!(full.weather.is_some() && full.claude.is_some() && full.more.is_none());
+            // With a little less than all of it, only apps go under "more".
+            let less = layout_dock(48.0, full.len - 1.0, vertical, all, BUTTON_W);
+            assert!(less.weather.is_some() && less.more.is_some());
+            for max in (400..1200).step_by(20) {
+                let p = layout_dock(48.0, max as f32, vertical, all, BUTTON_W);
+                assert!(p.len <= max as f32, "{max}: it stays on the screen");
+                let widgets = [p.weather, p.devices, p.codex, p.claude].iter().flatten().count();
+                assert!(widgets == 0 || p.tasks.len() + 1 >= APPS_FIRST, "{max}: {} apps, {widgets} widgets", p.tasks.len());
+                assert!(p.clock.is_some() && p.battery.is_some(), "{max}: the rest stays");
+            }
+        }
     }
 
     #[test]
@@ -550,7 +629,7 @@ mod tests {
     fn a_full_width_dock_keeps_its_apps_centred_and_the_rest_at_the_end() {
         let all = Contents { tasks: 3, tray: 1, chevron: true, mic: true, lang: true, desktop: true, ..ENDS };
         let fit = layout_dock(48.0, 1536.0, false, all, BUTTON_W);
-        let full = stretch(&fit, 1536.0, false, true);
+        let full = stretch(&fit, 1536.0, false, false);
         assert_eq!(full.len, 1536.0);
         // Start and the apps, centred on the dock.
         let (head_start, head_end) = (full.start.x, full.tasks[2].x + full.tasks[2].w);
@@ -560,6 +639,10 @@ mod tests {
         let end = full.desktop.unwrap();
         assert_eq!(end.x + end.w, 1536.0 - DOCK_PAD);
         assert_eq!(full.clock.unwrap().x - full.divider.x, fit.clock.unwrap().x - fit.divider.x);
+        // From the left, when asked: only the rest goes to the end.
+        let left = stretch(&fit, 1536.0, false, true);
+        assert_eq!((left.start, &left.tasks), (fit.start, &fit.tasks));
+        assert_eq!((left.divider, left.desktop), (full.divider, full.desktop));
         // Down a side, the same along its length, with Start at the top.
         let fit_v = layout_dock(48.0, 900.0, true, all, BUTTON_W);
         let v = stretch(&fit_v, 900.0, true, true);
@@ -591,7 +674,7 @@ mod tests {
         assert_eq!(stretch(&fit, fit.len - 50.0, false, true), fit);
         // Apps too many to centre: they stop before the tray, never on it.
         let crowded = layout_dock(48.0, 400.0, false, Contents { search: false, tasks: 7, ..ENDS }, BUTTON_W);
-        let full = stretch(&crowded, crowded.len + 10.0, false, true);
+        let full = stretch(&crowded, crowded.len + 10.0, false, false);
         let last = full.tasks.last().unwrap();
         assert!(last.x + last.w <= full.divider.x + 0.01);
     }

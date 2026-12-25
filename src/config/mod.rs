@@ -5,6 +5,7 @@
 //! reported instead of silently ignored.
 
 pub mod accent;
+pub mod glass;
 pub mod watch;
 
 use std::collections::BTreeMap;
@@ -43,6 +44,16 @@ impl<'de> Deserialize<'de> for Rgba {
             serde::de::Error::custom(format!("invalid colour {s:?}, expected \"#RRGGBB\" or \"#RRGGBBAA\""))
         })
     }
+}
+
+/// A colour the user may have chosen: `""` is none, which is how Settings takes
+/// one off again.
+fn colour_or_none<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Rgba>, D::Error> {
+    let s = String::deserialize(d)?;
+    if s.is_empty() {
+        return Ok(None);
+    }
+    Rgba::parse(&s).map(Some).ok_or_else(|| serde::de::Error::custom(format!("invalid colour {s:?}, expected \"#RRGGBB\" or \"\"")))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
@@ -287,6 +298,9 @@ pub struct Theme {
     /// The user chose how solid it is: used as it is, even without a blur.
     #[serde(skip)]
     pub chosen: bool,
+    /// `[glass]`, the same for every theme.
+    #[serde(skip)]
+    pub glass: glass::GlassCfg,
 }
 
 const ACCENT: Rgba = Rgba(0x2B, 0xE4, 0xEA, 0xFF);
@@ -305,6 +319,7 @@ impl Default for Theme {
             subtext: WHITE_DIM,
             accent: ACCENT,
             chosen: false,
+            glass: glass::GlassCfg::default(),
         }
     }
 }
@@ -385,7 +400,7 @@ fn builtin_themes() -> [(&'static str, Theme); 11] {
                 text: INK,
                 subtext: INK_DIM,
                 accent: ACCENT,
-                chosen: false,
+                ..Theme::default()
             },
         ),
         ("ocean", glass((0x0B, 0x25, 0x3B), Rgba(0x66, 0xCC, 0xFF, 0xFF))),
@@ -519,6 +534,16 @@ pub enum VerticalAlign {
     Top,
 }
 
+/// Where a dock along the bottom or top has its icons.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Align {
+    #[default]
+    Centre,
+    /// From the screen's left end, as Windows' taskbar can.
+    Left,
+}
+
 /// Which monitors get a taskbar (or its tray icons).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
@@ -553,6 +578,17 @@ pub enum BarHide {
     Maximized,
     /// Always, until the pointer calls it.
     Always,
+}
+
+impl BarHide {
+    /// Its name in the config.
+    pub fn name(self) -> &'static str {
+        match self {
+            BarHide::Off => "off",
+            BarHide::Maximized => "maximized",
+            BarHide::Always => "always",
+        }
+    }
 }
 
 /// What a click on the dock's battery opens.
@@ -749,6 +785,8 @@ pub struct TaskbarCfg {
     pub speed: BarSpeed,
     /// On a dock down a side: start its icons at the top or centre them.
     pub vertical_align: VerticalAlign,
+    /// On a dock along the bottom or top: its icons centred, or from the left.
+    pub align: Align,
     /// A thin strip at the end that shows the desktop.
     pub desktop: bool,
     /// The short line on that strip; it lights up under the pointer either way.
@@ -777,6 +815,12 @@ pub struct TaskbarCfg {
     pub ime: bool,
     /// The Start button's colours.
     pub start_logo: StartLogo,
+    /// The Windows logo in this colour instead.
+    #[serde(deserialize_with = "colour_or_none")]
+    pub start_color: Option<Rgba>,
+    /// The search button's icon in this colour; `None` is the theme's.
+    #[serde(deserialize_with = "colour_or_none")]
+    pub search_color: Option<Rgba>,
     /// The Start button on the dock; off, the Windows key still opens Start (#40).
     pub start: bool,
     /// Fitted to its contents, or the screen's whole width (#21).
@@ -792,6 +836,8 @@ pub struct TaskbarCfg {
     pub claude: bool,
     /// The weather at `[widgets] place` (see `taskbar/weather.rs`).
     pub weather: bool,
+    /// A rounded box behind each of the items beside the clock.
+    pub bubbles: bool,
     /// The mouse wheel over the dock turns the volume.
     pub wheel_volume: bool,
     /// Dock thickness in DIPs (32..=72): its height, or its width on a side edge.
@@ -834,6 +880,7 @@ impl Default for TaskbarCfg {
             zoom: true,
             speed: BarSpeed::Normal,
             vertical_align: VerticalAlign::Centre,
+            align: Align::Centre,
             desktop: false,
             desktop_line: true,
             thehub: false,
@@ -847,6 +894,8 @@ impl Default for TaskbarCfg {
             language: true,
             ime: false,
             start_logo: StartLogo::Accent,
+            start_color: None,
+            search_color: None,
             start: true,
             width: BarWidth::Fit,
             clock: false,
@@ -854,6 +903,7 @@ impl Default for TaskbarCfg {
             codex: false,
             claude: false,
             weather: false,
+            bubbles: false,
             wheel_volume: false,
             height: 48.0,
             gap: 8.0,
@@ -886,13 +936,22 @@ impl TaskbarCfg {
         resolved_status_order(&self.status_order)
     }
 
+    /// Whether a dock (down a side when `vertical`) starts at its edge's top or
+    /// left end instead of its middle.
+    pub fn starts_at_end(&self, vertical: bool) -> bool {
+        if vertical { self.vertical_align == VerticalAlign::Top } else { self.align == Align::Left }
+    }
+
     /// When the dock tucks itself away. Kept room means maximised windows
     /// stop above it, so they never need it out of the way.
     pub fn tucking(&self) -> BarHide {
-        match self.hiding() {
-            BarHide::Maximized if self.room && !self.under => BarHide::Off,
-            h => h,
-        }
+        if self.autohide && self.room_stops_hiding() { BarHide::Off } else { self.hiding() }
+    }
+
+    /// Whether Auto-hide would do nothing, as `room` keeps maximised windows
+    /// clear of the dock: who switches it on by hand gives that room up.
+    pub fn room_stops_hiding(&self) -> bool {
+        self.hide == BarHide::Maximized && self.room && !self.under
     }
 
     pub fn hiding(&self) -> BarHide {
@@ -1023,6 +1082,7 @@ impl Default for ScreenshotsCfg {
 pub struct Config {
     pub general: General,
     pub island: IslandCfg,
+    pub glass: glass::GlassCfg,
     pub theme: String,
     pub themes: BTreeMap<String, Theme>,
     pub panels: Vec<String>,
@@ -1049,6 +1109,7 @@ impl Default for Config {
         let mut c = Self {
             general: General::default(),
             island: IslandCfg::default(),
+            glass: glass::GlassCfg::default(),
             theme: "glass".into(),
             themes: BTreeMap::new(),
             panels: PANELS.map(String::from).to_vec(),
@@ -1134,6 +1195,10 @@ pub fn parse(text: &str) -> Result<Config, ConfigError> {
     accent::apply(&mut cfg, text);
     if let Some(percent) = cfg.island.opacity {
         cfg.themes = cfg.themes.iter().map(|(name, t)| (name.clone(), t.with_opacity(percent))).collect();
+    }
+    cfg.glass = cfg.glass.bounded();
+    for t in cfg.themes.values_mut() {
+        t.glass = cfg.glass;
     }
     cfg.add_later_panels();
     Ok(cfg)
@@ -1241,6 +1306,13 @@ mod tests {
         let names = DEFAULT_STATUS_ORDER.map(|s| s.name().to_string());
         let text = format!("[taskbar]\nstatus_order = {}", crate::settings::edit::toml_array(&names));
         assert_eq!(parse(&text).unwrap().taskbar.status_order, DEFAULT_STATUS_ORDER);
+    }
+
+    #[test]
+    fn the_docks_icons_have_a_colour_only_when_one_is_given() {
+        let t = parse("[taskbar]\nstart_color = '#FB2A57'\nsearch_color = ''").unwrap().taskbar;
+        assert_eq!((t.start_color, t.search_color), (Some(Rgba(0xFB, 0x2A, 0x57, 0xFF)), None));
+        assert!(parse("[taskbar]\nsearch_color = 'blue'").is_err());
     }
 
     #[test]
@@ -1378,6 +1450,13 @@ speed = \"quick\"
     }
 
     #[test]
+    fn a_name_of_when_the_dock_hides_reads_back_the_same() {
+        for h in [BarHide::Off, BarHide::Maximized, BarHide::Always] {
+            assert_eq!(parse(&format!("[taskbar]\nhide = \"{}\"", h.name())).unwrap().taskbar.hide, h);
+        }
+    }
+
+    #[test]
     fn a_dock_with_room_tucks_away_only_when_hidden_always() {
         let tucks = |toml: &str| parse(toml).unwrap().taskbar.tucking();
         assert_eq!(tucks(""), BarHide::Off, "maximised windows don't reach it");
@@ -1403,6 +1482,16 @@ speed = \"quick\"
     fn taskbar_vertical_align_defaults_to_centre_and_parses_top() {
         assert_eq!(parse("").unwrap().taskbar.vertical_align, VerticalAlign::Centre);
         assert_eq!(parse("[taskbar]\nvertical_align = \"top\"\n").unwrap().taskbar.vertical_align, VerticalAlign::Top);
+    }
+
+    #[test]
+    fn icons_from_the_left_are_for_a_dock_along_the_bottom_or_top_only() {
+        let t = |text: &str| parse(text).unwrap().taskbar;
+        assert!(!t("").starts_at_end(false) && !t("").starts_at_end(true));
+        let left = t("[taskbar]\nalign = \"left\"\n");
+        assert!(left.starts_at_end(false) && !left.starts_at_end(true));
+        let top = t("[taskbar]\nvertical_align = \"top\"\n");
+        assert!(!top.starts_at_end(false) && top.starts_at_end(true));
     }
 
     #[test]

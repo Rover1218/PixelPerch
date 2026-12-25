@@ -8,17 +8,18 @@ use std::f32::consts::FRAC_PI_2;
 use windows::Foundation::Numerics::Vector2;
 use windows::Graphics::{IGeometrySource2D, IGeometrySource2D_Impl};
 use windows::UI::Composition::{CompositionBrush, CompositionPath, Compositor, ContainerVisual, SpriteVisual};
-use windows::Win32::Graphics::Direct2D::Common::{D2D1_FIGURE_BEGIN_FILLED, D2D1_FIGURE_END_CLOSED};
+use windows::Win32::Graphics::Direct2D::Common::{D2D1_FIGURE_BEGIN_FILLED, D2D1_FIGURE_END_CLOSED, D2D1_FIGURE_END_OPEN};
 use windows::Win32::Graphics::Direct2D::{ID2D1Factory, ID2D1Factory1, ID2D1Geometry};
 use windows::Win32::System::WinRT::Graphics::Direct2D::{IGeometrySource2DInterop, IGeometrySource2DInterop_Impl};
 use windows::core::{HSTRING, Interface, Ref, Result, implement};
 
-/// Hands a closed polygon to the compositor as a D2D geometry
+/// Hands a polygon, or an open line, to the compositor as a D2D geometry
 /// (CompositionPath needs this); rebuilt on whichever factory it asks for.
 #[implement(IGeometrySource2D, IGeometrySource2DInterop)]
 struct GeometrySource {
     geo: ID2D1Geometry,
     pts: Vec<Vector2>,
+    closed: bool,
 }
 
 impl IGeometrySource2D_Impl for GeometrySource_Impl {}
@@ -30,17 +31,17 @@ impl IGeometrySource2DInterop_Impl for GeometrySource_Impl {
 
     fn TryGetGeometryUsingFactory(&self, factory: Ref<ID2D1Factory>) -> Result<ID2D1Geometry> {
         let f = factory.ok()?;
-        polygon(f, &self.pts)
+        polygon(f, &self.pts, self.closed)
     }
 }
 
-fn polygon(factory: &ID2D1Factory, pts: &[Vector2]) -> Result<ID2D1Geometry> {
+fn polygon(factory: &ID2D1Factory, pts: &[Vector2], closed: bool) -> Result<ID2D1Geometry> {
     unsafe {
         let geo = factory.CreatePathGeometry()?;
         let sink = geo.Open()?;
         sink.BeginFigure(pts[0], D2D1_FIGURE_BEGIN_FILLED);
         sink.AddLines(&pts[1..]);
-        sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+        sink.EndFigure(if closed { D2D1_FIGURE_END_CLOSED } else { D2D1_FIGURE_END_OPEN });
         sink.Close()?;
         geo.cast()
     }
@@ -111,9 +112,15 @@ pub fn body_clip(hang: Option<Edge>, size: Vector2, radius: f32, shoulder: f32) 
     }
 }
 
-fn path(factory: &ID2D1Factory1, pts: &[Vector2]) -> Result<CompositionPath> {
-    let geo = polygon(&factory.cast()?, pts)?;
-    let source: IGeometrySource2D = GeometrySource { geo, pts: pts.to_vec() }.into();
+/// The curve of a `shoulder_piece`: from the body's side to the screen's edge.
+pub fn shoulder_curve(edge: Edge, s: f32, first: bool) -> Vec<Vector2> {
+    let pts = shoulder_piece(edge, s, first);
+    pts[2..].iter().chain(&pts[..1]).copied().collect()
+}
+
+pub fn path(factory: &ID2D1Factory1, pts: &[Vector2], closed: bool) -> Result<CompositionPath> {
+    let geo = polygon(&factory.cast()?, pts, closed)?;
+    let source: IGeometrySource2D = GeometrySource { geo, pts: pts.to_vec(), closed }.into();
     CompositionPath::Create(&source)
 }
 
@@ -149,6 +156,12 @@ impl Shoulders {
         Ok(Self { c: c.clone(), factory: factory.clone(), island: island.clone(), pieces: [piece()?, piece()?], size_px: 0.0, edge: Edge::Top })
     }
 
+    /// The two pieces, clipped to their shape: what is put in one lies over
+    /// its glass.
+    pub fn roots(&self) -> [&ContainerVisual; 2] {
+        [&self.pieces[0].root, &self.pieces[1].root]
+    }
+
     pub fn set_brushes(&self, backdrop: &CompositionBrush, tint: Option<&CompositionBrush>) -> Result<()> {
         for p in &self.pieces {
             p.backdrop.SetBrush(backdrop)?;
@@ -173,7 +186,7 @@ impl Shoulders {
             for (i, p) in self.pieces.iter().enumerate() {
                 let first = i == 0;
                 p.root.SetSize(Vector2 { x: s, y: s })?;
-                let geo = self.c.CreatePathGeometryWithPath(&path(&self.factory, &shoulder_piece(edge, s, first))?)?;
+                let geo = self.c.CreatePathGeometryWithPath(&path(&self.factory, &shoulder_piece(edge, s, first), true)?)?;
                 p.root.SetClip(&self.c.CreateGeometricClipWithGeometry(&geo)?)?;
                 let (ax, ay) = shoulder_corner(edge, first);
                 let a = self.c.CreateExpressionAnimationWithExpression(&HSTRING::from(EXPR))?;
@@ -208,6 +221,20 @@ mod tests {
         let d = (mid.x * mid.x + (mid.y - 10.0) * (mid.y - 10.0)).sqrt();
         assert!((d - 10.0).abs() < 0.01, "{d}");
         assert!(p.iter().all(|v| (0.0..=10.0).contains(&v.x) && (0.0..=10.0).contains(&v.y)));
+    }
+
+    #[test]
+    fn the_curve_joins_the_bodys_side_to_the_screens_edge() {
+        for (edge, first, from, to) in [
+            (Edge::Top, true, (10.0, 10.0), (0.0, 0.0)),
+            (Edge::Top, false, (0.0, 10.0), (10.0, 0.0)),
+            (Edge::Bottom, true, (10.0, 0.0), (0.0, 10.0)),
+            (Edge::Left, true, (10.0, 10.0), (0.0, 0.0)),
+        ] {
+            let c = shoulder_curve(edge, 10.0, first);
+            let ends = (c[0], c[c.len() - 1]);
+            assert_eq!(((ends.0.x, ends.0.y), (ends.1.x, ends.1.y)), (from, to), "{edge:?} {first}");
+        }
     }
 
     fn on_circle(p: Vector2, cx: f32, cy: f32, r: f32) -> bool {

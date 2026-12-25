@@ -156,6 +156,12 @@ takes its colour from your desktop picture and changes with it. **Windows accent
 colour** uses the one you picked in Windows, and **Opacity** sets how much of
 what is behind shows through the island and the dock.
 
+**Glass**: see-through sets can have a rim that catches the light (**Sheen**,
+**Gradient rim** or **Soft halo**) and lights up near the pointer, more blur,
+stronger colours behind, and dimmed bright windows so words stay readable. The
+rim can have a colour of its own, picked or typed as a code. All of it is in **Settings, Appearance**; **Restore** puts it back. The
+looks follow [OpenTaskbar](https://github.com/alztrk/opentaskbar)'s glass (MIT).
+
 **When nothing is playing**, the closed island can show a clock, a thin line, an
 empty pill, or nothing at all until you point at it (**Hidden**, good for OLED
 screens). That is in **Settings** too.
@@ -265,10 +271,12 @@ Windows' taskbar:
 - unread notifications counted on the apps
 - at the bottom, top, left or right, on one screen or all
 - hanging from the edge like the island, or floating
+- its icons centred, or from the left (**Icon alignment**)
 - hidden while a window is maximised, always, or never; an app that flashes for
   attention brings it out for a few seconds
 - room kept for it, so maximised windows stop above it (**Keep room for the
-  dock**, on at first); fullscreen apps and games still get the whole screen
+  dock**, on at first); fullscreen apps and games still get the whole screen.
+  Switching **Auto-hide** on over maximised windows gives that room up again
 
 With **Tray icons** set to **Main screen**, only the date and time follow
 the apps on other docks. Choose **Every screen** for all system controls.
@@ -305,6 +313,13 @@ terminal); asking uses up nothing. A click opens Claude's own page about it.
 **Weather on the dock** (off at first) shows the sky, the degrees and today's high
 and low for the town typed in the Widgets tab. A click opens that tab.
 
+**Bubbles** (off at first, in **Settings, Dock widgets**) puts a rounded box
+behind each item beside the dock's clock. The Windows logo and the search icon can
+have colours of their own, in **Settings, Taskbar**.
+
+When the dock gets too short for all of it, the apps come first: the weather, the
+batteries and the limits go until four apps fit.
+
 With **theHUB on the dock** switched on, the mini layout of
 [theHUB](https://github.com/isoplease/theHUB) sits at the dock's right end, after
 the clock, while theHUB runs: its arrow opens the whole bar there. The two apps
@@ -313,8 +328,8 @@ tell each other where that is through two small files in
 
 A small tab sits just above the dock's right end (over theHUB's bar when it is
 there). One click hides the dock: Auto-hide goes on, set to **Always**. Only the
-tab stays at the screen's edge, and a click on it brings the dock back
-(Auto-hide off). Pushing the pointer against the edge still calls the hidden
+tab stays at the screen's edge, and a click on it brings the dock back and puts
+Auto-hide as it was. Pushing the pointer against the edge still calls the hidden
 dock as before. **Hide button** in **Settings, Taskbar** switches the tab off.
 
 ## File preview

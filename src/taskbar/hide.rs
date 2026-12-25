@@ -127,6 +127,11 @@ impl Hiding {
         Hiding { panel: open, called, away: 0, hold: 0, ..self }
     }
 
+    /// The hide tab was clicked: away at once, though the pointer is still there.
+    pub fn send_away(self) -> Hiding {
+        if self.place() == Place::Out { Hiding { cover: Cover::Window, called: false, away: 0, hold: 0, ..self } } else { self }
+    }
+
     /// The pointer pushed against the edge.
     pub fn call(self) -> Hiding {
         Hiding { called: self.cover == Cover::Window, away: 0, ..self }
@@ -312,6 +317,19 @@ mod tests {
         assert_eq!((h.place(), h.watching()), (Place::Out, true));
         // The same window moving again changes nothing.
         assert_eq!(h.set_cover(Cover::Window, false), h);
+    }
+
+    #[test]
+    fn a_dock_sent_away_goes_even_when_it_was_called_out() {
+        let called = Hiding::default().set_cover(Cover::Window, false).call();
+        for h in [Hiding::default(), called] {
+            let h = h.send_away();
+            assert_eq!((h.place(), h.watching()), (Place::Tucked, false));
+            // The setting that follows changes nothing, wherever the pointer is.
+            assert_eq!(h.set_cover(Cover::Window, true), h);
+        }
+        let game = Hiding::default().set_cover(Cover::Fullscreen, false);
+        assert_eq!(game.send_away(), game);
     }
 
     #[test]

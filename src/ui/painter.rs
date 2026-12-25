@@ -277,6 +277,15 @@ impl Painter<'_> {
         unsafe { self.ctx.FillRoundedRectangle(&rr, &brush) }
     }
 
+    /// A plain rectangle that goes from one colour to another, left to right
+    /// (`across`) or from the top down.
+    pub fn blend(&mut self, r: RectF, from: Rgba, to: Rgba, across: bool) {
+        let end = if across { Vector2 { x: r.x + r.w, y: r.y } } else { Vector2 { x: r.x, y: r.y + r.h } };
+        if let Some(brush) = self.two_colours(from, to, Vector2 { x: r.x, y: r.y }, end) {
+            unsafe { self.ctx.FillRectangle(&d2d_rect(r), &brush) }
+        }
+    }
+
     /// Clips drawing to `r` until `pop_clip`.
     pub fn push_clip(&mut self, r: RectF) {
         unsafe { self.ctx.PushAxisAlignedClip(&d2d_rect(r), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE) }
@@ -479,12 +488,17 @@ impl Painter<'_> {
 
     /// `c` at `alpha` by `from`, clear by `to`.
     fn gradient(&self, c: Rgba, alpha: u8, from: Vector2, to: Vector2) -> Option<ID2D1LinearGradientBrush> {
-        let stop = |position: f32, a: u8| D2D1_GRADIENT_STOP { position, color: d2d_color(Rgba(c.0, c.1, c.2, a)) };
+        self.two_colours(Rgba(c.0, c.1, c.2, alpha), Rgba(c.0, c.1, c.2, 0x00), from, to)
+    }
+
+    /// `a` by `from`, `b` by `to`.
+    fn two_colours(&self, a: Rgba, b: Rgba, from: Vector2, to: Vector2) -> Option<ID2D1LinearGradientBrush> {
+        let stop = |position: f32, c: Rgba| D2D1_GRADIENT_STOP { position, color: d2d_color(c) };
         // The render-target overload (the device context's has more knobs).
         let rt: &ID2D1RenderTarget = &self.ctx;
         unsafe {
             let stops = rt
-                .CreateGradientStopCollection(&[stop(0.0, alpha), stop(1.0, 0x00)], D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP)
+                .CreateGradientStopCollection(&[stop(0.0, a), stop(1.0, b)], D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP)
                 .ok()?;
             let props = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES { startPoint: from, endPoint: to };
             self.ctx.CreateLinearGradientBrush(&props, None, &stops).ok()

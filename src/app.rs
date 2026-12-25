@@ -104,6 +104,9 @@ const TIMER_LYRIC: usize = 18;
 /// The pointer moving over a scrolling tab wakes its bar this often at most (ms).
 const BAR_WAKE_MS: u64 = 500;
 const AREA_AGAIN_MS: u32 = 400;
+/// Reads config.toml again after another program had it open.
+const TIMER_CONFIG: usize = 19;
+const CONFIG_AGAIN_MS: u32 = 500;
 /// Room between a bar along the top and the island below it (DIP): more
 /// than a dock grows under the pointer.
 const BAR_CLEAR_DIP: f32 = 6.0;
@@ -481,6 +484,14 @@ fn arrange_panels(ids: &[PanelId], mut old: Vec<Box<dyn Panel>>, tx: &EventSende
 
 fn read_config_text() -> String {
     std::fs::read_to_string(config::config_path()).unwrap_or_default()
+}
+
+/// What reading config.toml gave: no file means nothing is set.
+fn config_text(read: std::io::Result<String>) -> std::io::Result<String> {
+    match read {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
+        other => other,
+    }
 }
 
 impl App {
@@ -1725,7 +1736,18 @@ impl App {
 
     /// Re-reads config.toml; on a parse error the last good config stays.
     fn reload_config(&mut self) {
-        let text = read_config_text();
+        let text = match config_text(std::fs::read_to_string(config::config_path())) {
+            Ok(t) => t,
+            // Another program has it open: taken as empty, every setting would
+            // go back to how it comes.
+            Err(e) => {
+                log::debug(&format!("config.toml can't be read now: {e}"));
+                unsafe {
+                    SetTimer(Some(self.hwnd()), TIMER_CONFIG, CONFIG_AGAIN_MS, None);
+                }
+                return;
+            }
+        };
         if text == self.config_text {
             return;
         }
@@ -1737,6 +1759,8 @@ impl App {
         self.apply_config();
         self.apply_autostart();
         self.look_at_wallpaper(false);
+        // Changed from the dock or by hand: an open Settings window follows.
+        crate::settings::window::reread();
     }
 
     /// The desktop's picture has other colours: the config means them now.
@@ -1840,6 +1864,8 @@ impl App {
         }
         self.refresh_monitor();
         self.apply_visibility();
+        // The island may have another size now.
+        self.update_bars();
         self.update_sources();
         self.redraw();
     }
@@ -2033,7 +2059,7 @@ impl App {
     }
 
     fn open_settings(&self) {
-        crate::settings::window::open(&self.dev);
+        crate::settings::window::open(&self.dev, &self.tx);
         // For the card of the theme made from it.
         crate::wallpaper::colours::look(false, self.tx.clone());
     }
@@ -2442,6 +2468,13 @@ impl App {
                 self.update_hotkeys();
                 Some(LRESULT(0))
             }
+            WM_TIMER if wparam.0 == TIMER_CONFIG => {
+                unsafe {
+                    let _ = KillTimer(Some(self.hwnd()), TIMER_CONFIG);
+                }
+                self.reload_config();
+                Some(LRESULT(0))
+            }
             WM_TIMER if wparam.0 == TIMER_SHOT => {
                 unsafe {
                     let _ = KillTimer(Some(self.hwnd()), TIMER_SHOT);
@@ -2572,6 +2605,9 @@ impl App {
                     let _ = KillTimer(Some(self.hwnd()), TIMER_COLLAPSE);
                 }
                 self.track_leave();
+                if !touch::from_finger() {
+                    self.visual.set_pointer(Some((i32::from(lparam.0 as u16 as i16), i32::from((lparam.0 >> 16) as u16 as i16))));
+                }
                 if self.size == SizeClass::Expanded && !touch::from_finger() {
                     let (x, y) = self.dip_from_lparam(lparam);
                     self.hover.set_pointer(Some((x, y)));
@@ -2585,6 +2621,7 @@ impl App {
             }
             WM_MOUSELEAVE => {
                 self.tracking_leave = false;
+                self.visual.set_pointer(None);
                 self.hover.set_pointer(None);
                 self.apply_hover();
                 self.schedule_collapse();
@@ -2909,6 +2946,14 @@ fn music_colour(live: Option<crate::config::Rgba>, on: bool, size: SizeClass) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_config_that_cannot_be_read_now_is_not_an_empty_one() {
+        use std::io::{Error, ErrorKind};
+        assert_eq!(config_text(Ok("a = 1".into())).unwrap(), "a = 1");
+        assert_eq!(config_text(Err(Error::from(ErrorKind::NotFound))).unwrap(), "");
+        assert!(config_text(Err(Error::from(ErrorKind::PermissionDenied))).is_err());
+    }
 
     /// The whole app for real, opened, its tabs turned quickly, and closed:
     /// what each step does to the memory. Nothing of the installed app's is

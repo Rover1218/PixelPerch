@@ -28,19 +28,21 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GetSystemMetrics, GetWindowLongPtrW, HICON, IDC_ARROW, IMAGE_ICON, IsIconic, LR_DEFAULTCOLOR, LoadCursorW, LoadIconW, LoadImageW, MINMAXINFO,
     SM_CXSMICON, SM_CYSMICON, RegisterClassExW, SW_RESTORE, SW_SHOWNORMAL,
     SWP_NOACTIVATE, SWP_NOZORDER, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow, WM_ACTIVATE, WM_CAPTURECHANGED,
-    WM_CLOSE, WM_DPICHANGED, WM_GETMINMAXINFO, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCDESTROY,
+    WM_CHAR, WM_CLOSE, WM_DPICHANGED, WM_GETMINMAXINFO, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCDESTROY,
     WM_SIZE, WNDCLASSEXW, WS_EX_NOREDIRECTIONBITMAP, WS_OVERLAPPEDWINDOW,
 };
 use windows::core::{BOOL, HSTRING, Interface, PCWSTR, Result, w};
 
 use super::apps::{self, AppsHit};
 use super::calendars::{self, CalHit, PROVIDERS};
+use super::colour::{self, Part, Picker};
 use super::edit::{SaveError, toml_array, toml_string};
 use crate::calendar::feeds::{self, Check};
 use super::model::{Control, Page, Row, cards, chosen_language, languages, needs, pages, slider_toml, slider_value, toggle_panel};
 use super::widgets::{self, INSET, Look, Pointer, R_CARD, R_CONTROL, WHITE, faint, lit};
 use crate::backup;
 use crate::config::{self, Config, Rgba, Theme};
+use crate::events::{AppEvent, EventSender};
 use crate::i18n::{tr, trf};
 use crate::layout::RectF;
 use crate::log;
@@ -102,6 +104,10 @@ enum Hit {
     Choice(&'static str, &'static str, &'static str),
     Language(&'static str),
     Slider(usize, RectF),
+    /// The box of a colour: opens its picker, or closes it.
+    Colour(&'static str, &'static str, Option<Rgba>),
+    ColourOff(&'static str, &'static str),
+    Pick(Part),
     Panel(&'static str, bool),
     Theme(String),
     Unmute(String),
@@ -114,6 +120,7 @@ enum Hit {
     ChooseBackup,
     Restore,
     ForgetBackup,
+    RestoreGlass,
     Project,
     Support,
     Channel,
@@ -122,6 +129,12 @@ enum Hit {
     Cal(CalHit),
     Apps(AppsHit),
 }
+
+/// What Windows types for these keys.
+const CTRL_A: char = '\u{1}';
+const CTRL_V: char = '\u{16}';
+const ENTER: char = '\r';
+const ESCAPE: char = '\u{1b}';
 
 /// Looks again while a calendar link is being checked.
 const TIMER_CHECK: usize = 1;
@@ -137,6 +150,8 @@ const SLIDE_FRAME_MS: u32 = 15;
 struct Win {
     hwnd: HWND,
     dev: RenderDevice,
+    /// Tells the island what was saved.
+    tx: EventSender,
     _target: DesktopWindowTarget,
     content: SpriteVisual,
     surface: CompositionDrawingSurface,
@@ -158,6 +173,8 @@ struct View {
     scroll: f32,
     /// Slider being dragged: (row index, track, value shown).
     drag: Option<(usize, RectF, f32)>,
+    /// The colour picker that is open.
+    picker: Option<Picker>,
     /// Whose steps "Your calendars" shows.
     provider: usize,
     /// What the last Paste link found wrong.
@@ -173,7 +190,7 @@ struct View {
 }
 
 /// Opens the Settings window, or brings it forward if it is already open.
-pub fn open(dev: &RenderDevice) {
+pub fn open(dev: &RenderDevice, tx: &EventSender) {
     let open = OPEN.with(|o| o.get());
     if open != 0 {
         let h = HWND(open as *mut _);
@@ -185,7 +202,7 @@ pub fn open(dev: &RenderDevice) {
         }
         return;
     }
-    if let Err(e) = create(dev) {
+    if let Err(e) = create(dev, tx) {
         log::debug(&format!("settings window failed: {e}"));
     }
 }
@@ -206,7 +223,7 @@ pub fn reread() {
     }
 }
 
-fn create(dev: &RenderDevice) -> Result<()> {
+fn create(dev: &RenderDevice, tx: &EventSender) -> Result<()> {
     unsafe {
         let instance = GetModuleHandleW(None)?;
         let wc = WNDCLASSEXW {
@@ -241,7 +258,7 @@ fn create(dev: &RenderDevice) -> Result<()> {
         let scale = GetDpiForWindow(hwnd) as f32 / 96.0;
         let _ = SetWindowPos(hwnd, None, 0, 0, (START_W * scale) as i32, (START_H * scale) as i32, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOMOVE);
         glass(hwnd);
-        let win = Win::new(hwnd, dev.clone(), scale)?;
+        let win = Win::new(hwnd, dev.clone(), tx.clone(), scale)?;
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(Box::new(win)) as isize);
         OPEN.with(|o| o.set(hwnd.0 as isize));
         let _ = ShowWindow(hwnd, SW_SHOWNORMAL);
@@ -321,7 +338,7 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
 }
 
 impl Win {
-    fn new(hwnd: HWND, dev: RenderDevice, scale: f32) -> Result<Win> {
+    fn new(hwnd: HWND, dev: RenderDevice, tx: EventSender, scale: f32) -> Result<Win> {
         // What an earlier window was told is no news; a dialog still up is.
         backup::forget();
         if backup::state() == backup::State::Choosing {
@@ -341,11 +358,12 @@ impl Win {
         Ok(Win {
             hwnd,
             dev,
+            tx,
             _target: target,
             content,
             surface,
             text: TextCache::default(),
-            view: View { pages: pages(), page: 0, cfg: read_config(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr: Pointer::default(), size: (0.0, 0.0), flip: None },
+            view: View { pages: pages(), page: 0, cfg: read_config(), scroll: 0.0, drag: None, picker: None, provider: 0, apps_said: None, unsaved: None, ptr: Pointer::default(), size: (0.0, 0.0), flip: None },
             hits: Vec::new(),
             finger: None,
             tracking: false,
@@ -376,7 +394,7 @@ impl Win {
                 self.finger = None;
                 self.view.ptr = Pointer { at: Some(at), down: true };
                 // A finger may be scrolling: its tap counts when it lifts.
-                if touch::from_finger() && !matches!(self.hit_at(at), Some(Hit::Slider(..))) {
+                if touch::from_finger() && !matches!(self.hit_at(at), Some(Hit::Slider(..) | Hit::Pick(_))) {
                     self.finger = Some((at, at.1, false));
                     unsafe {
                         SetCapture(self.hwnd);
@@ -418,9 +436,15 @@ impl Win {
                 if self.view.drag.is_some() {
                     self.on_drag_end();
                 }
+                if self.picking() {
+                    self.on_pick_end();
+                }
             }
             WM_MOUSEMOVE if self.view.drag.is_some() => self.on_drag(self.dip(lparam).0),
             WM_LBUTTONUP if self.view.drag.is_some() => self.on_drag_end(),
+            WM_MOUSEMOVE if self.picking() => self.on_pick(self.dip(lparam)),
+            WM_LBUTTONUP if self.picking() => self.on_pick_end(),
+            WM_CHAR if self.view.picker.is_some() => self.on_char(char::from_u32(wparam.0 as u32).unwrap_or_default()),
             WM_MOUSEMOVE => self.on_hover(self.dip(lparam), wparam.0 & MK_LBUTTON != 0),
             WM_LBUTTONUP => {
                 if self.view.ptr.down {
@@ -577,6 +601,7 @@ impl Win {
             Hit::Nav(i) => {
                 self.view.page = i;
                 self.view.scroll = 0.0;
+                self.view.picker = None;
                 self.view.apps_said = None;
                 if self.view.pages[i].rows.iter().any(|r| matches!(r.control, Control::AiAdd)) {
                     // What was installed since is found too.
@@ -589,12 +614,9 @@ impl Win {
             Hit::Toggle(t, k, on) => {
                 self.start_slide(t, k, on);
                 let value = on.to_string();
-                match needs(t, k, on) {
-                    Some(other) => self.write_all(t, &[(k, &value), (other, "true")]),
-                    None => self.write(t, k, &value),
-                }
+                self.write_with(t, k, &value);
             }
-            Hit::Choice(t, k, v) => self.write(t, k, &toml_string(v)),
+            Hit::Choice(t, k, v) => self.write_with(t, k, &toml_string(v)),
             Hit::Panel(name, on) => {
                 let list = toggle_panel(&self.view.cfg.panels, name, on);
                 if list.is_empty() {
@@ -629,6 +651,35 @@ impl Win {
                 }
             }
             Hit::ForgetBackup => backup::forget(),
+            Hit::RestoreGlass => {
+                self.view.picker = None;
+                self.write_all("glass", &config::glass::GlassCfg::AS_IT_COMES);
+            }
+            Hit::Colour(t, k, now) => {
+                let was_open = self.view.picker.take().is_some_and(|o| o.is_for(t, k));
+                if !was_open {
+                    let mut o = Picker::new(t, k, now);
+                    o.code.focus(self.hwnd);
+                    // All of it, so a pasted or typed code takes its place.
+                    o.code.type_char(CTRL_A);
+                    self.view.picker = Some(o);
+                    self.view.show_picker();
+                }
+            }
+            Hit::ColourOff(t, k) => {
+                self.view.picker = None;
+                self.write(t, k, &toml_string(""));
+            }
+            Hit::Pick(part) => {
+                if let Some(o) = &mut self.view.picker {
+                    o.held = Some(part);
+                }
+                unsafe {
+                    SetCapture(self.hwnd);
+                }
+                self.on_pick((x, y));
+                return;
+            }
             Hit::Project => shell_open(crate::update::PAGE),
             Hit::Support => shell_open(crate::update::SPONSOR),
             Hit::Channel => shell_open(crate::update::CHANNEL),
@@ -719,6 +770,65 @@ impl Win {
         self.redraw();
     }
 
+    /// Whether the pointer holds a part of the colour picker.
+    fn picking(&self) -> bool {
+        self.view.picker.as_ref().is_some_and(|o| o.held.is_some())
+    }
+
+    fn on_pick(&mut self, (x, y): (f32, f32)) {
+        if let Some(o) = &mut self.view.picker {
+            o.drag(x, y);
+        }
+        self.redraw();
+    }
+
+    fn on_pick_end(&mut self) {
+        let Some(o) = &mut self.view.picker else { return };
+        // Taken before letting go, which runs WM_CAPTURECHANGED at once.
+        o.held = None;
+        let (t, k, c) = (o.table, o.key, o.colour());
+        unsafe {
+            let _ = ReleaseCapture();
+        }
+        self.view.ptr = if touch::from_finger() { Pointer::default() } else { Pointer { down: false, ..self.view.ptr } };
+        self.write(t, k, &toml_string(&colour::code(c)));
+        self.redraw();
+    }
+
+    /// Typed into the open picker's code. A whole code is taken at once.
+    fn on_char(&mut self, c: char) {
+        let Some(o) = &mut self.view.picker else { return };
+        match c {
+            ENTER | ESCAPE => self.view.picker = None,
+            _ => {
+                let was = o.code.text.clone();
+                if c == CTRL_V {
+                    let text = crate::clipboard::watch::read_text(self.hwnd).unwrap_or_default();
+                    // Only a colour: the clipboard may hold anything.
+                    if let Some(c) = colour::from_code(&text) {
+                        o.code.text = colour::code(c);
+                    }
+                } else if c.is_control() || c == '#' || c.is_ascii_hexdigit() {
+                    o.code.type_char(c.to_ascii_uppercase());
+                }
+                if o.code.text != was
+                    && let Some(c) = o.read_code()
+                {
+                    let (t, k) = (o.table, o.key);
+                    self.write(t, k, &toml_string(&colour::code(c)));
+                }
+            }
+        }
+        self.redraw();
+    }
+
+    /// Sets one key, and with it the one it `needs`.
+    fn write_with(&mut self, table: &str, key: &str, value: &str) {
+        let mut keys = vec![(key, value)];
+        keys.extend(needs(&self.view.cfg.taskbar, table, key, value));
+        self.write_all(table, &keys);
+    }
+
     /// Sets one key in config.toml (the island reloads it by itself).
     fn write(&mut self, table: &str, key: &str, value: &str) {
         self.write_all(table, &[(key, value)]);
@@ -740,6 +850,8 @@ impl Win {
                 }
                 self.view.cfg = c;
                 self.view.unsaved = None;
+                // Watching the folder tells it too, but not on every PC.
+                self.tx.send(AppEvent::ConfigChanged);
             }
             Err(e) => {
                 log::debug(&format!("settings: {e}"));
@@ -785,7 +897,27 @@ impl View {
     }
 
     fn row_height(&self, r: &Row) -> f32 {
-        row_height(r, self.content_w(), &self.cfg)
+        let picker = match r.control {
+            Control::Colour { table, key, .. } if self.picker_for(table, key).is_some() => colour::PICKER_H,
+            _ => 0.0,
+        };
+        row_height(r, self.content_w(), &self.cfg) + picker
+    }
+
+    /// The picker, when it is open for this colour.
+    fn picker_for(&self, table: &str, key: &str) -> Option<&Picker> {
+        self.picker.as_ref().filter(|o| o.is_for(table, key))
+    }
+
+    /// Scrolls down as far as it takes to see all of the open picker.
+    fn show_picker(&mut self) {
+        let page = &self.pages[self.page];
+        let open = page.rows.iter().position(|r| matches!(r.control, Control::Colour { table, key, .. } if self.picker_for(table, key).is_some()));
+        let Some(i) = open else { return };
+        let heights = self.row_heights();
+        let (ys, _) = stack(&heights, &cards(&page.rows));
+        let end = Self::preview_room(page) + ys[i] + heights[i];
+        self.scroll = self.scroll.max(end - (self.size.1 - TOP) + CARD_GAP);
     }
 
     /// How wide the page's cards are.
@@ -880,6 +1012,8 @@ impl View {
             }
             Control::Choice { options, .. } => widgets::segments_width(p, &labels(options)),
             Control::Slider { .. } => SLIDER_W + VALUE_W,
+            Control::Colour { .. } => colour::CONTROL_W,
+            Control::RestoreGlass => widgets::button_width(p, tr("Restore")),
             _ => 0.0,
         }
     }
@@ -925,7 +1059,21 @@ impl View {
                 hits.extend(segs.into_iter().zip(options.iter()).map(|(s, (v, _))| (s, Hit::Choice(table, key, v))));
             }
             Control::Slider { .. } => self.draw_slider(p, right, cy, i, row, hits),
+            Control::Colour { table, key, get } => {
+                let (now, open) = (get(&self.cfg), self.picker_for(table, key));
+                let (b, off) = colour::draw_box(p, &self.ptr, right, r.y + ROW_DESC_H / 2.0, now, open);
+                hits.push((b, Hit::Colour(table, key, now)));
+                hits.extend(off.map(|r| (r, Hit::ColourOff(table, key))));
+                if let Some(o) = open {
+                    hits.extend(colour::draw_picker(p, right, r.y + ROW_DESC_H, o).map(|(r, part)| (r, Hit::Pick(part))));
+                }
+            }
             Control::Themes => self.draw_themes(p, r, hits),
+            Control::RestoreGlass => {
+                let label = tr("Restore");
+                let b = widgets::button(p, &self.ptr, right - widgets::button_width(p, label), cy - widgets::BUTTON_H / 2.0, label);
+                hits.push((b, Hit::RestoreGlass));
+            }
             Control::Muted => {
                 let hint = tr("None. Use the bell-off button on a notification to mute its app.");
                 self.draw_chips(p, r, &self.cfg.notifications.muted_apps, hint, Hit::Unmute, hits);
@@ -1376,7 +1524,7 @@ mod tests {
     fn view(title: &str, ptr: Pointer) -> View {
         let pages = pages();
         let page = pages.iter().position(|p| p.title == title).expect("page");
-        let mut v = View { pages, page, cfg: Config::default(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr, size: (W, H), flip: None };
+        let mut v = View { pages, page, cfg: Config::default(), scroll: 0.0, drag: None, picker: None, provider: 0, apps_said: None, unsaved: None, ptr, size: (W, H), flip: None };
         v.clamp_scroll();
         v
     }
@@ -1432,6 +1580,83 @@ mod tests {
         let hits = drawn("settings-general", &view("General", Pointer::default()));
         let (r, _) = hits.iter().find(|(_, h)| matches!(h, Hit::Toggle("general", "start_with_windows", _))).expect("switch row");
         assert!(r.w > W - SIDEBAR_W - 2.0 * PAD - 1.0 && r.h >= ROW_H, "{r:?}");
+    }
+
+    /// A colour picked with the mouse, typed, and taken off again in the real
+    /// window. It writes to the test's own settings file. Run alone:
+    /// cargo test live_colour -- --ignored --nocapture
+    #[test]
+    #[ignore = "opens the Settings window"]
+    fn live_colour_is_picked_typed_and_taken_off() {
+        use windows::Win32::UI::WindowsAndMessaging::SendMessageW;
+        let _queue = crate::ui_thread().unwrap();
+        let dev = RenderDevice::new().unwrap();
+        let (tx, _rx) = EventSender::new(HWND::default());
+        create(&dev, &tx).unwrap();
+        let hwnd = HWND(OPEN.get() as *mut _);
+        let send = |msg: u32, w: usize, l: isize| unsafe { SendMessageW(hwnd, msg, Some(WPARAM(w)), Some(LPARAM(l))) };
+        let mouse = |msg: u32, r: RectF, x: f32, y: f32| {
+            let s = state(hwnd).unwrap().scale;
+            let px = |v: f32| (v * s).round() as i32 as isize & 0xFFFF;
+            send(msg, MK_LBUTTON, px(r.x + r.w * x) | px(r.y + r.h * y) << 16);
+        };
+        let spot = |want: fn(&Hit) -> bool| state(hwnd).unwrap().hits.iter().find(|(_, h)| want(h)).map(|(r, _)| *r);
+        let saved = || read_config().glass.rim_color;
+        let w = state(hwnd).unwrap();
+        w.write("glass", "rim_color", "\"\"");
+        w.view.page = w.view.pages.iter().position(|p| p.title == "Appearance").unwrap();
+        w.view.scroll = 300.0;
+        w.redraw();
+        let is_box = |h: &Hit| matches!(h, Hit::Colour("glass", "rim_color", _));
+        let click = |r: RectF| {
+            mouse(WM_LBUTTONDOWN, r, 0.3, 0.5);
+            mouse(WM_LBUTTONUP, r, 0.3, 0.5);
+        };
+        click(spot(is_box).expect("the box"));
+        // Strong and bright at the top right, then dragged into the left corner.
+        let shades = spot(|h| matches!(h, Hit::Pick(Part::Shades(_)))).expect("the picker is open");
+        mouse(WM_LBUTTONDOWN, shades, 0.99, 0.01);
+        mouse(WM_LBUTTONUP, shades, 0.99, 0.01);
+        assert_eq!(saved(), Some(colour::Hsv { h: 210.0, s: 1.0, v: 1.0 }.rgb()));
+        mouse(WM_LBUTTONDOWN, shades, 0.5, 0.5);
+        mouse(WM_MOUSEMOVE, shades, -3.0, -3.0);
+        mouse(WM_LBUTTONUP, shades, -3.0, -3.0);
+        assert_eq!(saved(), Some(WHITE));
+        // Typed over what is there, once Ctrl+A chose it.
+        for c in "\u{1}#fb2a5zz7".chars() {
+            send(WM_CHAR, c as usize, 0);
+        }
+        assert_eq!(saved(), Some(Rgba(0xFB, 0x2A, 0x57, 0xFF)));
+        send(WM_CHAR, ENTER as usize, 0);
+        assert!(spot(|h| matches!(h, Hit::Pick(_))).is_none(), "Enter closes it");
+        click(spot(|h| matches!(h, Hit::ColourOff("glass", "rim_color"))).expect("the cross"));
+        assert_eq!(saved(), None);
+        assert!(state(hwnd).unwrap().view.unsaved.is_none());
+        // Opened anew, a typed code takes the old one's place.
+        w.write("glass", "rim_color", "\"#102030\"");
+        w.redraw();
+        click(spot(is_box).unwrap());
+        for c in "341DCA".chars() {
+            send(WM_CHAR, c as usize, 0);
+        }
+        assert_eq!(saved(), Some(Rgba(0x34, 0x1D, 0xCA, 0xFF)));
+        w.write("glass", "rim_color", "\"\"");
+        send(WM_CLOSE, 0, 0);
+    }
+
+    #[test]
+    fn an_opened_picker_is_all_in_view() {
+        for (title, table, key) in [("Appearance", "glass", "rim_color"), ("Taskbar", "taskbar", "start_color")] {
+            let mut v = view(title, Pointer::default());
+            v.picker = Some(Picker::new(table, key, Some(Rgba(0xFB, 0x2A, 0x57, 0xFF))));
+            v.show_picker();
+            v.clamp_scroll();
+            let hits = drawn("settings-picker", &v);
+            let parts: Vec<RectF> = hits.iter().filter(|(_, h)| matches!(h, Hit::Pick(_))).map(|(r, _)| *r).collect();
+            assert_eq!(parts.len(), 2, "{title}");
+            assert!(parts.iter().all(|r| r.y >= TOP && r.y + r.h <= H), "{title}: {parts:?}");
+            assert!(hits.iter().any(|(_, h)| matches!(h, Hit::Colour(t, k, _) if (*t, *k) == (table, key))), "{title}: its box");
+        }
     }
 
     /// Run with NP_SHOTS set to look at them.
@@ -1490,6 +1715,15 @@ mod tests {
         language.clamp_scroll();
         drawn("settings-language", &language);
         drawn("settings-appearance", &view("Appearance", at(120.0, 98.0)));
+        let mut glass = view("Appearance", Pointer::default());
+        glass.scroll = f32::MAX;
+        glass.clamp_scroll();
+        glass.scroll -= 470.0;
+        glass.cfg.glass.rim = config::glass::Rim::Halo;
+        glass.cfg.glass.rim_color = Some(Rgba(0xFB, 0x2A, 0x57, 0xFF));
+        drawn("settings-glass", &glass);
+        glass.picker = Some(Picker::new("glass", "rim_color", glass.cfg.glass.rim_color));
+        drawn("settings-colour", &glass);
         drawn("settings-dock-widgets", &view("Dock widgets", Pointer::default()));
         drawn("settings-taskbar", &view("Taskbar", Pointer { at: Some((697.0, 282.0)), down: true }));
         drawn("settings-tabs", &view("Tabs", at(780.0, 190.0)));
