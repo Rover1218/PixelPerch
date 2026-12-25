@@ -693,6 +693,8 @@ Which monitor shows the island	באיזה צג האי מוצג
 Which tabs the open island has, and their keys	אילו כרטיסיות יש באי הפתוח, ומקשי הקיצור שלהן
 While something plays	בזמן שמשהו מתנגן
 While theHUB runs in its mini layout, its bar sits at the dock's end	כש-theHUB פועל בפריסה הקטנה, הסרגל שלו יושב בקצה תחנת העגינה
+HORUS on the dock	HORUS בתחנת העגינה
+While HORUS' mini bar is locked, it sits beside the dock's clock	כשהסרגל הקטן של HORUS נעול, הוא יושב ליד השעון של תחנת העגינה
 Wi-Fi	Wi-Fi
 Wi-Fi is off	Wi-Fi כבוי
 Wi-Fi or cable; a click shows how fast it is	Wi-Fi או כבל; לחיצה מציגה את המהירות

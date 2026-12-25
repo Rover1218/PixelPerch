@@ -609,6 +609,7 @@ pub fn pages() -> Vec<Page> {
                 row(k!("Codex limits on the dock"), k!("How much of its limits is used, as Codex notes it on this PC; a click opens its page"), toggle("taskbar", "codex", |c| c.taskbar.codex)),
                 row(k!("Claude limits on the dock"), k!("How much of its limits is used, asked of Claude Code every five minutes; it has to be installed and signed in. A click opens its page"), toggle("taskbar", "claude", |c| c.taskbar.claude)),
                 row(k!("Weather on the dock"), k!("The town typed in the Widgets tab, asked every half hour; a click opens that tab"), toggle("taskbar", "weather", |c| c.taskbar.weather)),
+                row(k!("HORUS on the dock"), k!("While HORUS' mini bar is locked, it sits beside the dock's clock"), toggle("taskbar", "horus", |c| c.taskbar.horus)),
                 row(k!("Bubbles"), k!("A rounded box behind each item beside the dock's clock"), toggle("taskbar", "bubbles", |c| c.taskbar.bubbles)).apart(),
             ],
         },

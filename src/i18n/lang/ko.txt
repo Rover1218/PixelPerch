@@ -770,6 +770,8 @@ Todo	할 일
 {} done	완료 {}개
 theHUB on the dock	독에 theHUB 표시
 While theHUB runs in its mini layout, its bar sits at the dock's end	theHUB가 미니 레이아웃일 때 막대가 독 끝에 놓입니다
+HORUS on the dock	독의 HORUS
+While HORUS' mini bar is locked, it sits beside the dock's clock	HORUS 미니 바가 잠겨 있는 동안 독의 시계 옆에 표시됩니다
 Hide button	숨기기 버튼
 A small tab above the dock's end: one click hides the dock or brings it back	독 끝 위의 작은 탭: 한 번 클릭하면 독을 숨기거나 다시 보여 줍니다
 Keep room for the dock	독 공간 확보

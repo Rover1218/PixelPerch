@@ -770,6 +770,8 @@ Todo	Задачи
 {} done	Выполнено: {}
 theHUB on the dock	theHUB в доке
 While theHUB runs in its mini layout, its bar sits at the dock's end	Когда theHUB в мини-режиме, его панель стоит в конце дока
+HORUS on the dock	HORUS в доке
+While HORUS' mini bar is locked, it sits beside the dock's clock	Пока мини-панель HORUS закреплена, она находится рядом с часами дока
 Hide button	Кнопка скрытия
 A small tab above the dock's end: one click hides the dock or brings it back	Небольшая вкладка над концом дока: один щелчок скрывает док или возвращает его
 Keep room for the dock	Оставлять место для дока

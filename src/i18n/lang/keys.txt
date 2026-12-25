@@ -218,6 +218,7 @@ Google Calendar, Outlook or Todoist, by their secret link
 Gradient rim
 Graphite
 Group Policy
+HORUS on the dock
 Hang from the edge like the notch, or float above it
 Hanging
 Hanging joins the top edge like a laptop notch
@@ -725,6 +726,7 @@ Which assistants the AI tab shows
 Which monitor shows the island
 Which one?
 Which tabs the open island has, and their keys
+While HORUS' mini bar is locked, it sits beside the dock's clock
 While something plays
 While theHUB runs in its mini layout, its bar sits at the dock's end
 Wi-Fi

@@ -794,6 +794,9 @@ pub struct TaskbarCfg {
     /// Keeps room at the dock's end for theHUB's mini bar while it runs
     /// (see `taskbar/hub.rs`).
     pub thehub: bool,
+    /// Keeps room beside it for HORUS' mini bar while that is locked
+    /// (see `taskbar/hub.rs`).
+    pub horus: bool,
     /// The button for Windows' search, after Start.
     pub search: bool,
     /// The microphone's button; a click opens its settings.
@@ -884,6 +887,7 @@ impl Default for TaskbarCfg {
             desktop: false,
             desktop_line: true,
             thehub: false,
+            horus: false,
             search: true,
             mic: true,
             network: true,

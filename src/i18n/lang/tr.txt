@@ -770,6 +770,8 @@ Todo	Yapılacaklar
 {} done	{} tamamlandı
 theHUB on the dock	Dock'ta theHUB
 While theHUB runs in its mini layout, its bar sits at the dock's end	theHUB mini düzende çalışırken çubuğu dock'un ucunda durur
+HORUS on the dock	Dock'ta HORUS
+While HORUS' mini bar is locked, it sits beside the dock's clock	HORUS'un mini çubuğu kilitliyken dock'taki saatin yanında durur
 Hide button	Gizleme düğmesi
 A small tab above the dock's end: one click hides the dock or brings it back	Dock'un ucunun üstünde küçük bir çıkıntı: tek tıkla dock'u gizler veya geri getirir
 Keep room for the dock	Dock için yer ayır

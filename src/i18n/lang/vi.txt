@@ -770,6 +770,8 @@ Todo	Việc cần làm
 {} done	Đã xong {}
 theHUB on the dock	theHUB trên dock
 While theHUB runs in its mini layout, its bar sits at the dock's end	Khi theHUB chạy ở bố cục mini, thanh của nó nằm ở cuối dock
+HORUS on the dock	HORUS trên dock
+While HORUS' mini bar is locked, it sits beside the dock's clock	Khi thanh thu nhỏ của HORUS được khóa, nó nằm cạnh đồng hồ trên dock
 Hide button	Nút ẩn
 A small tab above the dock's end: one click hides the dock or brings it back	Một thẻ nhỏ phía trên cuối dock: một cú nhấp sẽ ẩn dock hoặc đưa nó trở lại
 Keep room for the dock	Chừa chỗ cho dock

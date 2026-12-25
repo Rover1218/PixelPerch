@@ -770,6 +770,8 @@ Todo	Tareas
 {} done	{} hechas
 theHUB on the dock	theHUB en el dock
 While theHUB runs in its mini layout, its bar sits at the dock's end	Mientras theHUB está en su diseño mini, su barra va al final del dock
+HORUS on the dock	HORUS en el dock
+While HORUS' mini bar is locked, it sits beside the dock's clock	Mientras la minibarra de HORUS está bloqueada, se sitúa junto al reloj del dock
 Hide button	Botón de ocultar
 A small tab above the dock's end: one click hides the dock or brings it back	Una pestaña pequeña sobre el final del dock: un clic oculta el dock o lo trae de vuelta
 Keep room for the dock	Reservar espacio para el dock

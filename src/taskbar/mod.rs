@@ -208,7 +208,7 @@ enum Deferred {
     Tray,
     /// Explorer made a taskbar (it restarted), or changed the work area.
     Explorer,
-    /// theHUB changed the room it wants on the dock.
+    /// theHUB or HORUS changed the room it wants on the dock.
     Hub,
     /// The weather at a place, or why there is none.
     Weather(String, weather::Answer),
@@ -242,6 +242,13 @@ thread_local! {
     static CREATED_MSG: u32 = unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) };
     /// What theHUB posts when it wants other room on the dock (`hub`).
     static HUB_MSG: u32 = unsafe { RegisterWindowMessageW(hub::MESSAGE) };
+    /// The same from HORUS.
+    static HORUS_MSG: u32 = unsafe { RegisterWindowMessageW(hub::HORUS_MESSAGE) };
+}
+
+/// Whether theHUB or HORUS says that it wants other room.
+fn is_guest_message(msg: u32) -> bool {
+    msg != 0 && (msg == HUB_MSG.with(|m| *m) || msg == HORUS_MSG.with(|m| *m))
 }
 
 /// Win+X: Windows' quick link menu, what its own Start gives on a right-click.
@@ -374,6 +381,8 @@ struct Host {
     number_keys: Option<numkeys::NumberKeys>,
     /// theHUB's mini bar at the dock's end, when that is on.
     hub: hub::Link,
+    /// HORUS' locked mini bar beside it, when that is on.
+    horus: hub::Link,
     /// Auto-hide as it was before the hide tab switched it (`handle`).
     before_tab: Option<handle::Before>,
     /// The weather, when that is on.
@@ -586,7 +595,7 @@ pub fn route(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
             QUEUE.with_borrow_mut(|q| q.push_back(Deferred::Net));
             return Some(LRESULT(0));
         }
-        if msg != 0 && msg == HUB_MSG.with(|m| *m) {
+        if is_guest_message(msg) {
             QUEUE.with_borrow_mut(|q| q.push_back(Deferred::Hub));
             return Some(LRESULT(0));
         }
@@ -677,7 +686,8 @@ impl Host {
             flyout_press: None,
             over: drop::DragOver::default(),
             number_keys: None,
-            hub: hub::Link::default(),
+            hub: hub::Link::new(hub::THEHUB),
+            horus: hub::Link::new(hub::HORUS),
             before_tab: None,
             weather: weather::Weather::default(),
             devices: devices::Devices::default(),
@@ -711,7 +721,7 @@ impl Host {
         // Windows' own bar.
         h.start_tray();
         NOTES.with_borrow(|n| h.badges.update(n));
-        h.hub.width = h.hub_wanted();
+        h.read_guests();
         h.redraw_all();
         h.refresh_hiding();
         h.arm_clock();
@@ -949,7 +959,8 @@ impl Host {
             chevron,
             desktop: self.cfg.desktop,
             desktop_line: self.cfg.desktop_line,
-            hub: self.hub.width,
+            horus: self.horus.room.on(self.bars[i].monitor.rect),
+            hub: self.hub.room.on(self.bars[i].monitor.rect),
         }.with_tray(self.bar_has_tray(i))
     }
 
@@ -966,31 +977,33 @@ impl Host {
         self.publish_hub();
     }
 
-    /// The room theHUB wants on the dock now (DIP), when that is on.
-    fn hub_wanted(&self) -> f32 {
-        if self.cfg.thehub { hub::wanted() } else { 0.0 }
+    /// Reads the room theHUB and HORUS want on the dock now, when they are
+    /// on; whether any of it changed.
+    fn read_guests(&mut self) -> bool {
+        let hub = self.hub.refresh(self.cfg.thehub);
+        let horus = self.horus.refresh(self.cfg.horus);
+        hub || horus
     }
 
-    /// theHUB said something, the setting changed, or a minute passed:
-    /// the docks make or give back its room.
+    /// theHUB or HORUS said something, a setting changed, or a minute
+    /// passed: the docks make or give back their room.
     fn refresh_hub(&mut self) {
-        let wanted = self.hub_wanted();
-        if wanted != self.hub.width {
-            self.hub.width = wanted;
+        if self.read_guests() {
             self.redraw_all();
         }
         self.publish_hub();
     }
 
-    /// Tells theHUB where its bar goes now (only what changed is written),
-    /// and moves the hide tabs with the docks.
+    /// Tells theHUB and HORUS where their bars go now (only what changed is
+    /// written), and moves the hide tabs with the docks.
     fn publish_hub(&mut self) {
         self.place_handles();
-        if self.hub.width <= 0.0 {
-            return self.hub.clear();
-        }
-        let rooms: Vec<_> = self.bars.iter().filter_map(Bar::hub_on_screen).collect();
-        self.hub.publish(&rooms);
+        let rooms = |link: &hub::Link, on_screen: fn(&Bar) -> Option<(RectI, bool)>| -> Vec<_> {
+            if link.room.width <= 0.0 { Vec::new() } else { self.bars.iter().filter_map(on_screen).collect() }
+        };
+        let (hub, horus) = (rooms(&self.hub, Bar::hub_on_screen), rooms(&self.horus, Bar::horus_on_screen));
+        self.hub.publish(&hub);
+        self.horus.publish(&horus);
     }
 
     /// Draws the docks again when `news` says there is something new.
@@ -1121,7 +1134,7 @@ impl Host {
         self.net = net::link();
         self.ask_widgets();
         self.redraw_all();
-        // A theHUB that crashed said nothing: its room goes now.
+        // One that crashed said nothing: its room goes now.
         self.refresh_hub();
         self.arm_clock();
     }
@@ -1482,7 +1495,7 @@ impl Host {
             return self.on_handle(i, msg);
         }
         let i = self.bar_index(hwnd)?;
-        if msg != 0 && msg == HUB_MSG.with(|m| *m) {
+        if is_guest_message(msg) {
             self.refresh_hub();
             return Some(LRESULT(0));
         }
