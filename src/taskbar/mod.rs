@@ -41,6 +41,7 @@ mod peekbar;
 mod quick;
 pub mod pins;
 mod relaunch;
+mod start;
 pub mod tasks;
 mod tip;
 pub mod tray;
@@ -1586,6 +1587,7 @@ impl Host {
                     Some(BarHit::Lang) => self.lang_menu(i),
                     Some(BarHit::Net) => self.toggle_speed(i),
                     Some(BarHit::Start) if self.start_was_open => winwatch::close_start(),
+                    Some(BarHit::Start) => start::open(self.bars[i].hwnd),
                     Some(BarHit::Search) if self.search_was_open => winwatch::close_search(),
                     Some(h) => click(h, &self.tx, self.cfg.battery, self.quick_was_open),
                     None => {}
@@ -1712,7 +1714,6 @@ fn unheard_of(e: &ShellEvent, known: impl Fn(isize) -> bool) -> Option<isize> {
 fn click(h: BarHit, tx: &EventSender, battery: BatteryOpens, quick_was_open: bool) {
     let win = VK_LWIN.0;
     match h {
-        BarHit::Start => winwatch::open_start(),
         BarHit::Search => winwatch::open_search(),
         BarHit::Clock => send_keys(&[win, u16::from(b'N')]),
         BarHit::Desktop => send_keys(&[win, u16::from(b'D')]),
@@ -1725,7 +1726,7 @@ fn click(h: BarHit, tx: &EventSender, battery: BatteryOpens, quick_was_open: boo
             BatteryOpens::Island => tx.send(AppEvent::OpenControls),
             BatteryOpens::Windows => quick::toggle(quick_was_open),
         },
-        BarHit::Task(_) | BarHit::More | BarHit::Tray(_) | BarHit::Chevron | BarHit::Lang | BarHit::Net => {}
+        BarHit::Start | BarHit::Task(_) | BarHit::More | BarHit::Tray(_) | BarHit::Chevron | BarHit::Lang | BarHit::Net => {}
     }
 }
 
