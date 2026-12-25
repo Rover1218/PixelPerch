@@ -1,0 +1,40 @@
+# Temporary: tries the glass on a real Windows. Goes before the merge.
+name: Glass try
+on:
+  push:
+    branches: [claude/project-thread-kth0yx]
+permissions:
+  contents: read
+jobs:
+  suite:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        features: ["", "--features store"]
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --quiet ${{ matrix.features }}
+  glass:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Look at the glass
+        shell: pwsh
+        run: |
+          Set-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize EnableTransparency 1 -Type DWord
+          mkdir shots | Out-Null
+          $env:NP_SHOTS = "$PWD\shots"
+          python -c "p='src/settings/window.rs'; s=open(p,encoding='utf-8',newline='').read(); a='fn picture_settings() {'; assert a in s; open(p,'w',encoding='utf-8',newline='').write(s.replace(a,a+'crate::i18n::set(crate::i18n::Lang::Tr);'))"
+          cargo test live_glass -- --ignored --nocapture --test-threads=1
+          $code = $LASTEXITCODE
+          cargo test live_colour -- --ignored --nocapture
+          if ($LASTEXITCODE) { $code = 1 }
+          cargo test settings::window::tests::picture_settings -- --ignored --nocapture --test-threads=1 --exact
+          cargo test picture_dock -- --ignored --nocapture --test-threads=1
+          python -c "import glob,zlib,base64,os
+          for k in ('glass-*','settings-glass*','settings-colour*','settings-taskbar*','settings-dock*','dock-b*'):
+            for f in sorted(glob.glob('shots/'+k+'.raw')): print('SHOT',os.path.basename(f),base64.b64encode(zlib.compress(open(f,'rb').read(),9)).decode())"
+          exit $code
