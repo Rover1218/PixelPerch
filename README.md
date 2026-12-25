@@ -297,6 +297,11 @@ last level for an hour.
 used, from the notes Codex keeps on this PC: nothing is asked online. A click opens
 Codex's own page about it.
 
+**Claude limits on the dock** (off at first) shows how much of Claude's five hours
+and week is used, wherever you used it. Claude Code is asked for it every five
+minutes, so it has to be installed and signed in on this PC (run `claude` once in a
+terminal); asking uses up nothing. A click opens Claude's own page about it.
+
 **Weather on the dock** (off at first) shows the sky, the degrees and today's high
 and low for the town typed in the Widgets tab. A click opens that tab.
 
@@ -351,6 +356,7 @@ files is sent.
 |---|---|---|
 | GitHub | only with the setup file's copy: every hour, with "Look for updates" on | a request for the newest version |
 | Open-Meteo | in the Widgets tab, once you typed a place; every half hour with "Weather on the dock" on (off at first) | that place |
+| Anthropic | every five minutes with "Claude limits on the dock" on (off at first) | what your own Claude Code sends to look up its limits; PixelPerch never sees its sign-in |
 | Wallhaven, Picsum, Bing | in the Wallpapers tab, and once a day with "Daily" on | the section you look at |
 | LRCLIB | while music plays, with "Synced lyrics" on (off at first) | the song's title and artist |
 | Your calendar's service (Google Calendar, Outlook, Todoist) | every half hour, once you pasted its link in Settings, Calendar | a request for that calendar, by its link |

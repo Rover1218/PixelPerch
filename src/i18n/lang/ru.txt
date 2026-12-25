@@ -785,6 +785,8 @@ Weather on the dock	Погода в доке
 The town typed in the Widgets tab, asked every half hour; a click opens that tab	Город из вкладки «Виджеты», запрос каждые полчаса; щелчок открывает эту вкладку
 Codex limits on the dock	Лимиты Codex в доке
 How much of its limits is used, as Codex notes it on this PC; a click opens its page	Сколько лимитов израсходовано, по записям Codex на этом ПК; щелчок открывает его страницу
+Claude limits on the dock	Лимиты Claude в доке
+How much of its limits is used, asked of Claude Code every five minutes; it has to be installed and signed in. A click opens its page	Сколько лимитов израсходовано: каждые пять минут спрашивается у Claude Code; он должен быть установлен, и в нём нужно войти в аккаунт. Щелчок открывает его страницу
 {}: {} used	{}: использовано {}
 {}: {} used, resets {}	{}: использовано {}, сброс {}
 Dock widgets	Виджеты дока

@@ -785,6 +785,8 @@ Weather on the dock	Clima no dock
 The town typed in the Widgets tab, asked every half hour; a click opens that tab	A cidade digitada na aba Widgets, consultada a cada meia hora; um clique abre essa aba
 Codex limits on the dock	Limites do Codex no dock
 How much of its limits is used, as Codex notes it on this PC; a click opens its page	Quanto dos limites foi usado, como o Codex anota neste PC; um clique abre a página dele
+Claude limits on the dock	Limites do Claude no dock
+How much of its limits is used, asked of Claude Code every five minutes; it has to be installed and signed in. A click opens its page	Quanto dos limites foi usado, perguntado ao Claude Code a cada cinco minutos; ele precisa estar instalado e conectado. Um clique abre a página dele
 {}: {} used	{}: {} usado
 {}: {} used, resets {}	{}: {} usado, renova em {}
 Dock widgets	Widgets do dock

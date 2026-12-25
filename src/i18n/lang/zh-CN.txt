@@ -785,6 +785,8 @@ Weather on the dock	程序坞上的天气
 The town typed in the Widgets tab, asked every half hour; a click opens that tab	小组件标签页中输入的城市，每半小时查询一次；点击打开该标签页
 Codex limits on the dock	程序坞上的 Codex 限额
 How much of its limits is used, as Codex notes it on this PC; a click opens its page	限额已用多少，以 Codex 在这台电脑上的记录为准；点击打开其页面
+Claude limits on the dock	程序坞上的 Claude 限额
+How much of its limits is used, asked of Claude Code every five minutes; it has to be installed and signed in. A click opens its page	已用掉多少限额，每五分钟向 Claude Code 查询一次；需要已安装并登录。点击可打开其页面
 {}: {} used	{}：已用 {}
 {}: {} used, resets {}	{}：已用 {}，{} 重置
 Dock widgets	程序坞小组件

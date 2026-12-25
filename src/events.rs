@@ -107,6 +107,8 @@ pub enum AppEvent {
     Devices(crate::taskbar::hid::Found),
     /// Codex's limits, for the dock.
     Codex(crate::taskbar::codex::News),
+    /// Claude's limits, for the dock.
+    Claude(crate::taskbar::claude::News),
     /// Found by the Search tab's background threads.
     Search(crate::search::News),
     /// A file was loaded for the preview.

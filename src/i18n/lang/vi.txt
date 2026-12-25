@@ -785,6 +785,8 @@ Weather on the dock	Thời tiết trên dock
 The town typed in the Widgets tab, asked every half hour; a click opens that tab	Thành phố đã nhập trong thẻ Tiện ích, hỏi lại mỗi nửa giờ; nhấp để mở thẻ đó
 Codex limits on the dock	Giới hạn Codex trên dock
 How much of its limits is used, as Codex notes it on this PC; a click opens its page	Đã dùng bao nhiêu giới hạn, theo ghi chép của Codex trên PC này; nhấp để mở trang của nó
+Claude limits on the dock	Giới hạn Claude trên dock
+How much of its limits is used, asked of Claude Code every five minutes; it has to be installed and signed in. A click opens its page	Đã dùng bao nhiêu giới hạn, hỏi Claude Code mỗi năm phút; cần cài đặt và đăng nhập sẵn. Nhấp để mở trang của nó
 {}: {} used	{}: đã dùng {}
 {}: {} used, resets {}	{}: đã dùng {}, đặt lại lúc {}
 Dock widgets	Tiện ích trên dock

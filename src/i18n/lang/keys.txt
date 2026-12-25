@@ -70,6 +70,7 @@ Check for updates
 Checking the link…
 Choose files
 City
+Claude limits on the dock
 Clear
 Clear all
 Clear all?
@@ -221,6 +222,7 @@ How large the app icons are
 How long the pointer rests before it opens
 How long volume, caps lock… popups stay
 How much of its limits is used, as Codex notes it on this PC; a click opens its page
+How much of its limits is used, asked of Claude Code every five minutes; it has to be installed and signed in. A click opens its page
 How quickly the island opens and closes
 How thick the dock is
 How thick the line is over maximised windows

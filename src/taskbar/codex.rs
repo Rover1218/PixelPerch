@@ -123,19 +123,29 @@ impl Codex {
 
     /// `None` when it is off, or Codex has noted nothing here.
     pub fn now(&self) -> Option<Vec<Limit>> {
-        let now = unix_now();
-        (!self.limits.is_empty()).then(|| self.limits.iter().map(|l| l.at(now)).collect())
+        (!self.limits.is_empty()).then(|| as_of_now(&self.limits))
     }
 
     /// "Codex  5h: 31% used, resets 24 Dec 21:30"
     pub fn tip(&self) -> String {
-        let one = |l: &Limit| match l.resets.and_then(when) {
-            Some(t) => trf("{}: {} used, resets {}", &[&l.name(), &l.percent(), &t]),
-            None => trf("{}: {} used", &[&l.name(), &l.percent()]),
-        };
-        let all: Vec<String> = self.now().unwrap_or_default().iter().map(one).collect();
-        if all.is_empty() { String::new() } else { format!("Codex  {}", all.join(" \u{00B7} ")) }
+        tip("Codex", &self.now().unwrap_or_default())
     }
+}
+
+/// The limits as they are by now: those that started anew are unused.
+pub fn as_of_now(limits: &[Limit]) -> Vec<Limit> {
+    let now = unix_now();
+    limits.iter().map(|l| l.at(now)).collect()
+}
+
+/// `of` and each of its limits; empty without any.
+pub fn tip(of: &str, limits: &[Limit]) -> String {
+    let one = |l: &Limit| match l.resets.and_then(when) {
+        Some(t) => trf("{}: {} used, resets {}", &[&l.name(), &l.percent(), &t]),
+        None => trf("{}: {} used", &[&l.name(), &l.percent()]),
+    };
+    let all: Vec<String> = limits.iter().map(one).collect();
+    if all.is_empty() { String::new() } else { format!("{of}  {}", all.join(" \u{00B7} ")) }
 }
 
 fn unix_now() -> i64 {
@@ -233,11 +243,11 @@ thread_local! {
     static LOGOS: RefCell<Brands> = RefCell::default();
 }
 
-/// Codex's logo with a bar for each limit beside it; down a side, the logo
+/// The logo of whose limits they are, with a bar for each limit beside it; down a side, the logo
 /// over the fullest one's percentage.
-pub fn draw(p: &mut Painter, cell: RectF, limits: &[Limit], theme: &Theme, narrow: bool) {
+pub fn draw(p: &mut Painter, cell: RectF, of: Brand, limits: &[Limit], theme: &Theme, narrow: bool) {
     let mid = cell.y + cell.h / 2.0;
-    let logo = |p: &mut Painter, x: f32, y: f32| LOGOS.with_borrow_mut(|l| l.draw(p, Brand::ChatGpt, RectF { x, y, w: LOGO, h: LOGO }));
+    let logo = |p: &mut Painter, x: f32, y: f32| LOGOS.with_borrow_mut(|l| l.draw(p, of, RectF { x, y, w: LOGO, h: LOGO }));
     let st = TextStyle { size: TEXT, color: theme.text, align: Align::Left, ..TextStyle::default() };
     if narrow {
         let Some(most) = limits.iter().max_by(|a, b| a.used.total_cmp(&b.used)) else { return };
