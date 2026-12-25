@@ -1853,6 +1853,11 @@ mod tests {
     #[ignore = "a picture to check the fork's widgets with"]
     fn picture_dock_weather() {
         picture("dock-batteries-codex-claude-weather", THICK, |_| Lens::default());
+    }
+
+    #[test]
+    #[ignore = "a picture to check the bubbles and own colours with"]
+    fn picture_dock_bubbles() {
         picture("dock-bubbles-batteries-codex-claude-weather", THICK, |_| Lens::default());
     }
 

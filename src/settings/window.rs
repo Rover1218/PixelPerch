@@ -1634,7 +1634,7 @@ mod tests {
     }
 
     #[test]
-    fn an_opened_picker_is_all_in_view_and_closes_the_rows_after_it_up() {
+    fn an_opened_picker_is_all_in_view() {
         for (title, table, key) in [("Appearance", "glass", "rim_color"), ("Taskbar", "taskbar", "start_color")] {
             let mut v = view(title, Pointer::default());
             v.picker = Some(Picker::new(table, key, Some(Rgba(0xFB, 0x2A, 0x57, 0xFF))));
@@ -1644,7 +1644,7 @@ mod tests {
             let parts: Vec<RectF> = hits.iter().filter(|(_, h)| matches!(h, Hit::Pick(_))).map(|(r, _)| *r).collect();
             assert_eq!(parts.len(), 2, "{title}");
             assert!(parts.iter().all(|r| r.y >= TOP && r.y + r.h <= H), "{title}: {parts:?}");
-            assert!(hits.iter().any(|(_, h)| matches!(h, Hit::ColourOff(t, k) if (*t, *k) == (table, key))));
+            assert!(hits.iter().any(|(_, h)| matches!(h, Hit::Colour(t, k, _) if (*t, *k) == (table, key))), "{title}: its box");
         }
     }
 

@@ -185,7 +185,9 @@ pub fn draw_picker(p: &mut Painter, right: f32, y: f32, o: &Picker) -> [(RectF, 
     for i in 0..6 {
         let hue = |i: usize| Hsv { h: i as f32 * 60.0, s: 1.0, v: 1.0 }.rgb();
         let w = hues.w / 6.0;
-        p.blend(RectF { x: hues.x + i as f32 * w, w, ..hues }, hue(i), hue(i + 1), true);
+        // A little under the next one, or the card shows between them.
+        let under = if i < 5 { 1.0 } else { 0.0 };
+        p.blend(RectF { x: hues.x + i as f32 * w, w: w + under, ..hues }, hue(i), hue(i + 1), true);
     }
     p.round_rect_stroke(hues, 0.0, 1.0, faint(0x20));
     let mut ring = |x: f32, y: f32, c: Rgba| {
