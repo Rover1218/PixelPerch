@@ -43,6 +43,7 @@ Auto-hide
 Automatic
 Background
 Backup
+Battery
 Battery opens
 Behaviour
 Black
@@ -349,6 +350,7 @@ Nature
 Nearby sharing
 Needs Office or LibreOffice (free)
 Needs a password: opening Windows' Wi-Fi list
+Network
 Network and internet
 Network connections
 Network on the dock
@@ -422,6 +424,7 @@ On GitHub, every hour; they are installed when you say so
 On the closed island, between the cover and the bars
 On the island, 10 minutes before each one starts
 On the left, under “Settings for my calendars”, pick a calendar.
+On the second screen
 On top of Windows' own blur
 One moment
 Only icons on the buttons
@@ -766,6 +769,7 @@ Windows' search isn't running, so files are left out
 Wired
 With Auto-hide off: maximised windows fill the screen
 With Auto-hide on
+With a dock on every screen: picked items move to the second one, the rest stay where they are
 With more than one screen
 Without it, right-click the island for Settings and Quit
 Without it, the strip lights up only under the pointer

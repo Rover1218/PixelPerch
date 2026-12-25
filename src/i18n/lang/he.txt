@@ -48,6 +48,7 @@ Auto	אוטומטי
 Auto-hide	הסתרה אוטומטית
 Automatic	אוטומטי
 Background	רקע
+Battery	סוללה
 Battery opens	לחיצה על הסוללה פותחת
 Behaviour	התנהגות
 Black	שחור
@@ -322,6 +323,7 @@ Needs Office or LibreOffice (free)	נדרש Office או LibreOffice (חינמי)
 Needs a password: opening Windows' Wi-Fi list	נדרשת סיסמה: פותח את רשימת ה-Wi-Fi של Windows
 Network and internet	רשת ואינטרנט
 Network connections	חיבורי רשת
+Network	רשת
 Network on the dock	רשת בתחנת העגינה
 Network speed always shown	מהירות הרשת מוצגת תמיד
 Never	אף פעם
@@ -503,6 +505,7 @@ Say Yes when Windows asks	לחץ "כן" כש-Windows ישאל
 Screen	מסך
 Screen time	זמן מסך
 Screen {}	מסך {}
+On the second screen	במסך השני
 Screens	מסכים
 Screenshot	צילום מסך
 Screenshot key	מקש צילום מסך
@@ -732,6 +735,7 @@ Windows' search isn't running, so files are left out	החיפוש של Windows �
 Wired	קווי
 With Auto-hide off: maximised windows fill the screen	כשההסתרה האוטומטית כבויה: חלונות מוגדלים ממלאים את המסך
 With Auto-hide on	כשההסתרה האוטומטית מופעלת
+With a dock on every screen: picked items move to the second one, the rest stay where they are	כשיש תחנת עגינה בכל מסך: מה שנבחר עובר למסך השני, והשאר נשאר במקומו
 With more than one screen	עם יותר ממסך אחד
 Without it, right-click the island for Settings and Quit	בלעדיו, לחץ לחיצה ימנית על האי עבור הגדרות ויציאה
 Without it, the strip lights up only under the pointer	בלעדיו, הפס מואר רק מתחת למצביע

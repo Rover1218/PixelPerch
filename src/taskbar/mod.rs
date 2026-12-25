@@ -933,7 +933,7 @@ impl Host {
         let hwnd = self.bars[i].hwnd;
         let tasks = self.task_cells(i);
         let (tray, chevron) = self.tray_scene(i);
-        BarScene {
+        let scene = BarScene {
             clock: self.cfg.clock.then(|| if self.side.is_vertical() { clock::clock_text_short() } else { clock::clock_text() }),
             accent: self.theme.accent,
             hover: self.hover.filter(|(h, _)| *h == hwnd.0 as isize).map(|(_, p)| p),
@@ -961,7 +961,8 @@ impl Host {
             desktop_line: self.cfg.desktop_line,
             horus: self.horus.room.on(self.bars[i].monitor.rect),
             hub: self.hub.room.on(self.bars[i].monitor.rect),
-        }.with_tray(self.bar_has_tray(i))
+        };
+        scene.only(|item| self.bar_shows(i, item), self.bar_is_full(i))
     }
 
     /// Draws dock `i`; one that is tucked away is drawn when it comes out.
@@ -971,7 +972,7 @@ impl Host {
         }
         let scene = self.scene(i);
         self.bars[i].draw(&self.dev, &self.text, &self.theme, scene);
-        if self.main_bar() == Some(i) {
+        if self.tray_bar() == Some(i) {
             self.publish_tray_rects_for(Some(i));
         }
         self.publish_hub();

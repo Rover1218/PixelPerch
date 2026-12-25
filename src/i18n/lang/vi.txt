@@ -36,6 +36,7 @@ Area	Vùng
 Auto	Tự động
 Auto-hide	Tự động ẩn
 Background	Nền
+Battery	Pin
 Battery opens	Nhấp vào pin để mở
 Behaviour	Hành vi
 Black	Đen
@@ -452,6 +453,7 @@ Saved {} ago	Đã lưu {} trước
 Say Yes when Windows asks	Chọn Có khi Windows hỏi
 Screen	Màn hình
 Screen time	Thời gian sử dụng
+On the second screen	Trên màn hình thứ hai
 Screens	Màn hình
 Screenshot	Ảnh chụp màn hình
 Screenshot key	Phím chụp màn hình
@@ -651,6 +653,7 @@ Windows' picture support is missing	Thiếu hỗ trợ ảnh của Windows
 Windows' search isn't running, so files are left out	Tìm kiếm của Windows không chạy nên các tệp bị bỏ qua
 With Auto-hide off: maximised windows fill the screen	Khi tắt Tự động ẩn: cửa sổ phóng to lấp đầy màn hình
 With Auto-hide on	Khi bật Tự động ẩn
+With a dock on every screen: picked items move to the second one, the rest stay where they are	Khi màn hình nào cũng có dock: mục được chọn chuyển sang màn hình thứ hai, còn lại giữ nguyên chỗ
 With more than one screen	Khi có nhiều hơn một màn hình
 Without it, the strip lights up only under the pointer	Nếu không bật, dải chỉ sáng lên dưới con trỏ
 Working on it…	Đang xử lý…
@@ -706,6 +709,7 @@ Keyboard language	Ngôn ngữ bàn phím
 Length	Độ dài
 Maximised and snapped windows stop below it	Cửa sổ phóng to và cửa sổ gắn cạnh sẽ dừng bên dưới nó
 Mono	Đơn sắc
+Network	Mạng
 Network on the dock	Mạng trên dock
 No app is playing sound	Không có ứng dụng nào đang phát âm thanh
 Not connected	Chưa kết nối

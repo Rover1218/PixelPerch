@@ -37,6 +37,7 @@ Area	영역
 Auto	자동
 Auto-hide	자동 숨기기
 Background	배경
+Battery	배터리
 Battery opens	배터리 클릭 시
 Behaviour	동작
 Black	검정
@@ -450,6 +451,7 @@ Saved {} ago	{} 전에 저장됨
 Say Yes when Windows asks	Windows에서 물으면 예를 선택하세요
 Screen	화면
 Screen time	화면 사용 시간
+On the second screen	두 번째 화면에 표시
 Screens	화면
 Screenshot	스크린샷
 Screenshot key	스크린샷 키
@@ -642,6 +644,7 @@ Windows' folder wasn't found	Windows 폴더를 찾을 수 없습니다
 Windows' picture support is missing	Windows의 사진 지원 기능이 없습니다
 Windows' search isn't running, so files are left out	Windows 검색이 실행되지 않아 파일은 제외됩니다
 With Auto-hide on	자동 숨기기가 켜져 있을 때
+With a dock on every screen: picked items move to the second one, the rest stay where they are	모든 화면에 독이 있을 때: 고른 항목은 두 번째 화면으로 옮겨지고 나머지는 그대로 있습니다
 With more than one screen	화면이 두 개 이상일 때
 Working on it…	처리 중…
 Write something down…	메모를 입력하세요…
@@ -717,6 +720,7 @@ Fitted to its apps, or along the whole edge like Windows' taskbar	앱에 맞추�
 Fit	맞춤
 Full width	전체 너비
 Full over maximised windows	최대화된 창 위에서 전체 너비
+Network	네트워크
 Network on the dock	독에 네트워크 표시
 Wi-Fi or cable; a click shows how fast it is	Wi-Fi 또는 유선 연결을 표시합니다. 클릭하면 네트워크 속도가 표시됩니다
 Network speed always shown	네트워크 속도 항상 표시

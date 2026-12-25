@@ -18,7 +18,7 @@ use super::tray::settings::{self, IconSetting};
 use super::tray::{in_order, is_mic_sign, order_key, sign_page, split_icons};
 use super::tuck::{menu_against, rect_of};
 use super::{Host, TIMER_TRAY_MENU, clock, icons};
-use crate::config::BarMonitors;
+use crate::config::{BarMonitors, StatusItem};
 use crate::layout::RectI;
 use crate::log;
 use crate::render::image::icon_bitmap;
@@ -144,9 +144,33 @@ impl Host {
         self.bars.iter().position(|b| b.monitor.primary).or((!self.bars.is_empty()).then_some(0))
     }
 
+    /// The second screen's dock: the first one that isn't the main one.
+    fn second_bar(&self) -> Option<usize> {
+        second_of(self.main_bar(), self.bars.len())
+    }
+
+    /// Whether dock `i` has all there is beside the clock, but for what was
+    /// picked for the second screen.
+    pub(super) fn bar_is_full(&self, i: usize) -> bool {
+        bar_shows_tray(self.cfg.tray, self.main_bar(), i)
+    }
+
+    /// Whether dock `i` shows `item`, when there is something to show.
+    pub(super) fn bar_shows(&self, i: usize, item: StatusItem) -> bool {
+        // The clock is on every dock, the rest where the tray is.
+        let usual = item == StatusItem::Clock || self.bar_is_full(i);
+        self.cfg.shows_on(item, usual, self.second_bar().map(|b| b == i))
+    }
+
     /// Whether dock `i` shows the tray icons and "^" button.
     pub(super) fn bar_has_tray(&self, i: usize) -> bool {
-        bar_shows_tray(self.cfg.tray, self.main_bar(), i)
+        self.bar_shows(i, StatusItem::Tray)
+    }
+
+    /// The dock whose tray icons apps are told of: the main one, or the
+    /// second screen's when they were picked for it.
+    pub(super) fn tray_bar(&self) -> Option<usize> {
+        self.main_bar().filter(|&i| self.bar_has_tray(i)).or_else(|| (0..self.bars.len()).find(|&i| self.bar_has_tray(i)))
     }
 
     /// Redraws every dock that shows the tray.
@@ -177,7 +201,7 @@ impl Host {
     pub(super) fn publish_tray_rects_for(&self, bar: Option<usize>) {
         let Some(t) = &self.tray else { return };
         let mut rects = Vec::new();
-        let target = bar.filter(|&i| i < self.bars.len() && self.bar_has_tray(i)).or_else(|| self.main_bar());
+        let target = bar.filter(|&i| i < self.bars.len() && self.bar_has_tray(i)).or_else(|| self.tray_bar());
         if let Some(i) = target {
             for (k, ic) in self.tray_view.shown.iter().enumerate() {
                 rects.extend(self.bars[i].part_on_screen(BarHit::Tray(k)).map(|r| (ic.id, r)));
@@ -478,7 +502,12 @@ fn waits_for_menu(since: u64, open: impl FnOnce() -> bool) -> bool {
     since < MENU_COMES_MS || open()
 }
 
-/// Whether dock `i` shows the tray icons and "^" button.
+/// Which of `bars` docks is the second screen's, next to the `main` one.
+fn second_of(main: Option<usize>, bars: usize) -> Option<usize> {
+    main.and_then(|m| (0..bars).find(|&i| i != m))
+}
+
+/// Whether dock `i` shows the tray icons and "^" button, going by `[taskbar] tray`.
 pub(super) fn bar_shows_tray(mode: BarMonitors, main: Option<usize>, i: usize) -> bool {
     match mode {
         BarMonitors::All => true,
@@ -519,6 +548,14 @@ mod tests {
         assert!(waits_for_menu(50, || false), "the menu is on its way");
         assert!(waits_for_menu(60_000, || true), "as long as it is open");
         assert!(!waits_for_menu(MENU_COMES_MS, || false), "none came, or it has gone");
+    }
+
+    #[test]
+    fn the_second_screens_dock_is_the_first_that_isnt_the_main_one() {
+        assert_eq!(second_of(Some(0), 2), Some(1));
+        assert_eq!(second_of(Some(1), 3), Some(0));
+        assert_eq!(second_of(Some(0), 1), None, "unplugged");
+        assert_eq!(second_of(None, 0), None);
     }
 
     #[test]

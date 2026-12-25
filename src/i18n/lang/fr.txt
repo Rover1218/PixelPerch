@@ -37,6 +37,7 @@ Area	Zone
 Auto	Auto
 Auto-hide	Masquage auto
 Background	Arrière-plan
+Battery	Batterie
 Battery opens	La batterie ouvre
 Behaviour	Comportement
 Black	Noir
@@ -450,6 +451,7 @@ Saved {} ago	Enregistré il y a {}
 Say Yes when Windows asks	Répondez Oui quand Windows le demande
 Screen	Écran
 Screen time	Temps d'écran
+On the second screen	Sur le deuxième écran
 Screens	Écrans
 Screenshot	Capture d'écran
 Screenshot key	Touche de capture
@@ -642,6 +644,7 @@ Windows' folder wasn't found	Le dossier de Windows est introuvable
 Windows' picture support is missing	La prise en charge des images de Windows est absente
 Windows' search isn't running, so files are left out	La recherche Windows ne fonctionne pas : les fichiers sont exclus
 With Auto-hide on	Avec le masquage auto
+With a dock on every screen: picked items move to the second one, the rest stay where they are	Avec un dock sur chaque écran : les éléments choisis passent sur le deuxième, les autres restent à leur place
 With more than one screen	Avec plusieurs écrans
 Working on it…	En cours…
 Write something down…	Notez quelque chose…
@@ -717,6 +720,7 @@ Fitted to its apps, or along the whole edge like Windows' taskbar	Ajusté à ses
 Fit	Ajusté
 Full width	Pleine largeur
 Full over maximised windows	Pleine largeur sur les fenêtres agrandies
+Network	Réseau
 Network on the dock	Réseau sur le dock
 Wi-Fi or cable; a click shows how fast it is	Wi-Fi ou câble. Cliquez pour voir le débit du réseau
 Network speed always shown	Débit réseau toujours affiché

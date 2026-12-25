@@ -41,7 +41,7 @@ use crate::calendar::feeds::{self, Check};
 use super::model::{Control, Page, Row, cards, chosen_language, languages, needs, pages, slider_toml, slider_value, toggle_panel};
 use super::widgets::{self, INSET, Look, Pointer, R_CARD, R_CONTROL, WHITE, faint, lit};
 use crate::backup;
-use crate::config::{self, Config, Rgba, Theme};
+use crate::config::{self, Config, Rgba, StatusItem, Theme};
 use crate::events::{AppEvent, EventSender};
 use crate::i18n::{tr, trf};
 use crate::layout::RectF;
@@ -103,6 +103,8 @@ enum Hit {
     Toggle(&'static str, &'static str, bool),
     Choice(&'static str, &'static str, &'static str),
     Language(&'static str),
+    /// This item beside the clock on the second screen's dock, or not.
+    SecondScreen(StatusItem, bool),
     Slider(usize, RectF),
     /// The box of a colour: opens its picker, or closes it.
     Colour(&'static str, &'static str, Option<Rgba>),
@@ -629,6 +631,10 @@ impl Win {
             }
             Hit::Theme(name) => self.write("", "theme", &toml_string(&name)),
             Hit::Language(code) => self.write("general", "language", &toml_string(code)),
+            Hit::SecondScreen(item, on) => {
+                let names: Vec<String> = self.view.cfg.taskbar.picked(item, on).iter().map(|s| s.name().to_string()).collect();
+                self.write("taskbar", "second_screen", &toml_array(&names));
+            }
             Hit::Unmute(app) => {
                 let list: Vec<String> = self.view.cfg.notifications.muted_apps.iter().filter(|a| **a != app).cloned().collect();
                 self.write("notifications", "muted_apps", &toml_array(&list));
@@ -1086,6 +1092,7 @@ impl View {
             Control::Backup => draw_backup(p, &self.ptr, r, &backup::state(), hits),
             Control::Updates => draw_updates(p, &self.ptr, r, &crate::update::status(), hits),
             Control::Language => self.draw_languages(p, r, hits),
+            Control::SecondScreen => self.draw_second_screen(p, r, hits),
             Control::Calendars => {
                 let mut cal = Vec::new();
                 calendars::draw(p, &self.ptr, r, self.provider, &mut cal);
@@ -1163,17 +1170,22 @@ impl View {
 
     /// Every language as a chip; "Same as Windows" says which one that is.
     fn draw_languages(&self, p: &mut Painter, r: RectF, hits: &mut Vec<(RectF, Hit)>) {
-        let in_row = languages_in_row(r.w);
-        // The chips share the card's width.
-        let w = (r.w - 2.0 * INSET - (in_row - 1) as f32 * LANG_GAP) / in_row as f32;
         let chosen = chosen_language(&self.cfg.general.language);
         for (i, (code, name)) in languages().into_iter().enumerate() {
-            let x = r.x + INSET + (i % in_row) as f32 * (w + LANG_GAP);
-            let chip = RectF { x, y: r.y + LANG_TOP + (i / in_row) as f32 * LANG_STEP, w, h: LANG_H };
+            let chip = chip_cell(r, LANG_W, i);
             let system = code == crate::i18n::SYSTEM;
             let sub = system.then(|| crate::i18n::windows_lang().native_name());
             widgets::chip(p, &self.ptr, chip, if system { tr(name) } else { name }, sub, code == chosen);
             hits.push((chip, Hit::Language(code)));
+        }
+    }
+
+    fn draw_second_screen(&self, p: &mut Painter, r: RectF, hits: &mut Vec<(RectF, Hit)>) {
+        for (i, item) in dock_items(&self.cfg).into_iter().enumerate() {
+            let chip = chip_cell(r, ITEM_W, i);
+            let on = self.cfg.taskbar.second_screen.contains(&item);
+            widgets::chip(p, &self.ptr, chip, tr(item.label()), None, on);
+            hits.push((chip, Hit::SecondScreen(item, !on)));
         }
     }
 
@@ -1297,13 +1309,30 @@ const LANG_H: f32 = 42.0;
 const LANG_GAP: f32 = 10.0;
 const LANG_STEP: f32 = LANG_H + LANG_GAP;
 
-fn languages_in_row(w: f32) -> usize {
-    ((w - 2.0 * INSET + LANG_GAP) / (LANG_W + LANG_GAP)).max(1.0) as usize
+/// Wide enough for the longest of the dock's items in most languages.
+const ITEM_W: f32 = 200.0;
+
+/// How many chips at least `least` wide fit side by side in a card `w` wide.
+fn chips_in_row(w: f32, least: f32) -> usize {
+    ((w - 2.0 * INSET + LANG_GAP) / (least + LANG_GAP)).max(1.0) as usize
 }
 
-/// The language row's height in a card this wide.
-fn language_height(w: f32) -> f32 {
-    LANG_TOP + languages().len().div_ceil(languages_in_row(w)) as f32 * LANG_STEP - LANG_GAP + 20.0
+/// Where chip `i` goes in card `r`: those of a row share its width.
+fn chip_cell(r: RectF, least: f32, i: usize) -> RectF {
+    let in_row = chips_in_row(r.w, least);
+    let w = (r.w - 2.0 * INSET - (in_row - 1) as f32 * LANG_GAP) / in_row as f32;
+    RectF { x: r.x + INSET + (i % in_row) as f32 * (w + LANG_GAP), y: r.y + LANG_TOP + (i / in_row) as f32 * LANG_STEP, w, h: LANG_H }
+}
+
+/// The height of a card `w` wide with `n` chips.
+fn chips_height(w: f32, least: f32, n: usize) -> f32 {
+    LANG_TOP + n.div_ceil(chips_in_row(w, least)) as f32 * LANG_STEP - LANG_GAP + 20.0
+}
+
+/// The items beside the dock's clock that are switched on, in the dock's order.
+fn dock_items(cfg: &Config) -> Vec<StatusItem> {
+    let battery = crate::controls::system::battery().is_some();
+    cfg.taskbar.order().into_iter().filter(|s| cfg.taskbar.has(*s, battery)).collect()
 }
 
 /// How many fit side by side in a row this wide.
@@ -1325,7 +1354,8 @@ fn row_height(r: &Row, w: f32, cfg: &Config) -> f32 {
             112.0 + rows as f32 * BUTTON_ROW
         }
         Control::Calendars => calendars::height(feeds::feeds().len()),
-        Control::Language => language_height(w),
+        Control::Language => chips_height(w, LANG_W, languages().len()),
+        Control::SecondScreen => chips_height(w, ITEM_W, dock_items(cfg).len()),
         _ if r.desc.is_empty() => ROW_H,
         _ => ROW_DESC_H,
     }
@@ -1726,6 +1756,13 @@ mod tests {
         drawn("settings-colour", &glass);
         drawn("settings-dock-widgets", &view("Dock widgets", Pointer::default()));
         drawn("settings-taskbar", &view("Taskbar", Pointer { at: Some((697.0, 282.0)), down: true }));
+        let mut second = view("Taskbar", Pointer::default());
+        let t = &mut second.cfg.taskbar;
+        (t.devices, t.codex, t.claude, t.weather, t.clock) = (true, true, true, true, true);
+        t.second_screen = vec![StatusItem::Network, StatusItem::Codex, StatusItem::Claude, StatusItem::Weather];
+        second.scroll = 760.0;
+        second.clamp_scroll();
+        drawn("settings-second-screen", &second);
         drawn("settings-tabs", &view("Tabs", at(780.0, 190.0)));
         drawn("settings-data", &view("Data & about", at(330.0, 205.0)));
         drawn("settings-calendar", &view("Calendar", Pointer::default()));

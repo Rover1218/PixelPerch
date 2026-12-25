@@ -37,6 +37,7 @@ Area	Область
 Auto	Авто
 Auto-hide	Автоскрытие
 Background	Фон
+Battery	Батарея
 Battery opens	Щелчок по батарее открывает
 Behaviour	Поведение
 Black	Черная
@@ -450,6 +451,7 @@ Saved {} ago	Сохранено {} назад
 Say Yes when Windows asks	Нажмите «Да», когда Windows спросит
 Screen	Экран
 Screen time	Экранное время
+On the second screen	На втором экране
 Screens	Экраны
 Screenshot	Снимок экрана
 Screenshot key	Клавиши снимка экрана
@@ -642,6 +644,7 @@ Windows' folder wasn't found	Папка Windows не найдена
 Windows' picture support is missing	В Windows нет поддержки изображений
 Windows' search isn't running, so files are left out	Поиск Windows не запущен, поэтому файлы не показываются
 With Auto-hide on	При включенном автоскрытии
+With a dock on every screen: picked items move to the second one, the rest stay where they are	Когда док есть на каждом экране: выбранное переходит на второй, остальное остаётся на месте
 With more than one screen	При нескольких экранах
 Working on it…	Выполняется…
 Write something down…	Запишите что-нибудь…
@@ -717,6 +720,7 @@ Fitted to its apps, or along the whole edge like Windows' taskbar	По разм�
 Fit	По размеру
 Full width	Во всю ширину
 Full over maximised windows	Во всю ширину над развёрнутыми окнами
+Network	Сеть
 Network on the dock	Сеть в доке
 Wi-Fi or cable; a click shows how fast it is	Wi-Fi или кабель. Щёлкните, чтобы увидеть скорость сети
 Network speed always shown	Всегда показывать скорость сети

@@ -38,6 +38,7 @@ Area	Alan
 Auto	Otomatik
 Auto-hide	Otomatik gizle
 Background	Arka plan
+Battery	Pil
 Battery opens	Pil simgesi şunu açar
 Behaviour	Davranış
 Black	Siyah
@@ -308,6 +309,7 @@ Nearby sharing	Yakındaki paylaşım
 Needs Office or LibreOffice (free)	Office veya LibreOffice (ücretsiz) gerekir
 Needs a password: opening Windows' Wi-Fi list	Parola gerekiyor: Windows Wi-Fi listesi açılıyor
 Network and internet	Ağ ve internet
+Network	Ağ
 Network on the dock	Dock'ta ağ
 Never	Hiçbir zaman
 New note	Yeni not
@@ -470,6 +472,7 @@ Saved {} ago	{} önce kaydedildi
 Say Yes when Windows asks	Windows sorduğunda Evet deyin
 Screen	Ekran
 Screen time	Ekran süresi
+On the second screen	İkinci ekranda olsun
 Screens	Ekranlar
 Screenshot	Ekran görüntüsü
 Screenshot key	Ekran görüntüsü tuşu
@@ -685,6 +688,7 @@ Windows' search isn't running, so files are left out	Windows Search çalışmıy
 Wired	Kablolu
 With Auto-hide off: maximised windows fill the screen	Otomatik gizleme kapalıyken: ekranı kaplayan pencereler tüm ekranı doldurur
 With Auto-hide on	Otomatik gizleme açıkken
+With a dock on every screen: picked items move to the second one, the rest stay where they are	Her ekranda dock varken: seçtiklerin ikinci ekrana geçer, kalanlar yerinde durur
 With more than one screen	Birden fazla ekranla
 Without it, the strip lights up only under the pointer	Bu kapalıyken şerit yalnızca işaretçinin altında yanar
 Working on it…	Üzerinde çalışılıyor…

@@ -37,6 +37,7 @@ Area	範囲
 Auto	自動
 Auto-hide	自動的に隠す
 Background	背景
+Battery	バッテリー
 Battery opens	バッテリーのクリックで開く
 Behaviour	動作
 Black	ブラック
@@ -450,6 +451,7 @@ Saved {} ago	{}前に保存しました
 Say Yes when Windows asks	Windows から確認されたら [はい] を選んでください
 Screen	画面
 Screen time	スクリーン タイム
+On the second screen	2 番目の画面に表示
 Screens	複数の画面
 Screenshot	スクリーンショット
 Screenshot key	スクリーンショットのキー
@@ -642,6 +644,7 @@ Windows' folder wasn't found	Windows フォルダーが見つかりません
 Windows' picture support is missing	Windows の画像サポートがありません
 Windows' search isn't running, so files are left out	Windows Search が実行されていないため、ファイルは含まれません
 With Auto-hide on	自動的に隠すがオンのとき
+With a dock on every screen: picked items move to the second one, the rest stay where they are	すべての画面にドックがあるとき、選んだ項目は 2 番目の画面に移り、残りはそのままです
 With more than one screen	複数の画面があるとき
 Working on it…	処理中…
 Write something down…	何か書き留めましょう…
@@ -717,6 +720,7 @@ Fitted to its apps, or along the whole edge like Windows' taskbar	アプリに�
 Fit	合わせる
 Full width	全幅
 Full over maximised windows	最大化ウィンドウ上で全幅
+Network	ネットワーク
 Network on the dock	ドックにネットワーク
 Wi-Fi or cable; a click shows how fast it is	Wi-Fi または有線の接続を表示し、クリックで通信速度を表示します
 Network speed always shown	ネットワーク速度を常に表示

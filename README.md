@@ -281,6 +281,11 @@ Windows' taskbar:
 With **Tray icons** set to **Main screen**, only the date and time follow
 the apps on other docks. Choose **Every screen** for all system controls.
 
+**On the second screen**, just below it, moves single items there: pick the
+network speed or the AI limits, say, and they go to the second screen's dock
+while the rest stays on the main one. When that screen is unplugged, all of it
+is on the main one again.
+
 Right-click PixelPerch's tray icon to switch between the Windows taskbar
 and PixelPerch's dock.
 

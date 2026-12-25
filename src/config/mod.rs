@@ -732,6 +732,24 @@ impl StatusItem {
             StatusItem::Clock => "clock",
         }
     }
+
+    /// What Settings calls it; Codex and Claude are the same in every language.
+    pub fn label(self) -> &'static str {
+        match self {
+            StatusItem::Tray => k!("Tray icons"),
+            StatusItem::Mic => k!("Microphone"),
+            StatusItem::Network => k!("Network"),
+            StatusItem::Sound => k!("Sound"),
+            StatusItem::Language => k!("Keyboard language"),
+            StatusItem::Battery => k!("Battery"),
+            StatusItem::Quick => k!("Quick settings"),
+            StatusItem::Devices => k!("Mouse and headset batteries"),
+            StatusItem::Codex => "Codex",
+            StatusItem::Claude => "Claude",
+            StatusItem::Weather => k!("Weather"),
+            StatusItem::Clock => k!("Clock"),
+        }
+    }
 }
 
 /// Keep the first mention of each item, then fill in any left out.
@@ -777,6 +795,9 @@ pub struct TaskbarCfg {
     pub apps: BarApps,
     /// Which screens show the tray icons and "^" button (#112).
     pub tray: BarMonitors,
+    /// Items beside the clock that move to the second screen's dock; while
+    /// there is none, they stay where they are (the fork's own).
+    pub second_screen: Vec<StatusItem>,
     /// Unread notifications counted on the app icons.
     pub badges: bool,
     /// Icons grow under the pointer.
@@ -879,6 +900,7 @@ impl Default for TaskbarCfg {
             handle: true,
             apps: BarApps::All,
             tray: BarMonitors::Primary,
+            second_screen: Vec::new(),
             badges: true,
             zoom: true,
             speed: BarSpeed::Normal,
@@ -938,6 +960,39 @@ impl TaskbarCfg {
             return resolved_status_order(&old);
         }
         resolved_status_order(&self.status_order)
+    }
+
+    /// Whether `item` is switched on, on a PC with or without a battery.
+    pub fn has(&self, item: StatusItem, battery: bool) -> bool {
+        match item {
+            StatusItem::Tray => true,
+            StatusItem::Mic => self.mic,
+            StatusItem::Network => self.network,
+            StatusItem::Sound => self.sound,
+            StatusItem::Language => self.language,
+            StatusItem::Battery => battery,
+            StatusItem::Quick => self.quick.shows(battery),
+            StatusItem::Devices => self.devices,
+            StatusItem::Codex => self.codex,
+            StatusItem::Claude => self.claude,
+            StatusItem::Weather => self.weather,
+            StatusItem::Clock => self.clock,
+        }
+    }
+
+    /// Whether a dock shows `item`, where `usual` says so for one that wasn't
+    /// picked for the second screen. `second`: whether this dock is the second
+    /// screen's; `None` while no screen but the main one has a dock.
+    pub fn shows_on(&self, item: StatusItem, usual: bool, second: Option<bool>) -> bool {
+        match second {
+            Some(here) if self.second_screen.contains(&item) => here,
+            _ => usual,
+        }
+    }
+
+    /// `second_screen` with `item` picked or not, in the usual order.
+    pub fn picked(&self, item: StatusItem, on: bool) -> Vec<StatusItem> {
+        DEFAULT_STATUS_ORDER.into_iter().filter(|s| if *s == item { on } else { self.second_screen.contains(s) }).collect()
     }
 
     /// Whether a dock (down a side when `vertical`) starts at its edge's top or
@@ -1303,6 +1358,20 @@ mod tests {
         // The new key wins once there is one.
         assert_eq!(order(&format!("{old}\nstatus_order = ['sound']"))[..2], [Sound, Tray]);
         assert_eq!(order(""), DEFAULT_STATUS_ORDER);
+    }
+
+    #[test]
+    fn items_picked_for_the_second_screen_move_there_and_the_rest_stay() {
+        use StatusItem::*;
+        let t = parse("[taskbar]\nsecond_screen = ['network', 'claude']").unwrap().taskbar;
+        let docks = |item, second: [Option<bool>; 2]| [t.shows_on(item, true, second[0]), t.shows_on(item, false, second[1])];
+        let two = [Some(false), Some(true)];
+        assert_eq!(docks(Network, two), [false, true]);
+        assert_eq!(docks(Codex, two), [true, false]);
+        // With the second screen unplugged, all of it is on the main one.
+        assert!(t.shows_on(Network, true, None));
+        assert_eq!(t.picked(Tray, true), [Tray, Network, Claude]);
+        assert_eq!(t.picked(Network, false), [Claude]);
     }
 
     #[test]

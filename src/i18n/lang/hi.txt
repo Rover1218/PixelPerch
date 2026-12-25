@@ -37,6 +37,7 @@ Area	क्षेत्र
 Auto	स्वतः
 Auto-hide	स्वतः छिपाएँ
 Background	पृष्ठभूमि
+Battery	बैटरी
 Battery opens	बैटरी क्लिक पर खुले
 Behaviour	व्यवहार
 Black	काला
@@ -450,6 +451,7 @@ Saved {} ago	{} पहले सहेजा गया
 Say Yes when Windows asks	Windows पूछे तो हाँ चुनें
 Screen	स्क्रीन
 Screen time	स्क्रीन टाइम
+On the second screen	दूसरी स्क्रीन पर
 Screens	स्क्रीन
 Screenshot	स्क्रीनशॉट
 Screenshot key	स्क्रीनशॉट कुंजी
@@ -642,6 +644,7 @@ Windows' folder wasn't found	Windows का फ़ोल्डर नहीं �
 Windows' picture support is missing	Windows में चित्र समर्थन नहीं है
 Windows' search isn't running, so files are left out	Windows खोज नहीं चल रही, इसलिए फ़ाइलें छोड़ दी गई हैं
 With Auto-hide on	स्वतः छिपाएँ चालू होने पर
+With a dock on every screen: picked items move to the second one, the rest stay where they are	हर स्क्रीन पर डॉक होने पर: चुनी हुई चीज़ें दूसरी स्क्रीन पर जाती हैं, बाकी अपनी जगह रहती हैं
 With more than one screen	एक से अधिक स्क्रीन होने पर
 Working on it…	काम चल रहा है…
 Write something down…	कुछ लिखें…
@@ -717,6 +720,7 @@ Fitted to its apps, or along the whole edge like Windows' taskbar	ऐप्स �
 Fit	फ़िट
 Full width	पूरी चौड़ाई
 Full over maximised windows	बड़ी विंडो पर पूरी चौड़ाई
+Network	नेटवर्क
 Network on the dock	डॉक पर नेटवर्क
 Wi-Fi or cable; a click shows how fast it is	Wi-Fi या केबल कनेक्शन की गति देखने के लिए क्लिक करें
 Network speed always shown	नेटवर्क स्पीड हमेशा दिखाएँ

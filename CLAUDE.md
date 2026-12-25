@@ -197,6 +197,12 @@ copies ask the newest release for `update-arm64.json`.
 - **Items beside the clock** (`[taskbar] status_order`, #254) have an order of
   their own; what the list leaves out follows in the usual order. **IME mode**
   (`[taskbar] ime`, `lang.rs`, #274) is off at first.
+- **Items on the second screen** (`[taskbar] second_screen`, the fork's own): names
+  as in `status_order`; what is picked shows on the second dock only (the first that
+  isn't the main one), the rest as before. `Host::bar_shows` decides per dock and item,
+  and `BarScene::only` drops what a dock doesn't show. A new `StatusItem` needs its
+  line in `only`, `label` and `has`; Settings then lists it by itself. theHUB and
+  HORUS aren't among them: they say themselves where they are.
 - **Where its icons start** (`TaskbarCfg::starts_at_end`): `[taskbar] align` for a
   dock along the bottom or top (the fork's own), `vertical_align` down a side.
   A full-width dock moves only Start and the apps, a fitted one moves whole.

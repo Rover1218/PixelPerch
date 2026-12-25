@@ -37,6 +37,7 @@ Area	Área
 Auto	Automático
 Auto-hide	Ocultar automáticamente
 Background	Fondo
+Battery	Batería
 Battery opens	La batería abre
 Behaviour	Comportamiento
 Black	Negro
@@ -450,6 +451,7 @@ Saved {} ago	Guardado hace {}
 Say Yes when Windows asks	Di Sí cuando Windows pregunte
 Screen	Pantalla
 Screen time	Tiempo de pantalla
+On the second screen	En la segunda pantalla
 Screens	Pantallas
 Screenshot	Captura de pantalla
 Screenshot key	Tecla de captura
@@ -642,6 +644,7 @@ Windows' folder wasn't found	No se encontró la carpeta de Windows
 Windows' picture support is missing	Falta la compatibilidad con imágenes de Windows
 Windows' search isn't running, so files are left out	La búsqueda de Windows no se está ejecutando, así que se omiten los archivos
 With Auto-hide on	Con Ocultar automáticamente activado
+With a dock on every screen: picked items move to the second one, the rest stay where they are	Con un dock en cada pantalla: lo elegido pasa a la segunda y el resto se queda donde está
 With more than one screen	Con más de una pantalla
 Working on it…	Trabajando en ello…
 Write something down…	Escribe algo…
@@ -717,6 +720,7 @@ Fitted to its apps, or along the whole edge like Windows' taskbar	Ajustado a sus
 Fit	Ajustar
 Full width	Ancho completo
 Full over maximised windows	Completo sobre ventanas maximizadas
+Network	Red
 Network on the dock	Red en el dock
 Wi-Fi or cable; a click shows how fast it is	Wi-Fi o cable. Haz clic para ver la velocidad de la red
 Network speed always shown	Velocidad de red siempre visible

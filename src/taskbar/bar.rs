@@ -32,7 +32,7 @@ use super::drop;
 use super::layout::{BUTTON_W, Contents, DOCK_PAD, DockParts, TRAY_W, layout_dock, stretch};
 use super::lens::{GROWTH, Lens};
 use crate::config::glass::Rim;
-use crate::config::{BarShape, Rgba, StartLogo, StatusItem, TaskbarCfg, Theme};
+use crate::config::{BarShape, DEFAULT_STATUS_ORDER, Rgba, StartLogo, StatusItem, TaskbarCfg, Theme};
 use crate::controls::panel::{battery_color, battery_glyph};
 use crate::widgets::sky;
 use crate::layout::{RectF, RectI};
@@ -267,26 +267,34 @@ pub struct BarScene {
 }
 
 impl BarScene {
-    /// The clock is independent of the system tray. Remove controls before
-    /// layout so they leave neither empty slots nor invisible click targets.
-    pub(super) fn with_tray(mut self, show: bool) -> Self {
-        if !show {
-            self.tray.clear();
-            self.chevron = None;
-            self.mic = None;
-            self.lang = None;
-            self.battery = None;
-            self.weather = None;
-            self.devices.clear();
-            self.codex = None;
-            self.claude = None;
-            self.net = None;
-            self.net_rates = None;
-            self.sound = None;
-            self.quick = false;
-            self.desktop = false;
-            self.desktop_line = false;
+    /// Keeps the items this dock `shows`, and the Show desktop strip with
+    /// `desktop`. The rest goes before layout, so it leaves neither empty
+    /// slots nor invisible click targets.
+    pub(super) fn only(mut self, shows: impl Fn(StatusItem) -> bool, desktop: bool) -> Self {
+        for item in DEFAULT_STATUS_ORDER.into_iter().filter(|s| !shows(*s)) {
+            match item {
+                StatusItem::Tray => {
+                    self.tray.clear();
+                    self.chevron = None;
+                }
+                StatusItem::Mic => self.mic = None,
+                StatusItem::Network => {
+                    self.net = None;
+                    self.net_rates = None;
+                }
+                StatusItem::Sound => self.sound = None,
+                StatusItem::Language => self.lang = None,
+                StatusItem::Battery => self.battery = None,
+                StatusItem::Quick => self.quick = false,
+                StatusItem::Devices => self.devices.clear(),
+                StatusItem::Codex => self.codex = None,
+                StatusItem::Claude => self.claude = None,
+                StatusItem::Weather => self.weather = None,
+                StatusItem::Clock => self.clock = None,
+            }
         }
+        self.desktop &= desktop;
+        self.desktop_line &= desktop;
         self
     }
 }
@@ -1622,8 +1630,8 @@ mod tests {
             desktop: true, desktop_line: true, horus: 0.0, hub: 0.0,
             tasks: vec![TaskCell { icon: None, large: None, running: true, active: false, flashing: false, badge: None }],
         };
-        let main = make().with_tray(true);
-        let second = make().with_tray(false);
+        let main = make().only(|_| true, true);
+        let second = make().only(|s| s == StatusItem::Clock, false);
         assert!(main.mic.is_some() && main.quick && main.desktop && main.tray.len() == 1);
         assert_eq!(second.clock, main.clock);
         assert!(second.start && second.search && second.tasks.len() == 1);
@@ -1631,6 +1639,10 @@ mod tests {
         assert!(second.mic.is_none() && second.lang.is_none() && second.battery.is_none() && second.weather.is_none() && second.codex.is_none() && second.claude.is_none() && second.devices.is_empty());
         assert!(second.net.is_none() && second.net_rates.is_none() && second.sound.is_none());
         assert!(!second.quick && !second.desktop && !second.desktop_line);
+        // The network and the limits were picked for it.
+        let picked = make().only(|s| matches!(s, StatusItem::Network | StatusItem::Claude), false);
+        assert!(picked.net.is_some() && picked.net_rates.is_some() && picked.claude.is_some());
+        assert!(picked.codex.is_none() && picked.clock.is_none() && picked.chevron.is_none());
     }
 
     #[test]

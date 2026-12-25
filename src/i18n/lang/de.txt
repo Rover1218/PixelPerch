@@ -37,6 +37,7 @@ Area	Bereich
 Auto	Auto
 Auto-hide	Automatisch ausblenden
 Background	Hintergrund
+Battery	Akku
 Battery opens	Akku öffnet
 Behaviour	Verhalten
 Black	Schwarz
@@ -450,6 +451,7 @@ Saved {} ago	Vor {} gespeichert
 Say Yes when Windows asks	Bestätigen Sie mit „Ja“, wenn Windows fragt
 Screen	Bildschirm
 Screen time	Bildschirmzeit
+On the second screen	Auf dem zweiten Bildschirm
 Screens	Bildschirme
 Screenshot	Screenshot
 Screenshot key	Screenshot-Taste
@@ -642,6 +644,7 @@ Windows' folder wasn't found	Der Windows-Ordner wurde nicht gefunden
 Windows' picture support is missing	Die Bildunterstützung von Windows fehlt
 Windows' search isn't running, so files are left out	Die Windows-Suche läuft nicht, daher fehlen Dateien
 With Auto-hide on	Bei automatischem Ausblenden
+With a dock on every screen: picked items move to the second one, the rest stay where they are	Mit einem Dock auf jedem Bildschirm: Ausgewähltes wandert auf den zweiten, der Rest bleibt, wo er ist
 With more than one screen	Mit mehreren Bildschirmen
 Working on it…	Wird ausgeführt…
 Write something down…	Etwas notieren…
@@ -717,6 +720,7 @@ Fitted to its apps, or along the whole edge like Windows' taskbar	An die Apps an
 Fit	Anpassen
 Full width	Volle Breite
 Full over maximised windows	Voll über maximierten Fenstern
+Network	Netzwerk
 Network on the dock	Netzwerk im Dock
 Wi-Fi or cable; a click shows how fast it is	WLAN oder LAN. Klicken Sie für die Übertragungsrate
 Network speed always shown	Netzwerkgeschwindigkeit immer anzeigen

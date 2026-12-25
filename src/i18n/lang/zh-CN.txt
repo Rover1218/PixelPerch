@@ -37,6 +37,7 @@ Area	区域
 Auto	自动
 Auto-hide	自动隐藏
 Background	背景
+Battery	电池
 Battery opens	单击电池时打开
 Behaviour	行为
 Black	黑色
@@ -450,6 +451,7 @@ Saved {} ago	{}前已保存
 Say Yes when Windows asks	Windows 询问时，请选择“是”
 Screen	屏幕
 Screen time	屏幕使用时间
+On the second screen	在第二屏幕上
 Screens	多个屏幕
 Screenshot	屏幕截图
 Screenshot key	截图快捷键
@@ -642,6 +644,7 @@ Windows' folder wasn't found	未找到 Windows 文件夹
 Windows' picture support is missing	缺少 Windows 图片支持组件
 Windows' search isn't running, so files are left out	Windows 搜索未运行，因此不包括文件
 With Auto-hide on	开启自动隐藏时
+With a dock on every screen: picked items move to the second one, the rest stay where they are	每个屏幕都有程序坞时：选中的项目移到第二屏幕，其余留在原处
 With more than one screen	有多个屏幕时
 Working on it…	正在处理…
 Write something down…	写点什么…
@@ -717,6 +720,7 @@ Fitted to its apps, or along the whole edge like Windows' taskbar	适应应用�
 Fit	适应
 Full width	全宽
 Full over maximised windows	有最大化窗口时全宽
+Network	网络
 Network on the dock	程序坞上的网络
 Wi-Fi or cable; a click shows how fast it is	显示 Wi-Fi 或有线连接，单击可查看网速
 Network speed always shown	始终显示网速
