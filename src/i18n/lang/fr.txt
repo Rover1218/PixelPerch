@@ -772,3 +772,14 @@ The backup couldn't be saved.	La sauvegarde n’a pas pu être enregistrée.
 This is no PixelPerch backup, or it is damaged.	Ce n’est pas une sauvegarde PixelPerch, ou elle est endommagée.
 The backup couldn't be restored. Nothing was changed.	La sauvegarde n’a pas pu être restaurée. Rien n’a été modifié.
 Do not disturb	Ne pas déranger
+Month	Mois
+Year	Année
+{}% less	{} % de moins
+{}% more	{} % de plus
+Same as before	Comme avant
+Keep screen time	Conserver le temps d'écran
+Older days go at the next start or the next day	Le reste est supprimé au redémarrage ou le lendemain
+2 weeks	2 semaines
+3 months	3 mois
+1 year	1 an
+2 years	2 ans

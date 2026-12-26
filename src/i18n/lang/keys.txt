@@ -2,6 +2,10 @@
 +{} more
 0 min
 1 event
+1 year
+2 weeks
+2 years
+3 months
 7 days
 A note before events
 A thin strip at the end of the dock
@@ -250,6 +254,7 @@ Keep on the shelf
 Keep password copies
 Keep pill
 Keep room for the island
+Keep screen time
 Keep what you copy
 Keeps the clock pill visible even when a fullscreen app is open
 Kept in the Tools tab
@@ -297,6 +302,7 @@ Mobile hotspot
 Mobile hotspot isn't available on this connection
 Mono
 Mono audio
+Month
 More Bluetooth settings
 More Wi-Fi settings
 More accessibility settings
@@ -384,6 +390,7 @@ Off: the Windows key still opens Start
 Office couldn't be started
 Office couldn't convert that file
 Office took too long
+Older days go at the next start or the next day
 On
 On GitHub, every hour; they are installed when you say so
 On the closed island, between the cover and the bars
@@ -478,6 +485,7 @@ Restore and restart
 Right
 Rose
 Same as Windows
+Same as before
 Saved as {}
 Saved just now
 Saved {} ago
@@ -724,6 +732,7 @@ Without it, the strip lights up only under the pointer
 Working on it…
 Write something down…
 W{}
+Year
 Yesterday
 You're all caught up
 Your calendars
@@ -760,6 +769,8 @@ under 1 min
 {} spreadsheets
 {} videos
 {} — {} windows
+{}% less
+{}% more
 {}, feels like {}
 {}: open the island and click Update
 {}d

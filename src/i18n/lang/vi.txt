@@ -772,3 +772,14 @@ The backup couldn't be saved.	Không thể lưu bản sao lưu.
 This is no PixelPerch backup, or it is damaged.	Đây không phải bản sao lưu của PixelPerch, hoặc tệp đã hỏng.
 The backup couldn't be restored. Nothing was changed.	Không thể khôi phục bản sao lưu. Chưa có gì thay đổi.
 Do not disturb	Không làm phiền
+Month	Tháng
+Year	Năm
+{}% less	Giảm {}%
+{}% more	Tăng {}%
+Same as before	Như trước
+Keep screen time	Lưu thời gian sử dụng
+Older days go at the next start or the next day	Ngày cũ hơn bị xóa khi khởi động lại hoặc sang ngày mới
+2 weeks	2 tuần
+3 months	3 tháng
+1 year	1 năm
+2 years	2 năm

@@ -451,7 +451,7 @@ impl Row {
 }
 
 /// Black or white, whichever reads better on the accent.
-fn on_accent(c: Rgba) -> Rgba {
+pub(crate) fn on_accent(c: Rgba) -> Rgba {
     let light = 0.299 * f32::from(c.0) + 0.587 * f32::from(c.1) + 0.114 * f32::from(c.2);
     if light > 140.0 { Rgba(0x10, 0x10, 0x12, 0xFF) } else { Rgba(0xFF, 0xFF, 0xFF, 0xFF) }
 }

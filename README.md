@@ -145,7 +145,7 @@ in **Settings, General**.
 | **Notes**: write something down. It is saved by itself.<br>![Notes](docs/pictures/notes.png) | **File shelf**: drop files on the island, go to another folder or app, and drag them out again.<br>![File shelf](docs/pictures/shelf.png) |
 | **Widgets**: weather, your drives and a timer.<br>![Widgets](docs/pictures/widgets.png) | **Wallpapers**: sections such as Calm, Nature and Space, cut to your screen. "Daily" brings a new one every day.<br>![Wallpapers](docs/pictures/wallpapers.png) |
 | **Tools**: screenshots, and files into other formats.<br>![Tools](docs/pictures/tools.png) | **Task Manager**: what your PC is doing (the NPU too, if it has one), and an ✕ to end an app.<br>![Task Manager](docs/pictures/taskmgr.png) |
-| **Screen time**: how long you used each app, today and in the last 7 days.<br>![Screen time](docs/pictures/screentime.png) | **Clipboard**: what you copied, to paste, pin, search or drag out.<br>![Clipboard](docs/pictures/clipboard.png) |
+| **Screen time**: how long you used each app, today, in the last 7 days, and month by month and year by year.<br>![Screen time](docs/pictures/screentime.png) | **Clipboard**: what you copied, to paste, pin, search or drag out.<br>![Clipboard](docs/pictures/clipboard.png) |
 | **Notifications**: the same ones as in Windows' notification centre. A small count on the closed island says how many are new; click one to open its app, or swipe it aside.<br>![Notifications](docs/pictures/notifications.png) | **Quick Controls**: volume, brightness, Wi-Fi, Bluetooth, night light and more.<br>![Quick Controls](docs/pictures/controls.png) |
 
 **Todo**: tasks to tick off. Write "pay rent friday" and it gets that day; overdue ones turn red, and done ones fold away under "3 done".
@@ -359,7 +359,7 @@ the Store has a folder of its own, which **Settings, Data & about** opens.
 | Reminders, until a week after their time | `reminders.json` |
 | The links of the calendars you follow, always encrypted (their events are not kept) | `calendars.json` |
 | Where the files on the shelf are, not the files themselves | `shelf.json` |
-| How long each app was in front and in the background, for at most 14 days | `screentime.json` |
+| How long each app was in front and in the background, for 2 years unless you choose less | `screentime.json`, and `screentime-older.json` for all but the last two weeks |
 
 Copies from password managers are encrypted, so only your Windows account can
 read them. You can also leave them out, in Settings. The copy from the Store
@@ -369,8 +369,13 @@ and pictures.
 **Screen time** never leaves your PC. It counts only names of apps and minutes,
 not what you do in them. "Background" is how long an app ran behind another one,
 also in the tray, while you were at the PC; it counts for apps you have opened in
-the last days, and isn't part of the total. To stop it, switch the tab off in **Settings, Tabs**; the
-bin in the tab deletes what was counted.
+the last two weeks, and isn't part of the total. "12% less" compares the time per
+day with that of the week, month or year before, once that one was counted from its
+start. One that isn't over is compared without today, with as many days of the one
+before. Days without use count there, but not in the average beside it. How long it
+is kept (2 weeks, 3 months, 1 year or 2 years) is in **Settings, Tabs**. To stop it,
+switch the tab off there. What was counted then stays until you delete it: the bin
+in the tab does that, so use it first.
 
 ## Questions
 

@@ -772,3 +772,14 @@ The backup couldn't be saved.	バックアップを保存できませんでし�
 This is no PixelPerch backup, or it is damaged.	PixelPerch のバックアップではないか、壊れています。
 The backup couldn't be restored. Nothing was changed.	バックアップを復元できませんでした。何も変更されていません。
 Do not disturb	応答不可
+Month	月
+Year	年
+{}% less	{}% 減
+{}% more	{}% 増
+Same as before	前と同じ
+Keep screen time	スクリーン タイムの保存期間
+Older days go at the next start or the next day	それより古い日は、次の起動時か翌日に削除されます
+2 weeks	2 週間
+3 months	3 か月
+1 year	1 年
+2 years	2 年

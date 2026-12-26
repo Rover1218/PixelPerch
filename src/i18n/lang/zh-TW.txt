@@ -772,3 +772,14 @@ The backup couldn't be saved.	無法儲存備份。
 This is no PixelPerch backup, or it is damaged.	這不是 PixelPerch 備份，或者檔案已損壞。
 The backup couldn't be restored. Nothing was changed.	無法還原備份。沒有任何更改。
 Do not disturb	請勿打擾
+Month	月
+Year	年
+{}% less	減少 {}%
+{}% more	增加 {}%
+Same as before	與之前相同
+Keep screen time	螢幕使用時間保留期限
+Older days go at the next start or the next day	更早的記錄會在下次啟動時或隔天刪除
+2 weeks	2 週
+3 months	3 個月
+1 year	1 年
+2 years	2 年

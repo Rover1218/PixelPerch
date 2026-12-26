@@ -1,6 +1,6 @@
 # Privacy
 
-Last changed: 9 December 2026. This is for PixelPerch from the Microsoft Store
+Last changed: 26 December 2026. This is for PixelPerch from the Microsoft Store
 and from GitHub.
 
 **In short:** PixelPerch has no account, no advertising and no tracking. Its
@@ -13,7 +13,7 @@ PC.
 |---|---|---|
 | What you copy | the clipboard history | at most 200 items unless you choose another number, until you delete them |
 | Your notifications, if Windows gives it access | to show them in the island | not saved |
-| Which app is in front and which run behind it | screen time: names of apps and minutes | at most 14 days |
+| Which app is in front and which run behind it | screen time: names of apps and minutes | 2 years, or less if you choose so in Settings, Tabs (on a PC used on less than three days in four weeks: as many days of use), until you delete it |
 | Wi-Fi networks nearby, when you open their list | to show and join them. Windows counts this as your location and asks you first | not saved |
 | What plays on your PC | the music tab | not saved |
 | Notes and reminders you write | to show them and remind you | until you delete them; reminders until a week after their time |
@@ -59,7 +59,9 @@ but not who you are.
 ## What you can do
 
 - Switch off any tab in **Settings, Tabs**. Screen time and notifications stop
-  with theirs; the clipboard history has its own switch in Settings.
+  with theirs; the clipboard history has its own switch in Settings. What screen
+  time has counted until then stays until you delete it, whatever its age: empty it
+  with the bin in its tab first.
 - Take back the access to notifications in Windows' Settings, under Privacy &
   security, Notifications.
 - Delete single entries or everything in each tab, or delete the data folder.

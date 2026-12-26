@@ -553,6 +553,16 @@ pub fn pages() -> Vec<Page> {
                             get: |c| c.widgets.units.name(),
                         },
                     ),
+                    row(
+                        k!("Keep screen time"),
+                        k!("Older days go at the next start or the next day"),
+                        Control::Choice {
+                            table: "screentime",
+                            key: "keep",
+                            options: &[("2 weeks", k!("2 weeks")), ("3 months", k!("3 months")), ("1 year", k!("1 year")), ("2 years", k!("2 years"))],
+                            get: |c| c.screentime.keep.name(),
+                        },
+                    ),
                     row(k!("Task Manager rows"), k!("Apps listed in the Task Manager tab"), slider("taskmgr", "rows", 4.0, 12.0, 1.0, "", |c| c.taskmgr.rows as f32)).apart(),
                     row(
                         k!("Task Manager order"),

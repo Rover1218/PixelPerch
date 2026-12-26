@@ -845,6 +845,48 @@ impl TempUnit {
     }
 }
 
+/// How long screen time is kept.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+pub enum KeepTime {
+    #[serde(rename = "2 weeks")]
+    TwoWeeks,
+    #[serde(rename = "3 months")]
+    ThreeMonths,
+    #[serde(rename = "1 year")]
+    OneYear,
+    /// This year and all of the one before it.
+    #[default]
+    #[serde(rename = "2 years")]
+    TwoYears,
+}
+
+impl KeepTime {
+    pub fn name(self) -> &'static str {
+        match self {
+            KeepTime::TwoWeeks => "2 weeks",
+            KeepTime::ThreeMonths => "3 months",
+            KeepTime::OneYear => "1 year",
+            KeepTime::TwoYears => "2 years",
+        }
+    }
+
+    /// In days, with today.
+    pub const fn days(self) -> i64 {
+        match self {
+            KeepTime::TwoWeeks => 14,
+            KeepTime::ThreeMonths => 92,
+            KeepTime::OneYear => 366,
+            KeepTime::TwoYears => 731,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+pub struct ScreenTimeCfg {
+    pub keep: KeepTime,
+}
+
 #[derive(Clone, Debug, PartialEq, Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 pub struct WidgetsCfg {
@@ -930,6 +972,7 @@ pub struct Config {
     pub clipboard: ClipboardCfg,
     pub notifications: NotificationsCfg,
     pub taskmgr: TaskMgrCfg,
+    pub screentime: ScreenTimeCfg,
     pub taskbar: TaskbarCfg,
     pub widgets: WidgetsCfg,
     pub wallpapers: WallpapersCfg,
@@ -954,6 +997,7 @@ impl Default for Config {
             clipboard: ClipboardCfg::default(),
             notifications: NotificationsCfg::default(),
             taskmgr: TaskMgrCfg::default(),
+            screentime: ScreenTimeCfg::default(),
             taskbar: TaskbarCfg::default(),
             widgets: WidgetsCfg::default(),
             wallpapers: WallpapersCfg::default(),
@@ -1169,6 +1213,16 @@ mod tests {
         let c = parse("[taskbar]\nlanguage = false\nstart_logo = \"windows\"\n").unwrap();
         assert!(!c.taskbar.language);
         assert_eq!(c.taskbar.start_logo, StartLogo::Windows);
+    }
+
+    #[test]
+    fn screen_time_is_kept_for_two_years_until_chosen() {
+        assert_eq!(parse("").unwrap().screentime.keep, KeepTime::TwoYears);
+        for k in [KeepTime::TwoWeeks, KeepTime::ThreeMonths, KeepTime::OneYear, KeepTime::TwoYears] {
+            assert_eq!(parse(&format!("[screentime]\nkeep = \"{}\"", k.name())).unwrap().screentime.keep, k);
+        }
+        // Never less than the file of the last days holds.
+        assert_eq!(KeepTime::TwoWeeks.days(), crate::screentime::RECENT);
     }
 
     #[test]

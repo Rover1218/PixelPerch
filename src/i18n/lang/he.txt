@@ -773,3 +773,14 @@ The backup couldn't be saved.	לא ניתן היה לשמור את הגיבוי.
 This is no PixelPerch backup, or it is damaged.	זה אינו גיבוי של PixelPerch, או שהוא פגום.
 The backup couldn't be restored. Nothing was changed.	לא ניתן היה לשחזר את הגיבוי. דבר לא השתנה.
 Do not disturb	נא לא להפריע
+Month	חודש
+Year	שנה
+{}% less	{}% פחות
+{}% more	{}% יותר
+Same as before	כמו קודם
+Keep screen time	שמירת זמן המסך
+Older days go at the next start or the next day	ימים ישנים יותר נמחקים בהפעלה הבאה או למחרת
+2 weeks	שבועיים
+3 months	3 חודשים
+1 year	שנה
+2 years	שנתיים

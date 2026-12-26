@@ -772,3 +772,14 @@ The backup couldn't be saved.	백업을 저장하지 못했습니다.
 This is no PixelPerch backup, or it is damaged.	PixelPerch 백업이 아니거나 손상된 파일입니다.
 The backup couldn't be restored. Nothing was changed.	백업을 복원하지 못했습니다. 바뀐 것은 없습니다.
 Do not disturb	방해 금지
+Month	월간
+Year	연간
+{}% less	{}% 감소
+{}% more	{}% 증가
+Same as before	이전과 같음
+Keep screen time	화면 사용 시간 보관
+Older days go at the next start or the next day	더 오래된 날은 다음 시작 때나 다음 날 삭제됩니다
+2 weeks	2주
+3 months	3개월
+1 year	1년
+2 years	2년

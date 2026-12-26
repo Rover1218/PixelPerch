@@ -772,3 +772,14 @@ The backup couldn't be saved.	Yedek kaydedilemedi.
 This is no PixelPerch backup, or it is damaged.	Bu bir PixelPerch yedeği değil ya da bozuk.
 The backup couldn't be restored. Nothing was changed.	Yedek geri yüklenemedi. Hiçbir şey değiştirilmedi.
 Do not disturb	Rahatsız etmeyin
+Month	Ay
+Year	Yıl
+{}% less	%{} daha az
+{}% more	%{} daha fazla
+Same as before	Öncekiyle aynı
+Keep screen time	Ekran süresini sakla
+Older days go at the next start or the next day	Daha eski günler sonraki açılışta veya ertesi gün silinir
+2 weeks	2 hafta
+3 months	3 ay
+1 year	1 yıl
+2 years	2 yıl

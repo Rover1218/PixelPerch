@@ -772,3 +772,14 @@ The backup couldn't be saved.	बैकअप सहेजा नहीं ज�
 This is no PixelPerch backup, or it is damaged.	यह PixelPerch का बैकअप नहीं है, या यह खराब है।
 The backup couldn't be restored. Nothing was changed.	बैकअप पुनर्स्थापित नहीं हो सका। कुछ भी नहीं बदला गया।
 Do not disturb	परेशान न करें
+Month	महीना
+Year	साल
+{}% less	{}% कम
+{}% more	{}% ज़्यादा
+Same as before	पहले जितना
+Keep screen time	स्क्रीन टाइम रखें
+Older days go at the next start or the next day	इससे पुराने दिन अगली शुरुआत या अगले दिन हट जाते हैं
+2 weeks	2 हफ़्ते
+3 months	3 महीने
+1 year	1 साल
+2 years	2 साल
