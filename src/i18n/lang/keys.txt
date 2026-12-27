@@ -659,6 +659,7 @@ Tools
 Top
 Touchpad
 Town or city
+Transparent
 Tray icons
 Troubleshoot
 Try again

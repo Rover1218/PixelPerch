@@ -810,3 +810,4 @@ Separate background style for the dock	Dock için ayrı arka plan stili
 Same as island	Ada ile aynı
 Dock opacity	Dock opaklığı
 0% is completely clear; 100% is solid tint	%0 tamamen şeffaf; %100 düz renk
+Transparent	Şeffaf

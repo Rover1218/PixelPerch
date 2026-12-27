@@ -810,3 +810,4 @@ Separate background style for the dock	为程序坞单独设置背景样式
 Same as island	与灵动岛相同
 Dock opacity	程序坞不透明度
 0% is completely clear; 100% is solid tint	0% 为完全透明；100% 为纯色填充
+Transparent	透明

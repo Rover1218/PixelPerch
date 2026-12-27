@@ -810,3 +810,4 @@ Separate background style for the dock	Kiểu nền riêng cho thanh dock
 Same as island	Giống đảo
 Dock opacity	Độ mờ thanh dock
 0% is completely clear; 100% is solid tint	0% là trong suốt hoàn toàn; 100% là đặc màu
+Transparent	Trong suốt

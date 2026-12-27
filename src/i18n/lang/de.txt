@@ -810,3 +810,4 @@ Separate background style for the dock	Eigener Hintergrundstil für das Dock
 Same as island	Wie die Insel
 Dock opacity	Dock-Deckkraft
 0% is completely clear; 100% is solid tint	0% ist völlig klar; 100% ist deckend
+Transparent	Transparent

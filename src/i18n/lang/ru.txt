@@ -810,3 +810,4 @@ Separate background style for the dock	Отдельный стиль фона д
 Same as island	Как у островка
 Dock opacity	Непрозрачность дока
 0% is completely clear; 100% is solid tint	0% — полностью прозрачный; 100% — сплошной цвет
+Transparent	Прозрачная

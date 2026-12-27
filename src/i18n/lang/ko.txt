@@ -810,3 +810,4 @@ Separate background style for the dock	독에 별도의 배경 스타일 적용
 Same as island	아일랜드와 동일
 Dock opacity	독 불투명도
 0% is completely clear; 100% is solid tint	0%는 완전 투명, 100%는 불투명
+Transparent	투명

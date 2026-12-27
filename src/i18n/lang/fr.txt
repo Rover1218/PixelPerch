@@ -810,3 +810,4 @@ Separate background style for the dock	Style d'arrière-plan distinct pour le do
 Same as island	Identique à l'îlot
 Dock opacity	Opacité du dock
 0% is completely clear; 100% is solid tint	0 % est totalement transparent ; 100 % est opaque
+Transparent	Transparent

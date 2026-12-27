@@ -1879,7 +1879,7 @@ impl App {
 
     /// The desktop's picture has other colours: the config means them now.
     fn on_wallpaper_colours(&mut self) {
-        if self.reread_config() && self.cfg.current.theme == config::WALLPAPER_THEME {
+        if self.reread_config() && self.cfg.current.uses_wallpaper_theme() {
             self.apply_config();
         }
         crate::settings::window::reread();
@@ -1898,9 +1898,9 @@ impl App {
         crate::settings::window::reread();
     }
 
-    /// Looks whether the island's colours still are the desktop's.
+    /// Looks whether the island's or dock's colours still are the desktop's.
     fn look_at_wallpaper(&self, changed: bool) {
-        if self.cfg.current.theme == config::WALLPAPER_THEME {
+        if self.cfg.current.uses_wallpaper_theme() {
             crate::wallpaper::colours::look(changed, self.tx.clone());
         }
     }

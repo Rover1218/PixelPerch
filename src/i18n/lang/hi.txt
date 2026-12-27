@@ -810,3 +810,4 @@ Separate background style for the dock	डॉक के लिए अलग प�
 Same as island	आइलैंड जैसा ही
 Dock opacity	डॉक अपारदर्शिता
 0% is completely clear; 100% is solid tint	0% पूरी तरह पारदर्शी; 100% ठोस रंग
+Transparent	पारदर्शी

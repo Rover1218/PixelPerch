@@ -1080,8 +1080,13 @@ impl Config {
             .expect("built-in glass theme is always present")
     }
 
+    /// Whether either the island or the dock uses the wallpaper theme.
+    pub fn uses_wallpaper_theme(&self) -> bool {
+        self.theme == WALLPAPER_THEME || self.taskbar.theme == WALLPAPER_THEME
+    }
+
     /// The dock's theme, following the island when `taskbar.theme` is `"same"`
-    /// and applying `taskbar.opacity` when set.
+    /// and applying `taskbar.opacity` (0..=100%) when set.
     pub fn dock_theme(&self) -> Theme {
         let base = if self.taskbar.theme.is_empty() || self.taskbar.theme == "same" {
             self.active_theme().clone()
@@ -1089,10 +1094,17 @@ impl Config {
             self.themes.get(&self.taskbar.theme).cloned().unwrap_or_else(|| self.active_theme().clone())
         };
         match self.taskbar.opacity {
-            Some(percent) if percent <= 0.5 => {
-                Theme { backdrop: Backdrop::Clear, tint: Rgba(base.tint.0, base.tint.1, base.tint.2, 0), chosen: true, ..base }
+            Some(percent) => {
+                let a = (percent.clamp(0.0, 100.0) * 2.55).round() as u8;
+                let backdrop = if a == 0 || base.backdrop == Backdrop::Clear {
+                    Backdrop::Clear
+                } else if a == 0xFF {
+                    Backdrop::Solid
+                } else {
+                    Backdrop::Glass
+                };
+                Theme { backdrop, tint: Rgba(base.tint.0, base.tint.1, base.tint.2, a), chosen: true, ..base }
             }
-            Some(percent) => base.with_opacity(percent),
             None => base,
         }
     }
@@ -1186,10 +1198,17 @@ mod tests {
         let same = parse("theme = \"black\"").unwrap();
         assert_eq!(same.dock_theme(), *same.active_theme());
 
-        // The dock can pick its own theme and opacity independently.
+        // The dock can pick its own theme and opacity independently (full 0..=100% range).
         let split = parse("theme = \"black\"\n[taskbar]\ntheme = \"clear\"\nopacity = 0").unwrap();
         assert_eq!(split.active_theme().backdrop, Backdrop::Solid);
         assert_eq!((split.dock_theme().backdrop, split.dock_theme().tint.3), (Backdrop::Clear, 0));
+
+        let glass_low = parse("theme = \"glass\"\n[taskbar]\nopacity = 10").unwrap();
+        assert_eq!((glass_low.dock_theme().backdrop, glass_low.dock_theme().opacity()), (Backdrop::Glass, 10.0));
+
+        // Wallpaper sampling is needed when either the island or the dock picks Wallpaper.
+        assert!(!split.uses_wallpaper_theme());
+        assert!(parse("theme = \"black\"\n[taskbar]\ntheme = \"wallpaper\"").unwrap().uses_wallpaper_theme());
     }
 
     #[test]
