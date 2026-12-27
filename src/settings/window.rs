@@ -1160,7 +1160,8 @@ impl View {
     }
 
     fn draw_slider(&self, p: &mut Painter, right: f32, cy: f32, i: usize, row: &Row, hits: &mut Vec<(RectF, Hit)>) {
-        let Control::Slider { min, max, step, unit, get, .. } = &row.control else { return };
+        let Control::Slider { table, key, min, max, step, unit, get } = &row.control else { return };
+        let min = self.slider_min(table, key, *min);
         let dragged = matches!(self.drag, Some((di, _, _)) if di == i);
         let v = match self.drag {
             Some((di, _, dv)) if di == i => dv,
@@ -1243,9 +1244,18 @@ impl View {
         }
     }
 
+    /// Clear backdrop allows dragging island opacity down to 0%; other themes keep `OPACITY_MIN`.
+    fn slider_min(&self, table: &str, key: &str, min: f32) -> f32 {
+        if table == "island" && key == "opacity" && self.cfg.active_theme().backdrop == config::Backdrop::Clear {
+            0.0
+        } else {
+            min
+        }
+    }
+
     fn slider_of(&self, i: usize) -> Option<(&'static str, &'static str, f32, f32, f32)> {
         match self.pages[self.page].rows.get(i)?.control {
-            Control::Slider { table, key, min, max, step, .. } => Some((table, key, min, max, step)),
+            Control::Slider { table, key, min, max, step, .. } => Some((table, key, self.slider_min(table, key, min), max, step)),
             _ => None,
         }
     }

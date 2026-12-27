@@ -995,6 +995,9 @@ pub struct Config {
     pub island: IslandCfg,
     pub theme: String,
     pub themes: BTreeMap<String, Theme>,
+    /// Themes before `island.opacity` is applied, so an explicit `taskbar.theme` keeps its own opacity.
+    #[serde(skip)]
+    base_themes: BTreeMap<String, Theme>,
     pub panels: Vec<String>,
     /// `PANELS_VERSION` when `panels` was written: tabs that came later are
     /// added to it, those left out on purpose aren't.
@@ -1022,6 +1025,7 @@ impl Default for Config {
             island: IslandCfg::default(),
             theme: "glass".into(),
             themes: BTreeMap::new(),
+            base_themes: BTreeMap::new(),
             panels: PANELS.map(String::from).to_vec(),
             panels_version: 0,
             popups: PopupsCfg::default(),
@@ -1040,6 +1044,7 @@ impl Default for Config {
             ai: AiCfg::default(),
         };
         c.add_builtin_themes();
+        c.base_themes = c.themes.clone();
         c
     }
 }
@@ -1091,7 +1096,11 @@ impl Config {
         let base = if self.taskbar.theme.is_empty() || self.taskbar.theme == "same" {
             self.active_theme().clone()
         } else {
-            self.themes.get(&self.taskbar.theme).cloned().unwrap_or_else(|| self.active_theme().clone())
+            self.base_themes
+                .get(&self.taskbar.theme)
+                .or_else(|| self.themes.get(&self.taskbar.theme))
+                .cloned()
+                .unwrap_or_else(|| self.active_theme().clone())
         };
         match self.taskbar.opacity {
             Some(percent) => {
@@ -1133,6 +1142,7 @@ pub fn parse(text: &str) -> Result<Config, ConfigError> {
     })?;
     cfg.add_builtin_themes();
     accent::apply(&mut cfg, text);
+    cfg.base_themes = cfg.themes.clone();
     if let Some(percent) = cfg.island.opacity {
         cfg.themes = cfg.themes.iter().map(|(name, t)| (name.clone(), t.with_opacity(percent))).collect();
     }
@@ -1205,6 +1215,11 @@ mod tests {
 
         let glass_low = parse("theme = \"glass\"\n[taskbar]\nopacity = 10").unwrap();
         assert_eq!((glass_low.dock_theme().backdrop, glass_low.dock_theme().opacity()), (Backdrop::Glass, 10.0));
+
+        // Island opacity does not override an explicitly chosen dock theme.
+        let explicit = parse("theme = \"glass\"\n[island]\nopacity = 40\n[taskbar]\ntheme = \"black\"").unwrap();
+        assert_eq!((explicit.active_theme().backdrop, explicit.active_theme().opacity()), (Backdrop::Glass, 40.0));
+        assert_eq!((explicit.dock_theme().backdrop, explicit.dock_theme().opacity()), (Backdrop::Solid, 100.0));
 
         // Wallpaper sampling is needed when either the island or the dock picks Wallpaper.
         assert!(!split.uses_wallpaper_theme());
