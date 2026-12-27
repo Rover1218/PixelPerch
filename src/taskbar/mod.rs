@@ -461,7 +461,7 @@ fn sync_in_place(h: &mut Host, cfg: &Config, pins_changed: bool) {
     if pins_changed {
         h.load_pins();
     }
-    h.set_theme(cfg.active_theme());
+    h.set_theme(&cfg.dock_theme());
     h.read_lang();
     h.refresh_tray();
     h.refresh_overflow();
@@ -617,7 +617,7 @@ impl Host {
             side: geometry::resolve_side(cfg.taskbar.edge, windows_side),
             windows_side,
             cfg: cfg.taskbar.clone(),
-            theme: cfg.active_theme().clone(),
+            theme: cfg.dock_theme(),
             dev: dev.clone(),
             tx: tx.clone(),
             text: TextCache::default(),

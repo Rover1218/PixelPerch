@@ -805,3 +805,8 @@ Older days go at the next start or the next day	इससे पुराने 
 2 years	2 साल
 Compact status icons	सघन स्थिति आइकन
 Less space between the status icons, without smaller icons	स्थिति आइकन का आकार बदले बिना उनके बीच कम जगह
+Dock theme	डॉक थीम
+Separate background style for the dock	डॉक के लिए अलग पृष्ठभूमि शैली
+Same as island	आइलैंड जैसा ही
+Dock opacity	डॉक अपारदर्शिता
+0% is completely clear; 100% is solid tint	0% पूरी तरह पारदर्शी; 100% ठोस रंग

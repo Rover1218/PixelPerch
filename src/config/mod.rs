@@ -123,6 +123,7 @@ pub enum Backdrop {
     #[default]
     Glass,
     Solid,
+    Clear,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
@@ -289,8 +290,13 @@ impl Theme {
     }
 
     /// The same colours, `percent` solid: all of it is one plain colour, less
-    /// is glass, also for a theme that was plain.
+    /// is glass, also for a theme that was plain. A clear theme stays clear
+    /// down to 0%.
     fn with_opacity(&self, percent: f32) -> Theme {
+        if self.backdrop == Backdrop::Clear {
+            let a = (percent.clamp(0.0, 100.0) * 2.55).round() as u8;
+            return Theme { backdrop: Backdrop::Clear, tint: Rgba(self.tint.0, self.tint.1, self.tint.2, a), chosen: true, ..self.clone() };
+        }
         let a = (percent.clamp(OPACITY_MIN, 100.0) * 2.55).round() as u8;
         let backdrop = if a == 0xFF { Backdrop::Solid } else { Backdrop::Glass };
         Theme { backdrop, tint: Rgba(self.tint.0, self.tint.1, self.tint.2, a), chosen: true, ..self.clone() }
@@ -337,12 +343,14 @@ fn wallpaper_theme() -> Theme {
 }
 
 /// In the order Settings shows them.
-fn builtin_themes() -> [(&'static str, Theme); 11] {
+fn builtin_themes() -> [(&'static str, Theme); 12] {
     let solid = |tint| Theme { backdrop: Backdrop::Solid, tint, ..Theme::default() };
     let glass = |(r, g, b), accent| Theme { tint: Rgba(r, g, b, 0xB8), accent, ..Theme::default() };
     [
         (WALLPAPER_THEME, wallpaper_theme()),
         ("glass", Theme::default()),
+        // Transparent tint without backdrop blur.
+        ("clear", Theme { backdrop: Backdrop::Clear, tint: Rgba(0x1C, 0x1C, 0x1E, 0x26), ..Theme::default() }),
         // Glass in greys only: no colour at all.
         ("mono", Theme { tint: Rgba(0x1C, 0x1C, 0x1E, 0xB8), accent: Rgba(0xE5, 0xE5, 0xEA, 0xFF), ..Theme::default() }),
         ("black", solid(Rgba(0x00, 0x00, 0x00, 0xFF))),
@@ -749,6 +757,10 @@ pub struct TaskbarCfg {
     pub tray_hidden: Vec<String>,
     /// Items after the divider, before the Show desktop strip (#70).
     pub status_order: Vec<StatusItem>,
+    /// Separate theme for the dock: `"same"` follows the island's theme.
+    pub theme: String,
+    /// Separate background opacity for the dock in percent. Not set: follows its theme.
+    pub opacity: Option<f32>,
 }
 
 impl Default for TaskbarCfg {
@@ -797,6 +809,8 @@ impl Default for TaskbarCfg {
             tray_shown: Vec::new(),
             tray_hidden: Vec::new(),
             status_order: Vec::new(),
+            theme: "same".into(),
+            opacity: None,
         }
     }
 }
@@ -1065,6 +1079,23 @@ impl Config {
             // `add_builtin_themes` always inserts "glass", so this cannot fail.
             .expect("built-in glass theme is always present")
     }
+
+    /// The dock's theme, following the island when `taskbar.theme` is `"same"`
+    /// and applying `taskbar.opacity` when set.
+    pub fn dock_theme(&self) -> Theme {
+        let base = if self.taskbar.theme.is_empty() || self.taskbar.theme == "same" {
+            self.active_theme().clone()
+        } else {
+            self.themes.get(&self.taskbar.theme).cloned().unwrap_or_else(|| self.active_theme().clone())
+        };
+        match self.taskbar.opacity {
+            Some(percent) if percent <= 0.5 => {
+                Theme { backdrop: Backdrop::Clear, tint: Rgba(base.tint.0, base.tint.1, base.tint.2, 0), chosen: true, ..base }
+            }
+            Some(percent) => base.with_opacity(percent),
+            None => base,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1142,6 +1173,23 @@ mod tests {
         assert_eq!(parse("[island]\nopacity = 100").unwrap().active_theme().backdrop, Backdrop::Solid);
         // Never so little that the words can't be read.
         assert_eq!(parse("[island]\nopacity = 0").unwrap().active_theme().opacity(), OPACITY_MIN);
+    }
+
+    #[test]
+    fn clear_theme_and_separate_dock_theme_and_opacity() {
+        let clear = parse("theme = \"clear\"").unwrap();
+        assert_eq!(clear.active_theme().backdrop, Backdrop::Clear);
+        let clear_zero = parse("theme = \"clear\"\n[island]\nopacity = 0").unwrap();
+        assert_eq!((clear_zero.active_theme().backdrop, clear_zero.active_theme().tint.3), (Backdrop::Clear, 0));
+
+        // By default the dock follows the island.
+        let same = parse("theme = \"black\"").unwrap();
+        assert_eq!(same.dock_theme(), *same.active_theme());
+
+        // The dock can pick its own theme and opacity independently.
+        let split = parse("theme = \"black\"\n[taskbar]\ntheme = \"clear\"\nopacity = 0").unwrap();
+        assert_eq!(split.active_theme().backdrop, Backdrop::Solid);
+        assert_eq!((split.dock_theme().backdrop, split.dock_theme().tint.3), (Backdrop::Clear, 0));
     }
 
     #[test]

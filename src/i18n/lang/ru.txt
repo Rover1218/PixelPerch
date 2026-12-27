@@ -805,3 +805,8 @@ Older days go at the next start or the next day	Старое удаляется 
 2 years	2 года
 Compact status icons	Компактные значки состояния
 Less space between the status icons, without smaller icons	Меньше места между значками состояния без уменьшения их размера
+Dock theme	Тема дока
+Separate background style for the dock	Отдельный стиль фона для дока
+Same as island	Как у островка
+Dock opacity	Непрозрачность дока
+0% is completely clear; 100% is solid tint	0% — полностью прозрачный; 100% — сплошной цвет

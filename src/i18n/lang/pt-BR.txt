@@ -805,3 +805,8 @@ Older days go at the next start or the next day	Depois disso, é apagado ao rein
 2 years	2 anos
 Compact status icons	Ícones de estado compactos
 Less space between the status icons, without smaller icons	Menos espaço entre os ícones de estado, sem reduzir seu tamanho
+Dock theme	Tema do dock
+Separate background style for the dock	Estilo de fundo separado para o dock
+Same as island	Igual à ilha
+Dock opacity	Opacidade do dock
+0% is completely clear; 100% is solid tint	0% é totalmente transparente; 100% é sólido

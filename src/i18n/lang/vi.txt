@@ -805,3 +805,8 @@ Older days go at the next start or the next day	Ngày cũ hơn bị xóa khi kh�
 2 years	2 năm
 Compact status icons	Biểu tượng trạng thái gọn hơn
 Less space between the status icons, without smaller icons	Giảm khoảng cách giữa các biểu tượng trạng thái mà không thu nhỏ chúng
+Dock theme	Giao diện thanh dock
+Separate background style for the dock	Kiểu nền riêng cho thanh dock
+Same as island	Giống đảo
+Dock opacity	Độ mờ thanh dock
+0% is completely clear; 100% is solid tint	0% là trong suốt hoàn toàn; 100% là đặc màu

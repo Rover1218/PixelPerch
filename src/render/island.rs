@@ -332,6 +332,12 @@ impl IslandVisual {
                 self.tint.SetBrush(None::<&CompositionBrush>)?;
                 self.shoulders.set_brushes(&back, None)?;
             }
+            Backdrop::Clear => {
+                let tint: CompositionBrush = c.CreateColorBrushWithColor(color(t.tint))?.cast()?;
+                self.backdrop.SetBrush(None::<&CompositionBrush>)?;
+                self.tint.SetBrush(&tint)?;
+                self.shoulders.set_brushes(&tint, None)?;
+            }
         }
         Ok(())
     }

@@ -805,3 +805,8 @@ Older days go at the next start or the next day	Daha eski günler sonraki açıl
 2 years	2 yıl
 Compact status icons	Kompakt durum simgeleri
 Less space between the status icons, without smaller icons	Durum simgelerini küçültmeden aralarındaki boşluğu azaltır
+Dock theme	Dock teması
+Separate background style for the dock	Dock için ayrı arka plan stili
+Same as island	Ada ile aynı
+Dock opacity	Dock opaklığı
+0% is completely clear; 100% is solid tint	%0 tamamen şeffaf; %100 düz renk

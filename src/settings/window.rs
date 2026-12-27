@@ -1505,6 +1505,7 @@ fn button_rows(labels: &[&str], w: f32) -> Vec<usize> {
 fn theme_name(name: &str) -> String {
     let builtin = match name {
         config::WALLPAPER_THEME => k!("Wallpaper"),
+        "clear" => k!("Clear"),
         "glass" => k!("Glass"),
         "mono" => k!("Mono"),
         "black" => k!("Black"),

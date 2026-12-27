@@ -333,6 +333,33 @@ pub fn pages() -> Vec<Page> {
                     toggle("taskbar", "enabled", |c| c.taskbar.enabled),
                 ),
                 row(
+                    k!("Dock theme"),
+                    k!("Separate background style for the dock"),
+                    Control::Choice {
+                        table: "taskbar",
+                        key: "theme",
+                        options: &[
+                            ("same", k!("Same as island")),
+                            ("clear", k!("Clear")),
+                            ("glass", k!("Glass")),
+                            ("black", k!("Black")),
+                            ("wallpaper", k!("Wallpaper")),
+                        ],
+                        get: |c| match c.taskbar.theme.as_str() {
+                            "clear" => "clear",
+                            "glass" => "glass",
+                            "black" => "black",
+                            "wallpaper" => "wallpaper",
+                            _ => "same",
+                        },
+                    },
+                ).apart(),
+                row(
+                    k!("Dock opacity"),
+                    k!("0% is completely clear; 100% is solid tint"),
+                    slider("taskbar", "opacity", 0.0, 100.0, 5.0, "%", |c| c.dock_theme().opacity()),
+                ),
+                row(
                     k!("Shape"),
                     k!("Hang from the edge like the notch, or float above it"),
                     Control::Choice {
@@ -695,7 +722,7 @@ pub fn needs(table: &str, key: &str, on: bool) -> Option<&'static str> {
 
 /// Is this theme a glass (see-through) one, for its preview card.
 pub fn is_glass(b: Backdrop) -> bool {
-    b == Backdrop::Glass
+    matches!(b, Backdrop::Glass | Backdrop::Clear)
 }
 
 #[cfg(test)]
@@ -761,7 +788,7 @@ mod tests {
             .collect();
         assert_eq!(
             keys,
-            ["enabled", "shape", "width", "edge", "vertical_align", "autohide", "hide", "under", "monitors", "apps", "tray", "badges", "start_logo", "start", "search", "mic", "network", "net_speed", "sound", "language", "ime", "battery", "quick", "clock", "wheel_volume", "middle_close", "recycle_bin", "desktop", "desktop_line", "zoom", "highlight", "speed", "height", "icons", "compact_status_icons", "gap"]
+            ["enabled", "theme", "opacity", "shape", "width", "edge", "vertical_align", "autohide", "hide", "under", "monitors", "apps", "tray", "badges", "start_logo", "start", "search", "mic", "network", "net_speed", "sound", "language", "ime", "battery", "quick", "clock", "wheel_volume", "middle_close", "recycle_bin", "desktop", "desktop_line", "zoom", "highlight", "speed", "height", "icons", "compact_status_icons", "gap"]
         );
     }
 

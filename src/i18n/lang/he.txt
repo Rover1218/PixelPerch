@@ -806,3 +806,8 @@ Older days go at the next start or the next day	ימים ישנים יותר נ�
 2 years	שנתיים
 Compact status icons	סמלי מצב קומפקטיים
 Less space between the status icons, without smaller icons	פחות רווח בין סמלי המצב בלי להקטין אותם
+Dock theme	ערכת נושא לדוק
+Separate background style for the dock	סגנון רקע נפרד עבור הדוק
+Same as island	כמו האי
+Dock opacity	אטימות הדוק
+0% is completely clear; 100% is solid tint	0% שקוף לחלוטין; 100% אטום

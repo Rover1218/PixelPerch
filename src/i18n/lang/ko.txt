@@ -805,3 +805,8 @@ Older days go at the next start or the next day	더 오래된 날은 다음 시�
 2 years	2년
 Compact status icons	촘촘한 상태 아이콘
 Less space between the status icons, without smaller icons	상태 아이콘의 크기는 그대로 두고 아이콘 사이 간격을 줄임
+Dock theme	독 테마
+Separate background style for the dock	독에 별도의 배경 스타일 적용
+Same as island	아일랜드와 동일
+Dock opacity	독 불투명도
+0% is completely clear; 100% is solid tint	0%는 완전 투명, 100%는 불투명

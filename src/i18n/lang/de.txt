@@ -805,3 +805,8 @@ Older days go at the next start or the next day	Älteres wird beim nächsten Sta
 2 years	2 Jahre
 Compact status icons	Kompakte Statussymbole
 Less space between the status icons, without smaller icons	Weniger Abstand zwischen den Statussymbolen, ohne sie zu verkleinern
+Dock theme	Dock-Design
+Separate background style for the dock	Eigener Hintergrundstil für das Dock
+Same as island	Wie die Insel
+Dock opacity	Dock-Deckkraft
+0% is completely clear; 100% is solid tint	0% ist völlig klar; 100% ist deckend

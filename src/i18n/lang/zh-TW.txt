@@ -805,3 +805,8 @@ Older days go at the next start or the next day	更早的記錄會在下次啟�
 2 years	2 年
 Compact status icons	緊湊狀態圖示
 Less space between the status icons, without smaller icons	縮小狀態圖示之間的間距，保持圖示大小不變
+Dock theme	Dock 主題
+Separate background style for the dock	為 Dock 單獨設定背景樣式
+Same as island	與動態島相同
+Dock opacity	Dock 不透明度
+0% is completely clear; 100% is solid tint	0% 為完全透明；100% 為實色填充

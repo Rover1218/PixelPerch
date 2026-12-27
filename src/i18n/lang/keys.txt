@@ -1,6 +1,7 @@
 +{} background
 +{} more
 0 min
+0% is completely clear; 100% is solid tint
 1 event
 1 year
 2 weeks
@@ -148,6 +149,8 @@ Disk Management
 Display
 Do not disturb
 Do you like PixelPerch?
+Dock opacity
+Dock theme
 Down and up beside the icon, every second
 Drag all
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc
@@ -503,6 +506,7 @@ Right
 Rose
 Same as Windows
 Same as before
+Same as island
 Saved as {}
 Saved just now
 Saved {} ago
@@ -523,6 +527,7 @@ Search the web for “{}”
 Second screen only
 Secured
 Select all
+Separate background style for the dock
 Set up
 Setting up
 Settings

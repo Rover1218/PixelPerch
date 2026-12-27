@@ -805,3 +805,8 @@ Older days go at the next start or the next day	それより古い日は、次�
 2 years	2 年
 Compact status icons	コンパクトなステータスアイコン
 Less space between the status icons, without smaller icons	ステータスアイコンのサイズを変えずに間隔を狭くする
+Dock theme	ドックのテーマ
+Separate background style for the dock	ドック専用の背景スタイル
+Same as island	アイランドと同じ
+Dock opacity	ドックの不透明度
+0% is completely clear; 100% is solid tint	0%で完全に透明、100%で不透明
