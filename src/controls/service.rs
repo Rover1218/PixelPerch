@@ -396,15 +396,15 @@ impl Glide {
 
 /// Takes the screen one step on. `None` once it is there; a step that fails
 /// goes the whole way at once, which looks for the screen again, and leaves in
-/// `failed` what went wrong.
-fn glide_on(d: &mut Devices, g: Glide, failed: &mut Option<String>) -> Option<Glide> {
+/// `stuck` what went wrong.
+fn glide_on(d: &mut Devices, g: Glide, stuck: &mut Option<String>) -> Option<Glide> {
     let at = g.next();
     if d.display.set_brightness(at) {
         return (at != g.to).then_some(Glide { at, ..g });
     }
     if let Err(e) = finish(d, g) {
         d.brightness = d.display.brightness().or(d.brightness);
-        *failed = Some(e);
+        *stuck = Some(e);
     }
     None
 }
@@ -451,8 +451,10 @@ fn run(tx: &EventSender, rx: &Receiver<ControlAction>) {
     let mut last = read(&mut d, answered, None);
     tx.send(AppEvent::Controls(last.clone()));
     let mut glide: Option<Glide> = None;
-    // The brightness changed and nothing was read since; what went wrong.
+    // The brightness changed and nothing was read since; what went wrong with
+    // it, and with anything else.
     let mut owed = false;
+    let mut stuck: Option<String> = None;
     let mut failed: Option<String> = None;
     loop {
         let wait = if glide.is_some() {
@@ -474,12 +476,12 @@ fn run(tx: &EventSender, rx: &Receiver<ControlAction>) {
                 return;
             }
             Err(RecvTimeoutError::Timeout) if glide.is_some() => {
-                glide = glide.and_then(|g| glide_on(&mut d, g, &mut failed));
+                glide = glide.and_then(|g| glide_on(&mut d, g, &mut stuck));
                 continue;
             }
             Err(RecvTimeoutError::Timeout) if owed => {
                 owed = false;
-                last = read(&mut d, answered, failed.take());
+                last = read(&mut d, answered, failed.take().or(stuck.take()));
                 tx.send(AppEvent::Controls(last.clone()));
                 continue;
             }
@@ -506,16 +508,17 @@ fn run(tx: &EventSender, rx: &Receiver<ControlAction>) {
                 glide = Some(Glide { at: glide.map_or(now, |g| g.at), to: *to });
                 d.brightness = Some(*to);
                 owed = true;
+                stuck = None;
                 continue;
             }
             others = true;
             // Some take seconds: the brightness doesn't wait for them.
             if let Some(g) = glide.take() && let Err(e) = finish(&mut d, g) {
-                failed = Some(e);
+                stuck = Some(e);
             }
             // An error of the last screen would stand on the next one.
             if matches!(a, ControlAction::SwitchScreen) {
-                failed = None;
+                stuck = None;
             }
             if let Err(e) = apply(&mut d, &a) {
                 log::debug(&format!("control {a:?} failed: {e}"));
@@ -523,13 +526,16 @@ fn run(tx: &EventSender, rx: &Receiver<ControlAction>) {
             }
         }
         // Also here: a touchpad may never leave time for the wait to run out.
-        glide = glide.and_then(|g| glide_on(&mut d, g, &mut failed));
+        glide = glide.and_then(|g| glide_on(&mut d, g, &mut stuck));
         if others {
             // The read once the brightness rests would take the error away:
             // it is told again there, or this read is that one.
             failed = error.or(failed);
             owed = glide.is_some();
-            last = read(&mut d, answered, if owed { failed.clone() } else { failed.take() });
+            last = read(&mut d, answered, failed.clone().or(stuck.clone()));
+            if !owed {
+                (failed, stuck) = (None, None);
+            }
             tx.send(AppEvent::Controls(last.clone()));
         }
     }

@@ -543,8 +543,9 @@ pub struct ControlsPanel {
     asked_light: Option<(f32, u64)>,
     /// The volumes asked for here lately, and when.
     asked_volume: Vec<(f32, u64)>,
-    /// On the way to another screen or output: its level isn't known yet.
-    switching: Option<Slider>,
+    /// On the way to another screen or output, or just opened: the levels not
+    /// known yet.
+    switching: Vec<Slider>,
     page: usize,
     /// Where the pages are scrolled to while the wheel glides between them
     /// (DIP); none when the page is simply the one chosen.
@@ -574,7 +575,7 @@ impl ControlsPanel {
             wheel_step: crate::config::ControlsCfg::default().wheel_step(),
             asked_light: None,
             asked_volume: Vec::new(),
-            switching: None,
+            switching: Vec::new(),
             page: 0,
             page_scroll: None,
             detail: None,
@@ -612,15 +613,14 @@ impl ControlsPanel {
         };
         self.dragging = (!done).then_some((s, f));
         let now = tick_ms();
-        match s {
-            Slider::Brightness if done => self.asked_light = Some((f, now)),
-            Slider::Volume => {
+        if done && s == Slider::Brightness {
+            self.asked_light = Some((f, now));
+        }
+        if should_send(self.last_send, now, done) {
+            if s == Slider::Volume {
                 self.asked_volume.retain(|(_, at)| now.saturating_sub(*at) < VOLUME_ECHO_MS);
                 self.asked_volume.push((f, now));
             }
-            _ => {}
-        }
-        if should_send(self.last_send, now, done) {
             self.act(action);
             self.last_send = if done { None } else { Some(now) };
         }
@@ -629,7 +629,7 @@ impl ControlsPanel {
 
     /// The wheel over a slider's card.
     fn wheel_slider(&mut self, s: Slider, delta: i32) -> bool {
-        if self.switching == Some(s) {
+        if self.switching.contains(&s) || self.dragging.is_some_and(|(d, _)| d == s) {
             return false;
         }
         let level = self.state.as_ref().and_then(|st| match s {
@@ -664,7 +664,7 @@ impl ControlsPanel {
 
     /// A fresh state from the service.
     fn take(&mut self, s: ControlsState) {
-        self.switching = None;
+        self.switching.clear();
         // Another screen has a brightness of its own, and a change that failed
         // shows what the screen really has.
         if s.error.is_some() || self.state.as_ref().is_some_and(|old| old.screen != s.screen) {
@@ -685,7 +685,7 @@ impl ControlsPanel {
             o.default = n == i;
         }
         self.act(ControlAction::OutputDevice(id));
-        self.switching = Some(Slider::Volume);
+        self.switching.push(Slider::Volume);
         self.asked_volume.clear();
         true
     }
@@ -1296,8 +1296,9 @@ impl Panel for ControlsPanel {
         self.service = None;
         self.dragging = None;
         // What was asked for is the old service's: the next one reads anew.
-        (self.asked_light, self.switching) = (None, None);
+        self.asked_light = None;
         self.asked_volume.clear();
+        self.switching = vec![Slider::Volume, Slider::Brightness];
         self.last_send = None;
         self.outputs_open = false;
         self.outputs_scroll = 0.0;
@@ -1359,7 +1360,7 @@ impl Panel for ControlsPanel {
             CtlAction::PickOutput(i) => self.pick_output(*i),
             CtlAction::SwitchScreen => {
                 self.act(ControlAction::SwitchScreen);
-                self.switching = Some(Slider::Brightness);
+                self.switching.push(Slider::Brightness);
                 false
             }
             CtlAction::SpeakerMute => {
@@ -1658,8 +1659,12 @@ mod tests {
         assert_eq!(c.heard_volume(0.3, at), 0.3, "changed elsewhere");
         assert_eq!(c.heard_volume(0.55, at + VOLUME_ECHO_MS), 0.55, "later on also to one of those");
         // Another output has a level of its own.
-        c.switching = Some(Slider::Volume);
-        assert!(!c.wheel_slider(Slider::Volume, 120));
+        c.switching = vec![Slider::Volume, Slider::Brightness];
+        assert!(!c.wheel_slider(Slider::Volume, 120) && !c.wheel_slider(Slider::Brightness, 120));
+        c.take(state());
+        // A slider being dragged stays with the pointer.
+        c.dragging = Some((Slider::Volume, 0.4));
+        assert!(!c.wheel_slider(Slider::Volume, 120) && c.wheel_slider(Slider::Brightness, 120));
     }
 
     #[test]
@@ -1675,7 +1680,7 @@ mod tests {
         c.take(on(Screen::BuiltIn, 0.55));
         assert_eq!(light(&c), Some(0.2));
         // The next screen starts from its own, once that is known.
-        c.switching = Some(Slider::Brightness);
+        c.switching.push(Slider::Brightness);
         assert!(!c.wheel_slider(Slider::Brightness, 120));
         c.take(on(Screen::External(0), 0.8));
         assert_eq!(light(&c), Some(0.8));
