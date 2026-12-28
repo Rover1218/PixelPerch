@@ -1177,6 +1177,9 @@ pub struct Config {
     /// `PANELS_VERSION` when `panels` was written: tabs that came later are
     /// added to it, those left out on purpose aren't.
     pub panels_version: u32,
+    /// Config schema version for forward migrations.
+    #[serde(default)]
+    pub config_version: u32,
     pub popups: PopupsCfg,
     pub music: MusicCfg,
     pub calendar: CalendarCfg,
@@ -1207,6 +1210,7 @@ impl Default for Config {
             themes: BTreeMap::new(),
             panels: PANELS.map(String::from).to_vec(),
             panels_version: 0,
+            config_version: 1,
             popups: PopupsCfg::default(),
             music: MusicCfg::default(),
             calendar: CalendarCfg::default(),
@@ -1255,6 +1259,20 @@ impl Config {
                 self.panels = with_panel(&self.panels, name);
             }
         }
+    }
+
+    fn migrate(&mut self) {
+        if self.config_version < 1 { self.config_version = 1; }
+        self.water.interval_min = self.water.interval_min.clamp(15, 240);
+        self.water.cup_ml = self.water.cup_ml.clamp(50, 1000);
+        self.water.quick_add_ml = self.water.quick_add_ml.clamp(50, 1000);
+        if self.water.cup_ml == self.water.quick_add_ml && self.water.cup_ml == 200 {
+            self.water.cup_ml = 150;
+            self.water.quick_add_ml = 200;
+        }
+        self.water.goal_ml = self.water.normalized_goal_ml();
+        self.water.snooze_min = self.water.snooze_min.clamp(5, 120);
+        self.habits.default_snooze_min = self.habits.default_snooze_min.clamp(5, 120);
     }
 
     /// The selected theme, or `glass` when the name is unknown.
@@ -1323,6 +1341,7 @@ pub fn parse(text: &str) -> Result<Config, ConfigError> {
         cfg.themes = cfg.themes.iter().map(|(name, t)| (name.clone(), t.with_opacity(percent))).collect();
     }
     cfg.add_later_panels();
+    cfg.migrate();
     Ok(cfg)
 }
 
