@@ -373,7 +373,7 @@ const CHARGING_ON_LIGHT: Rgba = Rgba(0x24, 0x8A, 0x3D, 0xFF);
 
 /// Windows tells of each brightness late, one after the other: for this long
 /// after a change made here, what it says may be an older step.
-const LIGHT_ECHO_MS: u64 = 800;
+pub const LIGHT_ECHO_MS: u64 = 800;
 /// The same for the volume, which it tells of much sooner.
 const VOLUME_ECHO_MS: u64 = 250;
 

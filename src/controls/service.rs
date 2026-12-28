@@ -151,6 +151,8 @@ const GLIDE_MS: u64 = 8;
 /// Everything is read again only once the brightness has rested this long:
 /// reading takes long enough to make the glide stutter.
 const SETTLE_MS: u64 = 150;
+/// Longer than the panel holds on to a brightness it asked for.
+const AGAIN: Duration = Duration::from_millis(super::panel::LIGHT_ECHO_MS + 200);
 /// While Windows is still busy with a list.
 const WAITING_MS: u64 = 250;
 /// Windows usually has a list at once.
@@ -467,7 +469,7 @@ fn run(tx: &EventSender, rx: &Receiver<ControlAction>, from: u64) {
     let mut glide: Option<Glide> = None;
     // The panel holds on to what it asked for a moment, over what it is told:
     // it is told once more after that, also when nothing changed.
-    let mut again = false;
+    let mut again: Option<Instant> = None;
     // The brightness changed and nothing was read since; what went wrong with
     // it, and with anything else.
     let mut owed = false;
@@ -511,7 +513,7 @@ fn run(tx: &EventSender, rx: &Receiver<ControlAction>, from: u64) {
                 d.brightness = d.display.brightness().or_else(|| d.display.look_again()).or(d.brightness);
                 d.refresh_list(false);
                 let now = read(&mut d, answered, None);
-                if std::mem::take(&mut again) || now != last {
+                if again.take_if(|asked| asked.elapsed() >= AGAIN).is_some() || now != last {
                     tx.send(AppEvent::Controls(now.clone()));
                     last = now;
                 }
@@ -521,7 +523,7 @@ fn run(tx: &EventSender, rx: &Receiver<ControlAction>, from: u64) {
         let mut batch = vec![first];
         batch.extend(rx.try_iter());
         answered += batch.len() as u64;
-        again = true;
+        again = Some(Instant::now());
         let mut error = None;
         let mut others = false;
         for a in coalesce(batch) {
