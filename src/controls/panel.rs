@@ -614,8 +614,9 @@ impl ControlsPanel {
         };
         self.dragging = (!done).then_some((s, f));
         let now = tick_ms();
-        if done && s == Slider::Brightness {
-            self.asked_light = Some((f, now));
+        if s == Slider::Brightness {
+            // A drag on its way puts an end to what was asked for before.
+            self.asked_light = done.then_some((f, now));
         }
         if should_send(self.last_send, now, done) {
             if s == Slider::Volume {
@@ -1689,6 +1690,11 @@ mod tests {
         assert!(c.slide(Slider::Brightness, 0.2, false) && c.slide(Slider::Brightness, 0.2, true));
         c.take(on(Screen::BuiltIn, 0.55));
         assert_eq!(light(&c), Some(0.2));
+        // A drag another window took away doesn't bring back the one before it.
+        assert!(c.slide(Slider::Brightness, 0.4, false));
+        c.dragging = None;
+        c.take(on(Screen::BuiltIn, 0.4));
+        assert_eq!(light(&c), Some(0.4));
         // The next screen starts from its own, once that is known.
         c.switching.push(Slider::Brightness);
         assert!(!c.wheel_slider(Slider::Brightness, 120));

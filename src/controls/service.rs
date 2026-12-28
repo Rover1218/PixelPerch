@@ -494,6 +494,8 @@ fn run(tx: &EventSender, rx: &Receiver<ControlAction>, from: u64) {
                 continue;
             }
             Err(RecvTimeoutError::Timeout) if owed => {
+                // The keys may have moved it meanwhile.
+                d.brightness = d.display.brightness().or(d.brightness);
                 // One error at a time: a second one is told by the next read.
                 let error = failed.take().or_else(|| stuck.take());
                 owed = stuck.is_some();
