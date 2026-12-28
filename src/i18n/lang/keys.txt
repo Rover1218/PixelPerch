@@ -192,6 +192,7 @@ Folder with {} items
 Follow mouse
 Fonts
 For the weather in the Widgets tab
+For volume and brightness in Quick Controls, each notch
 Force end
 Forest
 Found 1 event in {} ✓
@@ -738,6 +739,7 @@ What you copy, kept for later
 What you open here is kept for next time
 What's new
 Whatever you start shows up here
+Wheel speed
 When a network connects or disconnects
 When nothing is playing
 When several apps have music, the island shows this one

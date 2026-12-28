@@ -845,3 +845,5 @@ Pin lyrics over maximised windows	在最大化的視窗上方固定歌詞
 Keep closed-island lyrics visible instead of shrinking to a thin line	靈動島收起後仍會顯示歌詞，不會縮成一條細線
 Stay visible on notifications	有通知時保持顯示
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	開啟自動隱藏時：只要應用程式有未讀通知或正在閃爍，就保持 Dock 可見
+Wheel speed	滾輪速度
+For volume and brightness in Quick Controls, each notch	用於快速控制中的音量和亮度，每格

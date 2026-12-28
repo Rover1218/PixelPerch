@@ -845,3 +845,5 @@ Pin lyrics over maximised windows	Fixar a letra sobre janelas maximizadas
 Keep closed-island lyrics visible instead of shrinking to a thin line	A ilha fechada continua mostrando a letra em vez de se reduzir a uma linha fina
 Stay visible on notifications	Manter visível com notificações
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	Com Ocultar automaticamente ativado: mantém o dock visível enquanto um aplicativo tiver notificações não lidas ou piscar
+Wheel speed	Velocidade da roda
+For volume and brightness in Quick Controls, each notch	Para o volume e o brilho nos controles rápidos, a cada passo

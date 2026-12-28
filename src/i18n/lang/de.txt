@@ -845,3 +845,5 @@ Pin lyrics over maximised windows	Songtext über maximierten Fenstern anheften
 Keep closed-island lyrics visible instead of shrinking to a thin line	Die geschlossene Insel zeigt den Songtext weiter an, statt zu einer dünnen Linie zu schrumpfen
 Stay visible on notifications	Bei Benachrichtigungen sichtbar bleiben
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	Bei aktivem automatischem Ausblenden: Dock sichtbar lassen, solange eine App ungelesene Benachrichtigungen hat oder blinkt
+Wheel speed	Mausrad-Geschwindigkeit
+For volume and brightness in Quick Controls, each notch	Für Lautstärke und Helligkeit in der Schnellsteuerung, je Raste

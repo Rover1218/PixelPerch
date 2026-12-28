@@ -603,6 +603,7 @@ pub fn pages() -> Vec<Page> {
                             get: |c| c.screentime.keep.name(),
                         },
                     ),
+                    row(k!("Wheel speed"), k!("For volume and brightness in Quick Controls, each notch"), slider("controls", "wheel", 1.0, 20.0, 1.0, "%", |c| c.controls.wheel_step() as f32)),
                     row(k!("Task Manager rows"), k!("Apps listed in the Task Manager tab"), slider("taskmgr", "rows", 4.0, 12.0, 1.0, "", |c| c.taskmgr.rows as f32)).apart(),
                     row(
                         k!("Task Manager order"),

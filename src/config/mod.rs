@@ -942,6 +942,26 @@ pub struct ScreenTimeCfg {
     pub keep: KeepTime,
 }
 
+/// The Quick Controls tab.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ControlsCfg {
+    /// Percent the wheel turns the volume and the brightness by, a notch.
+    pub wheel: u32,
+}
+
+impl Default for ControlsCfg {
+    fn default() -> Self {
+        Self { wheel: 5 }
+    }
+}
+
+impl ControlsCfg {
+    pub fn wheel_step(&self) -> i32 {
+        self.wheel.clamp(1, 20) as i32
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 pub struct WidgetsCfg {
@@ -1028,6 +1048,7 @@ pub struct Config {
     pub notifications: NotificationsCfg,
     pub taskmgr: TaskMgrCfg,
     pub screentime: ScreenTimeCfg,
+    pub controls: ControlsCfg,
     pub taskbar: TaskbarCfg,
     pub widgets: WidgetsCfg,
     pub wallpapers: WallpapersCfg,
@@ -1053,6 +1074,7 @@ impl Default for Config {
             notifications: NotificationsCfg::default(),
             taskmgr: TaskMgrCfg::default(),
             screentime: ScreenTimeCfg::default(),
+            controls: ControlsCfg::default(),
             taskbar: TaskbarCfg::default(),
             widgets: WidgetsCfg::default(),
             wallpapers: WallpapersCfg::default(),
@@ -1268,6 +1290,14 @@ mod tests {
         let c = parse("[taskbar]\nlanguage = false\nstart_logo = \"windows\"\n").unwrap();
         assert!(!c.taskbar.language);
         assert_eq!(c.taskbar.start_logo, StartLogo::Windows);
+    }
+
+    #[test]
+    fn the_wheel_turns_five_percent_a_notch_until_chosen() {
+        assert_eq!(parse("").unwrap().controls.wheel_step(), 5);
+        for (text, step) in [("8", 8), ("0", 1), ("500", 20)] {
+            assert_eq!(parse(&format!("[controls]\nwheel = {text}\n")).unwrap().controls.wheel_step(), step);
+        }
     }
 
     #[test]

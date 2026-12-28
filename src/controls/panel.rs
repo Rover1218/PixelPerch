@@ -374,14 +374,15 @@ const CHARGING_ON_LIGHT: Rgba = Rgba(0x24, 0x8A, 0x3D, 0xFF);
 /// after the wheel, what it says may be an older step.
 const LIGHT_ECHO_MS: u64 = 800;
 
-/// Wheel movement that makes one percent (a notch is 120).
-const WHEEL_PER_PERCENT: i32 = 24;
+/// The wheel movement Windows reports for one notch.
+const NOTCH: i32 = 120;
 
-/// The whole percents in `delta` and what was left over, and the new rest:
-/// a touchpad sends many movements smaller than a percent.
-fn wheel_percent(rest: i32, delta: i32) -> (i32, i32) {
-    let all = rest + delta;
-    (all / WHEEL_PER_PERCENT, all % WHEEL_PER_PERCENT)
+/// The whole percents in `delta` and what was left over, at `step` percent a
+/// notch, and the new rest: a touchpad sends many movements smaller than a
+/// percent.
+fn wheel_percent(rest: i32, delta: i32, step: i32) -> (i32, i32) {
+    let all = rest + delta * step;
+    (all / NOTCH, all % NOTCH)
 }
 
 /// Whether a slider value goes out now: always on release, otherwise at
@@ -534,6 +535,8 @@ pub struct ControlsPanel {
     over_card: Option<Slider>,
     /// Wheel movement too small for a whole percent yet.
     wheel_rest: i32,
+    /// Percent a notch (`[controls] wheel`).
+    wheel_step: i32,
     /// The brightness the wheel last asked for, and when.
     wheel_light: Option<(f32, u64)>,
     page: usize,
@@ -562,6 +565,7 @@ impl ControlsPanel {
             cards: Vec::new(),
             over_card: None,
             wheel_rest: 0,
+            wheel_step: crate::config::ControlsCfg::default().wheel_step(),
             wheel_light: None,
             page: 0,
             page_scroll: None,
@@ -607,7 +611,7 @@ impl ControlsPanel {
         true
     }
 
-    /// The wheel over a slider's card: 5% a notch.
+    /// The wheel over a slider's card.
     fn wheel_slider(&mut self, s: Slider, delta: i32) -> bool {
         let level = self.state.as_ref().and_then(|st| match s {
             Slider::Volume => st.volume.map(|(v, _)| v),
@@ -615,7 +619,7 @@ impl ControlsPanel {
             Slider::App(_) => None,
         });
         let Some(level) = level else { return false };
-        let (percent, rest) = wheel_percent(self.wheel_rest, delta);
+        let (percent, rest) = wheel_percent(self.wheel_rest, delta, self.wheel_step);
         self.wheel_rest = rest;
         if percent == 0 {
             return false;
@@ -1240,6 +1244,7 @@ impl Panel for ControlsPanel {
     }
 
     fn on_open(&mut self, ctx: &mut Ctx) {
+        self.wheel_step = ctx.cfg.controls.wheel_step();
         if self.service.is_none() {
             self.service = Some(Service::start(ctx.tx.clone()));
         }
@@ -1415,8 +1420,13 @@ impl Panel for ControlsPanel {
         changed
     }
 
-    fn on_event(&mut self, e: &AppEvent, _ctx: &mut Ctx) -> bool {
+    fn on_event(&mut self, e: &AppEvent, ctx: &mut Ctx) -> bool {
         match e {
+            AppEvent::ConfigChanged => {
+                self.wheel_step = ctx.cfg.controls.wheel_step();
+                self.wheel_rest = 0;
+                false
+            }
             AppEvent::Controls(s) => {
                 if self.service.as_ref().is_some_and(|v| v.is_old(s)) {
                     return false;
@@ -1567,11 +1577,11 @@ mod tests {
 
     #[test]
     fn small_wheel_movements_add_up_to_whole_percents() {
-        assert_eq!(wheel_percent(0, 120), (5, 0));
-        assert_eq!(wheel_percent(0, -240), (-10, 0));
-        assert_eq!(wheel_percent(0, 7), (0, 7));
-        assert_eq!(wheel_percent(20, 8), (1, 4));
-        assert_eq!(wheel_percent(-20, -8), (-1, -4));
+        assert_eq!(wheel_percent(0, 120, 10), (10, 0));
+        assert_eq!(wheel_percent(0, -240, 3), (-6, 0));
+        assert_eq!(wheel_percent(0, 7, 10), (0, 70));
+        assert_eq!(wheel_percent(70, 7, 10), (1, 20));
+        assert_eq!(wheel_percent(-70, -7, 10), (-1, -20));
     }
 
     #[test]

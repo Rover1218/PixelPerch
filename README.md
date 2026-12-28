@@ -272,7 +272,7 @@ with a password, and videos Windows can't play, can't be converted.
 
 A click on a tile switches it. The **›** opens a page inside the island: Wi-Fi
 networks, Bluetooth devices, accessibility, projecting and casting. Scroll over
-the tiles for the second page, and over volume or brightness to change it. What your PC doesn't have, such as Wi-Fi on a
+the tiles for the second page, and over volume or brightness to change it (how fast: **Settings, Tabs**, "Wheel speed"). What your PC doesn't have, such as Wi-Fi on a
 desktop with a cable, is grey and comes last. On the sound page, each app has a
 volume and a mute button of its own.
 
