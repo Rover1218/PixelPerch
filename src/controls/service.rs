@@ -5,6 +5,7 @@
 use std::cell::Cell;
 use std::mem::discriminant;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
 
@@ -106,7 +107,7 @@ pub struct ControlsState {
     /// Windows has been asked for the page's list for long and not answered
     /// yet (its own Bluetooth page may be stuck too).
     pub list_slow: bool,
-    /// How many of the panel's actions this already shows.
+    /// Up to which of the panel's actions this shows, in its service's count.
     pub answered: u64,
     /// Set when the last action could not be done.
     pub error: Option<String>,
@@ -162,24 +163,36 @@ const LOOK_MS: u64 = 100;
 /// An open Wi-Fi list rescans this often (a scan takes a few seconds).
 const RESCAN_SECS: u64 = 10;
 
+/// Every service counts on from far above the one before, so that a state a
+/// closed tab's service still sends is old to the next one.
+static COUNT_FROM: AtomicU64 = AtomicU64::new(0);
+const COUNT_APART: u64 = 1 << 32;
+
 pub struct Service {
     cmd: Sender<ControlAction>,
+    /// The count of actions sent, from this service's own start.
     sent: Cell<u64>,
 }
 
 impl Service {
     pub fn start(tx: EventSender) -> Service {
         let (cmd, rx) = channel();
+        let service = Service::new(cmd);
+        let from = service.sent.get();
         let spawned = std::thread::Builder::new().name("controls".into()).spawn(move || {
             unsafe {
                 let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
             }
-            run(&tx, &rx);
+            run(&tx, &rx, from);
         });
         if let Err(e) = spawned {
             log::debug(&format!("controls thread failed to start: {e}"));
         }
-        Service { cmd, sent: Cell::new(0) }
+        service
+    }
+
+    fn new(cmd: Sender<ControlAction>) -> Service {
+        Service { cmd, sent: Cell::new(COUNT_FROM.fetch_add(COUNT_APART, Ordering::Relaxed)) }
     }
 
     pub fn act(&self, a: ControlAction) {
@@ -188,7 +201,8 @@ impl Service {
         }
     }
 
-    /// `s` is from before the last click: a newer one is on its way.
+    /// `s` is from before the last click, or from a service before this one: a
+    /// newer one is on its way.
     pub fn is_old(&self, s: &ControlsState) -> bool {
         s.answered < self.sent.get()
     }
@@ -421,7 +435,7 @@ fn finish(d: &mut Devices, g: Glide) -> Result<(), String> {
 }
 
 /// Runs until the panel drops its `Service` (the channel disconnects).
-fn run(tx: &EventSender, rx: &Receiver<ControlAction>) {
+fn run(tx: &EventSender, rx: &Receiver<ControlAction>, from: u64) {
     let mut d = Devices {
         audio: Audio::new().ok(),
         display: Display::new(),
@@ -447,7 +461,7 @@ fn run(tx: &EventSender, rx: &Receiver<ControlAction>) {
         known: Vec::new(),
     };
     d.brightness = d.display.brightness();
-    let mut answered = 0;
+    let mut answered = from;
     let mut last = read(&mut d, answered, None);
     tx.send(AppEvent::Controls(last.clone()));
     let mut glide: Option<Glide> = None;
@@ -881,6 +895,17 @@ mod tests {
         s.act(ControlAction::NightLight(false));
         assert!(s.is_old(&state(1)));
         assert!(!s.is_old(&state(2)));
+    }
+
+    #[test]
+    fn a_state_from_a_closed_tabs_service_is_old_to_the_next() {
+        let closed = Service::new(channel().0);
+        let (cmd, _rx) = channel();
+        let next = Service::new(cmd);
+        let state = |answered| ControlsState { answered, ..Default::default() };
+        // Even one that shows many more actions than the next has sent.
+        assert!(next.is_old(&state(closed.sent.get() + 1000)));
+        assert!(!next.is_old(&state(next.sent.get())));
     }
 
     #[test]
