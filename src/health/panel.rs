@@ -48,6 +48,7 @@ pub enum HealthAction {
     ToggleHabitPopup,
     ToggleHabitSound,
     SnoozeDelta(i32),
+    StopSound,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -173,25 +174,55 @@ impl HealthPanel {
 
     fn now(&self) -> i64 { crate::water::state::now_min() }
 
+    fn persist_water(&mut self, before: &crate::water::state::WaterState) -> bool {
+        match self.wstate.save(&self.wfile) {
+            Ok(()) => true,
+            Err(e) => {
+                crate::log::debug(&format!("water save failed: {e}"));
+                self.wstate = before.clone();
+                self.popups.push(PopupKind::Error(tr("Could not save water data").into()));
+                false
+            }
+        }
+    }
+
+    fn persist_habits(&mut self, before: &HabitsFile) -> bool {
+        match self.hdata.save(&self.hfile) {
+            Ok(()) => true,
+            Err(e) => {
+                crate::log::debug(&format!("habits save failed: {e}"));
+                self.hdata = before.clone();
+                self.popups.push(PopupKind::Error(tr("Could not save habit data").into()));
+                false
+            }
+        }
+    }
+
     fn rearm_water(&mut self, tx: &crate::events::EventSender) {
+        let before = self.wstate.clone();
         let cfg = self.water_cfg();
         let now = self.now();
         if cfg.enabled {
             if self.wstate.is_paused(now) {
                 if let Some(until) = self.wstate.paused_until_min {
                     self.wstate.next_due_min = Some(until);
-                    wsched::arm_at(tx, until);
+                    if self.persist_water(&before) { wsched::arm_at(tx, until); }
                 } else {
-                    wsched::disarm();
+                    if self.persist_water(&before) { wsched::disarm(); }
                 }
-                self.wstate.save(&self.wfile);
                 return;
             }
             let next = match self.wstate.snoozed_until_min { Some(at) if at>now => Some(at), _ => match self.wstate.next_due_min { Some(at) if at>now && self.wstate.snoozed_until_min.is_none()=>Some(at), _=>wsched::next_due(&cfg, now, self.wstate.last_drink_min) } };
             self.wstate.next_due_min = next;
-            if let Some(at)=next { wsched::arm_at(tx, at); } else { wsched::disarm(); }
-        } else { self.wstate.next_due_min=None; self.wstate.clear_due(); crate::reminders::stop(crate::reminders::ReminderKind::Water); wsched::disarm(); }
-        self.wstate.save(&self.wfile);
+            if self.persist_water(&before) {
+                if let Some(at)=next { wsched::arm_at(tx, at); } else { wsched::disarm(); }
+            }
+        } else {
+            self.wstate.next_due_min=None; self.wstate.clear_due();
+            if self.persist_water(&before) {
+                crate::reminders::stop(crate::reminders::ReminderKind::Water); wsched::disarm();
+            }
+        }
     }
     fn rearm_water_ctx(&mut self, ctx:&Ctx){ self.rearm_water(ctx.tx); }
 
@@ -226,6 +257,7 @@ impl HealthPanel {
     fn save_draft(&mut self, ctx:&Ctx) {
         let name = self.name.text.trim().to_string();
         if name.is_empty() || self.draft_times.is_empty() { return; }
+        let before = self.hdata.clone();
         let mut times = self.draft_times.clone(); times.sort_unstable(); times.dedup();
         if let Some(id)=self.editing_id {
             if let Some(item)=self.hdata.items.iter_mut().find(|i| i.id==id) {
@@ -238,13 +270,14 @@ impl HealthPanel {
             self.selected = Some(self.hdata.items.len().saturating_sub(1));
             self.editing_id = self.selected.and_then(|i| self.hdata.items.get(i)).map(|i| i.id);
         }
-        self.hdata.save(&self.hfile);
+        if !self.persist_habits(&before) { return; }
         self.rearm_habits_ctx(ctx);
     }
 
     fn mark_done_selected(&mut self, ctx:&Ctx) {
         let Some(idx)=self.selected else { return; };
         let Some(item)=self.hdata.items.get(idx).cloned() else { return; };
+        let before = self.hdata.clone();
         let now=self.now();
         let day = crate::calendar::dates::Day::from_number(now.div_euclid(crate::calendar::words::DAY_MIN)).number();
         let now_m = now.rem_euclid(crate::calendar::words::DAY_MIN) as u16;
@@ -252,36 +285,41 @@ impl HealthPanel {
         let times = item.normalized_times();
         let slot = times.iter().copied().filter(|t| *t<=now_m).last().or_else(|| times.first().copied());
         if let Some(s)=slot { if self.hdata.is_done(item.id,s){ self.hdata.undo_done(item.id,s);} else { self.hdata.mark_done(item.id,s);} }
-        self.hdata.save(&self.hfile); self.rearm_habits_ctx(ctx);
+        if !self.persist_habits(&before) { return; }
+        self.rearm_habits_ctx(ctx);
     }
 
     fn snooze_selected(&mut self, ctx:&Ctx) {
         let Some(idx)=self.selected else { return; };
         let Some(item)=self.hdata.items.get(idx).cloned() else { return; };
+        let before = self.hdata.clone();
         let now=self.now(); let now_m = now.rem_euclid(crate::calendar::words::DAY_MIN) as u16;
         let slot = item.normalized_times().into_iter().filter(|t| *t<=now_m && !self.hdata.is_done(item.id,*t)).last()
             .or_else(|| item.normalized_times().into_iter().find(|t| !self.hdata.is_done(item.id,*t)));
-        if let Some(s)=slot { self.hdata.snooze(item.id,s, now + item.snooze_min.clamp(5,120) as i64); self.hdata.save(&self.hfile); self.rearm_habits_ctx(ctx); }
+        if let Some(s)=slot { self.hdata.snooze(item.id,s, now + item.snooze_min.clamp(5,120) as i64); if !self.persist_habits(&before) { return; } self.rearm_habits_ctx(ctx); }
     }
 
     fn on_water_due(&mut self, ctx:&Ctx) -> bool {
         self.sync_cfg(ctx);
+        let before = self.wstate.clone();
         let cfg=self.water_cfg(); let now=self.now();
         self.wstate.rollover(crate::calendar::dates::Day::from_number(now.div_euclid(crate::calendar::words::DAY_MIN)).number());
         if !cfg.enabled || self.wstate.is_paused(now) {
             let next = if self.wstate.is_paused(now) { self.wstate.paused_until_min } else { None };
             self.wstate.next_due_min = next;
+            if !self.persist_water(&before) { return false; }
             if let Some(at)=next { wsched::arm_at(ctx.tx, at); } else { wsched::disarm(); }
-            self.wstate.save(&self.wfile);
             return false;
         }
         if !self.w_after_goal && self.wstate.drank_ml >= self.w_goal {
-            let next = wsched::next_due(&cfg, now+1, Some(now)); self.wstate.next_due_min=next; if let Some(at)=next{ wsched::arm_at(ctx.tx, at);} self.wstate.save(&self.wfile); return false;
+            let next = wsched::next_due(&cfg, now+1, Some(now)); self.wstate.next_due_min=next;
+            if !self.persist_water(&before) { return false; }
+            if let Some(at)=next{ wsched::arm_at(ctx.tx, at);} return false;
         }
         self.wstate.mark_due(now);
+        let next = wsched::next_due(&cfg, now+1, Some(now));
         if self.w_popup {
             let goal=self.w_goal; let rem=self.wstate.remaining_ml(goal);
-            let next = wsched::next_due(&cfg, now+1, Some(now));
             let detail = match self.w_popup_detail {
                 WaterPopupDetail::Summary => trf("{} / {} ml - {} {}", &[&self.wstate.drank_ml, &goal, &self.wstate.cups, &tr("cups")]),
                 WaterPopupDetail::Remaining => if rem==0 { tr("Daily goal reached").into() } else { trf("{} ml left today", &[&rem]) },
@@ -289,10 +327,10 @@ impl HealthPanel {
             };
             self.popups.push(PopupKind::Water { title: tr("Time to drink water").into(), detail });
         }
-        if self.w_sound {
-            crate::reminders::start(crate::reminders::ReminderKind::Water);
-        }
-        let next = wsched::next_due(&cfg, now+1, Some(now)); self.wstate.next_due_min=next; if let Some(at)=next { wsched::arm_at(ctx.tx, at);} self.wstate.save(&self.wfile); true
+        if self.w_sound { crate::reminders::start(crate::reminders::ReminderKind::Water); }
+        self.wstate.next_due_min=next;
+        if !self.persist_water(&before) { return false; }
+        if let Some(at)=next { wsched::arm_at(ctx.tx, at);} true
     }
 
     fn on_habit_due(&mut self, id:&str, slot:u16, name:&str, kind:&str, note:&str, ctx:&Ctx) -> bool {
@@ -302,12 +340,12 @@ impl HealthPanel {
         self.hdata.rollover(crate::calendar::dates::Day::from_number(now.div_euclid(crate::calendar::words::DAY_MIN)).number());
         if let Ok(idn)=id.parse::<u64>() {
             if let Some(item)=self.hdata.items.iter().find(|i| i.id==idn).cloned() {
-                if !item.enabled { self.hdata.save(&self.hfile); self.rearm_habits_ctx(ctx); return false; }
+                if !item.enabled { let before=self.hdata.clone(); let _=self.persist_habits(&before); self.rearm_habits_ctx(ctx); return false; }
                 let key=slot_key(item.id,slot);
                 let last=self.hdata.state.last_notified.get(&key).copied().unwrap_or(i64::MIN);
                 if last==now { return false; }
                 if self.hdata.is_done(item.id, slot) {
-                    self.hdata.save(&self.hfile); self.rearm_habits_ctx(ctx); return false;
+                    let before=self.hdata.clone(); let _=self.persist_habits(&before); self.rearm_habits_ctx(ctx); return false;
                 }
                 self.hdata.state.last_notified.insert(key.clone(), now);
                 self.hdata.state.pending.insert(key.clone(), true);
@@ -321,41 +359,46 @@ impl HealthPanel {
                 }
             }
         }
-        self.hdata.save(&self.hfile); self.rearm_habits_ctx(ctx); true
+        let before=self.hdata.clone();
+        if !self.persist_habits(&before) { return false; }
+        self.rearm_habits_ctx(ctx); true
     }
 
     fn on_water_popup_confirm(&mut self, ctx:&Ctx) -> bool {
         self.sync_cfg(ctx);
+        let before = self.wstate.clone();
         let at=self.now();
         self.wstate.rollover(crate::calendar::dates::Day::from_number(at.div_euclid(crate::calendar::words::DAY_MIN)).number());
         self.wstate.drink(self.w_cup.max(1), at);
         self.wstate.pending_due_min = None;
         self.wstate.next_due_min = None;
+        if !self.persist_water(&before) { return false; }
         crate::reminders::stop(crate::reminders::ReminderKind::Water);
-        self.wstate.save(&self.wfile);
         self.rearm_water_ctx(ctx);
         true
     }
 
     fn on_water_popup_dismiss(&mut self, ctx:&Ctx) -> bool {
         self.sync_cfg(ctx);
+        let before = self.wstate.clone();
         let now=self.now();
         self.wstate.rollover(crate::calendar::dates::Day::from_number(now.div_euclid(crate::calendar::words::DAY_MIN)).number());
         // "İçmedim": stop current ring and do not log drink; next scheduled reminder will ask again.
         self.wstate.pending_due_min = None;
+        if !self.persist_water(&before) { return false; }
         crate::reminders::stop(crate::reminders::ReminderKind::Water);
-        self.wstate.save(&self.wfile);
         self.rearm_water_ctx(ctx);
         true
     }
 
     fn on_water_popup_snooze(&mut self, ctx:&Ctx) -> bool {
         self.sync_cfg(ctx);
+        let before = self.wstate.clone();
         let now=self.now();
         self.wstate.rollover(crate::calendar::dates::Day::from_number(now.div_euclid(crate::calendar::words::DAY_MIN)).number());
         self.wstate.snooze(now + self.w_snooze.max(5) as i64);
+        if !self.persist_water(&before) { return false; }
         crate::reminders::stop(crate::reminders::ReminderKind::Water);
-        self.wstate.save(&self.wfile);
         self.rearm_water_ctx(ctx);
         true
     }
@@ -379,9 +422,10 @@ impl HealthPanel {
     fn on_habit_popup_done(&mut self, id: &str, slot: u16, ctx:&Ctx) -> bool {
         self.sync_cfg(ctx);
         let Ok(idn)=id.parse::<u64>() else { return false; };
+        let before = self.hdata.clone();
         self.hdata.mark_done(idn, slot);
+        if !self.persist_habits(&before) { return false; }
         crate::reminders::stop(crate::reminders::ReminderKind::Habit);
-        self.hdata.save(&self.hfile);
         self.rearm_habits_ctx(ctx);
         true
     }
@@ -389,11 +433,12 @@ impl HealthPanel {
     fn on_habit_popup_snooze(&mut self, id: &str, slot: u16, ctx:&Ctx) -> bool {
         self.sync_cfg(ctx);
         let Ok(idn)=id.parse::<u64>() else { return false; };
+        let before = self.hdata.clone();
         let now=self.now();
         let mins = self.hdata.items.iter().find(|i| i.id==idn).map(|i| i.snooze_min.max(5)).unwrap_or(self.h_snooze.max(5));
         self.hdata.snooze(idn, slot, now + mins as i64);
+        if !self.persist_habits(&before) { return false; }
         crate::reminders::stop(crate::reminders::ReminderKind::Habit);
-        self.hdata.save(&self.hfile);
         self.rearm_habits_ctx(ctx);
         true
     }
@@ -403,7 +448,36 @@ impl HealthPanel {
 
 impl Panel for HealthPanel {
     fn id(&self) -> PanelId { PanelId::Health }
-    fn on_open(&mut self, ctx:&mut Ctx) { self.sync_cfg(ctx); self.wstate.rollover(crate::calendar::dates::Day::today().number()); self.hdata.rollover(crate::calendar::dates::Day::today().number()); let c=Ctx{cfg:ctx.cfg,tx:ctx.tx,hwnd:ctx.hwnd,dev:ctx.dev}; self.rearm_water_ctx(&c); self.rearm_habits_ctx(&c); }
+    fn on_open(&mut self, ctx:&mut Ctx) {
+        self.sync_cfg(ctx);
+        let now = self.now();
+        self.wstate.rollover(crate::calendar::dates::Day::today().number());
+        self.hdata.rollover(crate::calendar::dates::Day::today().number());
+        let c=Ctx{cfg:ctx.cfg,tx:ctx.tx,hwnd:ctx.hwnd,dev:ctx.dev};
+        self.rearm_water_ctx(&c); self.rearm_habits_ctx(&c);
+        // Catch-up: show one missed habit popup on open (no spam; mark notified).
+        if self.h_enabled {
+            let pending = self.hdata.pending_today(now);
+            if let Some((item, slot)) = pending.into_iter().last() {
+                let key = slot_key(item.id, slot);
+                let last = self.hdata.state.last_notified.get(&key).copied().unwrap_or(i64::MIN);
+                if last != now {
+                    self.hdata.state.last_notified.insert(key.clone(), now);
+                    self.hdata.state.pending.insert(key, true);
+                    if self.h_popup && item.popup {
+                        let title = match item.kind { HabitKind::Medication => tr("Medication time").to_string(), _ => tr("Habit time").to_string() };
+                        let name = item.name.clone();
+                        let detail = if item.note.trim().is_empty() { name } else { trf("{} - {}", &[&name, &item.note]) };
+                        self.popups.push(PopupKind::Habit { id: item.id.to_string(), slot, title, detail, glyph: item.kind.glyph() });
+                    }
+                    if self.h_sound && item.sound {
+                        crate::reminders::start(crate::reminders::ReminderKind::Habit);
+                    }
+                    let _ = self.hdata.save(&self.hfile);
+                }
+            }
+        }
+    }
     fn on_close(&mut self, _ctx:&mut Ctx) {}
 
     fn draw(&mut self, p:&mut Painter, area:RectF, hits:&mut Vec<HitRegion>) {
@@ -422,6 +496,12 @@ impl Panel for HealthPanel {
             hits.push(HitRegion{rect:r, action:Action::Health(HealthAction::Tab(*tab)), drag:false});
         }
         y+=32.0;
+        if crate::reminders::is_ringing(crate::reminders::ReminderKind::Water) || crate::reminders::is_ringing(crate::reminders::ReminderKind::Habit) {
+            let rr = RectF { x: x+w-92.0, y: y-28.0, w: 92.0, h: 22.0 };
+            p.round_rect(rr, 7.0, Rgba(0xE8,0x6A,0x6A,0x40));
+            p.text(tr("Stop sound"), rr, &TextStyle{size:10.5, weight:600, color:theme.text, align:Align::Center, ..TextStyle::default()});
+            hits.push(HitRegion{rect:rr, action:Action::Health(HealthAction::StopSound), drag:false});
+        }
         match self.tab { HealthTab::Water => self.draw_water(p, area, hits, x, y, w, &theme), HealthTab::Habits => self.draw_habits(p, area, hits, x, y, w, &theme) }
     }
 
@@ -654,7 +734,7 @@ impl HealthPanel {
             HealthAction::Tab(t)=>{ if t==HealthTab::Habits && self.tab==HealthTab::Habits { self.habits_mode=HabitsMode::List; self.active_field=0; self.name.release(); self.note.release(); } else { self.tab=t; if t==HealthTab::Habits { /* keep mode */ } } self.scroll=0.0; }
             HealthAction::AddWater(ml)=>{ crate::reminders::stop(crate::reminders::ReminderKind::Water); let at=self.now(); self.wstate.rollover(crate::calendar::dates::Day::from_number(at.div_euclid(crate::calendar::words::DAY_MIN)).number()); self.wstate.drink(ml,at); self.wstate.next_due_min=None; self.rearm_water_ctx(ctx); }
             HealthAction::UndoWater=>{ crate::reminders::stop(crate::reminders::ReminderKind::Water); self.wstate.undo_last(); self.wstate.next_due_min=None; self.rearm_water_ctx(ctx); }
-            HealthAction::SnoozeWater=>{ crate::reminders::stop(crate::reminders::ReminderKind::Water); let until=self.now()+self.w_snooze.clamp(5,120) as i64; self.wstate.snooze(until); wsched::arm_at(ctx.tx, until); self.wstate.save(&self.wfile); }
+            HealthAction::SnoozeWater=>{ crate::reminders::stop(crate::reminders::ReminderKind::Water); let before=self.wstate.clone(); let until=self.now()+self.w_snooze.clamp(5,120) as i64; self.wstate.snooze(until); if self.persist_water(&before) { wsched::arm_at(ctx.tx, until); } }
             HealthAction::TogglePauseWater=>{ crate::reminders::stop(crate::reminders::ReminderKind::Water); let now=self.now(); if self.wstate.is_paused(now){ self.wstate.resume(); self.wstate.next_due_min=None; self.rearm_water_ctx(ctx);} else { self.wstate.pause_until(now+120); self.rearm_water_ctx(ctx);} }
             HealthAction::ResetWater=>{ self.wstate.reset_today(crate::calendar::dates::Day::today().number()); self.wstate.next_due_min=None; self.rearm_water_ctx(ctx); }
             HealthAction::SelectHabit(i)=>{ self.load_draft_from(i); self.habits_mode=HabitsMode::Edit; self.scroll=0.0; }
@@ -662,7 +742,8 @@ impl HealthPanel {
             HealthAction::FocusName=>{ self.active_field=1; self.note.release(); self.name.focus(ctx.hwnd); }
             HealthAction::FocusNote=>{ self.active_field=2; self.name.release(); self.note.focus(ctx.hwnd); }
             HealthAction::SaveHabit=>{ self.save_draft(ctx); self.name.release(); self.note.release(); self.active_field=0; self.habits_mode=HabitsMode::List; }
-            HealthAction::DeleteHabit=>{ if let Some(id)=self.editing_id { self.hdata.remove_item(id); self.hdata.save(&self.hfile); self.new_draft(self.draft_kind); self.rearm_habits_ctx(ctx);} self.name.release(); self.note.release(); self.active_field=0; self.habits_mode=HabitsMode::List; }
+            HealthAction::DeleteHabit=>{ if let Some(id)=self.editing_id { let before=self.hdata.clone(); self.hdata.remove_item(id); if self.persist_habits(&before) { self.new_draft(self.draft_kind); self.rearm_habits_ctx(ctx);} } self.name.release(); self.note.release(); self.active_field=0; self.habits_mode=HabitsMode::List; }
+            HealthAction::StopSound=>{ crate::reminders::stop_all(); }
             HealthAction::MarkDoneHabit=>{ self.mark_done_selected(ctx); }
             HealthAction::SnoozeHabit=>{ self.snooze_selected(ctx); }
             HealthAction::Kind(k)=>{ self.draft_kind=k; }
@@ -685,8 +766,8 @@ impl HealthPanel {
             crate::habits::HabitsAction::Select(i)=>{ self.load_draft_from(i); self.habits_mode=HabitsMode::Edit; }
             crate::habits::HabitsAction::MarkDone(i)=>{ self.selected=Some(i); self.load_draft_from(i); self.mark_done_selected(ctx); }
             crate::habits::HabitsAction::Snooze(i)=>{ self.selected=Some(i); self.load_draft_from(i); self.snooze_selected(ctx); }
-            crate::habits::HabitsAction::ToggleEnabled(i)=>{ if let Some(it)=self.hdata.items.get_mut(i){ it.enabled=!it.enabled; self.hdata.save(&self.hfile); self.rearm_habits_ctx(ctx);} }
-            crate::habits::HabitsAction::Delete(i)=>{ if let Some(it)=self.hdata.items.get(i){ let id=it.id; self.hdata.remove_item(id); self.hdata.save(&self.hfile); self.new_draft(self.draft_kind); self.rearm_habits_ctx(ctx);} self.name.release(); self.note.release(); self.active_field=0; self.habits_mode=HabitsMode::List; }
+            crate::habits::HabitsAction::ToggleEnabled(i)=>{ let before=self.hdata.clone(); if let Some(it)=self.hdata.items.get_mut(i){ it.enabled=!it.enabled; if self.persist_habits(&before) { self.rearm_habits_ctx(ctx);} } }
+            crate::habits::HabitsAction::Delete(i)=>{ if let Some(it)=self.hdata.items.get(i){ let id=it.id; let before=self.hdata.clone(); self.hdata.remove_item(id); if self.persist_habits(&before) { self.new_draft(self.draft_kind); self.rearm_habits_ctx(ctx);} } self.name.release(); self.note.release(); self.active_field=0; self.habits_mode=HabitsMode::List; }
             crate::habits::HabitsAction::AddTime(i)=>{ self.selected=Some(i); self.load_draft_from(i); let t=self.draft_hour as u16*60+self.draft_min as u16; if !self.draft_times.contains(&t){ self.draft_times.push(t); self.draft_times.sort_unstable(); } self.save_draft(ctx); }
             crate::habits::HabitsAction::RemoveTime(_)=>{}
             crate::habits::HabitsAction::CycleDays(i)=>{ self.selected=Some(i); self.load_draft_from(i); self.draft_days = match self.draft_days { HabitDays::Daily=>HabitDays::Weekdays, HabitDays::Weekdays=>HabitDays::Weekends, HabitDays::Weekends=>HabitDays::Daily }; self.save_draft(ctx); }

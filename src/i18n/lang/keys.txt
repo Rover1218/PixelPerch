@@ -131,6 +131,8 @@ Copy text, links, pictures or files and they show up here
 Copy the ICS link, then press Paste link.
 Copy the link, then press Paste link.
 Copy “Secret address in iCal format”, then press Paste link.
+Could not save habit data
+Could not save water data
 Couldn't be opened
 Couldn't keep a copy of your own wallpaper, so nothing was changed
 Couldn't save the picture
@@ -690,6 +692,7 @@ Startup, updates and where the island shows
 Stay visible on notifications
 Sticky keys
 Sticky keys aren't available
+Stop sound
 Stopped; the rest wasn't converted
 Storage
 Sunset

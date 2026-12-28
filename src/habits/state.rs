@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::io;
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
@@ -6,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::calendar::dates::Day;
 use crate::calendar::remind::now;
 use crate::calendar::words::DAY_MIN;
-use crate::{kept, log};
+use crate::kept;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
@@ -110,6 +111,8 @@ pub struct DayState {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
 pub struct HabitsFile {
     #[serde(default)]
+    pub schema_version: u32,
+    #[serde(default)]
     pub items: Vec<HabitItem>,
     #[serde(default)]
     pub state: DayState,
@@ -130,10 +133,8 @@ impl HabitsFile {
         h
     }
 
-    pub fn save(&self, file: &PathBuf) {
-        if let Err(e) = kept::save(file, self) {
-            log::debug(&format!("keeping habits failed: {e}"));
-        }
+    pub fn save(&self, file: &PathBuf) -> io::Result<()> {
+        kept::save(file, self)
     }
 
     pub fn rollover(&mut self, today: i64) {

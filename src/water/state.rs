@@ -1,3 +1,4 @@
+use std::io;
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
@@ -5,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::calendar::dates::Day;
 use crate::calendar::remind::now;
 use crate::calendar::words::DAY_MIN;
-use crate::{kept, log};
+use crate::kept;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DrinkEntry {
@@ -15,6 +16,8 @@ pub struct DrinkEntry {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct WaterState {
+    #[serde(default)]
+    pub schema_version: u32,
     /// Local day number (days since 1970, local calendar day).
     pub day: i64,
     pub drank_ml: u32,
@@ -36,6 +39,7 @@ pub struct WaterState {
 impl Default for WaterState {
     fn default() -> Self {
         Self {
+            schema_version: 1,
             day: Day::today().number(),
             drank_ml: 0,
             cups: 0,
@@ -78,10 +82,8 @@ impl WaterState {
         }
     }
 
-    pub fn save(&self, file: &PathBuf) {
-        if let Err(e) = kept::save(file, self) {
-            log::debug(&format!("keeping water state failed: {e}"));
-        }
+    pub fn save(&self, file: &PathBuf) -> io::Result<()> {
+        kept::save(file, self)
     }
 
     pub fn drink(&mut self, ml: u32, at_min: i64) {
@@ -197,7 +199,7 @@ mod tests {
 
     #[test]
     fn rollover_clears_day() {
-        let mut s = WaterState { day: 1, drank_ml: 500, cups: 2, last_drink_min: Some(10), next_due_min: Some(20), pending_due_min: Some(20), snoozed_until_min: None, paused_until_min: None, history: vec![DrinkEntry { at_min: 10, ml: 250 }] };
+        let mut s = WaterState { schema_version: 1, day: 1, drank_ml: 500, cups: 2, last_drink_min: Some(10), next_due_min: Some(20), pending_due_min: Some(20), snoozed_until_min: None, paused_until_min: None, history: vec![DrinkEntry { at_min: 10, ml: 250 }] };
         s.rollover(2);
         assert_eq!(s.day, 2);
         assert_eq!(s.drank_ml, 0);

@@ -962,3 +962,6 @@ Where PixelPerch Start opens on the screen	PixelPerch Başlat ekranın neresinde
 Near Start button	Başlat düğmesinin yanında
 Center of screen	Ekranın ortasında
 {} - {}	{} - {}
+Stop sound	Sesi durdur
+Could not save water data	Su verisi kaydedilemedi
+Could not save habit data	Hatırlatma verisi kaydedilemedi

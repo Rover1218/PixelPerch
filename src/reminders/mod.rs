@@ -66,6 +66,11 @@ pub fn stop_all() {
     stop(ReminderKind::Habit);
 }
 
+pub fn is_ringing(kind: ReminderKind) -> bool {
+    let g = slot(kind).lock().unwrap_or_else(|e| e.into_inner());
+    g.running.as_ref().is_some_and(|f| f.load(Ordering::SeqCst))
+}
+
 fn slot(kind: ReminderKind) -> &'static Mutex<RingSlot> {
     match kind {
         ReminderKind::Water => &WATER_RING,

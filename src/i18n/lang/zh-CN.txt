@@ -962,3 +962,6 @@ Where PixelPerch Start opens on the screen	Where PixelPerch Start opens on the s
 Near Start button	Near Start button
 Center of screen	Center of screen
 {} - {}	{} - {}
+Stop sound	Stop sound
+Could not save water data	Could not save water data
+Could not save habit data	Could not save habit data
