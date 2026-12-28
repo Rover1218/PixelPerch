@@ -19,8 +19,8 @@ pub enum PopupAction {
     WaterConfirm,
     WaterDismiss,
     WaterSnooze,
-    HabitDone(String),
-    HabitSnooze(String),
+    HabitDone { id: String, slot: u16 },
+    HabitSnooze { id: String, slot: u16 },
 }
 
 #[derive(Clone, Debug)]
@@ -48,7 +48,7 @@ pub enum PopupKind {
     /// Time to drink water.
     Water { title: String, detail: String },
     /// A medication/habit reminder.
-    Habit { id: String, title: String, detail: String, glyph: char },
+    Habit { id: String, slot: u16, title: String, detail: String, glyph: char },
     /// `aumid`: the app it came from, opened by a click (empty: unknown).
     Notification { app: String, title: String, body: String, aumid: String },
     /// Asks once for a rating in the Store, or a star on GitHub; a click opens
@@ -286,10 +286,10 @@ fn popup_actions(k: &PopupKind) -> Vec<(String, PopupAction)> {
             (tr("Not now").to_string(), PopupAction::WaterDismiss),
             (tr("Snooze").to_string(), PopupAction::WaterSnooze),
         ],
-        PopupKind::Habit { id, .. } => {
+        PopupKind::Habit { id, slot, .. } => {
             vec![
-                (tr("Done").to_string(), PopupAction::HabitDone(id.clone())),
-                (tr("Snooze").to_string(), PopupAction::HabitSnooze(id.clone())),
+                (tr("Done").to_string(), PopupAction::HabitDone { id: id.clone(), slot: *slot }),
+                (tr("Snooze").to_string(), PopupAction::HabitSnooze { id: id.clone(), slot: *slot }),
             ]
         }
         _ => Vec::new(),

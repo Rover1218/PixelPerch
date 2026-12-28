@@ -961,3 +961,4 @@ Start position	Başlat konumu
 Where PixelPerch Start opens on the screen	PixelPerch Başlat ekranın neresinde açılsın
 Near Start button	Başlat düğmesinin yanında
 Center of screen	Ekranın ortasında
+{} - {}	{} - {}

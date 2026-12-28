@@ -92,9 +92,9 @@ pub enum AppEvent {
     WaterPopupConfirm,
     WaterPopupDismiss,
     WaterPopupSnooze,
-    HabitDue { id: String, name: String, kind: String, note: String },
-    HabitPopupDone { id: String },
-    HabitPopupSnooze { id: String },
+    HabitDue { id: String, slot: u16, name: String, kind: String, note: String },
+    HabitPopupDone { id: String, slot: u16 },
+    HabitPopupSnooze { id: String, slot: u16 },
     /// The followed calendars were fetched again.
     CalendarsChanged,
     /// A calendar event starts soon (local minutes).

@@ -916,6 +916,7 @@ under 1 min
 {}  •  {}
 {} (in {} min)
 {} (in {}h {}m)
+{} - {}
 {} - {} ml
 {} / {} done today
 {} / {} ml

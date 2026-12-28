@@ -2985,13 +2985,13 @@ impl App {
                                     crate::reminders::stop(crate::reminders::ReminderKind::Water);
                                     self.tx.send(crate::events::AppEvent::WaterPopupSnooze);
                                 }
-                                crate::popups::PopupAction::HabitDone(id) => {
+                                crate::popups::PopupAction::HabitDone { id, slot } => {
                                     crate::reminders::stop(crate::reminders::ReminderKind::Habit);
-                                    self.tx.send(crate::events::AppEvent::HabitPopupDone { id });
+                                    self.tx.send(crate::events::AppEvent::HabitPopupDone { id, slot });
                                 }
-                                crate::popups::PopupAction::HabitSnooze(id) => {
+                                crate::popups::PopupAction::HabitSnooze { id, slot } => {
                                     crate::reminders::stop(crate::reminders::ReminderKind::Habit);
-                                    self.tx.send(crate::events::AppEvent::HabitPopupSnooze { id });
+                                    self.tx.send(crate::events::AppEvent::HabitPopupSnooze { id, slot });
                                 }
                             }
                             self.waiting.extend(self.popups.clear());

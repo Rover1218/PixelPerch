@@ -249,8 +249,8 @@ impl HealthPanel {
         let day = crate::calendar::dates::Day::from_number(now.div_euclid(crate::calendar::words::DAY_MIN)).number();
         let now_m = now.rem_euclid(crate::calendar::words::DAY_MIN) as u16;
         self.hdata.rollover(day);
-        let mut slot = item.normalized_times().into_iter().filter(|t| *t<=now_m && !self.hdata.is_done(item.id,*t)).last();
-        if slot.is_none() { slot = item.normalized_times().into_iter().find(|t| !self.hdata.is_done(item.id,*t)); }
+        let times = item.normalized_times();
+        let slot = times.iter().copied().filter(|t| *t<=now_m).last().or_else(|| times.first().copied());
         if let Some(s)=slot { if self.hdata.is_done(item.id,s){ self.hdata.undo_done(item.id,s);} else { self.hdata.mark_done(item.id,s);} }
         self.hdata.save(&self.hfile); self.rearm_habits_ctx(ctx);
     }
@@ -281,10 +281,11 @@ impl HealthPanel {
         self.wstate.mark_due(now);
         if self.w_popup {
             let goal=self.w_goal; let rem=self.wstate.remaining_ml(goal);
+            let next = wsched::next_due(&cfg, now+1, Some(now));
             let detail = match self.w_popup_detail {
                 WaterPopupDetail::Summary => trf("{} / {} ml - {} {}", &[&self.wstate.drank_ml, &goal, &self.wstate.cups, &tr("cups")]),
                 WaterPopupDetail::Remaining => if rem==0 { tr("Daily goal reached").into() } else { trf("{} ml left today", &[&rem]) },
-                WaterPopupDetail::Next => tr("Time for a glass of water").into(),
+                WaterPopupDetail::Next => next.map(|m| crate::taskbar::clock::time_of(m.rem_euclid(crate::calendar::words::DAY_MIN) as u16)).map(|t| trf("Next reminder: {}", &[&t])).unwrap_or_else(|| tr("Time for a glass of water").into()),
             };
             self.popups.push(PopupKind::Water { title: tr("Time to drink water").into(), detail });
         }
@@ -294,7 +295,7 @@ impl HealthPanel {
         let next = wsched::next_due(&cfg, now+1, Some(now)); self.wstate.next_due_min=next; if let Some(at)=next { wsched::arm_at(ctx.tx, at);} self.wstate.save(&self.wfile); true
     }
 
-    fn on_habit_due(&mut self, id:&str, name:&str, kind:&str, note:&str, ctx:&Ctx) -> bool {
+    fn on_habit_due(&mut self, id:&str, slot:u16, name:&str, kind:&str, note:&str, ctx:&Ctx) -> bool {
         self.sync_cfg(ctx);
         if !self.h_enabled { return false; }
         let now=self.now();
@@ -302,27 +303,26 @@ impl HealthPanel {
         if let Ok(idn)=id.parse::<u64>() {
             if let Some(item)=self.hdata.items.iter().find(|i| i.id==idn).cloned() {
                 if !item.enabled { self.hdata.save(&self.hfile); self.rearm_habits_ctx(ctx); return false; }
-                let now_m = now.rem_euclid(crate::calendar::words::DAY_MIN) as u16;
-                if let Some(slot)=item.normalized_times().into_iter().filter(|t| *t<=now_m).last() {
-                    let key=slot_key(item.id,slot);
-                    let last=self.hdata.state.last_notified.get(&key).copied().unwrap_or(i64::MIN);
-                    if last==now { return false; }
-                    self.hdata.state.last_notified.insert(key.clone(), now);
-                    self.hdata.state.pending.insert(key.clone(), true);
-                    if self.h_popup && item.popup {
-                        let title = match kind { "medication" => tr("Medication time").to_string(), _ => tr("Habit time").to_string() };
-                        let detail = if note.trim().is_empty() { name.to_string() } else { trf("{}  •  {}", &[&name, &note]) };
-                        self.popups.push(PopupKind::Habit { id: item.id.to_string(), title, detail, glyph: item.kind.glyph() });
-                    }
-                    if self.h_sound && item.sound {
-                        crate::reminders::start(crate::reminders::ReminderKind::Habit);
-                    }
+                let key=slot_key(item.id,slot);
+                let last=self.hdata.state.last_notified.get(&key).copied().unwrap_or(i64::MIN);
+                if last==now { return false; }
+                if self.hdata.is_done(item.id, slot) {
+                    self.hdata.save(&self.hfile); self.rearm_habits_ctx(ctx); return false;
+                }
+                self.hdata.state.last_notified.insert(key.clone(), now);
+                self.hdata.state.pending.insert(key.clone(), true);
+                if self.h_popup && item.popup {
+                    let title = match kind { "medication" => tr("Medication time").to_string(), _ => tr("Habit time").to_string() };
+                    let detail = if note.trim().is_empty() { name.to_string() } else { trf("{} - {}", &[&name, &note]) };
+                    self.popups.push(PopupKind::Habit { id: item.id.to_string(), slot, title, detail, glyph: item.kind.glyph() });
+                }
+                if self.h_sound && item.sound {
+                    crate::reminders::start(crate::reminders::ReminderKind::Habit);
                 }
             }
         }
         self.hdata.save(&self.hfile); self.rearm_habits_ctx(ctx); true
     }
-
 
     fn on_water_popup_confirm(&mut self, ctx:&Ctx) -> bool {
         self.sync_cfg(ctx);
@@ -376,26 +376,22 @@ impl HealthPanel {
         slots.into_iter().rev().find(|s| *s <= now_m && !self.hdata.is_done(id, *s))
     }
 
-    fn on_habit_popup_done(&mut self, id: &str, ctx:&Ctx) -> bool {
+    fn on_habit_popup_done(&mut self, id: &str, slot: u16, ctx:&Ctx) -> bool {
         self.sync_cfg(ctx);
         let Ok(idn)=id.parse::<u64>() else { return false; };
-        if let Some(slot)=self.pending_habit_slot(idn) {
-            self.hdata.mark_done(idn, slot);
-        }
+        self.hdata.mark_done(idn, slot);
         crate::reminders::stop(crate::reminders::ReminderKind::Habit);
         self.hdata.save(&self.hfile);
         self.rearm_habits_ctx(ctx);
         true
     }
 
-    fn on_habit_popup_snooze(&mut self, id: &str, ctx:&Ctx) -> bool {
+    fn on_habit_popup_snooze(&mut self, id: &str, slot: u16, ctx:&Ctx) -> bool {
         self.sync_cfg(ctx);
         let Ok(idn)=id.parse::<u64>() else { return false; };
         let now=self.now();
-        if let Some(slot)=self.pending_habit_slot(idn) {
-            let mins = self.hdata.items.iter().find(|i| i.id==idn).map(|i| i.snooze_min.max(5)).unwrap_or(self.h_snooze.max(5));
-            self.hdata.snooze(idn, slot, now + mins as i64);
-        }
+        let mins = self.hdata.items.iter().find(|i| i.id==idn).map(|i| i.snooze_min.max(5)).unwrap_or(self.h_snooze.max(5));
+        self.hdata.snooze(idn, slot, now + mins as i64);
         crate::reminders::stop(crate::reminders::ReminderKind::Habit);
         self.hdata.save(&self.hfile);
         self.rearm_habits_ctx(ctx);
@@ -444,12 +440,12 @@ impl Panel for HealthPanel {
     fn on_event(&mut self, e:&AppEvent, ctx:&mut Ctx) -> bool {
         match e {
             AppEvent::WaterDue => self.on_water_due(ctx),
-            AppEvent::HabitDue { id,name,kind,note } => self.on_habit_due(id,name,kind,note,ctx),
+            AppEvent::HabitDue { id,slot,name,kind,note } => self.on_habit_due(id,*slot,name,kind,note,ctx),
             AppEvent::WaterPopupConfirm => self.on_water_popup_confirm(ctx),
             AppEvent::WaterPopupDismiss => self.on_water_popup_dismiss(ctx),
             AppEvent::WaterPopupSnooze => self.on_water_popup_snooze(ctx),
-            AppEvent::HabitPopupDone { id } => self.on_habit_popup_done(id, ctx),
-            AppEvent::HabitPopupSnooze { id } => self.on_habit_popup_snooze(id, ctx),
+            AppEvent::HabitPopupDone { id, slot } => self.on_habit_popup_done(id, *slot, ctx),
+            AppEvent::HabitPopupSnooze { id, slot } => self.on_habit_popup_snooze(id, *slot, ctx),
             AppEvent::ConfigChanged => { self.sync_cfg(ctx); self.rearm_water_ctx(ctx); self.rearm_habits_ctx(ctx); true }
             _ => false
         }
@@ -569,6 +565,7 @@ impl HealthPanel {
         // back
         let back = RectF{x, y:yy, w:70.0, h:24.0};
         p.push_clip(view);
+        let hits_start = hits.len();
         p.round_rect(back,7.0,Rgba(theme.text.0,theme.text.1,theme.text.2,0x16));
         p.text(tr("Back"), back, &TextStyle{size:10.5,weight:600,color:theme.text,align:Align::Center,..TextStyle::default()});
         hits.push(HitRegion{rect:RectF{x:back.x,y:back.y,w:back.w,h:back.h}, action:Action::Health(HealthAction::Tab(HealthTab::Habits)), drag:false});
@@ -621,7 +618,7 @@ impl HealthPanel {
         // toggles / snooze
         let mut bx=x;
         let snooze = trf("Snooze {}m", &[&self.draft_snooze]);
-        for (label,action) in [(snooze, HealthAction::SnoozeDelta(5)), (if self.draft_popup{tr("Popup: on").to_string()}else{tr("Popup: off").to_string()}, HealthAction::ToggleHabitPopup), (if self.draft_sound{tr("Sound: on").to_string()}else{tr("Sound: off").to_string()}, HealthAction::ToggleHabitSound), (if self.draft_enabled{tr("Enabled").to_string()}else{tr("Disabled").to_string()}, HealthAction::ToggleHabitEnabled)] {
+        for (label,action) in [("-5m".to_string(), HealthAction::SnoozeDelta(-5)), (snooze, HealthAction::SnoozeDelta(5)), (if self.draft_popup{tr("Popup: on").to_string()}else{tr("Popup: off").to_string()}, HealthAction::ToggleHabitPopup), (if self.draft_sound{tr("Sound: on").to_string()}else{tr("Sound: off").to_string()}, HealthAction::ToggleHabitSound), (if self.draft_enabled{tr("Enabled").to_string()}else{tr("Disabled").to_string()}, HealthAction::ToggleHabitEnabled)] {
             let bw=76.0; let r=RectF{x:bx,y:yy,w:bw,h:24.0}; p.round_rect(r,7.0,Rgba(theme.text.0,theme.text.1,theme.text.2,0x16)); p.text(&label,r,&TextStyle{size:10.0,weight:600,color:theme.text,align:Align::Center,..TextStyle::default()}); hits.push(HitRegion{rect:r,action:Action::Health(action),drag:false}); bx+=bw+GAP;
             if bx > x+w-70.0 { bx=x; yy+=28.0; }
         }
@@ -640,7 +637,11 @@ impl HealthPanel {
         // Our hit regions used those same y values (scrolled). That's correct for drawing and hit-testing (both in same space).
         // But we must also clip hits to view.
         let top=view.y; let bot=view.y+view.h;
-        hits.retain(|h| !(h.rect.y + h.rect.h < top-2.0 || h.rect.y > bot+2.0));
+        let mut kept: Vec<HitRegion> = hits.drain(..).collect();
+        let mut tail = kept.split_off(hits_start);
+        tail.retain(|h| !(h.rect.y + h.rect.h < top-2.0 || h.rect.y > bot+2.0));
+        kept.extend(tail);
+        *hits = kept;
         // report scroll
         crate::ui::scroll::report(view, self.scroll, self.content_h, false, 40.0);
         let max_scroll = (self.content_h - view.h).max(0.0);
@@ -660,8 +661,8 @@ impl HealthPanel {
             HealthAction::NewHabit(kind)=>{ self.new_draft(kind); self.habits_mode=HabitsMode::Edit; self.scroll=0.0; self.active_field=1; self.name.focus(ctx.hwnd); }
             HealthAction::FocusName=>{ self.active_field=1; self.note.release(); self.name.focus(ctx.hwnd); }
             HealthAction::FocusNote=>{ self.active_field=2; self.name.release(); self.note.focus(ctx.hwnd); }
-            HealthAction::SaveHabit=>{ self.save_draft(ctx); self.habits_mode=HabitsMode::List; }
-            HealthAction::DeleteHabit=>{ if let Some(id)=self.editing_id { self.hdata.remove_item(id); self.hdata.save(&self.hfile); self.new_draft(self.draft_kind); self.rearm_habits_ctx(ctx);} self.habits_mode=HabitsMode::List; }
+            HealthAction::SaveHabit=>{ self.save_draft(ctx); self.name.release(); self.note.release(); self.active_field=0; self.habits_mode=HabitsMode::List; }
+            HealthAction::DeleteHabit=>{ if let Some(id)=self.editing_id { self.hdata.remove_item(id); self.hdata.save(&self.hfile); self.new_draft(self.draft_kind); self.rearm_habits_ctx(ctx);} self.name.release(); self.note.release(); self.active_field=0; self.habits_mode=HabitsMode::List; }
             HealthAction::MarkDoneHabit=>{ self.mark_done_selected(ctx); }
             HealthAction::SnoozeHabit=>{ self.snooze_selected(ctx); }
             HealthAction::Kind(k)=>{ self.draft_kind=k; }
@@ -685,7 +686,7 @@ impl HealthPanel {
             crate::habits::HabitsAction::MarkDone(i)=>{ self.selected=Some(i); self.load_draft_from(i); self.mark_done_selected(ctx); }
             crate::habits::HabitsAction::Snooze(i)=>{ self.selected=Some(i); self.load_draft_from(i); self.snooze_selected(ctx); }
             crate::habits::HabitsAction::ToggleEnabled(i)=>{ if let Some(it)=self.hdata.items.get_mut(i){ it.enabled=!it.enabled; self.hdata.save(&self.hfile); self.rearm_habits_ctx(ctx);} }
-            crate::habits::HabitsAction::Delete(i)=>{ if let Some(it)=self.hdata.items.get(i){ let id=it.id; self.hdata.remove_item(id); self.hdata.save(&self.hfile); self.new_draft(self.draft_kind); self.rearm_habits_ctx(ctx);} self.habits_mode=HabitsMode::List; }
+            crate::habits::HabitsAction::Delete(i)=>{ if let Some(it)=self.hdata.items.get(i){ let id=it.id; self.hdata.remove_item(id); self.hdata.save(&self.hfile); self.new_draft(self.draft_kind); self.rearm_habits_ctx(ctx);} self.name.release(); self.note.release(); self.active_field=0; self.habits_mode=HabitsMode::List; }
             crate::habits::HabitsAction::AddTime(i)=>{ self.selected=Some(i); self.load_draft_from(i); let t=self.draft_hour as u16*60+self.draft_min as u16; if !self.draft_times.contains(&t){ self.draft_times.push(t); self.draft_times.sort_unstable(); } self.save_draft(ctx); }
             crate::habits::HabitsAction::RemoveTime(_)=>{}
             crate::habits::HabitsAction::CycleDays(i)=>{ self.selected=Some(i); self.load_draft_from(i); self.draft_days = match self.draft_days { HabitDays::Daily=>HabitDays::Weekdays, HabitDays::Weekdays=>HabitDays::Weekends, HabitDays::Weekends=>HabitDays::Daily }; self.save_draft(ctx); }

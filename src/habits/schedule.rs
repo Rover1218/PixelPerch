@@ -21,14 +21,13 @@ pub fn arm_at(tx: &EventSender, at: i64, item: &HabitItem, slot: u16) {
     let name = item.name.clone();
     let kind = item.kind.name().to_string();
     let note = item.note.clone();
-    let _ = slot;
     net::spawn("habit-reminder", move || loop {
         if WAIT.load(Ordering::Relaxed) != run { return; }
         let now = now_min();
         let left = at - now;
         if left <= 0 {
             if WAIT.load(Ordering::Relaxed) == run {
-                tx.send(AppEvent::HabitDue { id, name, kind, note });
+                tx.send(AppEvent::HabitDue { id, slot, name, kind, note });
             }
             return;
         }

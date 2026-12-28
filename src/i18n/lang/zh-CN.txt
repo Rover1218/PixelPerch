@@ -961,3 +961,4 @@ Start position	Start position
 Where PixelPerch Start opens on the screen	Where PixelPerch Start opens on the screen
 Near Start button	Near Start button
 Center of screen	Center of screen
+{} - {}	{} - {}
