@@ -243,7 +243,7 @@ pub fn popup_content(k: &PopupKind) -> PopupContent {
         PopupKind::Error(msg) => ('\u{E783}', tr("Settings error").into(), msg.clone(), None),
         PopupKind::Timer { minutes } => ('\u{E916}', tr("Time's up").into(), trf("Your {} minute timer", &[minutes]), None),
         PopupKind::Reminder { what, when } => ('\u{E787}', what.clone(), when.clone(), None),
-        PopupKind::Water { title, detail } => ('\u{F1B1}', title.clone(), detail.clone(), None),
+        PopupKind::Water { title, detail } => ('\u{EC32}', title.clone(), detail.clone(), None),
         PopupKind::Habit { title, detail, glyph, .. } => (*glyph, title.clone(), detail.clone(), None),
         PopupKind::Notification { app, title, body, .. } => {
             let (head, line) = notification_lines(app, title, body);

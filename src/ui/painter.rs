@@ -184,6 +184,8 @@ fn old_glyph(glyph: char) -> char {
         // "Blocked", and the shelf's "Move" as "Move to folder".
         '\u{E733}' => '\u{ECE4}',
         '\u{E7C2}' => '\u{E8DE}',
+        // Mug (water reminder) fallback on old MDL2.
+        '\u{EC32}' => '\u{E95E}',
         other => other,
     }
 }

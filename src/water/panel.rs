@@ -18,7 +18,7 @@ const BTN_H: f32 = 30.0;
 const BAR_H: f32 = 10.0;
 const DUE_COLOR: Rgba = Rgba(0x4F, 0xC3, 0xF7, 0xFF);
 
-const GLYPH_CUP: char = '\u{F1B1}';
+const GLYPH_CUP: char = '\u{EC32}';
 const GLYPH_DROP: char = '\u{E95E}';
 const GLYPH_UNDO: char = '\u{E7A7}';
 const GLYPH_SNOOZE: char = '\u{E823}';

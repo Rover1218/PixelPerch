@@ -17,7 +17,7 @@ const GAP: f32 = 6.0;
 const BTN_H: f32 = 28.0;
 const WATER_COLOR: Rgba = Rgba(0x4F, 0xC3, 0xF7, 0xFF);
 const HABIT_COLOR: Rgba = Rgba(0xFF, 0xB3, 0x5C, 0xFF);
-const GLYPH_CUP: char = '\u{F1B1}';
+const GLYPH_CUP: char = '\u{EC32}';
 const GLYPH_PILL: char = '\u{E95E}';
 
 #[derive(Clone, Debug, PartialEq)]
