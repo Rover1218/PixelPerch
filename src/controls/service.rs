@@ -480,8 +480,10 @@ fn run(tx: &EventSender, rx: &Receiver<ControlAction>) {
                 continue;
             }
             Err(RecvTimeoutError::Timeout) if owed => {
-                owed = false;
-                last = read(&mut d, answered, failed.take().or(stuck.take()));
+                // One error at a time: a second one is told by the next read.
+                let error = failed.take().or_else(|| stuck.take());
+                owed = stuck.is_some();
+                last = read(&mut d, answered, error);
                 tx.send(AppEvent::Controls(last.clone()));
                 continue;
             }
@@ -505,7 +507,13 @@ fn run(tx: &EventSender, rx: &Receiver<ControlAction>) {
         for a in coalesce(batch) {
             // Only the built-in screen is quick enough to glide.
             if let (ControlAction::Brightness(to), Some(Screen::BuiltIn), Some(now)) = (&a, d.display.chosen(), d.brightness) {
-                glide = Some(Glide { at: glide.map_or(now, |g| g.at), to: *to });
+                // At rest the brightness keys may have moved it since the last read.
+                let at = match glide {
+                    Some(g) => g.at,
+                    None if owed => now,
+                    None => d.display.brightness().unwrap_or(now),
+                };
+                glide = Some(Glide { at, to: *to });
                 d.brightness = Some(*to);
                 owed = true;
                 stuck = None;

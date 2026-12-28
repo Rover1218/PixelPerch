@@ -629,7 +629,7 @@ impl ControlsPanel {
 
     /// The wheel over a slider's card.
     fn wheel_slider(&mut self, s: Slider, delta: i32) -> bool {
-        if self.switching.contains(&s) || self.dragging.is_some_and(|(d, _)| d == s) {
+        if self.switching.contains(&s) || self.dragging.is_some() {
             return false;
         }
         let level = self.state.as_ref().and_then(|st| match s {
@@ -1474,7 +1474,8 @@ impl Panel for ControlsPanel {
                 false
             }
             AppEvent::Controls(s) => {
-                if self.service.as_ref().is_some_and(|v| v.is_old(s)) {
+                // Also one a closed tab's service still sent.
+                if self.service.as_ref().is_none_or(|v| v.is_old(s)) {
                     return false;
                 }
                 self.pending = None;
@@ -1662,9 +1663,10 @@ mod tests {
         c.switching = vec![Slider::Volume, Slider::Brightness];
         assert!(!c.wheel_slider(Slider::Volume, 120) && !c.wheel_slider(Slider::Brightness, 120));
         c.take(state());
-        // A slider being dragged stays with the pointer.
+        // A slider being dragged stays with the pointer, whatever the wheel does.
         c.dragging = Some((Slider::Volume, 0.4));
-        assert!(!c.wheel_slider(Slider::Volume, 120) && c.wheel_slider(Slider::Brightness, 120));
+        assert!(!c.wheel_slider(Slider::Volume, 120) && !c.wheel_slider(Slider::Brightness, 120));
+        assert_eq!(c.dragging, Some((Slider::Volume, 0.4)));
     }
 
     #[test]
