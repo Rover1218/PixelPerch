@@ -370,7 +370,7 @@ As with any website, these services see your internet address. The whole
 
 ## Your data
 
-A backup: **Settings, Data & about, Export** puts your settings, notes, tasks and
+A backup: **Settings, Data & about, Export** puts your settings, notes, tasks, reminders and health data and
 reminders into one file, and **Restore** brings them back, on another PC too.
 PixelPerch then starts again. What you had before stays in `data\before-restore`.
 Clipboard history, screen time and calendar links aren't in the file. If you keep

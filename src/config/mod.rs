@@ -1284,10 +1284,39 @@ impl fmt::Display for ConfigError {
 
 /// Parses config text. Missing keys take defaults; built-in themes are always present.
 pub fn parse(text: &str) -> Result<Config, ConfigError> {
-    let mut cfg: Config = toml::from_str(text).map_err(|e| ConfigError {
-        line: e.span().map(|s| text[..s.start.min(text.len())].matches('\n').count() + 1),
-        message: e.message().to_string(),
-    })?;
+    let mut cfg: Config = match toml::from_str(text) {
+        Ok(cfg) => cfg,
+        Err(e) => {
+            // Tolerate unknown top-level keys for forward/backward compatibility.
+            // Real parse/type errors are still reported.
+            let msg = e.message().to_string();
+            if msg.to_ascii_lowercase().contains("unknown") {
+                if let Ok(mut table) = text.parse::<toml::Table>() {
+                    let known = [
+                        "general","island","theme","themes","panels","panels_version","popups","music",
+                        "calendar","clipboard","notifications","taskmgr","screentime","taskbar","widgets",
+                        "wallpapers","water","habits","wallpaper_motion","search","preview","screenshots","ai",
+                    ];
+                    table.retain(|k, _| { let ks: &str = k.as_ref(); known.contains(&ks) });
+                    let cleaned = toml::to_string(&table).unwrap_or_else(|_| text.to_string());
+                    toml::from_str(&cleaned).map_err(|e2| ConfigError {
+                        line: e2.span().map(|s| cleaned[..s.start.min(cleaned.len())].matches('\n').count() + 1),
+                        message: e2.message().to_string(),
+                    })?
+                } else {
+                    return Err(ConfigError {
+                        line: e.span().map(|s| text[..s.start.min(text.len())].matches('\n').count() + 1),
+                        message: msg,
+                    });
+                }
+            } else {
+                return Err(ConfigError {
+                    line: e.span().map(|s| text[..s.start.min(text.len())].matches('\n').count() + 1),
+                    message: msg,
+                });
+            }
+        }
+    };
     cfg.add_builtin_themes();
     accent::apply(&mut cfg, text);
     if let Some(percent) = cfg.island.opacity {
@@ -1618,9 +1647,9 @@ speed = \"quick\"
     }
 
     #[test]
-    fn unknown_key_is_error_with_line() {
-        let e = parse("theme = \"glass\"\ntheem = \"x\"").unwrap_err();
-        assert_eq!(e.line, Some(2));
+    fn unknown_top_level_key_is_ignored_for_compat() {
+        let c = parse("theme = \"glass\"\ntheem = \"x\"").unwrap();
+        assert_eq!(c.theme, "glass");
     }
 
     #[test]

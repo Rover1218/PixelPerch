@@ -34,7 +34,7 @@ use crate::{kept, log};
 const FORMAT: u32 = 1;
 /// Far more than 100 notes and 300 tasks need: no backup is larger.
 const MOST_BYTES: u64 = 20 * 1024 * 1024;
-const ABOUT: &str = "A PixelPerch backup. Anyone who has this file can read the notes, tasks and reminders in it.";
+const ABOUT: &str = "A PixelPerch backup. Anyone who has this file can read the notes, tasks, reminders and health data in it.";
 
 const SETTINGS: &str = "config.toml";
 const NOTES: &str = "notes.json";
@@ -42,7 +42,9 @@ const TASKS: &str = "todos.json";
 const REMINDERS: &str = "reminders.json";
 /// Not in a backup, but its settings say how long this is kept.
 const SCREEN_TIME: &str = "screentime.json";
-const FILES: [&str; 4] = [SETTINGS, NOTES, TASKS, REMINDERS];
+const WATER: &str = "water.json";
+const HABITS: &str = "habits.json";
+const FILES: [&str; 6] = [SETTINGS, NOTES, TASKS, REMINDERS, WATER, HABITS];
 
 /// The backup that waits for the next start.
 const WAITING: &str = "restore.json";
@@ -64,6 +66,10 @@ pub struct Backup {
     notes: Vec<Note>,
     tasks: Vec<Todo>,
     reminders: Vec<Reminder>,
+    #[serde(default)]
+    water: Option<serde_json::Value>,
+    #[serde(default)]
+    habits: Option<serde_json::Value>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -134,6 +140,13 @@ fn collect(dir: &Path) -> io::Result<Backup> {
         Err(e) if e.kind() == io::ErrorKind::NotFound => String::new(),
         other => other?,
     };
+    fn json_value(file: PathBuf) -> io::Result<Option<serde_json::Value>> {
+        match std::fs::read(&file) {
+            Ok(b) => Ok(Some(serde_json::from_slice(&b)?)),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
     Ok(Backup {
         about: ABOUT.into(),
         format: FORMAT,
@@ -142,6 +155,8 @@ fn collect(dir: &Path) -> io::Result<Backup> {
         notes: list(dir.join(NOTES))?,
         tasks: list(dir.join(TASKS))?,
         reminders: list(dir.join(REMINDERS))?,
+        water: json_value(dir.join(WATER))?,
+        habits: json_value(dir.join(HABITS))?,
     })
 }
 
@@ -231,6 +246,10 @@ fn put(dir: &Path, b: &Backup) -> io::Result<()> {
     kept::save(&dir.join(NOTES), &b.notes)?;
     kept::save(&dir.join(TASKS), &b.tasks)?;
     kept::save(&dir.join(REMINDERS), &b.reminders)?;
+    // Only overwrite health files when the backup actually contains them.
+    // Old backups (pre-Health) don't carry these fields.
+    if let Some(v) = &b.water { kept::write_plain(&dir.join(WATER), &serde_json::to_vec_pretty(v)?)?; }
+    if let Some(v) = &b.habits { kept::write_plain(&dir.join(HABITS), &serde_json::to_vec_pretty(v)?)?; }
     kept::write_plain(&dir.join(SETTINGS), settings.as_bytes())
 }
 
@@ -249,6 +268,11 @@ fn finish_in(dir: &Path) -> bool {
     let done = waiting.is_some_and(|w| {
         // It may still write its own notes as it goes.
         wait_for_end(w.pid);
+        // Validate before applying (guards cross-version staged archives).
+        if w.backup.format != FORMAT || crate::config::parse(&w.backup.settings).is_err() {
+            log::debug("backup: staged backup is invalid for this version");
+            return false;
+        }
         match put(dir, &w.backup) {
             Ok(()) => true,
             Err(e) => {

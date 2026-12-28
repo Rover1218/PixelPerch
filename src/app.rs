@@ -3354,7 +3354,7 @@ mod tests {
             std::fs::write(&file, bytes).unwrap();
             take_config(&mut cfg, &mut text, &mut bad, read_config_text(&file))
         };
-        let mistake = b"no_such_key = 1";
+        let mistake = b"theme = [";
         assert!(after(mistake).is_err() && after(b"\xFC").is_err(), "again, so said again");
         assert!(after(mistake).is_err(), "still not in use");
         assert_eq!(after(mistake), Ok(false));
