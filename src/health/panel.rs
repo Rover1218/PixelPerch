@@ -17,7 +17,7 @@ const GAP: f32 = 6.0;
 const BTN_H: f32 = 28.0;
 const WATER_COLOR: Rgba = Rgba(0x4F, 0xC3, 0xF7, 0xFF);
 const HABIT_COLOR: Rgba = Rgba(0xFF, 0xB3, 0x5C, 0xFF);
-const GLYPH_CUP: char = '\u{EC32}';
+const GLYPH_CUP: char = crate::ui::painter::Painter::WATER_CUP_GLYPH;
 const GLYPH_PILL: char = '\u{E95E}';
 
 #[derive(Clone, Debug, PartialEq)]
@@ -175,17 +175,27 @@ impl HealthPanel {
     fn rearm_water(&mut self, tx: &crate::events::EventSender) {
         let cfg = self.water_cfg();
         let now = self.now();
-        if cfg.enabled && !self.wstate.is_paused(now) {
+        if cfg.enabled {
+            if self.wstate.is_paused(now) {
+                if let Some(until) = self.wstate.paused_until_min {
+                    self.wstate.next_due_min = Some(until);
+                    wsched::arm_at(tx, until);
+                } else {
+                    wsched::disarm();
+                }
+                self.wstate.save(&self.wfile);
+                return;
+            }
             let next = match self.wstate.snoozed_until_min { Some(at) if at>now => Some(at), _ => match self.wstate.next_due_min { Some(at) if at>now && self.wstate.snoozed_until_min.is_none()=>Some(at), _=>wsched::next_due(&cfg, now, self.wstate.last_drink_min) } };
             self.wstate.next_due_min = next;
             if let Some(at)=next { wsched::arm_at(tx, at); } else { wsched::disarm(); }
-        } else { if !cfg.enabled { self.wstate.next_due_min=None; self.wstate.clear_due(); } wsched::disarm(); }
+        } else { self.wstate.next_due_min=None; self.wstate.clear_due(); crate::reminders::stop(crate::reminders::ReminderKind::Water); wsched::disarm(); }
         self.wstate.save(&self.wfile);
     }
     fn rearm_water_ctx(&mut self, ctx:&Ctx){ self.rearm_water(ctx.tx); }
 
     fn rearm_habits(&mut self, tx:&crate::events::EventSender) {
-        if !self.h_enabled { hsched::disarm(); return; }
+        if !self.h_enabled { hsched::disarm(); crate::reminders::stop(crate::reminders::ReminderKind::Habit); return; }
         let now = self.now();
         if let Some((at,item,slot)) = hsched::next_due(&self.hdata, now) { hsched::arm_at(tx, at, &item, slot); } else { hsched::disarm(); }
     }
@@ -257,7 +267,13 @@ impl HealthPanel {
         self.sync_cfg(ctx);
         let cfg=self.water_cfg(); let now=self.now();
         self.wstate.rollover(crate::calendar::dates::Day::from_number(now.div_euclid(crate::calendar::words::DAY_MIN)).number());
-        if !cfg.enabled || self.wstate.is_paused(now) { return false; }
+        if !cfg.enabled || self.wstate.is_paused(now) {
+            let next = if self.wstate.is_paused(now) { self.wstate.paused_until_min } else { None };
+            self.wstate.next_due_min = next;
+            if let Some(at)=next { wsched::arm_at(ctx.tx, at); } else { wsched::disarm(); }
+            self.wstate.save(&self.wfile);
+            return false;
+        }
         if !self.w_after_goal && self.wstate.drank_ml >= self.w_goal {
             let next = wsched::next_due(&cfg, now+1, Some(now)); self.wstate.next_due_min=next; if let Some(at)=next{ wsched::arm_at(ctx.tx, at);} self.wstate.save(&self.wfile); return false;
         }
@@ -265,7 +281,7 @@ impl HealthPanel {
         if self.w_popup {
             let goal=self.w_goal; let rem=self.wstate.remaining_ml(goal);
             let detail = match self.w_popup_detail {
-                WaterPopupDetail::Summary => trf("{} / {} ml  •  {} {}", &[&self.wstate.drank_ml, &goal, &self.wstate.cups, &tr("cups")]),
+                WaterPopupDetail::Summary => trf("{} / {} ml - {} {}", &[&self.wstate.drank_ml, &goal, &self.wstate.cups, &tr("cups")]),
                 WaterPopupDetail::Remaining => if rem==0 { tr("Daily goal reached").into() } else { trf("{} ml left today", &[&rem]) },
                 WaterPopupDetail::Next => tr("Time for a glass of water").into(),
             };
@@ -414,8 +430,8 @@ impl Panel for HealthPanel {
     fn on_action(&mut self, a:&Action, ctx:&mut Ctx) -> bool {
         match a {
             Action::Water(wa) => { self.sync_cfg(ctx); match wa {
-                crate::water::WaterAction::Drink => { let at=self.now(); self.wstate.rollover(crate::calendar::dates::Day::from_number(at.div_euclid(crate::calendar::words::DAY_MIN)).number()); self.wstate.drink(self.w_cup, at); self.wstate.next_due_min=None; self.rearm_water_ctx(ctx); }
-                crate::water::WaterAction::Undo => { self.wstate.undo_last(); self.wstate.next_due_min=None; self.rearm_water_ctx(ctx); }
+                crate::water::WaterAction::Drink => { crate::reminders::stop(crate::reminders::ReminderKind::Water); let at=self.now(); self.wstate.rollover(crate::calendar::dates::Day::from_number(at.div_euclid(crate::calendar::words::DAY_MIN)).number()); self.wstate.drink(self.w_cup, at); self.wstate.next_due_min=None; self.rearm_water_ctx(ctx); }
+                crate::water::WaterAction::Undo => { crate::reminders::stop(crate::reminders::ReminderKind::Water); self.wstate.undo_last(); self.wstate.next_due_min=None; self.rearm_water_ctx(ctx); }
             } true }
             Action::Habits(ha) => { self.handle_habit_action(ha.clone(), ctx); true }
             Action::Health(ha) => { self.handle_health_action(ha.clone(), ctx); true }
@@ -474,12 +490,12 @@ impl HealthPanel {
         let summary = match self.w_display {
             WaterDisplayUnit::Ml => trf("{} / {} ml", &[&self.wstate.drank_ml, &goal]),
             WaterDisplayUnit::Cups => { let gc=(goal+self.w_cup.max(1)-1)/self.w_cup.max(1); trf("{} / {} {}", &[&self.wstate.cups, &gc, &tr("cups")]) }
-            WaterDisplayUnit::Both => trf("{} / {} ml  ?  {} {}", &[&self.wstate.drank_ml,&goal,&self.wstate.cups,&tr("cups")]),
+            WaterDisplayUnit::Both => trf("{} / {} ml - {} {}", &[&self.wstate.drank_ml,&goal,&self.wstate.cups,&tr("cups")]),
         };
         p.text(&summary, RectF{x,y,w,h:22.0}, &TextStyle{size:15.0,weight:600,color:theme.text,..TextStyle::default()}); y+=24.0;
         let bar=RectF{x,y,w,h:10.0}; p.round_rect(bar,5.0,Rgba(theme.text.0,theme.text.1,theme.text.2,0x22));
         let fill=(w*prog).max(0.0).min(w); if fill>1.0 { p.round_rect(RectF{w:fill,..bar},5.0,WATER_COLOR);} y+=16.0;
-        let detail = if rem==0 { tr("Daily goal reached").into() } else { trf("{}% of daily goal  ?  {} ml left", &[&pct,&rem]) };
+        let detail = if rem==0 { tr("Daily goal reached").into() } else { trf("{}% of daily goal - {} ml left", &[&pct,&rem]) };
         p.text(&detail, RectF{x,y,w,h:16.0}, &TextStyle{size:11.0,color:theme.subtext,..TextStyle::default()}); y+=18.0;
         let status = if !self.w_enabled { tr("Water reminders are off").into() } else if self.wstate.is_paused(self.now()) { self.wstate.next_due_text(self.now()).unwrap_or_else(|| tr("Paused").into()) } else if self.wstate.is_due() { tr("Time to drink water").into() } else { self.wstate.next_due_text(self.now()).map(|t| trf("Next reminder: {}", &[&t])).unwrap_or_else(|| tr("No reminder scheduled").into()) };
         let scolor = if self.wstate.is_due() { WATER_COLOR } else { theme.subtext };
@@ -500,7 +516,7 @@ impl HealthPanel {
         y+=BTN_H+10.0;
         p.text(tr("Recent drinks"), RectF{x,y,w,h:16.0}, &TextStyle{size:11.0,weight:600,color:theme.subtext,..TextStyle::default()}); y+=18.0;
         if self.wstate.history.is_empty() { p.text(tr("No drink logged today"), RectF{x,y,w,h:18.0}, &TextStyle{size:11.0,color:theme.subtext,..TextStyle::default()}); }
-        else { for e in self.wstate.history.iter().rev().take(3) { let t=crate::taskbar::clock::time_of(e.at_min.rem_euclid(crate::calendar::words::DAY_MIN) as u16); let line=trf("{}  ?  {} ml", &[&t,&e.ml]); p.text(&line, RectF{x,y,w,h:18.0}, &TextStyle{size:11.5,color:theme.text,..TextStyle::default()}); y+=18.0; } }
+        else { for e in self.wstate.history.iter().rev().take(3) { let t=crate::taskbar::clock::time_of(e.at_min.rem_euclid(crate::calendar::words::DAY_MIN) as u16); let line=trf("{} - {} ml", &[&t,&e.ml]); p.text(&line, RectF{x,y,w,h:18.0}, &TextStyle{size:11.5,color:theme.text,..TextStyle::default()}); y+=18.0; } }
         let _=area;
     }
 
@@ -534,7 +550,7 @@ impl HealthPanel {
                 p.round_rect(r,8.0, if sel { Rgba(theme.text.0,theme.text.1,theme.text.2,0x22) } else { Rgba(theme.text.0,theme.text.1,theme.text.2,0x10) });
                 p.icon(item.kind.glyph(), RectF{x:r.x+8.0,y:r.y,w:16.0,h:r.h}, 10.0, if sel{HABIT_COLOR}else{theme.subtext});
                 let times=item.normalized_times().into_iter().map(Self::fmt_time).collect::<Vec<_>>().join(",");
-                let name = if item.note.is_empty(){ item.name.clone() } else { format!("{} ? {}", item.name, item.note) };
+                let name = if item.note.is_empty(){ item.name.clone() } else { format!("{} - {}", item.name, item.note) };
                 p.text(&name, RectF{x:r.x+28.0,y:r.y,w:r.w-180.0,h:r.h}, &TextStyle{size:11.5,color:theme.text,..TextStyle::default()});
                 let status = if item.normalized_times().iter().all(|m| self.hdata.is_done(item.id,*m)) && !item.times.is_empty() { tr("Done today").to_string() } else { times };
                 p.text(&status, RectF{x:r.x+r.w-150.0,y:r.y,w:142.0,h:r.h}, &TextStyle{size:10.0,color:theme.subtext,align:Align::Right,..TextStyle::default()});
@@ -595,7 +611,7 @@ impl HealthPanel {
         let mut bx=x;
         p.text(tr("Times:"), RectF{x,y:yy,w:44.0,h:22.0}, &TextStyle{size:10.5,color:theme.subtext,..TextStyle::default()}); bx+=46.0;
         for (i,tv) in self.draft_times.clone().iter().enumerate().take(8) {
-            let label=format!("{} ?", Self::fmt_time(*tv)); let tw=52.0;
+            let label=format!("{} x", Self::fmt_time(*tv)); let tw=52.0;
             let r=RectF{x:bx,y:yy,w:tw,h:22.0}; p.round_rect(r,6.0,Rgba(theme.text.0,theme.text.1,theme.text.2,0x18)); p.text(&label,r,&TextStyle{size:10.0,color:theme.text,align:Align::Center,..TextStyle::default()}); hits.push(HitRegion{rect:r,action:Action::Health(HealthAction::RemoveTime(i)),drag:false}); bx+=tw+4.0;
             if bx > x+w-60.0 { bx=x+46.0; yy+=24.0; }
         }
@@ -633,10 +649,10 @@ impl HealthPanel {
         self.sync_cfg(ctx);
         match a {
             HealthAction::Tab(t)=>{ if t==HealthTab::Habits && self.tab==HealthTab::Habits { self.habits_mode=HabitsMode::List; self.active_field=0; self.name.release(); self.note.release(); } else { self.tab=t; if t==HealthTab::Habits { /* keep mode */ } } self.scroll=0.0; }
-            HealthAction::AddWater(ml)=>{ let at=self.now(); self.wstate.rollover(crate::calendar::dates::Day::from_number(at.div_euclid(crate::calendar::words::DAY_MIN)).number()); self.wstate.drink(ml,at); self.wstate.next_due_min=None; self.rearm_water_ctx(ctx); }
-            HealthAction::UndoWater=>{ self.wstate.undo_last(); self.wstate.next_due_min=None; self.rearm_water_ctx(ctx); }
-            HealthAction::SnoozeWater=>{ let until=self.now()+self.w_snooze.clamp(5,120) as i64; self.wstate.snooze(until); wsched::arm_at(ctx.tx, until); self.wstate.save(&self.wfile); }
-            HealthAction::TogglePauseWater=>{ let now=self.now(); if self.wstate.is_paused(now){ self.wstate.resume(); self.wstate.next_due_min=None; self.rearm_water_ctx(ctx);} else { self.wstate.pause_until(now+120); self.rearm_water_ctx(ctx);} }
+            HealthAction::AddWater(ml)=>{ crate::reminders::stop(crate::reminders::ReminderKind::Water); let at=self.now(); self.wstate.rollover(crate::calendar::dates::Day::from_number(at.div_euclid(crate::calendar::words::DAY_MIN)).number()); self.wstate.drink(ml,at); self.wstate.next_due_min=None; self.rearm_water_ctx(ctx); }
+            HealthAction::UndoWater=>{ crate::reminders::stop(crate::reminders::ReminderKind::Water); self.wstate.undo_last(); self.wstate.next_due_min=None; self.rearm_water_ctx(ctx); }
+            HealthAction::SnoozeWater=>{ crate::reminders::stop(crate::reminders::ReminderKind::Water); let until=self.now()+self.w_snooze.clamp(5,120) as i64; self.wstate.snooze(until); wsched::arm_at(ctx.tx, until); self.wstate.save(&self.wfile); }
+            HealthAction::TogglePauseWater=>{ crate::reminders::stop(crate::reminders::ReminderKind::Water); let now=self.now(); if self.wstate.is_paused(now){ self.wstate.resume(); self.wstate.next_due_min=None; self.rearm_water_ctx(ctx);} else { self.wstate.pause_until(now+120); self.rearm_water_ctx(ctx);} }
             HealthAction::ResetWater=>{ self.wstate.reset_today(crate::calendar::dates::Day::today().number()); self.wstate.next_due_min=None; self.rearm_water_ctx(ctx); }
             HealthAction::SelectHabit(i)=>{ self.load_draft_from(i); self.habits_mode=HabitsMode::Edit; self.scroll=0.0; }
             HealthAction::NewHabit(kind)=>{ self.new_draft(kind); self.habits_mode=HabitsMode::Edit; self.scroll=0.0; self.active_field=1; self.name.focus(ctx.hwnd); }
@@ -676,5 +692,9 @@ impl HealthPanel {
 }
 
 impl Drop for HealthPanel {
-    fn drop(&mut self) { wsched::disarm(); hsched::disarm(); }
+    fn drop(&mut self) {
+        wsched::disarm(); hsched::disarm();
+        crate::reminders::stop(crate::reminders::ReminderKind::Water);
+        crate::reminders::stop(crate::reminders::ReminderKind::Habit);
+    }
 }

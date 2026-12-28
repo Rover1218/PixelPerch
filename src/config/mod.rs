@@ -151,11 +151,13 @@ pub struct General {
     /// Themes that don't choose an accent of their own use Windows' accent
     /// colour, and follow it when it changes. Off: the usual cyan.
     pub windows_accent: bool,
+    /// Whose Alt+Tab shows (`switcher`).
+    pub alt_tab: Opens,
 }
 
 impl Default for General {
     fn default() -> Self {
-        Self { start_with_windows: true, updates: true, show_tray_icon: true, follow: FollowMode::Follow, fixed_monitor: None, language: crate::i18n::SYSTEM.to_string(), windows_accent: false }
+        Self { start_with_windows: true, updates: true, show_tray_icon: true, follow: FollowMode::Follow, fixed_monitor: None, language: crate::i18n::SYSTEM.to_string(), windows_accent: false, alt_tab: Opens::Windows }
     }
 }
 
@@ -214,14 +216,18 @@ impl IslandCfg {
     }
 }
 
+/// The closed island's size until it is changed (DIP).
+pub const CLOSED_W: f32 = 200.0;
+pub const CLOSED_H: f32 = 34.0;
+
 impl Default for IslandCfg {
     fn default() -> Self {
         Self {
             shape: Shape::Hanging,
-            collapsed_w: 200.0,
-            collapsed_h: 34.0,
+            collapsed_w: CLOSED_W,
+            collapsed_h: CLOSED_H,
             expanded_w: 560.0,
-            expanded_h: 320.0,
+            expanded_h: 260.0,
             radius_collapsed: 17.0,
             radius_expanded: 28.0,
             top_offset: 8.0,
@@ -303,10 +309,10 @@ pub const PANELS: [&str; 16] = [
 ];
 
 /// Which tabs there were when `panels` was written.
-pub const PANELS_VERSION: u32 = 5;
+pub const PANELS_VERSION: u32 = 3;
 
 /// Tabs that came later, and with which version.
-const LATER_PANELS: [(&str, u32); 5] = [("notes", 1), ("shelf", 1), ("screentime", 1), ("todo", 2), ("health", 5)];
+const LATER_PANELS: [(&str, u32); 5] = [("notes", 1), ("shelf", 1), ("screentime", 1), ("todo", 2), ("health", 3)];
 
 /// `list` with the tab `name` after the one it usually comes after (or the
 /// next one before that which is there).
@@ -397,6 +403,8 @@ pub struct MusicCfg {
     pub lyrics: bool,
     /// Show the current synced lyric line on the closed island while playing.
     pub closed_lyrics: bool,
+    /// Keep lyrics visible over maximised windows.
+    pub pin_closed_lyrics: bool,
     /// The island takes on the music's colour while it plays.
     pub tint: bool,
     /// The player the island follows when several have music: its
@@ -534,6 +542,27 @@ pub enum BatteryOpens {
     Island,
     /// Windows' own quick settings.
     Windows,
+}
+
+/// Whose Start or Search a click on the dock's button opens (#336, #375).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Opens {
+    #[default]
+    Windows,
+    /// The dock's own.
+    PixelPerch,
+}
+
+/// Where the dock's Start window opens.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum StartPosition {
+    /// Near the Start button (current behavior).
+    #[default]
+    Button,
+    /// Centered on the screen.
+    Center,
 }
 
 /// How long the dock is (#21).
@@ -677,6 +706,9 @@ pub struct TaskbarCfg {
     pub under: bool,
     /// When it hides, with `autohide` on.
     pub hide: BarHide,
+    /// With `autohide` on: keep the dock out while an app on it has an
+    /// unread notification or flashes for attention.
+    pub show_on_notification: bool,
     pub apps: BarApps,
     /// Which screens show the tray icons and "^" button (#112).
     pub tray: BarMonitors,
@@ -723,6 +755,14 @@ pub struct TaskbarCfg {
     pub start_logo: StartLogo,
     /// The Start button on the dock; off, the Windows key still opens Start (#40).
     pub start: bool,
+    /// Whose Start opens, and whose Search.
+    pub start_opens: Opens,
+    pub start_position: StartPosition,
+    pub search_opens: Opens,
+    /// The dock's own Start and Search open with the Windows key and Win+S too.
+    pub win_keys: bool,
+    /// The dock's own Start has these pins (as `pinned`); absent: the dock's.
+    pub start_pinned: Option<Vec<String>>,
     /// Fitted to its contents, or the screen's whole width (#21).
     pub width: BarWidth,
     /// The time and date on the dock too (the notch shows them when idle).
@@ -764,6 +804,7 @@ impl Default for TaskbarCfg {
             autohide: true,
             under: false,
             hide: BarHide::Maximized,
+            show_on_notification: false,
             apps: BarApps::All,
             tray: BarMonitors::Primary,
             compact_status_icons: false,
@@ -787,6 +828,11 @@ impl Default for TaskbarCfg {
             ime: false,
             start_logo: StartLogo::Accent,
             start: true,
+            start_opens: Opens::Windows,
+            start_position: StartPosition::Button,
+            search_opens: Opens::Windows,
+            win_keys: true,
+            start_pinned: None,
             width: BarWidth::Fit,
             clock: false,
             wheel_volume: false,
@@ -907,6 +953,59 @@ impl KeepTime {
 #[serde(default, deny_unknown_fields)]
 pub struct ScreenTimeCfg {
     pub keep: KeepTime,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+pub struct WidgetsCfg {
+    /// The town whose weather to show; none is asked for while empty.
+    pub place: String,
+    pub units: TempUnit,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+pub struct WallpapersCfg {
+    /// Put a new picture on the desktop every day by itself.
+    pub daily: bool,
+    /// The section of the Wallpapers tab it comes from.
+    pub from: Section,
+}
+
+impl WallpapersCfg {
+    /// Where a new picture comes from every day, if that is on.
+    pub fn section(&self) -> Option<Section> {
+        self.daily.then_some(self.from)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct PreviewCfg {
+    /// Space on a file in Explorer shows what is in it.
+    pub enabled: bool,
+}
+
+impl Default for PreviewCfg {
+    fn default() -> Self {
+        Self { enabled: true }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct SearchCfg {
+    /// Opens the Search tab from any app.
+    pub key: Hotkey,
+    /// Programs that open a new window from Search while they run, besides
+    /// the well-known ones: `["notepad.exe"]`.
+    pub new_window: Vec<String>,
+}
+
+impl Default for SearchCfg {
+    fn default() -> Self {
+        Self { key: Hotkey::parse("alt+space").unwrap_or_default(), new_window: Vec::new() }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
@@ -1048,58 +1147,9 @@ impl Default for HabitsCfg {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Deserialize, Default)]
-#[serde(default, deny_unknown_fields)]
-pub struct WidgetsCfg {
-    /// The town whose weather to show; none is asked for while empty.
-    pub place: String,
-    pub units: TempUnit,
-}
-
-#[derive(Clone, Debug, PartialEq, Deserialize, Default)]
-#[serde(default, deny_unknown_fields)]
-pub struct WallpapersCfg {
-    /// Put a new picture on the desktop every day by itself.
-    pub daily: bool,
-    /// The section of the Wallpapers tab it comes from.
-    pub from: Section,
-}
-
-impl WallpapersCfg {
-    /// Where a new picture comes from every day, if that is on.
-    pub fn section(&self) -> Option<Section> {
-        self.daily.then_some(self.from)
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct PreviewCfg {
-    /// Space on a file in Explorer shows what is in it.
-    pub enabled: bool,
-}
-
-impl Default for PreviewCfg {
-    fn default() -> Self {
-        Self { enabled: true }
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct SearchCfg {
-    /// Opens the Search tab from any app.
-    pub key: Hotkey,
-    /// Programs that open a new window from Search while they run, besides
-    /// the well-known ones: `["notepad.exe"]`.
-    pub new_window: Vec<String>,
-}
-
-impl Default for SearchCfg {
-    fn default() -> Self {
-        Self { key: Hotkey::parse("alt+space").unwrap_or_default(), new_window: Vec::new() }
-    }
-}
+#[derive(Clone, Debug, PartialEq, Default, Deserialize)]
+#[serde(default)]
+pub struct IgnoredSection {}
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -1134,11 +1184,14 @@ pub struct Config {
     pub notifications: NotificationsCfg,
     pub taskmgr: TaskMgrCfg,
     pub screentime: ScreenTimeCfg,
-    pub water: WaterCfg,
-    pub habits: HabitsCfg,
     pub taskbar: TaskbarCfg,
     pub widgets: WidgetsCfg,
     pub wallpapers: WallpapersCfg,
+    pub water: WaterCfg,
+    pub habits: HabitsCfg,
+    /// Legacy/ignored (kept so older config.toml with [wallpaper_motion] still parses).
+    #[serde(default, skip_serializing)]
+    pub wallpaper_motion: IgnoredSection,
     pub search: SearchCfg,
     pub preview: PreviewCfg,
     pub screenshots: ScreenshotsCfg,
@@ -1161,11 +1214,12 @@ impl Default for Config {
             notifications: NotificationsCfg::default(),
             taskmgr: TaskMgrCfg::default(),
             screentime: ScreenTimeCfg::default(),
-            water: WaterCfg::default(),
-            habits: HabitsCfg::default(),
             taskbar: TaskbarCfg::default(),
             widgets: WidgetsCfg::default(),
             wallpapers: WallpapersCfg::default(),
+            water: WaterCfg::default(),
+            habits: HabitsCfg::default(),
+            wallpaper_motion: IgnoredSection::default(),
             search: SearchCfg::default(),
             preview: PreviewCfg::default(),
             screenshots: ScreenshotsCfg::default(),
@@ -1196,17 +1250,6 @@ impl Config {
         if self.panels.is_empty() {
             return;
         }
-        // Migrate old separate water/habits tabs into Health.
-        let mut seen_health = false;
-        self.panels = self.panels.iter().filter_map(|p| {
-            let low = p.to_ascii_lowercase();
-            if low == "water" || low == "habits" {
-                if seen_health { return None; }
-                seen_health = true;
-                return Some("health".to_string());
-            }
-            Some(p.clone())
-        }).collect();
         for (name, since) in LATER_PANELS {
             if since > self.panels_version && !self.panels.iter().any(|p| p.eq_ignore_ascii_case(name)) {
                 self.panels = with_panel(&self.panels, name);
@@ -1555,9 +1598,7 @@ speed = \"quick\"
         assert_eq!(panels("panels = [\"music\", \"tools\"]"), ["music", "todo", "health", "notes", "tools", "shelf", "screentime"]);
         assert_eq!(panels("panels = [\"music\", \"tools\"]\npanels_version = 1"), ["music", "todo", "health", "tools"]);
         assert_eq!(panels("panels = [\"music\", \"tools\"]\npanels_version = 2"), ["music", "health", "tools"]);
-        assert_eq!(panels("panels = [\"music\", \"tools\"]\npanels_version = 3"), ["music", "health", "tools"]);
-        // Old water/habits names migrate to a single health tab.
-        assert_eq!(panels("panels = [\"music\", \"water\", \"habits\", \"tools\"]\npanels_version = 4"), ["music", "health", "tools"]);
+        assert_eq!(panels("panels = [\"music\", \"tools\"]\npanels_version = 3"), ["music", "tools"]);
     }
 
     #[test]
@@ -1648,8 +1689,20 @@ dodge = \"off\"").unwrap().island.dodge, Dodge::Off);
     }
 
     #[test]
+    fn pin_closed_lyrics_defaults_off_and_parses() {
+        assert!(!parse("").unwrap().music.pin_closed_lyrics);
+        assert!(parse("[music]\npin_closed_lyrics = true\n").unwrap().music.pin_closed_lyrics);
+    }
+
+    #[test]
     fn closed_lyrics_defaults_off_and_parses() {
         assert!(!parse("").unwrap().music.closed_lyrics);
         assert!(parse("[music]\nclosed_lyrics = true\n").unwrap().music.closed_lyrics);
+    }
+
+    #[test]
+    fn show_on_notification_defaults_off_and_parses() {
+        assert!(!parse("").unwrap().taskbar.show_on_notification);
+        assert!(parse("[taskbar]\nshow_on_notification = true\n").unwrap().taskbar.show_on_notification);
     }
 }

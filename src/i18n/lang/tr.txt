@@ -18,7 +18,7 @@ Accent colour	Vurgu rengi
 Accessibility	Erişilebilirlik
 Activation	Etkinleştirme
 Add a reminder, e.g. Meeting 15:30	Anımsatıcı ekleyin, ör. Toplantı 15:30
-Add a time, like 6pm or tomorrow	Saat ekleyin, ör. 18:00 veya “tomorrow”
+Add a time, like 6pm or tomorrow	Zaman ekleyin, ör. 18:00 veya yarın
 Airplane mode	Uçak modu
 All	Tümü
 All apps	Tüm uygulamalar
@@ -721,7 +721,7 @@ Without it, right-click the island for Settings and Quit	Kapalıyken Ayarlar ve 
 Find an app	Uygulama bul
 No app matches	Eşleşen uygulama yok
 AI apps on this PC, a website, or any program	Bu bilgisayardaki yapay zekâ uygulamaları, bir web sitesi veya herhangi bir program
-Add a task, e.g. Pay rent friday	Görev ekleyin, ör. Kirayı öde 18:00
+Add a task, e.g. Pay rent friday	Görev ekleyin, ör. Cuma kirayı öde
 Add your own	Kendininkini ekle
 Apps show up here once they play something.	Uygulamalar bir şey çaldığında burada görünür.
 Assistants	Asistanlar
@@ -746,7 +746,40 @@ Which assistants the AI tab shows	Yapay zekâ sekmesinin gösterdiği asistanlar
 Pop up when Windows' banners are off	Windows bildirim bantları kapalıyken de göster
 Turn off an app's banners in Windows to see it only here	Bildirimleri yalnızca burada görmek için uygulamanın bildirim bantlarını Windows’ta kapatın
 Search on the dock	Dock'ta arama
-Opens Windows' search	Windows aramasını açar
+Recently added	Son eklenenler
+Account settings	Hesap ayarları
+Alt+Tab shows	Alt+Tab gösterir
+Apps	Uygulamalar
+Cloud storage	Bulut depolama
+Good afternoon, {}	İyi günler, {}
+Good evening, {}	İyi akşamlar, {}
+Good morning, {}	Günaydın, {}
+Hibernate	Hazırda beklet
+It opens PixelPerch's Start, and Win+S its Search, where chosen above	Yukarıda seçildiyse PixelPerch'ün Başlat'ını, Win+S ise aramasını açar
+Local account	Yerel hesap
+Lock	Kilitle
+Microsoft account	Microsoft hesabı
+Move to front	Öne taşı
+My Microsoft account	Microsoft hesabım
+Pin to Start	Başlat'a sabitle
+PixelPerch's own has live windows gliding past, the chosen one large	PixelPerch'ünkinde canlı pencereler kayarak geçer, seçilen büyük görünür
+PixelPerch's own has your pins, all apps, your account and power	PixelPerch'ünkinde sabitlediklerin, tüm uygulamalar, hesabın ve güç düğmesi var
+PixelPerch's own keeps its history apart from the island's	PixelPerch'ünki geçmişini adanınkinden ayrı tutar
+Right-click an app to pin it here	Buraya sabitlemek için bir uygulamaya sağ tıkla
+Run as administrator	Yönetici olarak çalıştır
+Search opens	Arama şunu açar
+Show in folder	Klasörde göster
+Shut down	Kapat
+Sign out	Oturumu kapat
+Sleep	Uyku
+Start opens	Başlat şunu açar
+The button beside Start	Başlat'ın yanındaki düğme
+Uninstall	Kaldır
+Unpin from Start	Başlat'tan kaldır
+View account	Hesabı görüntüle
+View my benefits	Avantajlarımı görüntüle
+What you open here is kept for next time	Burada açtıkların bir dahaki sefere saklanır
+With the Windows key too	Windows tuşuyla da
 Support PixelPerch	PixelPerch'ü destekle
 Start on the dock	Dock'ta Başlat
 Off: it opens a new window, as on Windows' taskbar	Kapalı: Windows görev çubuğundaki gibi yeni bir pencere açar
@@ -807,119 +840,127 @@ Older days go at the next start or the next day	Daha eski günler sonraki açıl
 2 years	2 yıl
 Compact status icons	Kompakt durum simgeleri
 Less space between the status icons, without smaller icons	Durum simgelerini küçültmeden aralarındaki boşluğu azaltır
-Water	Su
-Water reminders	Su hatırlatıcıları
-Show a reminder to drink water	Su içmek için hatırlatma göster
-Reminder interval	Hatırlatma aralığı
-How often to remind you	Ne sıklıkla hatırlatılsın
-Daily goal	Günlük hedef
-Cup size	Bardak boyutu
-Active from	Başlangıç saati
-Hour when reminders can start (local time)	Hatırlatmaların başlayabileceği saat (yerel saat)
-Active until	Bitiş saati
-Hour when reminders stop (local time)	Hatırlatmaların duracağı saat (yerel saat)
-Show popup	Açılır pencere göster
-Show an island popup when it is time to drink	İçme zamanı geldiğinde adada açılır pencere göster
-Play a sound with the reminder	Hatırlatmayla birlikte ses çal
-Water reminders are off	Su hatırlatıcıları kapalı
-Next reminder: {}	Sonraki hatırlatma: {}
-{} (in {}h {}m)	{} ({} sa {} dk sonra)
-{} (in {} min)	{} ({} dk sonra)
-No reminder scheduled	Planlanmış hatırlatma yok
-No drink logged today	Bugün içme kaydı yok
-Undo	Geri al
-cups	bardak
-Now	Şimdi
+Pin lyrics	Sözleri sabitle
+Pin lyrics over maximised windows	Şarkı sözlerini ekranı kaplayan pencerelerin üstünde sabitle
+Keep closed-island lyrics visible instead of shrinking to a thin line	Kapalı ada ince bir çizgiye dönüşmek yerine şarkı sözlerini göstermeye devam eder
+Stay visible on notifications	Bildirimlerde görünür kal
+With Auto-hide on: keep the dock out while an app has an unread notification or flashes	Otomatik gizleme açıkken: bir uygulamanın okunmamış bildirimi varken veya yanıp sönerken görev çubuğunu görünür tutar
 +{} ml	+{} ml
 Active days	Aktif günler
+Active from	Başlangıç saati
+Active until	Bitiş saati
+Add 09:00	09:00 ekle
+Add time	Saat ekle
+Cup size	Bardak boyutu
 Cups	Bardak
+Daily goal	Günlük hedef
 Daily goal reached	Günlük hedefe ulaşıldı
 Daily summary	Günlük özet
-Display unit	Gösterim birimi
-Every day	Her gün
-How long Snooze waits	Erteleme ne kadar bekletir
-How much one quick-add button adds	Bir hızlı ekleme düğmesinin eklediği miktar
-How much water you want to drink in a day	Günde ne kadar su içmek istiyorsun
-How water amounts are shown	Su miktarları nasıl gösterilsin
-Keep reminding after the daily goal is reached	Günlük hedefe ulaşıldıktan sonra da hatırlat
-Millilitres	Mililitre
-Millilitres and cups	Mililitre ve bardak
-Next reminder time	Sonraki hatırlatma zamanı
-Pause 2h	2 sa duraklat
-Paused until {}	{} kadar duraklatıldı
-Popup details	Açılır pencere detayı
-Quick add amount	Hızlı ekleme miktarı
-Recent drinks	Son içmeler
-Remaining amount	Kalan miktar
-Remind after goal	Hedeften sonra da hatırlat
-Reset today	Bugünü sıfırla
-Resume	Devam et
-Second quick-add button in the panel	Paneldeki ikinci hızlı ekleme düğmesi
-Snooze time	Erteleme süresi
-Snooze {}m	{} dk ertele
-Time for a glass of water	Bir bardak su zamanı
-Time to drink water	Su içme zamanı
-Weekdays	Hafta içi
-Weekends	Hafta sonu
-What the reminder popup shows	Hatırlatma penceresinin ne göstereceği
-When reminders are allowed	Hatırlatmaların ne zaman izinli olduğu
-{}  •  {} ml	{}  •  {} ml
-{} / {} ml	{} / {} ml
-{} / {} ml  •  {} / {} {}	{} / {} ml  •  {} / {} {}
-{} / {} ml  •  {} {}	{} / {} ml  •  {} {}
-{} / {} {}	{} / {} {}
-{} ml left today	Bugün {} ml kaldı
-{}% of daily goal  •  {} ml left	Günlük hedefin %{}  •  {} ml kaldı
-Add 09:00	09:00 ekle
 Days	Günler
 Days: {}  •  Times: {}	Günler: {}  •  Saatler: {}
 Default snooze	Varsayılan erteleme
 Delete	Sil
+Disabled	Devre dışı
+Display unit	Gösterim birimi
+Done	Yapt?m
 Done today	Bugün tamamlandı
 Done/Undo	Yapıldı/Geri al
-Enable medication and habit reminders	İlaç ve alışkanlık hatırlatıcılarını etkinleştir
-Habit	Alışkanlık
-Habit reminders	Alışkanlık hatırlatıcıları
-Habit time	Alışkanlık zamanı
-Habits	Alışkanlıklar
-How long a habit is postponed	Bir alışkanlığın ne kadar erteleneceği
-Medication	İlaç
-Medication time	İlaç zamanı
-New habit or medication	Yeni alışkanlık veya ilaç
-No times	Saat yok
-Pending	Bekliyor
-Play a sound with habit reminders	Alışkanlık hatırlatıcılarında ses çal
-Show a small indicator on the closed island when something is due	Bir şey zamanı geldiğinde kapalı adada küçük gösterge göster
-Show an island popup when a habit is due	Bir alışkanlık zamanı geldiğinde adada açılır pencere göster
-Show on island	Adada göster
-{}  •  {}	{}  •  {}
-{} / {} done today	Bugün {} / {} tamamlandı
-Add time	Saat ekle
-Disabled	Devre dışı
 Dose/note	Doz/not
 Edit reminder	Hatırlatıcıyı düzenle
+Enable medication and habit reminders	İlaç ve alışkanlık hatırlatıcılarını etkinleştir
 Enabled	Etkin
+Every day	Her gün
+Habit	Alışkanlık
 Habit popups	Alışkanlık açılır pencereleri
+Habit reminders	Alışkanlık hatırlatıcıları
 Habit sound	Alışkanlık sesi
+Habit time	Alışkanlık zamanı
+Habits	Alışkanlıklar
 Health	Sağlık
+Hour when reminders can start (local time)	Hatırlatmaların başlayabileceği saat (yerel saat)
+Hour when reminders stop (local time)	Hatırlatmaların duracağı saat (yerel saat)
+How long Snooze waits	Erteleme ne kadar bekletir
+How long a habit is postponed	Bir alışkanlığın ne kadar erteleneceği
+How much one quick-add button adds	Bir hızlı ekleme düğmesinin eklediği miktar
+How much water you want to drink in a day	Günde ne kadar su içmek istiyorsun
+How often to remind you	Ne sıklıkla hatırlatılsın
+How water amounts are shown	Su miktarları nasıl gösterilsin
+I drank	??tim
+Keep reminding after the daily goal is reached	Günlük hedefe ulaşıldıktan sonra da hatırlat
+Medication	İlaç
+Medication time	İlaç zamanı
+Millilitres	Mililitre
+Millilitres and cups	Mililitre ve bardak
 Name	Ad
 New habit	Yeni alışkanlık
+New habit or medication	Yeni alışkanlık veya ilaç
 New med	Yeni ilaç
 New reminder	Yeni hatırlatıcı
+Next reminder time	Sonraki hatırlatma zamanı
+Next reminder: {}	Sonraki hatırlatma: {}
+No drink logged today	Bugün içme kaydı yok
+No habits yet. Add a medication or habit.	Henüz alışkanlık yok. Bir ilaç veya alışkanlık ekle.
+No reminder scheduled	Planlanmış hatırlatma yok
+No times	Saat yok
+Not now	??medim
+Now	Şimdi
+Pause 2h	2 sa duraklat
+Paused until {}	{} kadar duraklatıldı
+Pending	Bekliyor
+Play a sound with habit reminders	Alışkanlık hatırlatıcılarında ses çal
+Play a sound with the reminder	Hatırlatmayla birlikte ses çal
+Popup details	Açılır pencere detayı
 Popup: off	Popup: kapalı
 Popup: on	Popup: açık
+Quick add amount	Hızlı ekleme miktarı
+Recent drinks	Son içmeler
+Remaining amount	Kalan miktar
+Remind after goal	Hedeften sonra da hatırlat
+Reminder interval	Hatırlatma aralığı
+Reset today	Bugünü sıfırla
+Resume	Devam et
 Save	Kaydet
+Second quick-add button in the panel	Paneldeki ikinci hızlı ekleme düğmesi
+Show a reminder to drink water	Su içmek için hatırlatma göster
+Show a small indicator on the closed island when something is due	Bir şey zamanı geldiğinde kapalı adada küçük gösterge göster
+Show an island popup when a habit is due	Bir alışkanlık zamanı geldiğinde adada açılır pencere göster
+Show an island popup when it is time to drink	İçme zamanı geldiğinde adada açılır pencere göster
+Show on island	Adada göster
+Show popup	Açılır pencere göster
 Snooze	Ertele
+Snooze time	Erteleme süresi
+Snooze {}m	{} dk ertele
 Sound: off	Ses: kapalı
 Sound: on	Ses: açık
 Time	Saat
+Time for a glass of water	Bir bardak su zamanı
+Time to drink water	Su içme zamanı
 Times:	Saatler:
+Undo	Geri al
+Water	Su
+Water reminders	Su hatırlatıcıları
+Water reminders are off	Su hatırlatıcıları kapalı
 Water, medication and habit reminders	Su, ilaç ve alışkanlık hatırlatıcıları
-Water, medication and habit reminders. It never leaves your PC.	Su, ilaç ve alışkanlık hatırlatıcıları. Bilgiler PC'den çıkmaz.
+Weekdays	Hafta içi
+Weekends	Hafta sonu
+What the reminder popup shows	Hatırlatma penceresinin ne göstereceği
+When reminders are allowed	Hatırlatmaların ne zaman izinli olduğu
+cups	bardak
 {}  ?  {} ml	{}  ?  {} ml
+{}  •  {}	{}  •  {}
+{}  •  {} ml	{}  •  {} ml
+{} (in {} min)	{} ({} dk sonra)
+{} (in {}h {}m)	{} ({} sa {} dk sonra)
+{} / {} done today	Bugün {} / {} tamamlandı
+{} / {} ml	{} / {} ml
 {} / {} ml  ?  {} {}	{} / {} ml  ?  {} {}
+{} / {} ml  •  {} / {} {}	{} / {} ml  •  {} / {} {}
+{} / {} ml  •  {} {}	{} / {} ml  •  {} {}
+{} / {} {}	{} / {} {}
+{} ml left today	Bugün {} ml kaldı
 {}% of daily goal  ?  {} ml left	{}% of daily goal  ?  {} ml left
-No habits yet. Add a medication or habit.	Henüz alışkanlık yok. Bir ilaç veya alışkanlık ekle.
-Done	Yapt?m
-I drank	??tim
-Not now	??medim
+{}% of daily goal  •  {} ml left	Günlük hedefin %{}  •  {} ml kaldı
+Start position	Başlat konumu
+Where PixelPerch Start opens on the screen	PixelPerch Başlat ekranın neresinde açılsın
+Near Start button	Başlat düğmesinin yanında
+Center of screen	Ekranın ortasında

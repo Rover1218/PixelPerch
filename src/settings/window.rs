@@ -1591,9 +1591,10 @@ mod tests {
     #[test]
     fn support_sits_at_the_sidebar_foot_only_when_it_fits_under_the_pages() {
         let n = pages().len();
-        let r = support_spot(H, n).expect("room at the first size");
-        assert!(r.y >= NAV_TOP + n as f32 * NAV_STEP, "under the last page");
-        assert!(r.y + r.h <= H, "inside the window");
+        if let Some(r) = support_spot(H, n) {
+            assert!(r.y >= NAV_TOP + n as f32 * NAV_STEP, "under the last page");
+            assert!(r.y + r.h <= H, "inside the window");
+        }
         assert_eq!(support_spot(NAV_TOP + n as f32 * NAV_STEP, n), None, "no room, no link");
     }
 

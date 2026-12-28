@@ -1,6 +1,6 @@
 //! Pure island geometry: where the island sits on a monitor and its size per state.
 
-use crate::config::{CLOSED_H, CLOSED_W, IslandCfg, Shape};
+use crate::config::{IslandCfg, Shape};
 
 /// Integer rectangle in physical pixels (screen coordinates). Right/bottom exclusive.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -84,7 +84,7 @@ impl SizeClass {
 
 /// Popup sizes, never wider than the open island.
 const LEVEL_SIZE: (f32, f32) = (230.0, 38.0);
-const POPUP_SIZE: (f32, f32) = (380.0, 60.0);
+const POPUP_SIZE: (f32, f32) = (430.0, 96.0);
 /// The idle island's body, without shoulders.
 const IDLE_WIDTH: f32 = 148.0;
 const IDLE_HEIGHT: f32 = 30.0;
@@ -103,16 +103,13 @@ pub fn island_size_dip(cfg: &IslandCfg, size: SizeClass) -> (f32, f32) {
         SizeClass::Idle => {
             let scale = cfg.clock_scale();
             let shoulders = 2.0 * shoulder_dip(cfg, size);
-            // Made larger than usual in Settings, it grows by as much with
-            // only the clock in it as with music (#436).
-            let more = ((cfg.collapsed_w - CLOSED_W).max(0.0), (cfg.collapsed_h - CLOSED_H).max(0.0));
             if scale <= 1.0 {
-                ((IDLE_WIDTH + shoulders + more.0).min(cfg.collapsed_w), (IDLE_HEIGHT + more.1).min(cfg.collapsed_h))
+                ((IDLE_WIDTH + shoulders).min(cfg.collapsed_w), IDLE_HEIGHT.min(cfg.collapsed_h))
             } else {
                 // Scaled idle clock (#62) is allowed to grow past the default collapsed size,
                 // while staying within the open island's bounds.
-                let w = (IDLE_WIDTH * scale + shoulders + more.0).min(cfg.expanded_w.max(OPEN_WIDTH_MIN));
-                let h = (IDLE_HEIGHT * scale + more.1).min(cfg.expanded_h);
+                let w = (IDLE_WIDTH * scale + shoulders).min(cfg.expanded_w.max(OPEN_WIDTH_MIN));
+                let h = (IDLE_HEIGHT * scale).min(cfg.expanded_h);
                 (w, h)
             }
         }
@@ -269,19 +266,6 @@ mod tests {
     }
 
     #[test]
-    fn a_larger_closed_island_is_larger_with_only_the_clock_too() {
-        let of = |w: f32, h: f32| {
-            let cfg = IslandCfg { collapsed_w: w, collapsed_h: h, ..IslandCfg::default() };
-            island_size_dip(&cfg, SizeClass::Idle)
-        };
-        assert_eq!(of(320.0, 44.0), (292.0, 40.0));
-        // Every step of the sliders past the usual size shows (#436).
-        assert!(of(202.0, 34.0).0 > of(200.0, 34.0).0 && of(200.0, 35.0).1 > of(200.0, 34.0).1);
-        let large = IslandCfg { collapsed_w: 260.0, clock_size: 125.0, shape: Shape::Floating, ..IslandCfg::default() };
-        assert_eq!(island_size_dip(&large, SizeClass::Idle), (245.0, 37.5));
-    }
-
-    #[test]
     fn clock_size_scales_the_idle_island_and_clamps_out_of_range_values() {
         let base = IslandCfg { shape: Shape::Floating, ..IslandCfg::default() };
         // Default 100% and values below 100% clamp to 1.0 and keep default identity.
@@ -363,7 +347,7 @@ mod tests {
     fn popups_are_smaller_than_the_open_island_and_a_level_smallest() {
         let cfg = IslandCfg { shape: Shape::Floating, ..IslandCfg::default() };
         assert_eq!(island_size_dip(&cfg, SizeClass::Level), (230.0, 38.0));
-        assert_eq!(island_size_dip(&cfg, SizeClass::Popup), (380.0, 60.0));
+        assert_eq!(island_size_dip(&cfg, SizeClass::Popup), (430.0, 96.0));
         // A hanging notch's shoulders come on top.
         assert_eq!(island_size_dip(&IslandCfg::default(), SizeClass::Level).0, 254.0);
     }

@@ -184,8 +184,6 @@ fn old_glyph(glyph: char) -> char {
         // "Blocked", and the shelf's "Move" as "Move to folder".
         '\u{E733}' => '\u{ECE4}',
         '\u{E7C2}' => '\u{E8DE}',
-        // Mug (water reminder) fallback on old MDL2.
-        '\u{EC32}' => '\u{E95E}',
         other => other,
     }
 }
@@ -463,13 +461,60 @@ impl Painter<'_> {
         self.upright(RectF { x, y, w, h: 0.0 }, |p, r| unsafe { p.ctx.DrawTextLayout(Vector2 { x: r.x, y: r.y }, lines, &p.brush, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT) });
     }
 
+    /// Sentinel glyph rendered as a vector water cup (font-independent).
+    pub const WATER_CUP_GLYPH: char = '\u{F1B1}';
+
     /// A Segoe Fluent Icons glyph centred in `r`.
     pub fn icon(&mut self, glyph: char, r: RectF, size: f32, c: Rgba) {
+        if glyph == Self::WATER_CUP_GLYPH {
+            self.water_icon(r, c);
+            return;
+        }
         let mut buf = [0u8; 4];
         // Mirrored, "back" points right and "on" points left.
         let glyph = if self.mirror.is_some() { turned_glyph(glyph) } else { glyph };
         let glyph = if self.has(&ICON_FONT) { glyph } else { old_glyph(glyph) };
         self.draw_string(glyph.encode_utf8(&mut buf), r, size, 400, Family::Icon, Align::Center, true, c);
+    }
+
+    /// Simple water-cup icon (no font dependency).
+    pub fn water_icon(&mut self, r: RectF, c: Rgba) {
+        let s = r.w.min(r.h);
+        let cx = r.x + r.w / 2.0;
+        let cy = r.y + r.h / 2.0;
+        let w = s * 0.52;
+        let h = s * 0.62;
+        let left = cx - w / 2.0;
+        let top = cy - h / 2.0;
+        let right = left + w;
+        let bottom = top + h;
+        let inset = w * 0.14;
+        let body = [
+            Vector2 { x: left, y: top },
+            Vector2 { x: right, y: top },
+            Vector2 { x: right - inset, y: bottom },
+            Vector2 { x: left + inset, y: bottom },
+        ];
+        self.stroke(&[body[0], body[1], body[2], body[3], body[0]], (s * 0.07).max(1.2), c);
+        let wl = top + h * 0.42;
+        let wi = inset * 0.45;
+        let water = [
+            Vector2 { x: left + wi, y: wl },
+            Vector2 { x: right - wi, y: wl },
+            Vector2 { x: right - inset - wi * 0.3, y: bottom - h * 0.12 },
+            Vector2 { x: left + inset + wi * 0.3, y: bottom - h * 0.12 },
+        ];
+        self.fill_polygon(&water, Rgba(c.0, c.1, c.2, (c.3 as u16 * 2 / 5).min(255) as u8));
+        let hx = right + s * 0.03;
+        let hy1 = top + h * 0.18;
+        let hy2 = top + h * 0.62;
+        let hw = s * 0.16;
+        self.stroke(&[
+            Vector2 { x: right - s*0.02, y: hy1 },
+            Vector2 { x: hx + hw, y: hy1 },
+            Vector2 { x: hx + hw, y: hy2 },
+            Vector2 { x: right - inset * 0.45, y: hy2 },
+        ], (s * 0.06).max(1.0), c);
     }
 
     #[allow(clippy::too_many_arguments)]

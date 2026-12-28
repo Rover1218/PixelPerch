@@ -15,6 +15,7 @@ AI apps on this PC, a website, or any program
 About this PC
 Accent colour
 Accessibility
+Account settings
 Activation
 Active days
 Active from
@@ -31,6 +32,7 @@ All apps
 All day
 Allow it in Windows Settings › Privacy & security › Notifications
 Alt+Space
+Alt+Tab shows
 Alt+`
 Always
 Always show clock in fullscreen
@@ -38,6 +40,7 @@ Animation speed
 Anime
 App
 Appearance
+Apps
 Apps listed in the Task Manager tab
 Apps not kept
 Apps on each screen
@@ -73,6 +76,7 @@ Can't be read
 Cancel
 Caps Lock
 Cast
+Center of screen
 Centred
 Change
 Changing…
@@ -108,6 +112,7 @@ Closed corners
 Closed height
 Closed width
 Closing…
+Cloud storage
 Cloudy
 Color filters
 Colors
@@ -233,6 +238,9 @@ Getting today's pictures…
 Ghibli
 GitHub couldn't be asked
 Glass
+Good afternoon, {}
+Good evening, {}
+Good morning, {}
 Google Calendar, Outlook or Todoist, by their secret link
 Graphite
 Group Policy
@@ -247,6 +255,7 @@ Hanging
 Hanging joins the top edge like a laptop notch
 Health
 Heavy rain
+Hibernate
 Hidden
 Hidden (password). Click to copy it again.
 Hidden on screen and encrypted for your Windows account
@@ -295,6 +304,7 @@ It couldn't be saved
 It couldn't be started: {}
 It is in the AI tab already.
 It is in {}
+It opens PixelPerch's Start, and Win+S its Search, where chosen above
 It starts with Windows, for this account only.
 It stays on your PC. Off in Settings, Tabs.
 Items to keep
@@ -302,6 +312,7 @@ Its icon and percentage
 Its level; a click opens the volume, the wheel over it turns it
 Its settings and history are gone too.
 Its settings are kept for the next time.
+Keep closed-island lyrics visible instead of shrinking to a thin line
 Keep on the shelf
 Keep password copies
 Keep pill
@@ -329,7 +340,9 @@ Links
 Live captions
 Loading controls…
 Local Security Policy
+Local account
 Location
+Lock
 Lock screen
 Look for updates
 Looking for apps on this PC…
@@ -353,6 +366,7 @@ Microphone in use
 Microphone is muted
 Microphone mute
 Microphone on the dock
+Microsoft account
 Middle-click closes an app
 Millilitres
 Millilitres and cups
@@ -372,15 +386,18 @@ More files
 Mostly clear
 Mouse
 Move
+Move to front
 Multitasking
 Music
 Muted
 Muted apps
+My Microsoft account
 NET
 NPU
 Name
 Narrator
 Nature
+Near Start button
 Nearby sharing
 Needs Office or LibreOffice (free)
 Needs a password: opening Windows' Wi-Fi list
@@ -492,7 +509,6 @@ Open island key
 Open network
 Open width
 Open {}
-Opens Windows' search
 Opens or closes the island from any app
 Opens the Search tab from any app
 Opens with a click; drop files on it to delete them
@@ -513,6 +529,9 @@ Pending
 Permission wasn't given
 Photos
 Pick an area or a window, from any app
+Pin lyrics
+Pin lyrics over maximised windows
+Pin to Start
 Pin to taskbar
 Pinned
 Pinned items are always kept
@@ -526,6 +545,9 @@ PixelPerch isn't in that folder any more
 PixelPerch needs Windows 11, or Windows 10 version 2004 or later.
 PixelPerch's controls on the island, or Windows' quick settings
 PixelPerch's own dock
+PixelPerch's own has live windows gliding past, the chosen one large
+PixelPerch's own has your pins, all apps, your account and power
+PixelPerch's own keeps its history apart from the island's
 Play a sound with habit reminders
 Play a sound with the reminder
 Player doesn't report progress
@@ -558,6 +580,7 @@ Rain
 Ready to paste; each one is saved in your Screenshots folder too
 Recent
 Recent drinks
+Recently added
 Recovery
 Recycle Bin
 Remaining amount
@@ -576,7 +599,9 @@ Restore
 Restore and restart
 Resume
 Right
+Right-click an app to pin it here
 Rose
+Run as administrator
 Same as Windows
 Same as before
 Save
@@ -596,6 +621,7 @@ Scroll over the dock to turn the volume
 Search
 Search key
 Search on the dock
+Search opens
 Search the web for “{}”
 Second quick-add button in the panel
 Second screen only
@@ -616,6 +642,7 @@ Show an island popup when a habit is due
 Show an island popup when it is time to drink
 Show desktop
 Show hidden icons
+Show in folder
 Show it
 Show notch
 Show notifications
@@ -628,9 +655,12 @@ Shown beside the time; Windows means your short date
 Shown when you have more than one; a click switches
 Shows when it's muted or in use; a click opens its settings
 Shrink to a thin line so it never covers tabs
+Shut down
 Side
+Sign out
 Sign-in options
 Size
+Sleep
 Snooze
 Snooze time
 Snooze {}m
@@ -651,10 +681,13 @@ Start
 Start at the top and add below, or centred along the side
 Start button
 Start on the dock
+Start opens
+Start position
 Start settings
 Start with Windows
 Startup apps
 Startup, updates and where the island shows
+Stay visible on notifications
 Sticky keys
 Sticky keys aren't available
 Stopped; the rest wasn't converted
@@ -691,6 +724,7 @@ The AI tab is full: hide one to add another.
 The Windows logo in your accent colour, or in Windows' blue
 The backup couldn't be restored. Nothing was changed.
 The backup couldn't be saved.
+The button beside Start
 The clipboard has no link or program path.
 The closed island stays a thin line; hover it to see the music
 The dock sits in the middle of this edge
@@ -762,7 +796,9 @@ Typing
 Under the record: the apps' icons, without their names
 Under “Publish a calendar”, pick a calendar and “Can view all details”, then Publish.
 Undo
+Uninstall
 Unknown title
+Unpin from Start
 Unpin from taskbar
 Unread badges
 Until {}
@@ -776,6 +812,8 @@ Updates come from the Microsoft Store
 Use PixelPerch's taskbar
 VPN
 Version {}
+View account
+View my benefits
 Violet
 Voice access
 Volume
@@ -790,7 +828,6 @@ Water
 Water reminders
 Water reminders are off
 Water, medication and habit reminders
-Water, medication and habit reminders. It never leaves your PC.
 Weather
 Website
 Weekday
@@ -800,12 +837,14 @@ What drops down from the island
 What the closed island shows
 What the reminder popup shows
 What you copy, kept for later
+What you open here is kept for next time
 What's new
 Whatever you start shows up here
 When a network connects or disconnects
 When nothing is playing
 When reminders are allowed
 When several apps have music, the island shows this one
+Where PixelPerch Start opens on the screen
 Where PixelPerch goes
 Where things are kept, and the version
 Whether a Chinese, Japanese or Korean keyboard types its own letters or English
@@ -851,7 +890,9 @@ Windows' search isn't running, so files are left out
 Wired
 With Auto-hide off: maximised windows fill the screen
 With Auto-hide on
+With Auto-hide on: keep the dock out while an app has an unread notification or flashes
 With more than one screen
+With the Windows key too
 Without it, right-click the island for Settings and Quit
 Without it, the strip lights up only under the pointer
 Working on it…

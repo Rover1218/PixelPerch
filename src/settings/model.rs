@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use crate::config::{Backdrop, Rgba, BarApps, BatteryOpens, QuickButton, StartLogo, BarEdge, BarHide, BarMonitors, BarShape, BarSpeed, BarWidth, ClockDate, Config, Dodge, FollowMode, Idle, OpenOn, PANELS, Shape, SortBy, VerticalAlign, with_panel};
+use crate::config::{Backdrop, Rgba, BarApps, BatteryOpens, QuickButton, StartLogo, BarEdge, BarHide, BarMonitors, BarShape, BarSpeed, BarWidth, ClockDate, Config, Dodge, FollowMode, Idle, OpenOn, Opens, PANELS, Shape, SortBy, VerticalAlign, with_panel};
 use crate::i18n::Lang;
 use crate::layout::{OPEN_WIDTH_MIN, SLIM_H_MAX, SLIM_H_MIN};
 use crate::panels::PanelId;
@@ -13,7 +13,6 @@ use crate::window::hotkeys::Hotkey;
 fn panel_words(id: PanelId) -> &'static str {
     match id {
         PanelId::ScreenTime => k!("Off: nothing is counted. It never leaves your PC."),
-        PanelId::Health => k!("Water, medication and habit reminders. It never leaves your PC."),
         _ => "",
     }
 }
@@ -110,6 +109,16 @@ pub struct Page {
     pub rows: Vec<Row>,
 }
 
+/// Whose Start or Search the dock opens.
+const OPENS: &[(&str, &str)] = &[("windows", k!("Windows")), ("pixelperch", "PixelPerch")];
+
+fn opens(o: Opens) -> &'static str {
+    match o {
+        Opens::Windows => "windows",
+        Opens::PixelPerch => "pixelperch",
+    }
+}
+
 fn row(label: &'static str, desc: &'static str, control: Control) -> Row {
     Row { label, desc, control, apart: false }
 }
@@ -156,6 +165,11 @@ pub fn pages() -> Vec<Page> {
                     k!("Without it, right-click the island for Settings and Quit"),
                     toggle("general", "show_tray_icon", |c| c.general.show_tray_icon),
                 ),
+                row(
+                    k!("Alt+Tab shows"),
+                    k!("PixelPerch's own has live windows gliding past, the chosen one large"),
+                    Control::Choice { table: "general", key: "alt_tab", options: OPENS, get: |c| opens(c.general.alt_tab) },
+                ).apart(),
                 row(
                     k!("Screen"),
                     k!("Which monitor shows the island"),
@@ -407,6 +421,11 @@ pub fn pages() -> Vec<Page> {
                         },
                     },
                 ),
+                row(
+                    k!("Stay visible on notifications"),
+                    k!("With Auto-hide on: keep the dock out while an app has an unread notification or flashes"),
+                    toggle("taskbar", "show_on_notification", |c| c.taskbar.show_on_notification),
+                ),
                 row(k!("Windows go under the dock"), k!("With Auto-hide off: maximised windows fill the screen"), toggle("taskbar", "under", |c| c.taskbar.under)),
                 row(
                     k!("Screens"),
@@ -461,7 +480,28 @@ pub fn pages() -> Vec<Page> {
                     },
                 ),
                 row(k!("Start on the dock"), k!("Off: the Windows key still opens Start"), toggle("taskbar", "start", |c| c.taskbar.start)),
-                row(k!("Search on the dock"), k!("Opens Windows' search"), toggle("taskbar", "search", |c| c.taskbar.search)),
+                row(k!("Search on the dock"), k!("The button beside Start"), toggle("taskbar", "search", |c| c.taskbar.search)),
+                row(
+                    k!("Start opens"),
+                    k!("PixelPerch's own has your pins, all apps, your account and power"),
+                    Control::Choice { table: "taskbar", key: "start_opens", options: OPENS, get: |c| opens(c.taskbar.start_opens) },
+                ),
+                row(
+                    k!("Start position"),
+                    k!("Where PixelPerch Start opens on the screen"),
+                    Control::Choice {
+                        table: "taskbar",
+                        key: "start_position",
+                        options: &[("button", k!("Near Start button")), ("center", k!("Center of screen"))],
+                        get: |c| match c.taskbar.start_position { crate::config::StartPosition::Center => "center", _ => "button" },
+                    },
+                ),
+                row(
+                    k!("Search opens"),
+                    k!("PixelPerch's own keeps its history apart from the island's"),
+                    Control::Choice { table: "taskbar", key: "search_opens", options: OPENS, get: |c| opens(c.taskbar.search_opens) },
+                ),
+                row(k!("With the Windows key too"), k!("It opens PixelPerch's Start, and Win+S its Search, where chosen above"), toggle("taskbar", "win_keys", |c| c.taskbar.win_keys)),
                 row(k!("Microphone on the dock"), k!("Shows when it's muted or in use; a click opens its settings"), toggle("taskbar", "mic", |c| c.taskbar.mic)),
                 row(k!("Network on the dock"), k!("Wi-Fi or cable; a click shows how fast it is"), toggle("taskbar", "network", |c| c.taskbar.network)),
                 row(k!("Network speed always shown"), k!("Down and up beside the icon, every second"), toggle("taskbar", "net_speed", |c| c.taskbar.net_speed)),
@@ -612,6 +652,11 @@ pub fn pages() -> Vec<Page> {
                     k!("Lyrics on closed island"),
                     k!("Show the current line on the closed island while playing"),
                     toggle("music", "closed_lyrics", |c| c.music.closed_lyrics),
+                ),
+                row(
+                    k!("Pin lyrics over maximised windows"),
+                    k!("Keep closed-island lyrics visible instead of shrinking to a thin line"),
+                    toggle("music", "pin_closed_lyrics", |c| c.music.pin_closed_lyrics),
                 ),
                 row(k!("Island in the music's colour"), k!("While something plays"), toggle("music", "tint", |c| c.music.tint)),
                 row(k!("Clock while music plays"), k!("On the closed island, between the cover and the bars"), toggle("music", "clock", |c| c.music.clock)),
@@ -790,7 +835,7 @@ mod tests {
             .collect();
         assert_eq!(
             keys,
-            ["enabled", "shape", "width", "edge", "vertical_align", "autohide", "hide", "under", "monitors", "apps", "tray", "badges", "start_logo", "start", "search", "mic", "network", "net_speed", "sound", "show_battery", "language", "ime", "battery", "quick", "clock", "wheel_volume", "middle_close", "recycle_bin", "desktop", "desktop_line", "zoom", "highlight", "speed", "height", "icons", "compact_status_icons", "gap"]
+            ["enabled", "shape", "width", "edge", "vertical_align", "autohide", "hide", "show_on_notification", "under", "monitors", "apps", "tray", "badges", "start_logo", "start", "search", "start_opens", "start_position", "search_opens", "win_keys", "mic", "network", "net_speed", "sound", "show_battery", "language", "ime", "battery", "quick", "clock", "wheel_volume", "middle_close", "recycle_bin", "desktop", "desktop_line", "zoom", "highlight", "speed", "height", "icons", "compact_status_icons", "gap"]
         );
     }
 
@@ -821,7 +866,7 @@ mod tests {
 
     #[test]
     fn rows_are_grouped_into_cards() {
-        assert_eq!(cards_of("General"), [0..3, 3..9, 9..13, 13..14]);
+        assert_eq!(cards_of("General"), [0..3, 3..4, 4..10, 10..14, 14..15]);
         // The theme cards stand alone; sizes and corners each have their own card.
         assert_eq!(cards_of("Appearance"), [0..1, 1..5, 5..10, 10..13]);
         let behaviour = cards_of("Behaviour");

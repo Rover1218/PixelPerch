@@ -18,7 +18,7 @@ const BTN_H: f32 = 30.0;
 const BAR_H: f32 = 10.0;
 const DUE_COLOR: Rgba = Rgba(0x4F, 0xC3, 0xF7, 0xFF);
 
-const GLYPH_CUP: char = '\u{EC32}';
+const GLYPH_CUP: char = crate::ui::painter::Painter::WATER_CUP_GLYPH;
 const GLYPH_DROP: char = '\u{E95E}';
 const GLYPH_UNDO: char = '\u{E7A7}';
 const GLYPH_SNOOZE: char = '\u{E823}';
@@ -295,7 +295,7 @@ impl Panel for WaterPanel {
                 let goal_cups = (goal + self.cup_ml.max(1) - 1) / self.cup_ml.max(1);
                 trf("{} / {} {}", &[&self.state.cups, &goal_cups, &tr("cups")])
             }
-            WaterDisplayUnit::Both => trf("{} / {} ml  •  {} {}", &[&self.state.drank_ml, &goal, &self.state.cups, &tr("cups")]),
+            WaterDisplayUnit::Both => trf("{} / {} ml - {} {}", &[&self.state.drank_ml, &goal, &self.state.cups, &tr("cups")]),
         };
         p.text(&summary, RectF { x, y, w, h: 22.0 }, &TextStyle { size: 15.0, weight: 600, color: theme.text, ..TextStyle::default() });
         y += 24.0;
@@ -307,7 +307,7 @@ impl Panel for WaterPanel {
         if fill_w > 1.0 { p.round_rect(RectF { w: fill_w, ..bar }, BAR_H / 2.0, DUE_COLOR); }
         y += BAR_H + 6.0;
         let rem = self.state.remaining_ml(goal);
-        let detail = if rem == 0 { tr("Daily goal reached").into() } else { trf("{}% of daily goal  •  {} ml left", &[&pct, &rem]) };
+        let detail = if rem == 0 { tr("Daily goal reached").into() } else { trf("{}% of daily goal - {} ml left", &[&pct, &rem]) };
         p.text(&detail, RectF { x, y, w, h: 18.0 }, &sub);
         y += 20.0;
 
@@ -364,7 +364,7 @@ impl Panel for WaterPanel {
         } else {
             for e in self.state.history.iter().rev().take(3) {
                 let t = crate::taskbar::clock::time_of(e.at_min.rem_euclid(crate::calendar::words::DAY_MIN) as u16);
-                let line = trf("{}  •  {} ml", &[&t, &e.ml]);
+                let line = trf("{} - {} ml", &[&t, &e.ml]);
                 p.text(&line, RectF { x, y, w, h: 18.0 }, &TextStyle { size: 11.5, color: theme.text, ..TextStyle::default() });
                 y += 18.0;
             }

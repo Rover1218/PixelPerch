@@ -19,7 +19,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GetCursorPos, HWND_TOPMOST, KillTimer, PostMessageW, RegisterWindowMessageW, SW_HIDE, SW_SHOWNOACTIVATE,
     SPI_SETDESKWALLPAPER, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetTimer, SetWindowPos, ShowWindow, WM_CAPTURECHANGED, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_SETTINGCHANGE, WM_LBUTTONDOWN,
     WM_LBUTTONUP,
-    DefWindowProcW, WM_CHAR, WM_CLIPBOARDUPDATE, WM_IME_COMPOSITION, WM_IME_ENDCOMPOSITION, WM_IME_SETCONTEXT, WM_IME_STARTCOMPOSITION, WM_CLOSE, WM_HOTKEY, WM_KEYDOWN, WM_MOUSEMOVE, WM_SYSCHAR, WM_SYSKEYUP, WM_MOUSEWHEEL, WM_MOUSEHWHEEL, WM_RBUTTONUP, WM_TIMER,
+    DefWindowProcW, WM_CHAR, WM_CLIPBOARDUPDATE, WM_IME_COMPOSITION, WM_IME_ENDCOMPOSITION, WM_IME_REQUEST, WM_IME_SETCONTEXT, WM_KILLFOCUS, WM_IME_STARTCOMPOSITION, WM_CLOSE, WM_HOTKEY, WM_KEYDOWN, WM_MOUSEMOVE, WM_SYSCHAR, WM_SYSKEYUP, WM_MOUSEWHEEL, WM_MOUSEHWHEEL, WM_RBUTTONUP, WM_TIMER,
 };
 use windows::core::{HSTRING, Result, w};
 
@@ -27,7 +27,7 @@ use crate::calendar::dates::Day;
 use crate::i18n::{tr, trf};
 use crate::config::{self, ClockDate, Config, ConfigHolder, Dodge, FollowMode};
 use crate::events::{
-    AppEvent, EventSender, WM_APP_ANIM_DONE, WM_APP_EVENT, WM_APP_FOREGROUND, WM_APP_FRAME, WM_APP_GPU_LOST, WM_APP_PICKER, WM_APP_PREVIEW, WM_APP_QUIT, WM_APP_SHOW, WM_APP_TRAY,
+    AppEvent, EventSender, WM_APP_ANIM_DONE, WM_APP_EVENT, WM_APP_FOREGROUND, WM_APP_FRAME, WM_APP_FRONT, WM_APP_GPU_LOST, WM_APP_PICKER, WM_APP_PREVIEW, WM_APP_QUIT, WM_APP_SHOW, WM_APP_TRAY,
 };
 use crate::ui::painter::mirror_x;
 use crate::layout::{RectF, RectI, SizeClass, corner_radius, frame_rect, island_rect, island_size_dip};
@@ -42,7 +42,7 @@ use crate::popups::volume_keys::{self, VolumeKeys};
 use crate::setup::identity::Outcome;
 use crate::popups::{self as popup, PopupKind, PopupQueue};
 use crate::preview::{Preview, Signal};
-use crate::presence::{HoverDwell, Presence, ToggleDecision, catch_zone, closed_click_through, hover_zone, opens_on_hover, presence, rest_size, toggle_action, unseen};
+use crate::presence::{HoverDwell, Presence, ToggleDecision, catch_zone, closed_click_through, hover_zone, opens_on_hover, presence, rest_size_for, should_pin_lyrics, toggle_action, unseen};
 use crate::rating::{self, Rating};
 use crate::render::device::RenderDevice;
 use crate::render::island::IslandVisual;
@@ -140,6 +140,9 @@ const LIVE_ART: f32 = 22.0;
 const LIVE_BARS_W: f32 = 19.5;
 const LIVE_BARS_H: f32 = 14.0;
 const LIVE_PAD: f32 = 7.0;
+/// Between the text and the art or the bars, and the same beside a lyric.
+const LIVE_GAP: f32 = 9.0;
+const LIVE_LYRIC_GAP: f32 = 6.0;
 const WM_INPUT: u32 = 0x00FF;
 const WM_POWERBROADCAST: u32 = 0x0218;
 /// Cursor poll while the island is visible: hover dwell and monitor follow.
@@ -238,6 +241,8 @@ pub struct App {
     /// What a keyboard that composes (Vietnamese Telex, Chinese, Japanese) is
     /// still putting together, as typed into the field so far.
     ime_typed: String,
+    /// Where the box that is typed in has its cursor, for Windows.
+    text_cursor: crate::ui::ime::Cursor,
     popups: PopupQueue,
     /// Popups that wait until the island can show them.
     waiting: Vec<PopupKind>,
@@ -314,59 +319,141 @@ fn live_middle(size: SizeClass, clock: bool) -> LiveMiddle {
     }
 }
 
-/// Between the cover and the moving bars: where the song's title goes.
-fn live_title_area(full: RectF) -> RectF {
-    const GAP: f32 = 9.0;
-    let x = full.x + LIVE_PAD + LIVE_ART + GAP;
-    let end = full.x + full.w - LIVE_PAD - 4.0 - LIVE_BARS_W - GAP;
+/// Between the cover and the moving bars, which stay where they are: a lyric
+/// comes a little closer to both, as it needs the room most (#427).
+fn live_content_area(full: RectF, has_lyric: bool) -> RectF {
+    let gap = if has_lyric { LIVE_LYRIC_GAP } else { LIVE_GAP };
+    let x = full.x + LIVE_PAD + LIVE_ART + gap;
+    let end = full.x + full.w - LIVE_PAD - 4.0 - LIVE_BARS_W - gap;
     RectF { x, w: (end - x).max(0.0), ..full }
 }
 
 /// Whether to listen for Caps Lock at `size`. Not on the open island, which
 /// shows no popups: Windows doesn't call a program's own keyboard hooks while
 /// it listens like this and has the keyboard, so Win+1 to Win+9 would go to
-/// the hidden taskbar.
-fn listens_for_caps(popup: bool, size: SizeClass) -> bool {
-    popup && size != SizeClass::Expanded
+/// the hidden taskbar. The same goes for our other windows (`ours_in_front`:
+/// the dock's Start and Search, Settings) while we take keys at all: the
+/// Windows key pressed twice would close our Start and open Windows'.
+fn listens_for_caps(popup: bool, size: SizeClass, ours_in_front: bool) -> bool {
+    popup && size != SizeClass::Expanded && !ours_in_front
 }
 
-/// The subtitle line on the wider closed music island: the active lyric when
-/// available, otherwise the artist.
-fn live_subtitle(l: &crate::panels::Live) -> &str {
-    l.lyric.as_deref().filter(|s| !s.is_empty()).unwrap_or(&l.artist)
+/// Where the song's title goes, or the clock in its place.
+fn live_title_area(full: RectF) -> RectF {
+    live_content_area(full, false)
+}
+
+/// The lyric line sung now, if there is one with words in it.
+fn live_lyric(l: &crate::panels::Live) -> Option<&str> {
+    l.lyric.as_deref().map(str::trim).filter(|s| !s.is_empty())
+}
+
+/// How a text on the closed music island looks, before the theme's colours.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct LiveFont {
+    size: f32,
+    weight: u16,
+    /// In the theme's text colour, else in the dimmer one.
+    bright: bool,
+    align: Align,
+}
+
+impl LiveFont {
+    fn style(self, theme: &crate::config::Theme) -> TextStyle {
+        let color = if self.bright { theme.text } else { theme.subtext };
+        TextStyle { size: self.size, weight: self.weight, color, align: self.align, ..TextStyle::default() }
+    }
+}
+
+/// The clock beside the song. Under a lyric it is as quiet as the title there.
+fn live_clock_font(has_lyric: bool) -> LiveFont {
+    if has_lyric {
+        LiveFont { size: 10.0, weight: 600, bright: false, align: Align::Right }
+    } else {
+        LiveFont { size: 12.5, weight: 600, bright: true, align: Align::Left }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct LiveLine<'a> {
+    text: &'a str,
+    rect: RectF,
+    font: LiveFont,
+}
+
+/// What stands where on the closed music island.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct LiveTextLayout<'a> {
+    primary: LiveLine<'a>,
+    secondary: Option<LiveLine<'a>>,
+    clock: Option<(RectF, LiveFont)>,
+}
+
+/// The lyric over the song's title, or without one the title over the artist.
+/// `clock_w` is the room the time needs, when it is shown: beside both lines,
+/// or under a lyric only beside the title, so the lyric keeps the whole width.
+fn live_text_layout(area: RectF, l: &crate::panels::Live, clock_w: Option<f32>) -> LiveTextLayout<'_> {
+    const CLOCK_GAP: f32 = 10.0;
+    /// How much of the width a title under a lyric may take.
+    const TITLE_SHARE: f32 = 0.65;
+    let mid = area.y + area.h / 2.0;
+    let lyric = live_lyric(l);
+    let clock_w = clock_w.map(|w| w.min(area.w / 2.0));
+    let beside_clock = clock_w.map(|w| (area.w - w - CLOCK_GAP).max(0.0));
+    let clock_at = |row: RectF| clock_w.map(|w| (RectF { x: row.x + row.w - w, w, ..row }, live_clock_font(lyric.is_some())));
+    let line = |text, rect, size, weight, bright| LiveLine { text, rect, font: LiveFont { size, weight, bright, align: Align::Left } };
+
+    if let Some(lyric) = lyric {
+        let row = RectF { y: mid, h: 14.0, ..area };
+        let title = RectF { w: beside_clock.unwrap_or(area.w * TITLE_SHARE), ..row };
+        return LiveTextLayout {
+            primary: line(lyric, RectF { y: mid - 16.0, h: 16.0, ..area }, 12.5, 600, true),
+            secondary: (!l.title.is_empty()).then(|| line(&l.title, title, 10.0, 400, false)),
+            clock: clock_at(row),
+        };
+    }
+    let song = RectF { w: beside_clock.unwrap_or(area.w), ..area };
+    let alone = l.artist.is_empty();
+    let title = if alone { RectF { y: mid - 8.0, h: 16.0, ..song } } else { RectF { y: mid - 15.0, h: 15.0, ..song } };
+    LiveTextLayout {
+        primary: line(&l.title, title, 12.0, 600, true),
+        secondary: (!alone).then(|| line(&l.artist, RectF { y: mid, h: 14.0, ..song }, 11.0, 400, false)),
+        clock: clock_at(area),
+    }
 }
 
 /// One-shot wait (ms) until the closed island's next lyric line, only while
 /// closed in `SizeClass::Music`, visible, not paused, and playing.
 fn closed_lyric_delay(size: SizeClass, paused: bool, presence: Presence, live: Option<&crate::panels::Live>) -> Option<u32> {
-    if size != SizeClass::Music || paused || presence == Presence::Hidden {
+    if size != SizeClass::Music || paused || presence.blocks_island() {
         return None;
     }
     live.filter(|l| l.playing)?.next_lyric_ms
 }
 
-/// The song's title over its artist (or current synced lyric), each cut short with "…".
-fn draw_live_title(p: &mut Painter, area: RectF, l: &crate::panels::Live, theme: &crate::config::Theme) {
-    let mid = area.y + area.h / 2.0;
-    let title = TextStyle { size: 12.0, weight: 600, color: theme.text, ..TextStyle::default() };
-    let sub = live_subtitle(l);
-    if sub.is_empty() {
-        p.text(&l.title, RectF { y: mid - 8.0, h: 16.0, ..area }, &title);
-        return;
+/// The lines of the song, each cut short with "…".
+fn draw_live_lines(p: &mut Painter, lines: &LiveTextLayout, theme: &crate::config::Theme) {
+    for line in std::iter::once(&lines.primary).chain(&lines.secondary) {
+        p.text(line.text, line.rect, &line.font.style(theme));
     }
-    p.text(&l.title, RectF { y: mid - 15.0, h: 15.0, ..area }, &title);
-    let artist = TextStyle { size: 11.0, color: theme.subtext, ..TextStyle::default() };
-    p.text(sub, RectF { y: mid, h: 14.0, ..area }, &artist);
 }
 
-/// The song in `area` with the time at its end, which takes the room it needs.
-fn draw_live_title_and_clock(p: &mut Painter, area: RectF, l: &crate::panels::Live, theme: &crate::config::Theme) {
-    const GAP: f32 = 10.0;
+/// The song on the closed island `full`.
+fn draw_live_title(p: &mut Painter, full: RectF, l: &crate::panels::Live, theme: &crate::config::Theme) {
+    let area = live_content_area(full, live_lyric(l).is_some());
+    draw_live_lines(p, &live_text_layout(area, l, None), theme);
+}
+
+/// The song with the time at its end, which takes the room it needs.
+fn draw_live_title_and_clock(p: &mut Painter, full: RectF, l: &crate::panels::Live, theme: &crate::config::Theme) {
+    let has_lyric = live_lyric(l).is_some();
     let time = clock::clock_text().0;
-    let st = TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() };
-    let w = (p.text_width(&time, &st).ceil() + 1.0).min(area.w / 2.0);
-    draw_live_title(p, RectF { w: (area.w - w - GAP).max(0.0), ..area }, l, theme);
-    p.text(&time, RectF { x: area.x + area.w - w, w, ..area }, &st);
+    let w = p.text_width(&time, &live_clock_font(has_lyric).style(theme)).ceil() + 1.0;
+    let lines = live_text_layout(live_content_area(full, has_lyric), l, Some(w));
+    draw_live_lines(p, &lines, theme);
+    if let Some((rect, font)) = lines.clock {
+        p.text(&time, rect, &font.style(theme));
+    }
 }
 
 /// The unread count on the closed island (#73): small, in the accent colour.
@@ -638,6 +725,7 @@ impl App {
             pressed_in: false,
             half_char: None,
             ime_typed: String::new(),
+            text_cursor: Default::default(),
             popups: PopupQueue::default(),
             waiting: Vec::new(),
             rating: Rating::new(),
@@ -662,6 +750,7 @@ impl App {
         };
         app.resize_content()?;
         taskbar::sync(&app.cfg.current, &app.dev, &app.tx);
+        crate::switcher::sync(&app.cfg.current, &app.dev);
         app.update_foreground_watch();
         app.presence = app.compute_presence();
         app.place(app.rest_size(), false)?;
@@ -689,7 +778,9 @@ impl App {
 
     /// Listens for Caps Lock only while its popup can show.
     fn update_caps_lock(&mut self) {
-        let want = listens_for_caps(self.cfg.current.popups.caps_lock, self.size);
+        let takes_keys = taskbar::enabled() || self.cfg.current.general.alt_tab == crate::config::Opens::PixelPerch;
+        let ours_in_front = takes_keys && taskbar::winwatch::foreground().is_some_and(taskbar::winwatch::is_this_program);
+        let want = listens_for_caps(self.cfg.current.popups.caps_lock, self.size, ours_in_front);
         if want == self.caps_registered {
             return;
         }
@@ -933,10 +1024,6 @@ impl App {
         unsafe { GetTickCount64() }
     }
 
-    fn stop_reminder_ring(&self) {
-        crate::reminders::stop_all();
-    }
-
     /// Queues a popup and shows it unless the island is open, hidden or paused.
     fn push_popup(&mut self, k: PopupKind) {
         if !popup_allowed(&k, windows_settings::popups_suppressed_now) {
@@ -1042,8 +1129,17 @@ impl App {
     /// The size the island takes while closed.
     fn rest_size(&self) -> SizeClass {
         let island = &self.cfg.current.island;
-        let wide_music = island.music_title || (self.cfg.current.music.lyrics && self.cfg.current.music.closed_lyrics);
-        rest_size(self.presence, self.is_live(), island.idle, island.music_line, wide_music)
+        let music = &self.cfg.current.music;
+        let live = self.panels.iter().find_map(|p| p.live());
+        let closed_lyrics = music.lyrics && music.closed_lyrics;
+        let pin_lyrics = should_pin_lyrics(
+            self.presence,
+            live.is_some(),
+            live.as_ref().is_some_and(|l| l.has_lyrics),
+            closed_lyrics && music.pin_closed_lyrics,
+            island.music_line,
+        );
+        rest_size_for(self.presence, live.is_some(), island.idle, island.music_line, island.music_title || closed_lyrics, pin_lyrics)
     }
 
     /// Whether music started or ended while closed, for another size, or to
@@ -1242,6 +1338,7 @@ impl App {
         let panels = &mut self.panels;
         let mut hits = Vec::new();
         let mut shapes = Vec::new();
+        let mut cursor = None;
         let res = draw_on(self.visual.content_surface(), &self.dev.dwrite, &self.text, &theme, self.monitor.scale, |p| {
             if crate::i18n::rtl() {
                 p.mirror(cw);
@@ -1255,6 +1352,7 @@ impl App {
                     }
                     panels[active].draw(p, area, &mut hits);
                     shapes = p.take_shapes();
+                    cursor = p.take_cursor();
                 }
                 SizeClass::Slim => {
                     // No room for art here: the line may glow in the music's colour.
@@ -1279,8 +1377,8 @@ impl App {
                             None => p.icon('\u{E8D6}', r, 13.0, l.color),
                         }
                         match live_middle(size, clock_on) {
-                            LiveMiddle::Title => draw_live_title(p, live_title_area(full), l, &theme),
-                            LiveMiddle::TitleAndClock => draw_live_title_and_clock(p, live_title_area(full), l, &theme),
+                            LiveMiddle::Title => draw_live_title(p, full, l, &theme),
+                            LiveMiddle::TitleAndClock => draw_live_title_and_clock(p, full, l, &theme),
                             LiveMiddle::Clock => {
                                 let dot = panels.iter().find_map(|p| p.strip_indicator());
                                 draw_idle(p, live_title_area(full), &theme, date, dot, panels.iter().find_map(|p| p.countdown()), 1.0);
@@ -1307,6 +1405,9 @@ impl App {
         }
         let seen = crate::ui::scroll::take();
         self.hits = hits;
+        let island = island_region(self.target_rect, self.window_rect);
+        let cursor = cursor.map(|c| crate::ui::ime::in_window(c, self.monitor.scale, (island.left, island.top)));
+        self.text_cursor.drawn(self.hwnd(), cursor);
         let slide = std::mem::take(&mut self.slide_tab_dot);
         let dot = (size == SizeClass::Expanded).then(|| tab_dot_rect(full, order.len(), active, crate::i18n::rtl().then_some(cw)));
         self.sync_tab_dot(dot, theme.text, slide);
@@ -1383,7 +1484,7 @@ impl App {
             return;
         }
         self.glide_drawn = at;
-        self.panels[self.active].set_scroll(at);
+        self.panels[self.active].set_scroll(crate::ui::glide::on_pixel(at, self.monitor.scale));
         self.redraw();
         match &self.frames {
             Some(f) if self.glide.moving() => f.done(),
@@ -1407,7 +1508,7 @@ impl App {
     /// The thumb follows the pointer, and so does the tab.
     fn drag_bar(&mut self, x: f32, y: f32) {
         let (Some(info), Some(into)) = (self.scroll, self.bar_drag) else { return };
-        let to = info.offset_for(info.along(x, y) - into);
+        let to = crate::ui::glide::on_pixel(info.offset_for(info.along(x, y) - into), self.monitor.scale);
         self.panels[self.active].set_scroll(to);
         self.glide.jump(to);
         self.redraw();
@@ -1463,7 +1564,7 @@ impl App {
             } else {
                 let _ = KillTimer(Some(self.hwnd()), TIMER_IDLE);
             }
-            let live = (self.size == SizeClass::Music && !self.paused && self.presence != Presence::Hidden)
+            let live = (self.size == SizeClass::Music && allows_island_action(self.paused, self.presence))
                 .then(|| self.panels.iter().find_map(|p| p.live()))
                 .flatten();
             if let Some(ms) = closed_lyric_delay(self.size, self.paused, self.presence, live.as_ref()) {
@@ -1854,13 +1955,6 @@ impl App {
             | AppEvent::Places { .. }
             | AppEvent::TimerEnded(_)
             | AppEvent::ReminderDue
-            | AppEvent::WaterDue
-            | AppEvent::HabitDue { .. }
-            | AppEvent::WaterPopupConfirm
-            | AppEvent::WaterPopupDismiss
-            | AppEvent::WaterPopupSnooze
-            | AppEvent::HabitPopupDone { .. }
-            | AppEvent::HabitPopupSnooze { .. }
             | AppEvent::CalendarsChanged
             | AppEvent::EventSoon { .. }
             | AppEvent::Wallpaper(_)
@@ -1878,8 +1972,17 @@ impl App {
             | AppEvent::Brightness(_)
             | AppEvent::BluetoothConnected { .. }
             | AppEvent::BluetoothDisconnected { .. }
-            | AppEvent::WifiChanged { .. } => {}
+            | AppEvent::WifiChanged { .. }
+            | AppEvent::WaterDue
+            | AppEvent::WaterPopupConfirm
+            | AppEvent::WaterPopupDismiss
+            | AppEvent::WaterPopupSnooze
+            | AppEvent::HabitDue { .. }
+            | AppEvent::HabitPopupDone { .. }
+            | AppEvent::HabitPopupSnooze { .. } => {}
             AppEvent::TrayChanged => crate::settings::window::tray_changed(),
+            AppEvent::DockSearch(news) => taskbar::on_launcher_news(news),
+            AppEvent::CloseDockSearch => taskbar::close_launcher(),
         }
     }
 
@@ -1986,6 +2089,7 @@ impl App {
         self.tray.set_visible(tray_visible(&self.cfg.current));
         let cfg = &self.cfg.current;
         taskbar::sync(cfg, &self.dev, &self.tx);
+        crate::switcher::sync(cfg, &self.dev);
         let new_order = panel_ids(cfg);
         let old_order: Vec<PanelId> = self.panels.iter().map(|p| p.id()).collect();
         if new_order != old_order {
@@ -2172,8 +2276,11 @@ impl App {
             let on = self.target_rect.contains(pt.x, pt.y);
             overlay::set_click_through(self.hwnd(), !(on && self.takes_clicks()));
         }
-        // The pointer on its way to click the question doesn't open the island over it.
-        let asking = self.popups.current(now) == Some(&PopupKind::Rate);
+        // The pointer on its way to click the question/action popup doesn't open the island over it.
+        let asking = matches!(
+            self.popups.current(now),
+            Some(PopupKind::Rate | PopupKind::Water { .. } | PopupKind::Habit { .. })
+        );
         if !asking && opens_on_hover(self.cfg.current.island.open_on) && self.dwell.update(inside, now, delay) {
             self.open_from_closed();
             return;
@@ -2424,6 +2531,10 @@ impl App {
                 self.finish_shrink();
                 Some(LRESULT(0))
             }
+            WM_APP_FRONT => {
+                self.update_caps_lock();
+                Some(LRESULT(0))
+            }
             WM_APP_FOREGROUND => {
                 // Once more in a moment: some change after they have said so.
                 self.recheck_looks = RECHECK_LOOKS;
@@ -2567,7 +2678,7 @@ impl App {
                 unsafe {
                     let _ = KillTimer(Some(self.hwnd()), TIMER_LYRIC);
                 }
-                if self.size == SizeClass::Music && !self.paused && self.presence != Presence::Hidden {
+                if self.size == SizeClass::Music && allows_island_action(self.paused, self.presence) {
                     self.redraw();
                 }
                 Some(LRESULT(0))
@@ -2618,6 +2729,7 @@ impl App {
             }
             WM_IME_STARTCOMPOSITION if self.size == SizeClass::Expanded => {
                 self.ime_typed.clear();
+                self.text_cursor.composing(self.hwnd(), true);
                 Some(LRESULT(0))
             }
             WM_IME_COMPOSITION if self.size == SizeClass::Expanded => {
@@ -2626,6 +2738,9 @@ impl App {
                     let done = ime_string(self.hwnd(), GCS_RESULTSTR);
                     self.ime_retype(&done);
                     self.ime_typed.clear();
+                    // What is composed next starts here.
+                    self.text_cursor.composing(self.hwnd(), false);
+                    self.text_cursor.composing(self.hwnd(), true);
                 }
                 if flags & GCS_COMPSTR.0 != 0 || flags & GCS_RESULTSTR.0 == 0 {
                     // Nothing named: the composition was taken back.
@@ -2637,7 +2752,13 @@ impl App {
             WM_IME_ENDCOMPOSITION if self.size == SizeClass::Expanded => {
                 // Ended with nothing given: what was shown goes.
                 self.ime_retype("");
+                self.text_cursor.composing(self.hwnd(), false);
                 Some(LRESULT(0))
+            }
+            WM_IME_REQUEST if self.text_cursor.answer(self.hwnd(), wparam.0, lparam) => Some(LRESULT(1)),
+            WM_KILLFOCUS => {
+                self.text_cursor.lost_keyboard(self.hwnd());
+                None
             }
             WM_APP_PREVIEW => {
                 if let (Some(p), Some(s)) = (&mut self.preview, Signal::from_id(wparam.0)) {
@@ -2853,23 +2974,23 @@ impl App {
                         if let Some(action) = crate::popups::popup_hit_at(&kind, rect, x, y) {
                             match action {
                                 crate::popups::PopupAction::WaterConfirm => {
-                                    self.stop_reminder_ring();
+                                    crate::reminders::stop(crate::reminders::ReminderKind::Water);
                                     self.tx.send(crate::events::AppEvent::WaterPopupConfirm);
                                 }
                                 crate::popups::PopupAction::WaterDismiss => {
-                                    self.stop_reminder_ring();
+                                    crate::reminders::stop(crate::reminders::ReminderKind::Water);
                                     self.tx.send(crate::events::AppEvent::WaterPopupDismiss);
                                 }
                                 crate::popups::PopupAction::WaterSnooze => {
-                                    self.stop_reminder_ring();
+                                    crate::reminders::stop(crate::reminders::ReminderKind::Water);
                                     self.tx.send(crate::events::AppEvent::WaterPopupSnooze);
                                 }
                                 crate::popups::PopupAction::HabitDone(id) => {
-                                    self.stop_reminder_ring();
+                                    crate::reminders::stop(crate::reminders::ReminderKind::Habit);
                                     self.tx.send(crate::events::AppEvent::HabitPopupDone { id });
                                 }
                                 crate::popups::PopupAction::HabitSnooze(id) => {
-                                    self.stop_reminder_ring();
+                                    crate::reminders::stop(crate::reminders::ReminderKind::Habit);
                                     self.tx.send(crate::events::AppEvent::HabitPopupSnooze { id });
                                 }
                             }
@@ -2879,7 +3000,7 @@ impl App {
                             self.close_popup();
                             return Some(LRESULT(0));
                         }
-                        // Clicked reminder popup outside buttons: keep showing (do not dismiss ringing).
+                        // Keep actionable reminder visible until a button is tapped.
                         return Some(LRESULT(0));
                     }
                 }
@@ -3011,6 +3132,7 @@ impl App {
 
 impl Drop for App {
     fn drop(&mut self) {
+        crate::switcher::stop();
         taskbar::shutdown();
         tools::convert::end();
         foreground::stop();
@@ -3028,7 +3150,7 @@ impl Drop for App {
 
 /// The composing keyboard's string of this kind (what it is putting
 /// together, or what it gives).
-fn ime_string(hwnd: HWND, kind: IME_COMPOSITION_STRING) -> String {
+pub(crate) fn ime_string(hwnd: HWND, kind: IME_COMPOSITION_STRING) -> String {
     unsafe {
         let ctx = ImmGetContext(hwnd);
         if ctx.is_invalid() {
@@ -3046,13 +3168,13 @@ fn ime_string(hwnd: HWND, kind: IME_COMPOSITION_STRING) -> String {
 
 /// How to get from what is typed (`shown`) to `want`: how many characters
 /// to take back, then what to type. Only the part that differs is redone.
-fn ime_steps(shown: &str, want: &str) -> (usize, String) {
+pub(crate) fn ime_steps(shown: &str, want: &str) -> (usize, String) {
     let same = shown.chars().zip(want.chars()).take_while(|(a, b)| a == b).count();
     (shown.chars().count() - same, want.chars().skip(same).collect())
 }
 
 /// The character a `WM_CHAR` completes: some (emoji) come as two.
-fn joined(half: &mut Option<u16>, unit: u16) -> Option<char> {
+pub(crate) fn joined(half: &mut Option<u16>, unit: u16) -> Option<char> {
     let first = half.take();
     if (0xD800..0xDC00).contains(&unit) {
         *half = Some(unit);
@@ -3424,8 +3546,10 @@ mod tests {
     #[test]
     fn caps_lock_is_not_listened_for_while_the_island_is_open() {
         for size in SizeClass::ALL {
-            assert_eq!(listens_for_caps(true, size), size != SizeClass::Expanded, "{size:?}");
-            assert!(!listens_for_caps(false, size), "{size:?}");
+            assert_eq!(listens_for_caps(true, size, false), size != SizeClass::Expanded, "{size:?}");
+            assert!(!listens_for_caps(false, size, false), "{size:?}");
+            // Nor while the dock's Start or Settings has the keyboard.
+            assert!(!listens_for_caps(true, size, true), "{size:?}");
         }
     }
 
@@ -3454,6 +3578,7 @@ mod tests {
             playing: true,
             title: "A song with quite a long name that goes on and on".into(),
             artist: "Artist".into(),
+            has_lyrics: true,
             lyric: Some("and a line of its lyrics that is longer than the island".into()),
             next_lyric_ms: None,
         };
@@ -3462,27 +3587,92 @@ mod tests {
         let (w, h) = island_size_dip(&cfg, SizeClass::Music);
         crate::ui::painter::shot::take("closed-song-clock", w as u32, 2 * h as u32, |p| {
             let full = RectF { x: 0.0, y: 0.0, w, h };
-            draw_live_title_and_clock(p, live_title_area(full), &live, &theme);
-            draw_live_title(p, live_title_area(RectF { y: h, ..full }), &live, &theme);
+            draw_live_title_and_clock(p, full, &live, &theme);
+            draw_live_title(p, RectF { y: h, ..full }, &live, &theme);
         });
     }
 
-    #[test]
-    fn closed_music_subtitle_prefers_lyric_and_falls_back_to_artist() {
-        let mut live = crate::panels::Live {
+    fn song(lyric: Option<&str>) -> crate::panels::Live {
+        crate::panels::Live {
             art: None,
             color: crate::config::Rgba(0xFF, 0xFF, 0xFF, 0xFF),
             playing: true,
             title: "Song".into(),
             artist: "Artist".into(),
-            lyric: Some("Current lyric line".into()),
-            next_lyric_ms: Some(2_400),
-        };
-        assert_eq!(live_subtitle(&live), "Current lyric line");
-        live.lyric = Some(String::new());
-        assert_eq!(live_subtitle(&live), "Artist");
-        live.lyric = None;
-        assert_eq!(live_subtitle(&live), "Artist");
+            has_lyrics: lyric.is_some(),
+            lyric: lyric.map(String::from),
+            next_lyric_ms: None,
+        }
+    }
+
+    const SONG_AREA: RectF = RectF { x: 40.0, y: 0.0, w: 240.0, h: 34.0 };
+
+    #[test]
+    fn a_lyric_stands_out_over_the_song_title() {
+        // #427: the line being sung is what people look for.
+        let live = song(Some(" Current lyric line "));
+        let t = live_text_layout(SONG_AREA, &live, None);
+        let (lyric, title) = (t.primary, t.secondary.unwrap());
+        assert_eq!((lyric.text, title.text), ("Current lyric line", "Song"));
+        assert_eq!((lyric.font.size, lyric.font.weight), (12.5, 600));
+        assert_eq!((title.font.size, title.font.weight), (10.0, 400));
+        assert_eq!((lyric.rect.x, lyric.rect.w), (SONG_AREA.x, SONG_AREA.w), "the whole width");
+        assert!(title.rect.w <= SONG_AREA.w * 0.65);
+        assert!(lyric.rect.y >= SONG_AREA.y && lyric.rect.y + lyric.rect.h <= title.rect.y);
+        assert!(title.rect.y + title.rect.h <= SONG_AREA.y + SONG_AREA.h);
+        assert_eq!(t.clock, None);
+        let theme = Config::default().active_theme().clone();
+        let (lyric, title) = (lyric.font.style(&theme), title.font.style(&theme));
+        assert_eq!((lyric.color, title.color), (theme.text, theme.subtext));
+        assert!(lyric.ellipsis && title.ellipsis, "one line each");
+    }
+
+    #[test]
+    fn without_a_lyric_the_title_stays_over_the_artist() {
+        for lyric in [None, Some(""), Some("  ")] {
+            let live = song(lyric);
+            let t = live_text_layout(SONG_AREA, &live, None);
+            let (title, artist) = (t.primary, t.secondary.unwrap());
+            assert_eq!((title.text, artist.text), ("Song", "Artist"), "{lyric:?}");
+            assert_eq!((title.font.size, title.font.weight, title.font.bright), (12.0, 600, true));
+            assert_eq!((artist.font.size, artist.font.weight, artist.font.bright), (11.0, 400, false));
+            assert_eq!(title.rect, RectF { y: 2.0, h: 15.0, ..SONG_AREA });
+            assert_eq!(artist.rect, RectF { y: 17.0, h: 14.0, ..SONG_AREA });
+
+            let t = live_text_layout(SONG_AREA, &live, Some(40.0));
+            let (clock, font) = t.clock.unwrap();
+            assert_eq!(clock, RectF { x: 240.0, w: 40.0, ..SONG_AREA }, "beside both lines");
+            assert_eq!((font.size, font.weight, font.bright), (12.5, 600, true));
+            assert_eq!((t.primary.rect.w, t.secondary.unwrap().rect.w), (190.0, 190.0));
+        }
+        let live = crate::panels::Live { artist: String::new(), ..song(None) };
+        let t = live_text_layout(SONG_AREA, &live, None);
+        assert_eq!((t.primary.rect, t.secondary), (RectF { y: 9.0, h: 16.0, ..SONG_AREA }, None), "alone in the middle");
+    }
+
+    #[test]
+    fn a_lyric_gets_more_room_between_the_cover_and_the_bars() {
+        let full = RectF { x: 12.0, y: 0.0, w: 326.0, h: 34.0 };
+        let (lyric, title) = (live_content_area(full, true), live_content_area(full, false));
+        assert_eq!(title, live_title_area(full));
+        assert!(lyric.w > title.w);
+        assert!(lyric.x > full.x + LIVE_PAD + LIVE_ART, "after the cover");
+        assert!(lyric.x + lyric.w < full.x + full.w - LIVE_PAD - 4.0 - LIVE_BARS_W, "before the bars");
+    }
+
+    #[test]
+    fn under_a_lyric_the_clock_takes_room_from_the_title_only() {
+        let live = song(Some("Current lyric line"));
+        // The last one needs more than there is.
+        for clock_w in [30.0, 60.0, 500.0] {
+            let t = live_text_layout(SONG_AREA, &live, Some(clock_w));
+            let (title, (clock, font)) = (t.secondary.unwrap(), t.clock.unwrap());
+            assert_eq!((t.primary.rect.x, t.primary.rect.w), (SONG_AREA.x, SONG_AREA.w));
+            assert!(title.rect.w > 0.0 && title.rect.x + title.rect.w < clock.x, "a gap between them");
+            assert_eq!(clock.x + clock.w, SONG_AREA.x + SONG_AREA.w, "at the end");
+            assert_eq!((clock.y, clock.h), (title.rect.y, title.rect.h), "on the title's line");
+            assert_eq!(font, LiveFont { size: 10.0, weight: 600, bright: false, align: Align::Right });
+        }
     }
 
     #[test]
@@ -3493,9 +3683,12 @@ mod tests {
             playing: true,
             title: "Song".into(),
             artist: "Artist".into(),
+            has_lyrics: true,
             lyric: Some("Line".into()),
             next_lyric_ms: Some(1_800),
         };
+        assert_eq!(closed_lyric_delay(SizeClass::Music, false, Presence::Slim, Some(&live)), Some(1_800));
+        assert_eq!(closed_lyric_delay(SizeClass::Music, false, Presence::FullscreenClock, Some(&live)), None);
         assert_eq!(closed_lyric_delay(SizeClass::Music, false, Presence::Normal, Some(&live)), Some(1_800));
         assert_eq!(closed_lyric_delay(SizeClass::Expanded, false, Presence::Normal, Some(&live)), None);
         assert_eq!(closed_lyric_delay(SizeClass::Collapsed, false, Presence::Normal, Some(&live)), None);

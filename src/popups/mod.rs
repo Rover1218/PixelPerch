@@ -243,7 +243,7 @@ pub fn popup_content(k: &PopupKind) -> PopupContent {
         PopupKind::Error(msg) => ('\u{E783}', tr("Settings error").into(), msg.clone(), None),
         PopupKind::Timer { minutes } => ('\u{E916}', tr("Time's up").into(), trf("Your {} minute timer", &[minutes]), None),
         PopupKind::Reminder { what, when } => ('\u{E787}', what.clone(), when.clone(), None),
-        PopupKind::Water { title, detail } => ('\u{EC32}', title.clone(), detail.clone(), None),
+        PopupKind::Water { title, detail } => (crate::ui::painter::Painter::WATER_CUP_GLYPH, title.clone(), detail.clone(), None),
         PopupKind::Habit { title, detail, glyph, .. } => (*glyph, title.clone(), detail.clone(), None),
         PopupKind::Notification { app, title, body, .. } => {
             let (head, line) = notification_lines(app, title, body);
@@ -299,22 +299,38 @@ fn popup_actions(k: &PopupKind) -> Vec<(String, PopupAction)> {
 pub fn popup_hit_at(k: &PopupKind, r: RectF, x: f32, y: f32) -> Option<PopupAction> {
     let mut hits = Vec::new();
     layout_popup_actions(k, r, &mut hits);
-    hits.into_iter().find(|h| h.rect.contains(x, y)).map(|h| h.action)
+    if let Some(h) = hits.iter().find(|h| h.rect.contains(x, y)) {
+        return Some(h.action.clone());
+    }
+    // Forgiving: clicks on the lower action band pick the nearest button.
+    if !hits.is_empty() && y >= r.y + r.h * 0.45 {
+        let mut best: Option<(f32, PopupAction)> = None;
+        for h in &hits {
+            let cx = h.rect.x + h.rect.w / 2.0;
+            let cy = h.rect.y + h.rect.h / 2.0;
+            let d = (cx - x).abs() + (cy - y).abs() * 0.5;
+            if best.as_ref().map(|(bd, _)| d < *bd).unwrap_or(true) {
+                best = Some((d, h.action.clone()));
+            }
+        }
+        return best.map(|(_, a)| a);
+    }
+    None
 }
 
 fn layout_popup_actions(k: &PopupKind, r: RectF, hits: &mut Vec<PopupHit>) {
     let actions = popup_actions(k);
     if actions.is_empty() { return; }
-    let btn_h = 22.0;
-    let gap = 6.0;
-    let mut bw = 58.0;
-    let total_w = actions.len() as f32 * bw + (actions.len().saturating_sub(1) as f32) * gap;
-    let max_w = r.w - 72.0;
-    if total_w > max_w && !actions.is_empty() {
-        bw = ((max_w - (actions.len().saturating_sub(1) as f32) * gap) / actions.len() as f32).max(44.0);
-    }
-    let mut x = r.x + r.w - 12.0 - (actions.len() as f32 * bw + (actions.len().saturating_sub(1) as f32) * gap);
-    let y = r.y + r.h - btn_h - 8.0;
+    let btn_h = 28.0;
+    let gap = 8.0;
+    let left = r.x + 58.0; // after icon tile
+    let right = r.x + r.w - 12.0;
+    let avail = (right - left).max(120.0);
+    let n = actions.len() as f32;
+    let bw = ((avail - gap * (n - 1.0)) / n).clamp(60.0, 140.0);
+    let total = bw * n + gap * (n - 1.0);
+    let mut x = left + ((avail - total) / 2.0).max(0.0);
+    let y = r.y + r.h - btn_h - 10.0;
     for (_, action) in actions {
         hits.push(PopupHit { rect: RectF { x, y, w: bw, h: btn_h }, action });
         x += bw + gap;
@@ -329,37 +345,41 @@ pub fn draw(p: &mut Painter, r: RectF, k: &PopupKind) {
     }
     let theme = p.theme.clone();
     let accent = if matches!(k, PopupKind::Error(_)) { Rgba(0xFF, 0x6B, 0x6B, 0xFF) } else { theme.accent };
+    let show_icon = !matches!(k, PopupKind::Water { .. });
     let tile = RectF { x: r.x + 12.0, y: r.y + (r.h - 40.0) / 2.0, w: 40.0, h: 40.0 };
     // A notification shows its app's own picture once it is ready (#24).
     let app = match k {
         PopupKind::Notification { aumid, .. } => crate::ui::app_icons::get(aumid),
         _ => None,
     };
-    match app {
-        Some(bmp) => p.scaled_image(&bmp, RectF { x: tile.x + 4.0, y: tile.y + 4.0, w: 32.0, h: 32.0 }),
-        None => {
-            p.round_rect(tile, 12.0, Rgba(accent.0, accent.1, accent.2, 0x2E));
-            p.icon(c.glyph, tile, 18.0, accent);
+    if show_icon {
+        match app {
+            Some(bmp) => p.scaled_image(&bmp, RectF { x: tile.x + 4.0, y: tile.y + 4.0, w: 32.0, h: 32.0 }),
+            None => {
+                p.round_rect(tile, 12.0, Rgba(accent.0, accent.1, accent.2, 0x2E));
+                p.icon(c.glyph, tile, 18.0, accent);
+            }
         }
     }
 
     let actions = popup_actions(k);
     let has_actions = !actions.is_empty();
-    let text_x = tile.x + tile.w + 12.0;
+    let text_x = if show_icon { tile.x + tile.w + 12.0 } else { r.x + 16.0 };
     let text_w = r.x + r.w - 16.0 - text_x;
     let title = TextStyle { size: 13.0, weight: 600, color: theme.text, ..TextStyle::default() };
     let sub = TextStyle { size: 12.0, weight: 400, color: theme.subtext, ..TextStyle::default() };
-    let title_y = if has_actions { r.y + 6.0 } else { r.y + 10.0 };
-    let detail_y = if has_actions { r.y + 24.0 } else { r.y + 30.0 };
+    let title_y = if has_actions { r.y + 8.0 } else { r.y + 18.0 };
+    let detail_y = if has_actions { r.y + 28.0 } else { r.y + 40.0 };
     p.text(&c.title, RectF { x: text_x, y: title_y, w: text_w, h: 20.0 }, &title);
     p.text(&c.detail, RectF { x: text_x, y: detail_y, w: text_w, h: 18.0 }, &sub);
 
     if has_actions {
         let mut hits = Vec::new();
         layout_popup_actions(k, r, &mut hits);
-        let btn_style = TextStyle { size: 10.5, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
+        let btn_style = TextStyle { size: 11.5, weight: 700, color: theme.text, align: Align::Center, ..TextStyle::default() };
         for (hit, (label, _)) in hits.iter().zip(actions.iter()) {
-            p.round_rect(hit.rect, 7.0, Rgba(accent.0, accent.1, accent.2, 0x2A));
+            p.round_rect(hit.rect, 8.0, Rgba(accent.0, accent.1, accent.2, 0x3A));
+            p.round_rect_stroke(hit.rect, 8.0, 1.0, Rgba(accent.0, accent.1, accent.2, 0x70));
             p.text(label, hit.rect, &btn_style);
         }
     }

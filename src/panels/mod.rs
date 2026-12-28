@@ -255,6 +255,8 @@ pub struct Live {
     pub artist: String,
     /// Current synced lyric line for the closed island, when enabled.
     pub lyric: Option<String>,
+    /// Synced lyrics are available for the closed island, even between lines.
+    pub has_lyrics: bool,
     /// Delay until the next lyric timestamp (ms), for a one-shot redraw.
     pub next_lyric_ms: Option<u32>,
 }

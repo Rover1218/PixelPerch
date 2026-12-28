@@ -376,7 +376,6 @@ Open data folder	Открыть папку данных
 Open height	Высота в открытом виде
 Open width	Ширина в открытом виде
 Open {}	Открыть {}
-Opens Windows' search	Открывает поиск Windows
 Opens the Search tab from any app	Открывает вкладку «Поиск» из любого приложения
 Over maximised windows	Над развернутыми окнами
 PC screen only	Только экран компьютера
@@ -442,6 +441,40 @@ Screenshot taken	Снимок экрана сделан
 Search	Поиск
 Search key	Клавиши поиска
 Search on the dock	Поиск в доке
+Recently added	Недавно добавленные
+Account settings	Параметры учётной записи
+Alt+Tab shows	Alt+Tab показывает
+Apps	Приложения
+Cloud storage	Облачное хранилище
+Good afternoon, {}	Добрый день, {}
+Good evening, {}	Добрый вечер, {}
+Good morning, {}	Доброе утро, {}
+Hibernate	Гибернация
+It opens PixelPerch's Start, and Win+S its Search, where chosen above	Она открывает «Пуск» PixelPerch, а Win+S — его поиск, если они выбраны выше
+Local account	Локальная учётная запись
+Lock	Заблокировать
+Microsoft account	Учётная запись Майкрософт
+Move to front	Переместить в начало
+My Microsoft account	Моя учётная запись Майкрософт
+Pin to Start	Закрепить на начальном экране
+PixelPerch's own has live windows gliding past, the chosen one large	В PixelPerch живые окна скользят мимо, а выбранное показано крупно
+PixelPerch's own has your pins, all apps, your account and power	В меню PixelPerch есть закреплённые и все приложения, учётная запись и питание
+PixelPerch's own keeps its history apart from the island's	Поиск PixelPerch хранит историю отдельно от истории острова
+Right-click an app to pin it here	Щёлкните приложение правой кнопкой, чтобы закрепить его здесь
+Run as administrator	Запуск от имени администратора
+Search opens	Поиск открывает
+Show in folder	Показать в папке
+Shut down	Завершение работы
+Sign out	Выйти
+Sleep	Спящий режим
+Start opens	«Пуск» открывает
+The button beside Start	Кнопка рядом с «Пуском»
+Uninstall	Удалить
+Unpin from Start	Открепить от начального экрана
+View account	Просмотреть учётную запись
+View my benefits	Мои преимущества
+What you open here is kept for next time	То, что вы откроете здесь, сохранится до следующего раза
+With the Windows key too	И клавишей Windows
 Search the web for “{}”	Искать «{}» в Интернете
 Second screen only	Только второй экран
 Secured	Защищено
@@ -807,119 +840,127 @@ Older days go at the next start or the next day	Старое удаляется 
 2 years	2 года
 Compact status icons	Компактные значки состояния
 Less space between the status icons, without smaller icons	Меньше места между значками состояния без уменьшения их размера
-Water	Water
-Water reminders	Water reminders
-Show a reminder to drink water	Show a reminder to drink water
-Reminder interval	Reminder interval
-How often to remind you	How often to remind you
-Daily goal	Daily goal
-Cup size	Cup size
-Active from	Active from
-Hour when reminders can start (local time)	Hour when reminders can start (local time)
-Active until	Active until
-Hour when reminders stop (local time)	Hour when reminders stop (local time)
-Show popup	Show popup
-Show an island popup when it is time to drink	Show an island popup when it is time to drink
-Play a sound with the reminder	Play a sound with the reminder
-Water reminders are off	Water reminders are off
-Next reminder: {}	Next reminder: {}
-{} (in {}h {}m)	{} (in {}h {}m)
-{} (in {} min)	{} (in {} min)
-No reminder scheduled	No reminder scheduled
-No drink logged today	No drink logged today
-Undo	Undo
-cups	cups
-Now	Сейчас
+Pin lyrics	Закрепить текст
+Pin lyrics over maximised windows	Закрепить текст песни поверх развёрнутых окон
+Keep closed-island lyrics visible instead of shrinking to a thin line	Закрытый остров продолжает показывать текст песни вместо того, чтобы сворачиваться в тонкую линию
+Stay visible on notifications	Оставлять видимой при уведомлениях
+With Auto-hide on: keep the dock out while an app has an unread notification or flashes	При включённом автоскрытии: держать панель открытой, пока у приложения есть непрочитанное уведомление или оно мигает
 +{} ml	+{} ml
 Active days	Active days
+Active from	Active from
+Active until	Active until
+Add 09:00	Add 09:00
+Add time	Add time
+Cup size	Cup size
 Cups	Cups
+Daily goal	Daily goal
 Daily goal reached	Daily goal reached
 Daily summary	Daily summary
-Display unit	Display unit
-Every day	Every day
-How long Snooze waits	How long Snooze waits
-How much one quick-add button adds	How much one quick-add button adds
-How much water you want to drink in a day	How much water you want to drink in a day
-How water amounts are shown	How water amounts are shown
-Keep reminding after the daily goal is reached	Keep reminding after the daily goal is reached
-Millilitres	Millilitres
-Millilitres and cups	Millilitres and cups
-Next reminder time	Next reminder time
-Pause 2h	Pause 2h
-Paused until {}	Paused until {}
-Popup details	Popup details
-Quick add amount	Quick add amount
-Recent drinks	Recent drinks
-Remaining amount	Remaining amount
-Remind after goal	Remind after goal
-Reset today	Reset today
-Resume	Resume
-Second quick-add button in the panel	Second quick-add button in the panel
-Snooze time	Snooze time
-Snooze {}m	Snooze {}m
-Time for a glass of water	Time for a glass of water
-Time to drink water	Time to drink water
-Weekdays	Weekdays
-Weekends	Weekends
-What the reminder popup shows	What the reminder popup shows
-When reminders are allowed	When reminders are allowed
-{}  •  {} ml	{}  •  {} ml
-{} / {} ml	{} / {} ml
-{} / {} ml  •  {} / {} {}	{} / {} ml  •  {} / {} {}
-{} / {} ml  •  {} {}	{} / {} ml  •  {} {}
-{} / {} {}	{} / {} {}
-{} ml left today	{} ml left today
-{}% of daily goal  •  {} ml left	{}% of daily goal  •  {} ml left
-Add 09:00	Add 09:00
 Days	Days
 Days: {}  •  Times: {}	Days: {}  •  Times: {}
 Default snooze	Default snooze
 Delete	Delete
+Disabled	Disabled
+Display unit	Display unit
+Done	??????
 Done today	Done today
 Done/Undo	Done/Undo
-Enable medication and habit reminders	Enable medication and habit reminders
-Habit	Habit
-Habit reminders	Habit reminders
-Habit time	Habit time
-Habits	Habits
-How long a habit is postponed	How long a habit is postponed
-Medication	Medication
-Medication time	Medication time
-New habit or medication	New habit or medication
-No times	No times
-Pending	Pending
-Play a sound with habit reminders	Play a sound with habit reminders
-Show a small indicator on the closed island when something is due	Show a small indicator on the closed island when something is due
-Show an island popup when a habit is due	Show an island popup when a habit is due
-Show on island	Show on island
-{}  •  {}	{}  •  {}
-{} / {} done today	{} / {} done today
-Add time	Add time
-Disabled	Disabled
 Dose/note	Dose/note
 Edit reminder	Edit reminder
+Enable medication and habit reminders	Enable medication and habit reminders
 Enabled	Enabled
+Every day	Every day
+Habit	Habit
 Habit popups	Habit popups
+Habit reminders	Habit reminders
 Habit sound	Habit sound
+Habit time	Habit time
+Habits	Habits
 Health	Health
+Hour when reminders can start (local time)	Hour when reminders can start (local time)
+Hour when reminders stop (local time)	Hour when reminders stop (local time)
+How long Snooze waits	How long Snooze waits
+How long a habit is postponed	How long a habit is postponed
+How much one quick-add button adds	How much one quick-add button adds
+How much water you want to drink in a day	How much water you want to drink in a day
+How often to remind you	How often to remind you
+How water amounts are shown	How water amounts are shown
+I drank	?????(?)
+Keep reminding after the daily goal is reached	Keep reminding after the daily goal is reached
+Medication	Medication
+Medication time	Medication time
+Millilitres	Millilitres
+Millilitres and cups	Millilitres and cups
 Name	Name
 New habit	New habit
+New habit or medication	New habit or medication
 New med	New med
 New reminder	New reminder
+Next reminder time	Next reminder time
+Next reminder: {}	Next reminder: {}
+No drink logged today	No drink logged today
+No habits yet. Add a medication or habit.	No habits yet. Add a medication or habit.
+No reminder scheduled	No reminder scheduled
+No times	No times
+Not now	?? ??????
+Now	Сейчас
+Pause 2h	Pause 2h
+Paused until {}	Paused until {}
+Pending	Pending
+Play a sound with habit reminders	Play a sound with habit reminders
+Play a sound with the reminder	Play a sound with the reminder
+Popup details	Popup details
 Popup: off	Popup: off
 Popup: on	Popup: on
+Quick add amount	Quick add amount
+Recent drinks	Recent drinks
+Remaining amount	Remaining amount
+Remind after goal	Remind after goal
+Reminder interval	Reminder interval
+Reset today	Reset today
+Resume	Resume
 Save	Save
+Second quick-add button in the panel	Second quick-add button in the panel
+Show a reminder to drink water	Show a reminder to drink water
+Show a small indicator on the closed island when something is due	Show a small indicator on the closed island when something is due
+Show an island popup when a habit is due	Show an island popup when a habit is due
+Show an island popup when it is time to drink	Show an island popup when it is time to drink
+Show on island	Show on island
+Show popup	Show popup
 Snooze	Snooze
+Snooze time	Snooze time
+Snooze {}m	Snooze {}m
 Sound: off	Sound: off
 Sound: on	Sound: on
 Time	Time
+Time for a glass of water	Time for a glass of water
+Time to drink water	Time to drink water
 Times:	Times:
+Undo	Undo
+Water	Water
+Water reminders	Water reminders
+Water reminders are off	Water reminders are off
 Water, medication and habit reminders	Water, medication and habit reminders
-Water, medication and habit reminders. It never leaves your PC.	Water, medication and habit reminders. It never leaves your PC.
+Weekdays	Weekdays
+Weekends	Weekends
+What the reminder popup shows	What the reminder popup shows
+When reminders are allowed	When reminders are allowed
+cups	cups
 {}  ?  {} ml	{}  ?  {} ml
+{}  •  {}	{}  •  {}
+{}  •  {} ml	{}  •  {} ml
+{} (in {} min)	{} (in {} min)
+{} (in {}h {}m)	{} (in {}h {}m)
+{} / {} done today	{} / {} done today
+{} / {} ml	{} / {} ml
 {} / {} ml  ?  {} {}	{} / {} ml  ?  {} {}
+{} / {} ml  •  {} / {} {}	{} / {} ml  •  {} / {} {}
+{} / {} ml  •  {} {}	{} / {} ml  •  {} {}
+{} / {} {}	{} / {} {}
+{} ml left today	{} ml left today
 {}% of daily goal  ?  {} ml left	{}% of daily goal  ?  {} ml left
-No habits yet. Add a medication or habit.	No habits yet. Add a medication or habit.
-Done	??????
-I drank	?????(?)
-Not now	?? ??????
+{}% of daily goal  •  {} ml left	{}% of daily goal  •  {} ml left
+Start position	Start position
+Where PixelPerch Start opens on the screen	Where PixelPerch Start opens on the screen
+Near Start button	Near Start button
+Center of screen	Center of screen

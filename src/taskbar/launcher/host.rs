@@ -123,7 +123,7 @@ impl Host {
         let room = (screen.0 - beside - 2.0 * AWAY, flyout::menu_max_height(anchor, monitor.rect, s, side) - FROM_DOCK);
         let size = l.wanted_size(room, screen);
         let rect = match what {
-            What::Start => start_rect(anchor, size, monitor.rect, s, side),
+            What::Start => start_rect(anchor, size, monitor.rect, s, side, self.cfg.start_position),
             What::Search => spot_rect(size, monitor.rect, s),
         };
         let dev = self.launcher_dev.get_or_insert_with(|| self.dev.apart());
@@ -383,13 +383,23 @@ impl Host {
 }
 
 /// Start's window (px): beside its button, with room around it for the
-/// pieces to spring.
-fn start_rect(anchor: RectI, size: (f32, f32), screen: RectI, scale: f32, side: Side) -> RectI {
+/// pieces to spring. Can be centered horizontally when configured.
+fn start_rect(anchor: RectI, size: (f32, f32), screen: RectI, scale: f32, side: Side, pos: crate::config::StartPosition) -> RectI {
     let px = |v: f32| (v * scale).round() as i32;
     let m = px(layout::MARGIN);
     let (w, h) = (px(size.0), px(size.1));
     let r = geometry::flyout_rect(anchor, w - 2 * m, h - 2 * m, screen, px(FROM_DOCK), side);
-    RectI { left: r.left - m, top: r.top - m, right: r.left - m + w, bottom: r.top - m + h }
+    let mut left = r.left - m;
+    if pos == crate::config::StartPosition::Center {
+        left = screen.left + (screen.width() - w) / 2;
+        // keep within screen bounds
+        let min_left = screen.left + m;
+        let max_left = screen.right - w - m;
+        if max_left >= min_left {
+            left = left.clamp(min_left, max_left);
+        }
+    }
+    RectI { left, top: r.top - m, right: left + w, bottom: r.top - m + h }
 }
 
 /// Search's window (px): in the middle, some way down the screen.
@@ -420,7 +430,7 @@ mod tests {
     fn start_comes_from_its_button_and_search_stands_in_the_middle() {
         let screen = RectI { left: 0, top: 0, right: 2560, bottom: 1600 };
         let button = RectI { left: 900, top: 1530, right: 970, bottom: 1600 };
-        let r = start_rect(button, (812.0, 612.0), screen, 1.5, Side::Bottom);
+        let r = start_rect(button, (812.0, 612.0), screen, 1.5, Side::Bottom, crate::config::StartPosition::Button);
         let m = (layout::MARGIN * 1.5) as i32;
         assert_eq!(button.top - (r.bottom - m), (FROM_DOCK * 1.5) as i32, "the glass, not its window, is this far away");
         let s = spot_rect((752.0, 480.0), screen, 1.5);
