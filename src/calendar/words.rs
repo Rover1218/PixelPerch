@@ -2,6 +2,7 @@
 //! since 1970, as the clock on the wall shows them.
 
 use super::dates::{Day, Month};
+use crate::i18n::Lang;
 
 pub const DAY_MIN: i64 = 24 * 60;
 /// A day without a time means this one (9:00), "tonight" this one (20:00).
@@ -124,7 +125,11 @@ fn find_clock(w: &mut Words) -> Option<(usize, Clock)> {
     }
     // "at 6", unless more follows it ("at 5 Park Street").
     for i in (1..w.low.len()).rev() {
-        let ends = i + 1 == w.low.len() || w.used[i + 1];
+        let next = w.at(i + 1);
+        let weekday = WEEKDAYS.contains(&next)
+            || (matches!(next, "on" | "next" | "this") && named(&WEEKDAYS, w.at(i + 2)).is_some());
+        let ends = weekday || i + 1 == w.low.len() || w.used[i + 1]
+            || matches!(w.at(i + 1), "today" | "tonight" | "tomorrow" | "tmrw" | "tmr");
         if ends && !w.used[i] && matches!(w.before(i), "at" | "@") {
             if let Some(c) = clock(w.at(i), true) {
                 w.take(i, 1);
@@ -135,15 +140,20 @@ fn find_clock(w: &mut Words) -> Option<(usize, Clock)> {
     None
 }
 
-/// "in 10 minutes", "in 2h", "in half an hour", "in 3 days": minutes from now.
-fn find_in(w: &mut Words) -> Option<i64> {
+/// Durations run from now. Calendar days can take their own clock time.
+enum Offset {
+    Minutes(i64),
+    Days(i64),
+}
+
+fn find_in(w: &mut Words) -> Option<Offset> {
     for i in 0..w.low.len().saturating_sub(1) {
         if w.at(i) != "in" {
             continue;
         }
         if w.at(i + 1) == "half" && w.at(i + 2) == "an" && w.at(i + 3) == "hour" {
             w.take(i, 4);
-            return Some(30);
+            return Some(Offset::Minutes(30));
         }
         let (number, unit) = w.at(i + 1).split_at(w.at(i + 1).find(|c: char| !c.is_ascii_digit()).unwrap_or(w.at(i + 1).len()));
         let (n, unit, words) = match (number, unit) {
@@ -161,7 +171,11 @@ fn find_in(w: &mut Words) -> Option<i64> {
         };
         if (1..=MOST_IN).contains(&n) {
             w.take(i, words);
-            return Some(n * each);
+            return Some(if each >= DAY_MIN {
+                Offset::Days(n * (each / DAY_MIN))
+            } else {
+                Offset::Minutes(n * each)
+            });
         }
     }
     None
@@ -174,14 +188,66 @@ fn named(names: &[&str], s: &str) -> Option<usize> {
 
 /// 1..=31 out of "12", "12th", "3rd".
 fn day_number(s: &str) -> Option<u8> {
-    let digits = ["st", "nd", "rd", "th"].iter().find_map(|e| s.strip_suffix(e)).unwrap_or(s);
-    digits.parse().ok().filter(|d| digits.len() <= 2 && (1..=31).contains(d))
+    let digits = s.trim_end_matches(|c: char| c.is_ascii_alphabetic());
+    if digits.len() > 2 || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let day: u8 = digits.parse().ok().filter(|d| (1..=31).contains(d))?;
+    let suffix = match day {
+        1 | 21 | 31 => "st",
+        2 | 22 => "nd",
+        3 | 23 => "rd",
+        _ => "th",
+    };
+    (s == digits || s[digits.len()..] == *suffix).then_some(day)
 }
 
 /// The next `day`.`month` that isn't over.
 fn next_date(month: u8, day: u8, today: Day) -> Option<Day> {
     let there = |d: &Day| Month::of(Day::from_number(d.number())) == Month::of(*d);
     (0..=8).map(|y| Day { year: today.year + y, month, day }).find(|d| there(d) && *d >= today)
+}
+
+/// Today, tomorrow and Monday to Sunday in the selected language.
+/// Require an adjacent time: "Morgen" and "pazar" can be ordinary nouns too.
+fn local_day(w: &mut Words, lang: Lang, today: Day) -> Option<Day> {
+    let names = match lang {
+        Lang::Hi => ["आज", "कल", "सोमवार", "मंगलवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार", "रविवार"],
+        Lang::Vi => ["hôm nay", "ngày mai", "thứ hai", "thứ ba", "thứ tư", "thứ năm", "thứ sáu", "thứ bảy", "chủ nhật"],
+        Lang::Ru => ["сегодня", "завтра", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"],
+        Lang::ZhCn => ["今天", "明天", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"],
+        Lang::Ko => ["오늘", "내일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일", "일요일"],
+        Lang::Ja => ["今日", "明日", "月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日", "日曜日"],
+        Lang::PtBr => ["hoje", "amanhã", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"],
+        Lang::Fr => ["aujourd’hui", "demain", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"],
+        Lang::Es => ["hoy", "mañana", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"],
+        Lang::De => ["heute", "morgen", "montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonntag"],
+        Lang::Tr => ["bugün", "yarın", "pazartesi", "salı", "çarşamba", "perşembe", "cuma", "cumartesi", "pazar"],
+        _ => return None,
+    };
+    for (index, name) in names.iter().enumerate() {
+        let count = name.split_whitespace().count();
+        for i in 0..w.low.len() {
+            let end = i + count;
+            if !((i > 0 && w.used[i - 1]) || w.used.get(end) == Some(&true)) {
+                continue;
+            }
+            if !name.split_whitespace().enumerate().all(|(j, part)| {
+                let word = w.at(i + j);
+                word == part || (lang == Lang::Fr && word == "aujourd'hui" && part == "aujourd’hui")
+                    || (lang == Lang::Tr && (word.replace('i', "ı") == part || word.replace("i\u{307}", "i") == part))
+            }) {
+                continue;
+            }
+            w.take(i, count);
+            let days = match index {
+                0 | 1 => index as i64,
+                _ => (index as i64 - 2 - i64::from(today.weekday()) - 1).rem_euclid(7) + 1,
+            };
+            return Some(Day::from_number(today.number() + days));
+        }
+    }
+    None
 }
 
 /// A day in the words. `time`: where the time was found; short names of
@@ -212,7 +278,7 @@ fn find_day(w: &mut Words, time: Option<usize>, today: Day) -> Option<(Day, bool
         for (m, d) in [(i, i + 1), (i + 1, i)] {
             let free = !w.used.get(m).is_none_or(|u| *u) && !w.used.get(d).is_none_or(|u| *u);
             if let (true, Some(month), Some(day)) = (free, named(&MONTHS, w.at(m)), day_number(w.at(d))) {
-                let date = next_date(month as u8 + 1, day, today)?;
+                let Some(date) = next_date(month as u8 + 1, day, today) else { continue };
                 w.take(i, 2);
                 return Some((date, false));
             }
@@ -228,18 +294,23 @@ fn capital(s: &str) -> String {
 
 /// What to say, and when. `picked` is the day on show, for text that names none.
 pub fn read(text: &str, picked: Day, now: i64) -> Result<(String, i64), Why> {
+    read_in(text, picked, now, crate::i18n::current())
+}
+
+fn read_in(text: &str, picked: Day, now: i64, lang: Lang) -> Result<(String, i64), Why> {
     let low = text.trim_start().to_lowercase();
     let text = LEADS.iter().find(|l| low.starts_with(**l)).and_then(|l| text.trim_start().get(l.len()..)).unwrap_or(text);
     let mut w = Words::new(text);
     let today = Day::from_number(now.div_euclid(DAY_MIN));
     let ahead = find_in(&mut w);
     let at = match ahead {
-        Some(m) if m % DAY_MIN != 0 => now + m,
+        Some(Offset::Minutes(m)) => now + m,
         _ => {
             let time = find_clock(&mut w);
             let named = match ahead {
-                Some(m) => Some((Day::from_number(today.number() + m / DAY_MIN), false)),
-                None => find_day(&mut w, time.map(|t| t.0), today),
+                Some(Offset::Days(d)) => Some((Day::from_number(today.number() + d), false)),
+                _ => time.and_then(|_| local_day(&mut w, lang, today)).map(|day| (day, false))
+                    .or_else(|| find_day(&mut w, time.map(|t| t.0), today)),
             };
             when(time.map(|t| t.1), named, picked.max(today), today, now)?
         }
@@ -369,6 +440,162 @@ mod tests {
     fn without_a_time_there_is_none() {
         for t in ["", "call mum", "call mum today", "call 12 people", "at", "in", "25:00", "13pm", "in 0 minutes", "ß 6", "@"] {
             assert_eq!(read(t, TODAY, now()), Err(Why::NoTime), "{t}");
+        }
+    }
+
+    #[test]
+    fn elapsed_hours_do_not_become_a_calendar_day_at_nine() {
+        assert_eq!(got("check in 24 hours"), is("Check", 1, "14:05"));
+        assert_eq!(got("check in 2880 min"), is("Check", 2, "14:05"));
+        assert_eq!(got("check in 1 day"), is("Check", 1, "9:00"));
+        assert_eq!(got("check in 2 weeks at noon"), is("Check", 14, "12:00"));
+    }
+
+    #[test]
+    fn a_day_after_the_hour_is_not_part_of_the_reminder_text() {
+        assert_eq!(got("tea at 5 tomorrow"), is("Tea", 1, "17:00"));
+        assert_eq!(got("film at 9 tonight"), is("Film", 0, "21:00"));
+        assert_eq!(got("meet at 5 Park Street tomorrow"), is("Meet at 5 Park Street", 1, "9:00"));
+    }
+
+    #[test]
+    fn the_weekday_can_come_after_at_and_an_hour() {
+        assert_eq!(got("lesson at 4 on Friday"), is("Lesson", 4, "16:00"));
+        assert_eq!(got("lesson at 8 Tuesday"), is("Lesson", 1, "8:00"));
+        assert_eq!(got("lesson at 8 next Mon"), is("Lesson", 7, "8:00"));
+    }
+
+    #[test]
+    fn a_quantity_next_to_a_month_is_not_always_a_date() {
+        for s in ["+3", "3th", "1nd", "11st", "21th", "0th", "32nd"] {
+            assert_eq!(day_number(s), None, "{s}");
+        }
+        for (s, n) in [("01", 1), ("2nd", 2), ("3rd", 3), ("11th", 11), ("12th", 12), ("13th", 13), ("21st", 21), ("31st", 31)] {
+            assert_eq!(day_number(s), Some(n));
+        }
+    }
+
+    #[test]
+    fn an_impossible_date_does_not_hide_the_valid_one_after_it() {
+        assert_eq!(got("review Feb 30 tomorrow 18:00"), is("Review Feb 30", 1, "18:00"));
+        assert_eq!(got("review Feb 30 18:00"), is("Review Feb 30", 0, "18:00"));
+    }
+
+    #[test]
+    fn february_29_can_be_eight_years_away() {
+        let after = Day { year: 2096, month: 3, day: 1 };
+        assert_eq!(next_date(2, 29, after), Some(Day { year: 2104, month: 2, day: 29 }));
+        assert_eq!(next_date(2, 30, after), None);
+        assert_eq!(next_date(12, 31, TODAY), Some(Day { day: 31, ..TODAY }));
+    }
+
+    #[test]
+    fn tr_day_names_are_read_next_to_the_clock() {
+        let parse = |s| read_in(s, TODAY, now(), Lang::Tr);
+        let tomorrow = (TODAY.number() + 1) * DAY_MIN;
+        assert_eq!(parse("Ders yarın 15:30"), Ok(("Ders".into(), tomorrow + 930)));
+        assert_eq!(parse("16:00 SALI Ders"), Ok(("Ders".into(), tomorrow + 960)));
+        assert_eq!(parse("Ders PAZARTESİ 15:30"), Ok(("Ders".into(), tomorrow + 6 * DAY_MIN + 930)));
+        assert_eq!(parse("Ders bugün 10:00"), Err(Why::Past));
+    }
+
+    #[test]
+    fn de_day_names_are_read_next_to_the_clock() {
+        let parse = |s| read_in(s, TODAY, now(), Lang::De);
+        let tomorrow = (TODAY.number() + 1) * DAY_MIN;
+        assert_eq!(parse("Anruf morgen 15:30"), Ok(("Anruf".into(), tomorrow + 930)));
+        assert_eq!(parse("16:00 Dienstag Anruf"), Ok(("Anruf".into(), tomorrow + 960)));
+        assert_eq!(parse("Anruf heute 10:00"), Err(Why::Past));
+    }
+
+    #[test]
+    fn es_day_names_are_read_next_to_the_clock() {
+        let parse = |s| read_in(s, TODAY, now(), Lang::Es);
+        let tomorrow = (TODAY.number() + 1) * DAY_MIN;
+        assert_eq!(parse("Clase mañana 15:30"), Ok(("Clase".into(), tomorrow + 930)));
+        assert_eq!(parse("16:00 martes Clase"), Ok(("Clase".into(), tomorrow + 960)));
+        assert_eq!(parse("Clase hoy 10:00"), Err(Why::Past));
+    }
+
+    #[test]
+    fn fr_day_names_are_read_next_to_the_clock() {
+        let parse = |s| read_in(s, TODAY, now(), Lang::Fr);
+        let tomorrow = (TODAY.number() + 1) * DAY_MIN;
+        assert_eq!(parse("Cours demain 15:30"), Ok(("Cours".into(), tomorrow + 930)));
+        assert_eq!(parse("16:00 mardi Cours"), Ok(("Cours".into(), tomorrow + 960)));
+        assert_eq!(parse("Cours aujourd’hui 10:00"), Err(Why::Past));
+    }
+
+    #[test]
+    fn ptbr_day_names_are_read_next_to_the_clock() {
+        let parse = |s| read_in(s, TODAY, now(), Lang::PtBr);
+        let tomorrow = (TODAY.number() + 1) * DAY_MIN;
+        assert_eq!(parse("Aula amanhã 15:30"), Ok(("Aula".into(), tomorrow + 930)));
+        assert_eq!(parse("16:00 terça-feira Aula"), Ok(("Aula".into(), tomorrow + 960)));
+        assert_eq!(parse("Aula hoje 10:00"), Err(Why::Past));
+    }
+
+    #[test]
+    fn ja_day_names_are_read_next_to_the_clock() {
+        let parse = |s| read_in(s, TODAY, now(), Lang::Ja);
+        let tomorrow = (TODAY.number() + 1) * DAY_MIN;
+        assert_eq!(parse("授業 明日 15:30"), Ok(("授業".into(), tomorrow + 930)));
+        assert_eq!(parse("16:00 火曜日 授業"), Ok(("授業".into(), tomorrow + 960)));
+        assert_eq!(parse("授業 今日 10:00"), Err(Why::Past));
+    }
+
+    #[test]
+    fn ko_day_names_are_read_next_to_the_clock() {
+        let parse = |s| read_in(s, TODAY, now(), Lang::Ko);
+        let tomorrow = (TODAY.number() + 1) * DAY_MIN;
+        assert_eq!(parse("수업 내일 15:30"), Ok(("수업".into(), tomorrow + 930)));
+        assert_eq!(parse("16:00 화요일 수업"), Ok(("수업".into(), tomorrow + 960)));
+        assert_eq!(parse("수업 오늘 10:00"), Err(Why::Past));
+    }
+
+    #[test]
+    fn zhcn_day_names_are_read_next_to_the_clock() {
+        let parse = |s| read_in(s, TODAY, now(), Lang::ZhCn);
+        let tomorrow = (TODAY.number() + 1) * DAY_MIN;
+        assert_eq!(parse("上课 明天 15:30"), Ok(("上课".into(), tomorrow + 930)));
+        assert_eq!(parse("16:00 星期二 上课"), Ok(("上课".into(), tomorrow + 960)));
+        assert_eq!(parse("上课 今天 10:00"), Err(Why::Past));
+    }
+
+    #[test]
+    fn ru_day_names_are_read_next_to_the_clock() {
+        let parse = |s| read_in(s, TODAY, now(), Lang::Ru);
+        let tomorrow = (TODAY.number() + 1) * DAY_MIN;
+        assert_eq!(parse("Урок завтра 15:30"), Ok(("Урок".into(), tomorrow + 930)));
+        assert_eq!(parse("16:00 вторник Урок"), Ok(("Урок".into(), tomorrow + 960)));
+        assert_eq!(parse("Урок сегодня 10:00"), Err(Why::Past));
+    }
+
+    #[test]
+    fn vi_day_names_are_read_next_to_the_clock() {
+        let parse = |s| read_in(s, TODAY, now(), Lang::Vi);
+        let tomorrow = (TODAY.number() + 1) * DAY_MIN;
+        assert_eq!(parse("Học ngày mai 15:30"), Ok(("Học".into(), tomorrow + 930)));
+        assert_eq!(parse("16:00 thứ ba Học"), Ok(("Học".into(), tomorrow + 960)));
+        assert_eq!(parse("Học hôm nay 10:00"), Err(Why::Past));
+    }
+
+    #[test]
+    fn hi_day_names_are_read_next_to_the_clock() {
+        let parse = |s| read_in(s, TODAY, now(), Lang::Hi);
+        let tomorrow = (TODAY.number() + 1) * DAY_MIN;
+        assert_eq!(parse("कक्षा कल 15:30"), Ok(("कक्षा".into(), tomorrow + 930)));
+        assert_eq!(parse("16:00 मंगलवार कक्षा"), Ok(("कक्षा".into(), tomorrow + 960)));
+        assert_eq!(parse("कक्षा आज 10:00"), Err(Why::Past));
+    }
+
+    #[test]
+    fn local_day_words_require_the_right_language_and_a_clock() {
+        assert_eq!(read_in("Pazar listesi", TODAY, now(), Lang::Tr), Err(Why::NoTime));
+        assert_eq!(read_in("Guten Morgen", TODAY, now(), Lang::De), Err(Why::NoTime));
+        assert_eq!(read_in("tea yarın 16:00", TODAY, now(), Lang::En), Ok(("Tea yarın".into(), TODAY.number() * DAY_MIN + 960)));
+        for lang in Lang::ALL {
+            assert_eq!(read_in("tea tomorrow 16:00", TODAY, now(), lang), read("tea tomorrow 16:00", TODAY, now()));
         }
     }
 }
