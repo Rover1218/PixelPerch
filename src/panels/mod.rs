@@ -197,7 +197,7 @@ pub trait Panel {
         None
     }
     /// The press `on_press` took is over: let go (`let_go`), or lost to
-    /// another window. True: draw again.
+    /// another window, as a slider's drag may be too. True: draw again.
     fn on_press_end(&mut self, _let_go: bool, _ctx: &mut Ctx) -> bool {
         false
     }

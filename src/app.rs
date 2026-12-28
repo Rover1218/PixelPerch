@@ -2864,10 +2864,10 @@ impl App {
             // Taken away (another window came up): no button-up follows.
             WM_CAPTURECHANGED => {
                 self.end_tab_drag();
-                if std::mem::take(&mut self.pressed_in) && self.with_active(|p, ctx| p.on_press_end(false, ctx)) {
+                let slid = self.dragging.take().is_some();
+                if (std::mem::take(&mut self.pressed_in) || slid) && self.with_active(|p, ctx| p.on_press_end(false, ctx)) {
                     self.redraw();
                 }
-                self.dragging = None;
                 self.bar_drag = None;
                 self.press = None;
                 // A finger kept the island open; with it gone, close as a

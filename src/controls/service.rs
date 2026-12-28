@@ -553,11 +553,15 @@ fn run(tx: &EventSender, rx: &Receiver<ControlAction>, from: u64) {
             // The read once the brightness rests would take the error away:
             // it is told again there, or this read is that one.
             failed = error.or(failed);
-            owed = glide.is_some();
-            last = read(&mut d, answered, failed.clone().or(stuck.clone()));
-            if !owed {
-                (failed, stuck) = (None, None);
-            }
+            let told = if glide.is_some() {
+                owed = true;
+                failed.clone().or_else(|| stuck.clone())
+            } else {
+                let first = failed.take().or_else(|| stuck.take());
+                owed = stuck.is_some();
+                first
+            };
+            last = read(&mut d, answered, told);
             tx.send(AppEvent::Controls(last.clone()));
         }
     }

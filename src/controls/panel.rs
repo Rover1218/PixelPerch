@@ -18,6 +18,7 @@ use crate::layout::RectF;
 use crate::panels::{Ctx, Panel, PanelId};
 use crate::ui::hit::{Action, HitRegion};
 use crate::ui::painter::{Align, Painter, TextStyle};
+use crate::ui::touch;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Slider {
@@ -1418,7 +1419,8 @@ impl Panel for ControlsPanel {
 
     fn on_hover(&mut self, x: f32, y: f32) {
         self.over_left = x <= self.left_end_x;
-        let over = self.cards.iter().find(|(_, r)| r.contains(x, y)).map(|(s, _)| *s);
+        // A finger scrolls, also on its way over a card.
+        let over = if touch::from_finger() { None } else { self.cards.iter().find(|(_, r)| r.contains(x, y)).map(|(s, _)| *s) };
         if over != self.over_card {
             self.over_card = over;
             self.wheel_rest = 0;
@@ -1439,6 +1441,12 @@ impl Panel for ControlsPanel {
         } else {
             self.page_scroll = Some(offset);
         }
+    }
+
+    fn on_press_end(&mut self, _let_go: bool, _ctx: &mut Ctx) -> bool {
+        // A drag another window took away: no last value follows.
+        self.dragging = None;
+        false
     }
 
     fn on_wheel(&mut self, delta: i32) -> bool {
