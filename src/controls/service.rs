@@ -509,9 +509,13 @@ fn run(tx: &EventSender, rx: &Receiver<ControlAction>) {
                 continue;
             }
             others = true;
-            if matches!(a, ControlAction::SwitchScreen) && let Some(g) = glide.take() {
-                // Logged only: an error would stand on the next screen.
-                let _ = finish(&mut d, g);
+            // Some take seconds: the brightness doesn't wait for them.
+            if let Some(g) = glide.take() && let Err(e) = finish(&mut d, g) {
+                failed = Some(e);
+            }
+            // An error of the last screen would stand on the next one.
+            if matches!(a, ControlAction::SwitchScreen) {
+                failed = None;
             }
             if let Err(e) = apply(&mut d, &a) {
                 log::debug(&format!("control {a:?} failed: {e}"));
