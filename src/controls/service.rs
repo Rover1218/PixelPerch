@@ -395,17 +395,18 @@ impl Glide {
 }
 
 /// Takes the screen one step on. `None` once it is there; a step that fails
-/// goes the whole way at once, which looks for the screen again.
-fn glide_on(d: &mut Devices, g: Glide) -> (Option<Glide>, Option<String>) {
+/// goes the whole way at once, which looks for the screen again, and leaves in
+/// `failed` what went wrong.
+fn glide_on(d: &mut Devices, g: Glide, failed: &mut Option<String>) -> Option<Glide> {
     let at = g.next();
     if d.display.set_brightness(at) {
-        return ((at != g.to).then_some(Glide { at, ..g }), None);
+        return (at != g.to).then_some(Glide { at, ..g });
     }
-    let error = finish(d, g).err();
-    if error.is_some() {
+    if let Err(e) = finish(d, g) {
         d.brightness = d.display.brightness().or(d.brightness);
+        *failed = Some(e);
     }
-    (None, error)
+    None
 }
 
 /// Goes the rest of the way at once.
@@ -473,9 +474,7 @@ fn run(tx: &EventSender, rx: &Receiver<ControlAction>) {
                 return;
             }
             Err(RecvTimeoutError::Timeout) if glide.is_some() => {
-                if let Some(g) = glide {
-                    (glide, failed) = glide_on(&mut d, g);
-                }
+                glide = glide.and_then(|g| glide_on(&mut d, g, &mut failed));
                 continue;
             }
             Err(RecvTimeoutError::Timeout) if owed => {
@@ -520,11 +519,13 @@ fn run(tx: &EventSender, rx: &Receiver<ControlAction>) {
             }
         }
         // Also here: a touchpad may never leave time for the wait to run out.
-        if let Some(g) = glide {
-            (glide, failed) = glide_on(&mut d, g);
-        }
+        glide = glide.and_then(|g| glide_on(&mut d, g, &mut failed));
         if others {
-            last = read(&mut d, answered, error);
+            // The read once the brightness rests would take the error away:
+            // it is told again there, or this read is that one.
+            failed = error.or(failed);
+            owed = glide.is_some();
+            last = read(&mut d, answered, if owed { failed.clone() } else { failed.take() });
             tx.send(AppEvent::Controls(last.clone()));
         }
     }

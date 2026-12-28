@@ -373,6 +373,8 @@ const CHARGING_ON_LIGHT: Rgba = Rgba(0x24, 0x8A, 0x3D, 0xFF);
 /// Windows tells of each brightness late, one after the other: for this long
 /// after a change made here, what it says may be an older step.
 const LIGHT_ECHO_MS: u64 = 800;
+/// The same for the volume, which it tells of much sooner.
+const VOLUME_ECHO_MS: u64 = 250;
 
 /// The wheel movement Windows reports for one notch.
 const NOTCH: i32 = 120;
@@ -539,6 +541,8 @@ pub struct ControlsPanel {
     wheel_step: i32,
     /// The brightness last asked for here, and when.
     asked_light: Option<(f32, u64)>,
+    /// The same for the volume.
+    asked_volume: Option<(f32, u64)>,
     page: usize,
     /// Where the pages are scrolled to while the wheel glides between them
     /// (DIP); none when the page is simply the one chosen.
@@ -567,6 +571,7 @@ impl ControlsPanel {
             wheel_rest: 0,
             wheel_step: crate::config::ControlsCfg::default().wheel_step(),
             asked_light: None,
+            asked_volume: None,
             page: 0,
             page_scroll: None,
             detail: None,
@@ -604,8 +609,10 @@ impl ControlsPanel {
         };
         self.dragging = (!done).then_some((s, f));
         let now = tick_ms();
-        if done && s == Slider::Brightness {
-            self.asked_light = Some((f, now));
+        match s {
+            Slider::Brightness if done => self.asked_light = Some((f, now)),
+            Slider::Volume if done => self.asked_volume = Some((f, now)),
+            _ => {}
         }
         if should_send(self.last_send, now, done) {
             self.act(action);
@@ -638,12 +645,21 @@ impl ControlsPanel {
         self.dragging.or(light.map(|(v, _)| (Slider::Brightness, v)))
     }
 
+    /// The volume to show when Windows tells of `level`: quick notches would
+    /// otherwise count on from an older one and lose a step.
+    fn heard_volume(&self, level: f32, now: u64) -> f32 {
+        self.asked_volume.filter(|(_, at)| now.saturating_sub(*at) < VOLUME_ECHO_MS).map_or(level, |(v, _)| v)
+    }
+
     /// A fresh state from the service.
     fn take(&mut self, s: ControlsState) {
         // Another screen has a brightness of its own, and a change that failed
         // shows what the screen really has.
         if s.error.is_some() || self.state.as_ref().is_some_and(|old| old.screen != s.screen) {
             self.asked_light = None;
+        }
+        if s.error.is_some() {
+            self.asked_volume = None;
         }
         let held = self.held(tick_ms());
         self.state = Some(merged(s, held));
@@ -1447,9 +1463,10 @@ impl Panel for ControlsPanel {
                 true
             }
             AppEvent::Volume { level, muted, .. } => {
+                let level = self.heard_volume(*level, tick_ms());
                 let Some(st) = &mut self.state else { return false };
                 if !matches!(self.dragging, Some((Slider::Volume, _))) {
-                    st.volume = Some((*level, *muted));
+                    st.volume = Some((level, *muted));
                 }
                 true
             }
@@ -1608,6 +1625,18 @@ mod tests {
         // A slider being dragged comes first.
         c.dragging = Some((Slider::Volume, 0.3));
         assert_eq!(c.held(at), Some((Slider::Volume, 0.3)));
+    }
+
+    #[test]
+    fn late_word_of_an_older_volume_does_not_lose_a_notch() {
+        let mut c = ControlsPanel::new();
+        c.state = Some(ControlsState { volume: Some((0.5, false)), ..state() });
+        assert!(c.wheel_slider(Slider::Volume, 120) && c.wheel_slider(Slider::Volume, 120));
+        let (level, at) = c.asked_volume.unwrap();
+        assert!((level - 0.6).abs() < 1e-6);
+        assert_eq!(c.heard_volume(0.55, at), level, "the first notch, told late");
+        // Later on, a change made elsewhere shows again.
+        assert_eq!(c.heard_volume(0.3, at + VOLUME_ECHO_MS), 0.3);
     }
 
     #[test]
