@@ -465,6 +465,9 @@ fn run(tx: &EventSender, rx: &Receiver<ControlAction>, from: u64) {
     let mut last = read(&mut d, answered, None);
     tx.send(AppEvent::Controls(last.clone()));
     let mut glide: Option<Glide> = None;
+    // The panel holds on to what it asked for a moment, over what it is told:
+    // it is told once more after that, also when nothing changed.
+    let mut again = false;
     // The brightness changed and nothing was read since; what went wrong with
     // it, and with anything else.
     let mut owed = false;
@@ -508,7 +511,7 @@ fn run(tx: &EventSender, rx: &Receiver<ControlAction>, from: u64) {
                 d.brightness = d.display.brightness().or_else(|| d.display.look_again()).or(d.brightness);
                 d.refresh_list(false);
                 let now = read(&mut d, answered, None);
-                if now != last {
+                if std::mem::take(&mut again) || now != last {
                     tx.send(AppEvent::Controls(now.clone()));
                     last = now;
                 }
@@ -518,6 +521,7 @@ fn run(tx: &EventSender, rx: &Receiver<ControlAction>, from: u64) {
         let mut batch = vec![first];
         batch.extend(rx.try_iter());
         answered += batch.len() as u64;
+        again = true;
         let mut error = None;
         let mut others = false;
         for a in coalesce(batch) {
