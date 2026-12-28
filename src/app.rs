@@ -1810,7 +1810,7 @@ impl App {
     fn island_px(&self, lparam: LPARAM) -> (i32, i32) {
         let r = island_region(self.target_rect, self.window_rect);
         let x = (lparam.0 & 0xFFFF) as i16 as i32 - r.left;
-        let x = if crate::i18n::rtl() { r.width() - x } else { x };
+        let x = drawn_x(x, r.width(), crate::i18n::rtl());
         (x, ((lparam.0 >> 16) & 0xFFFF) as i16 as i32 - r.top)
     }
 
@@ -2810,7 +2810,8 @@ impl App {
                 // The wheel tells where on the screen, everything else where in the window.
                 let (sx, sy) = ((lparam.0 & 0xFFFF) as i16 as i32, ((lparam.0 >> 16) & 0xFFFF) as i16 as i32);
                 let s = self.monitor.scale;
-                let (x, y) = ((sx - self.target_rect.left) as f32 / s, (sy - self.target_rect.top) as f32 / s);
+                let x = drawn_x(sx - self.target_rect.left, self.target_rect.width(), crate::i18n::rtl());
+                let (x, y) = (x as f32 / s, (sy - self.target_rect.top) as f32 / s);
                 // Over the tabs it goes from tab to tab: down is the next one.
                 if y < TAB_ROW_HEIGHT {
                     self.turn_tabs(-delta);
@@ -3183,6 +3184,12 @@ fn island_region(target: RectI, window: RectI) -> RectI {
     RectI { left: target.left - window.left, top: target.top - window.top, right: target.right - window.left, bottom: target.bottom - window.top }
 }
 
+/// How far a point is along the island as it is drawn: from the right when
+/// mirrored.
+fn drawn_x(x: i32, width: i32, mirrored: bool) -> i32 {
+    if mirrored { width - x } else { x }
+}
+
 /// How long the notch, opened from elsewhere, waits for the pointer.
 const DOCK_HOLD_MS: u64 = 5_000;
 
@@ -3254,6 +3261,12 @@ fn music_colour(live: Option<crate::config::Rgba>, on: bool, size: SizeClass) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_mirrored_island_counts_from_the_right() {
+        assert_eq!(drawn_x(30, 500, false), 30);
+        assert_eq!(drawn_x(30, 500, true), 470);
+    }
 
     #[test]
     fn a_config_with_a_mistake_lets_no_screen_time_go() {

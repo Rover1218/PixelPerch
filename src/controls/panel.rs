@@ -371,7 +371,7 @@ const CHARGING: Rgba = Rgba(0x34, 0xC7, 0x59, 0xFF);
 const CHARGING_ON_LIGHT: Rgba = Rgba(0x24, 0x8A, 0x3D, 0xFF);
 
 /// Windows tells of each brightness late, one after the other: for this long
-/// after the wheel, what it says may be an older step.
+/// after a change made here, what it says may be an older step.
 const LIGHT_ECHO_MS: u64 = 800;
 
 /// The wheel movement Windows reports for one notch.
@@ -537,8 +537,8 @@ pub struct ControlsPanel {
     wheel_rest: i32,
     /// Percent a notch (`[controls] wheel`).
     wheel_step: i32,
-    /// The brightness the wheel last asked for, and when.
-    wheel_light: Option<(f32, u64)>,
+    /// The brightness last asked for here, and when.
+    asked_light: Option<(f32, u64)>,
     page: usize,
     /// Where the pages are scrolled to while the wheel glides between them
     /// (DIP); none when the page is simply the one chosen.
@@ -566,7 +566,7 @@ impl ControlsPanel {
             over_card: None,
             wheel_rest: 0,
             wheel_step: crate::config::ControlsCfg::default().wheel_step(),
-            wheel_light: None,
+            asked_light: None,
             page: 0,
             page_scroll: None,
             detail: None,
@@ -604,6 +604,9 @@ impl ControlsPanel {
         };
         self.dragging = (!done).then_some((s, f));
         let now = tick_ms();
+        if done && s == Slider::Brightness {
+            self.asked_light = Some((f, now));
+        }
         if should_send(self.last_send, now, done) {
             self.act(action);
             self.last_send = if done { None } else { Some(now) };
@@ -625,17 +628,25 @@ impl ControlsPanel {
             return false;
         }
         let level = (level + percent as f32 / 100.0).clamp(0.0, 1.0);
-        if s == Slider::Brightness {
-            self.wheel_light = Some((level, tick_ms()));
-        }
         self.slide(s, level, true)
     }
 
     /// The slider that keeps its place whatever Windows says: the one being
-    /// dragged, or the brightness just after the wheel turned it.
+    /// dragged, or the brightness just after it was changed here.
     fn held(&self, now: u64) -> Option<(Slider, f32)> {
-        let wheel = self.wheel_light.filter(|(_, at)| now.saturating_sub(*at) < LIGHT_ECHO_MS);
-        self.dragging.or(wheel.map(|(v, _)| (Slider::Brightness, v)))
+        let light = self.asked_light.filter(|(_, at)| now.saturating_sub(*at) < LIGHT_ECHO_MS);
+        self.dragging.or(light.map(|(v, _)| (Slider::Brightness, v)))
+    }
+
+    /// A fresh state from the service.
+    fn take(&mut self, s: ControlsState) {
+        // Another screen has a brightness of its own, and a change that failed
+        // shows what the screen really has.
+        if s.error.is_some() || self.state.as_ref().is_some_and(|old| old.screen != s.screen) {
+            self.asked_light = None;
+        }
+        let held = self.held(tick_ms());
+        self.state = Some(merged(s, held));
     }
 
     fn pick_output(&mut self, i: usize) -> bool {
@@ -1432,9 +1443,7 @@ impl Panel for ControlsPanel {
                     return false;
                 }
                 self.pending = None;
-                // A change that failed shows what the screen really has.
-                let held = if s.error.is_some() { self.dragging } else { self.held(tick_ms()) };
-                self.state = Some(merged(s.clone(), held));
+                self.take(s.clone());
                 true
             }
             AppEvent::Volume { level, muted, .. } => {
@@ -1452,7 +1461,8 @@ impl Panel for ControlsPanel {
             AppEvent::Brightness(b) => {
                 let held = self.held(tick_ms());
                 let Some(st) = &mut self.state else { return false };
-                if !matches!(held, Some((Slider::Brightness, _))) {
+                // Windows tells of the built-in screen only.
+                if !matches!(held, Some((Slider::Brightness, _))) && !matches!(st.screen, Some(super::display::Screen::External(_))) {
                     st.brightness = Some(f32::from(*b) / 100.0);
                 }
                 true
@@ -1589,7 +1599,7 @@ mod tests {
         let mut c = ControlsPanel::new();
         c.state = Some(state());
         assert!(c.wheel_slider(Slider::Brightness, 120));
-        let (level, at) = c.wheel_light.unwrap();
+        let (level, at) = c.asked_light.unwrap();
         assert!((level - 0.55).abs() < 1e-6);
         assert_eq!(c.held(at + LIGHT_ECHO_MS - 1), Some((Slider::Brightness, level)));
         assert_eq!(merged(state(), c.held(at)).brightness, Some(level));
@@ -1598,6 +1608,27 @@ mod tests {
         // A slider being dragged comes first.
         c.dragging = Some((Slider::Volume, 0.3));
         assert_eq!(c.held(at), Some((Slider::Volume, 0.3)));
+    }
+
+    #[test]
+    fn the_brightness_kept_is_the_last_one_and_only_this_screens() {
+        use crate::controls::display::Screen;
+        let on = |screen, level| ControlsState { brightness: Some(level), screen: Some(screen), screens: 2, ..state() };
+        let mut c = ControlsPanel::new();
+        c.state = Some(on(Screen::BuiltIn, 0.5));
+        let light = |c: &ControlsPanel| c.state.as_ref().unwrap().brightness;
+        assert!(c.wheel_slider(Slider::Brightness, 120));
+        // Dragged elsewhere right after: that is what counts.
+        assert!(c.slide(Slider::Brightness, 0.2, false) && c.slide(Slider::Brightness, 0.2, true));
+        c.take(on(Screen::BuiltIn, 0.55));
+        assert_eq!(light(&c), Some(0.2));
+        // The next screen starts from its own.
+        c.take(on(Screen::External(0), 0.8));
+        assert_eq!(light(&c), Some(0.8));
+        // A change that failed isn't kept either.
+        assert!(c.wheel_slider(Slider::Brightness, 120));
+        c.take(ControlsState { error: Some("no".into()), ..on(Screen::External(0), 0.8) });
+        assert_eq!(light(&c), Some(0.8));
     }
 
     #[test]

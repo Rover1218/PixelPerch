@@ -401,11 +401,22 @@ fn glide_on(d: &mut Devices, g: Glide) -> (Option<Glide>, Option<String>) {
     if d.display.set_brightness(at) {
         return ((at != g.to).then_some(Glide { at, ..g }), None);
     }
-    let error = apply(d, &ControlAction::Brightness(g.to)).err();
+    let error = finish(d, g).err();
     if error.is_some() {
-        d.brightness = d.display.brightness();
+        d.brightness = d.display.brightness().or(d.brightness);
     }
     (None, error)
+}
+
+/// Goes the rest of the way at once.
+fn finish(d: &mut Devices, g: Glide) -> Result<(), String> {
+    // Where the screen is, should this fail and nothing can be read.
+    d.brightness = Some(g.at);
+    let done = apply(d, &ControlAction::Brightness(g.to));
+    if let Err(e) = &done {
+        log::debug(&format!("brightness stopped on its way: {e}"));
+    }
+    done
 }
 
 /// Runs until the panel drops its `Service` (the channel disconnects).
@@ -457,7 +468,7 @@ fn run(tx: &EventSender, rx: &Receiver<ControlAction>) {
             Err(RecvTimeoutError::Disconnected) => {
                 // The tab closed on the way: the screen still gets there.
                 if let Some(g) = glide {
-                    d.display.set_brightness(g.to);
+                    let _ = finish(&mut d, g);
                 }
                 return;
             }
@@ -500,7 +511,8 @@ fn run(tx: &EventSender, rx: &Receiver<ControlAction>) {
             }
             others = true;
             if matches!(a, ControlAction::SwitchScreen) && let Some(g) = glide.take() {
-                d.display.set_brightness(g.to);
+                // Logged only: an error would stand on the next screen.
+                let _ = finish(&mut d, g);
             }
             if let Err(e) = apply(&mut d, &a) {
                 log::debug(&format!("control {a:?} failed: {e}"));
