@@ -21,7 +21,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "docs", "pictures")
 TINT = (0x1C, 0x1C, 0x1E, 0x80)  # the glass theme
 S = 2  # pixels to a DIP
-STORE = ["start", "alt-tab", "dock-search", "music", "search", "controls", "calendar", "clipboard", "widgets", "tools", "screentime"]
+# The Store takes ten at most.
+STORE = ["start", "alt-tab", "dock-search", "music", "controls", "calendar", "clipboard", "widgets", "tools", "screentime"]
 
 
 def wallpaper(w, h):

@@ -134,7 +134,7 @@ Its own Start, Search and Alt+Tab, if you want them
 
 ### Screenshots (Desktop)
 
-All eleven from `python scripts\pictures.py store`, in order. For all languages at
+All ten (the Store takes no more) from `python scripts\pictures.py store`, in order. For all languages at
 once: put them in one folder with the listing's CSV (the only one there), name
 them in it with the folder's name in front (`my_folder/01-start.png`, Microsoft's
 rule), and import the folder: **Import listings**, **Import folder**. Captions:
@@ -143,13 +143,12 @@ rule), and import the folder: **Import listings**, **Import folder**. Captions:
 2. `Alt+Tab with your live windows`
 3. `Search that finds it as you type`
 4. `Music in the island, and the optional dock below`
-5. `Search, and what you opened last`
-6. `Quick Controls`
-7. `Calendar and reminders`
-8. `Clipboard history`
-9. `Weather, drives and a timer`
-10. `Screenshots and converting files`
-11. `Screen time`
+5. `Quick Controls`
+6. `Calendar and reminders`
+7. `Clipboard history`
+8. `Weather, drives and a timer`
+9. `Screenshots and converting files`
+10. `Screen time`
 
 Logos and trailers: leave them empty. The Store takes the logo from the package.
 
