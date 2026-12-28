@@ -1972,14 +1972,14 @@ impl App {
             | AppEvent::Brightness(_)
             | AppEvent::BluetoothConnected { .. }
             | AppEvent::BluetoothDisconnected { .. }
-            | AppEvent::WifiChanged { .. }
-            | AppEvent::WaterDue
+            | AppEvent::WifiChanged { .. } => {}
+            AppEvent::WaterDue
             | AppEvent::WaterPopupConfirm
             | AppEvent::WaterPopupDismiss
             | AppEvent::WaterPopupSnooze
             | AppEvent::HabitDue { .. }
             | AppEvent::HabitPopupDone { .. }
-            | AppEvent::HabitPopupSnooze { .. } => {}
+            | AppEvent::HabitPopupSnooze { .. } => self.route_to_panels(&e),
             AppEvent::TrayChanged => crate::settings::window::tray_changed(),
             AppEvent::DockSearch(news) => taskbar::on_launcher_news(news),
             AppEvent::CloseDockSearch => taskbar::close_launcher(),

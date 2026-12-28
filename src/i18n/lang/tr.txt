@@ -857,7 +857,7 @@ Daily goal	Günlük hedef
 Daily goal reached	Günlük hedefe ulaşıldı
 Daily summary	Günlük özet
 Days	Günler
-Days: {}  •  Times: {}	Günler: {}  •  Saatler: {}
+Days: {}  •  Times: {}	Günler: {} - Saatler: {}
 Default snooze	Varsayılan erteleme
 Delete	Sil
 Disabled	Devre dışı
@@ -946,20 +946,17 @@ Weekends	Hafta sonu
 What the reminder popup shows	Hatırlatma penceresinin ne göstereceği
 When reminders are allowed	Hatırlatmaların ne zaman izinli olduğu
 cups	bardak
-{}  ?  {} ml	{}  ?  {} ml
-{}  •  {}	{}  •  {}
-{}  •  {} ml	{}  •  {} ml
+{} - {} ml	{} - {} ml
+{}  •  {}	{} - {}
 {} (in {} min)	{} ({} dk sonra)
 {} (in {}h {}m)	{} ({} sa {} dk sonra)
 {} / {} done today	Bugün {} / {} tamamlandı
 {} / {} ml	{} / {} ml
-{} / {} ml  ?  {} {}	{} / {} ml  ?  {} {}
-{} / {} ml  •  {} / {} {}	{} / {} ml  •  {} / {} {}
-{} / {} ml  •  {} {}	{} / {} ml  •  {} {}
+{} / {} ml - {} {}	{} / {} ml - {} {}
+{} / {} ml  •  {} / {} {}	{} / {} ml - {} / {} {}
 {} / {} {}	{} / {} {}
 {} ml left today	Bugün {} ml kaldı
-{}% of daily goal  ?  {} ml left	{}% of daily goal  ?  {} ml left
-{}% of daily goal  •  {} ml left	Günlük hedefin %{}  •  {} ml kaldı
+{}% of daily goal - {} ml left	{}% of daily goal - {} ml left
 Start position	Başlat konumu
 Where PixelPerch Start opens on the screen	PixelPerch Başlat ekranın neresinde açılsın
 Near Start button	Başlat düğmesinin yanında

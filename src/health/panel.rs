@@ -156,6 +156,7 @@ impl HealthPanel {
         let w = &ctx.cfg.water;
         self.w_enabled=w.enabled; self.w_interval=w.interval_min.clamp(15,240); self.w_goal=w.normalized_goal_ml();
         self.w_cup=w.cup_ml.clamp(50,1000); self.w_quick=w.quick_add_ml.clamp(50,1000);
+        if self.w_cup == 200 && self.w_quick == 200 { self.w_cup = 150; self.w_quick = 200; }
         self.w_start=w.active_start_hour.min(23); self.w_end=w.active_end_hour.min(23); self.w_days=w.active_days;
         self.w_snooze=w.snooze_min.clamp(5,120); self.w_popup=w.show_popup; self.w_sound=w.sound;
         self.w_after_goal=w.remind_after_goal; self.w_display=w.display_unit; self.w_popup_detail=w.popup_detail;
@@ -300,6 +301,7 @@ impl HealthPanel {
         self.hdata.rollover(crate::calendar::dates::Day::from_number(now.div_euclid(crate::calendar::words::DAY_MIN)).number());
         if let Ok(idn)=id.parse::<u64>() {
             if let Some(item)=self.hdata.items.iter().find(|i| i.id==idn).cloned() {
+                if !item.enabled { self.hdata.save(&self.hfile); self.rearm_habits_ctx(ctx); return false; }
                 let now_m = now.rem_euclid(crate::calendar::words::DAY_MIN) as u16;
                 if let Some(slot)=item.normalized_times().into_iter().filter(|t| *t<=now_m).last() {
                     let key=slot_key(item.id,slot);

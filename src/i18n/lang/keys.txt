@@ -913,16 +913,14 @@ now
 permission wasn't given
 there is no app to update
 under 1 min
-{}  ?  {} ml
 {}  •  {}
-{}  •  {} ml
 {} (in {} min)
 {} (in {}h {}m)
+{} - {} ml
 {} / {} done today
 {} / {} ml
-{} / {} ml  ?  {} {}
 {} / {} ml  •  {} / {} {}
-{} / {} ml  •  {} {}
+{} / {} ml - {} {}
 {} / {} {}
 {} PDFs
 {} a day
@@ -950,8 +948,7 @@ under 1 min
 {} — {} windows
 {}% less
 {}% more
-{}% of daily goal  ?  {} ml left
-{}% of daily goal  •  {} ml left
+{}% of daily goal - {} ml left
 {}, feels like {}
 {}: open the island and click Update
 {}d

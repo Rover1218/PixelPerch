@@ -858,7 +858,7 @@ Daily goal	Daily goal
 Daily goal reached	Daily goal reached
 Daily summary	Daily summary
 Days	Days
-Days: {}  •  Times: {}	Days: {}  •  Times: {}
+Days: {}  •  Times: {}	Days: {} - Times: {}
 Default snooze	Default snooze
 Delete	Delete
 Disabled	Disabled
@@ -947,20 +947,17 @@ Weekends	Weekends
 What the reminder popup shows	What the reminder popup shows
 When reminders are allowed	When reminders are allowed
 cups	cups
-{}  ?  {} ml	{}  ?  {} ml
-{}  •  {}	{}  •  {}
-{}  •  {} ml	{}  •  {} ml
+{} - {} ml	{} - {} ml
+{}  •  {}	{} - {}
 {} (in {} min)	{} (in {} min)
 {} (in {}h {}m)	{} (in {}h {}m)
 {} / {} done today	{} / {} done today
 {} / {} ml	{} / {} ml
-{} / {} ml  ?  {} {}	{} / {} ml  ?  {} {}
-{} / {} ml  •  {} / {} {}	{} / {} ml  •  {} / {} {}
-{} / {} ml  •  {} {}	{} / {} ml  •  {} {}
+{} / {} ml - {} {}	{} / {} ml - {} {}
+{} / {} ml  •  {} / {} {}	{} / {} ml - {} / {} {}
 {} / {} {}	{} / {} {}
 {} ml left today	{} ml left today
-{}% of daily goal  ?  {} ml left	{}% of daily goal  ?  {} ml left
-{}% of daily goal  •  {} ml left	{}% of daily goal  •  {} ml left
+{}% of daily goal - {} ml left	{}% of daily goal - {} ml left
 Start position	Start position
 Where PixelPerch Start opens on the screen	Where PixelPerch Start opens on the screen
 Near Start button	Near Start button
