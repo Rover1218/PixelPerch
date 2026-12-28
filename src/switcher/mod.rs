@@ -553,6 +553,9 @@ impl Switcher {
             self.show = None;
             return winwatch::activate(hwnd);
         }
+        // Asked before the window is told to come: one that was minimised is
+        // anywhere while it is on its way.
+        let place = winwatch::seen_rect(window, self.show.as_ref().and_then(|s| s.items.get(chosen)).map(|i| i.size).unwrap_or_default());
         // The window comes meanwhile: some take long, and nothing here waits.
         let came = winwatch::activate_aside(hwnd);
         let Some(s) = self.show.as_mut() else { return };
@@ -566,7 +569,7 @@ impl Switcher {
         let from = fitted((item.size.0 / k, item.size.1 / k), picture(card));
         let (x, y) = (s.monitor.rect.left as f32, s.monitor.rect.top as f32);
         // A minimised window is nowhere yet: its picture waits where it is.
-        let to = winwatch::seen_rect(window, item.size).map_or(from, |r| RectF { x: (r.left as f32 - x) / k, y: (r.top as f32 - y) / k, w: r.width() as f32 / k, h: r.height() as f32 / k });
+        let to = place.map_or(from, |r| RectF { x: (r.left as f32 - x) / k, y: (r.top as f32 - y) / k, w: r.width() as f32 / k, h: r.height() as f32 / k });
         s.home = Some(Home { chosen, since: Instant::now(), from, to, came });
         if let Err(e) = s.cards.go(HOME_S * 1000.0) {
             log::debug(&format!("alt+tab: {e}"));

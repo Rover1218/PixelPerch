@@ -270,7 +270,7 @@ pub fn activate_aside(h: isize) -> Arc<AtomicBool> {
     came
 }
 
-/// Where window `h` shows, unless it is minimised. Windows counts its edges to
+/// Where window `h` shows, unless it is minimised or parked. Windows counts its edges to
 /// catch with the mouse, which can't be seen, as part of it: of the two sizes
 /// the one nearest to its picture's, `size` (px).
 pub fn seen_rect(h: HWND, size: (f32, f32)) -> Option<RectI> {
@@ -285,7 +285,14 @@ pub fn seen_rect(h: HWND, size: (f32, f32)) -> Option<RectI> {
         }
     }
     let rect = |r: RECT| RectI { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
-    Some(nearest_size(rect(whole), rect(seen), size))
+    place_of(rect(whole), rect(seen), size)
+}
+
+/// On its way back a window isn't minimised any more, but for a moment still
+/// parked far to the left of all screens.
+fn place_of(whole: RectI, seen: RectI, size: (f32, f32)) -> Option<RectI> {
+    let parked = |r: RectI| parked_at(r.left, r.top);
+    (!parked(whole) && !parked(seen)).then(|| nearest_size(whole, seen, size))
 }
 
 fn nearest_size(a: RectI, b: RectI, (w, h): (f32, f32)) -> RectI {
@@ -716,6 +723,15 @@ pub fn stop(hwnd: HWND) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_window_still_parked_after_it_was_minimised_is_nowhere_yet() {
+        let parked = RectI { left: -32000, top: -32000, right: -31800, bottom: -31970 };
+        assert_eq!(place_of(parked, parked, (1920.0, 1080.0)), None);
+        // On a screen to the left of the main one it is somewhere.
+        let left = RectI { left: -1920, top: -200, right: 0, bottom: 880 };
+        assert_eq!(place_of(left, left, (1920.0, 1080.0)), Some(left));
+    }
     use crate::taskbar::tasks::TaskList;
 
     #[test]
