@@ -151,13 +151,11 @@ pub struct General {
     /// Themes that don't choose an accent of their own use Windows' accent
     /// colour, and follow it when it changes. Off: the usual cyan.
     pub windows_accent: bool,
-    /// Whose Alt+Tab shows (`switcher`).
-    pub alt_tab: Opens,
 }
 
 impl Default for General {
     fn default() -> Self {
-        Self { start_with_windows: true, updates: true, show_tray_icon: true, follow: FollowMode::Follow, fixed_monitor: None, language: crate::i18n::SYSTEM.to_string(), windows_accent: false, alt_tab: Opens::Windows }
+        Self { start_with_windows: true, updates: true, show_tray_icon: true, follow: FollowMode::Follow, fixed_monitor: None, language: crate::i18n::SYSTEM.to_string(), windows_accent: false }
     }
 }
 
@@ -216,18 +214,14 @@ impl IslandCfg {
     }
 }
 
-/// The closed island's size until it is changed (DIP).
-pub const CLOSED_W: f32 = 200.0;
-pub const CLOSED_H: f32 = 34.0;
-
 impl Default for IslandCfg {
     fn default() -> Self {
         Self {
             shape: Shape::Hanging,
-            collapsed_w: CLOSED_W,
-            collapsed_h: CLOSED_H,
+            collapsed_w: 200.0,
+            collapsed_h: 34.0,
             expanded_w: 560.0,
-            expanded_h: 260.0,
+            expanded_h: 320.0,
             radius_collapsed: 17.0,
             radius_expanded: 28.0,
             top_offset: 8.0,
@@ -304,15 +298,15 @@ impl Theme {
 }
 
 /// Every tab, in the usual order.
-pub const PANELS: [&str; 15] = [
-    "music", "search", "ai", "calendar", "todo", "notes", "widgets", "wallpapers", "tools", "shelf", "taskmgr", "screentime", "clipboard", "notifications", "controls",
+pub const PANELS: [&str; 16] = [
+    "music", "search", "ai", "calendar", "todo", "health", "notes", "widgets", "wallpapers", "tools", "shelf", "taskmgr", "screentime", "clipboard", "notifications", "controls",
 ];
 
 /// Which tabs there were when `panels` was written.
-pub const PANELS_VERSION: u32 = 2;
+pub const PANELS_VERSION: u32 = 5;
 
 /// Tabs that came later, and with which version.
-const LATER_PANELS: [(&str, u32); 4] = [("notes", 1), ("shelf", 1), ("screentime", 1), ("todo", 2)];
+const LATER_PANELS: [(&str, u32); 5] = [("notes", 1), ("shelf", 1), ("screentime", 1), ("todo", 2), ("health", 5)];
 
 /// `list` with the tab `name` after the one it usually comes after (or the
 /// next one before that which is there).
@@ -403,8 +397,6 @@ pub struct MusicCfg {
     pub lyrics: bool,
     /// Show the current synced lyric line on the closed island while playing.
     pub closed_lyrics: bool,
-    /// Keep lyrics visible over maximised windows.
-    pub pin_closed_lyrics: bool,
     /// The island takes on the music's colour while it plays.
     pub tint: bool,
     /// The player the island follows when several have music: its
@@ -542,16 +534,6 @@ pub enum BatteryOpens {
     Island,
     /// Windows' own quick settings.
     Windows,
-}
-
-/// Whose Start or Search a click on the dock's button opens (#336, #375).
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
-#[serde(rename_all = "lowercase")]
-pub enum Opens {
-    #[default]
-    Windows,
-    /// The dock's own.
-    PixelPerch,
 }
 
 /// How long the dock is (#21).
@@ -695,9 +677,6 @@ pub struct TaskbarCfg {
     pub under: bool,
     /// When it hides, with `autohide` on.
     pub hide: BarHide,
-    /// With `autohide` on: keep the dock out while an app on it has an
-    /// unread notification or flashes for attention.
-    pub show_on_notification: bool,
     pub apps: BarApps,
     /// Which screens show the tray icons and "^" button (#112).
     pub tray: BarMonitors,
@@ -744,13 +723,6 @@ pub struct TaskbarCfg {
     pub start_logo: StartLogo,
     /// The Start button on the dock; off, the Windows key still opens Start (#40).
     pub start: bool,
-    /// Whose Start opens, and whose Search.
-    pub start_opens: Opens,
-    pub search_opens: Opens,
-    /// The dock's own Start and Search open with the Windows key and Win+S too.
-    pub win_keys: bool,
-    /// The dock's own Start has these pins (as `pinned`); absent: the dock's.
-    pub start_pinned: Option<Vec<String>>,
     /// Fitted to its contents, or the screen's whole width (#21).
     pub width: BarWidth,
     /// The time and date on the dock too (the notch shows them when idle).
@@ -792,7 +764,6 @@ impl Default for TaskbarCfg {
             autohide: true,
             under: false,
             hide: BarHide::Maximized,
-            show_on_notification: false,
             apps: BarApps::All,
             tray: BarMonitors::Primary,
             compact_status_icons: false,
@@ -816,10 +787,6 @@ impl Default for TaskbarCfg {
             ime: false,
             start_logo: StartLogo::Accent,
             start: true,
-            start_opens: Opens::Windows,
-            search_opens: Opens::Windows,
-            win_keys: true,
-            start_pinned: None,
             width: BarWidth::Fit,
             clock: false,
             wheel_volume: false,
@@ -942,6 +909,145 @@ pub struct ScreenTimeCfg {
     pub keep: KeepTime,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum WaterDisplayUnit {
+    #[default]
+    Both,
+    Ml,
+    Cups,
+}
+
+impl WaterDisplayUnit {
+    pub fn name(self) -> &'static str {
+        match self {
+            WaterDisplayUnit::Both => "both",
+            WaterDisplayUnit::Ml => "ml",
+            WaterDisplayUnit::Cups => "cups",
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum WaterPopupDetail {
+    #[default]
+    Summary,
+    Remaining,
+    Next,
+}
+
+impl WaterPopupDetail {
+    pub fn name(self) -> &'static str {
+        match self {
+            WaterPopupDetail::Summary => "summary",
+            WaterPopupDetail::Remaining => "remaining",
+            WaterPopupDetail::Next => "next",
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum WaterDays {
+    #[default]
+    Daily,
+    Weekdays,
+    Weekends,
+}
+
+impl WaterDays {
+    pub fn name(self) -> &'static str {
+        match self {
+            WaterDays::Daily => "daily",
+            WaterDays::Weekdays => "weekdays",
+            WaterDays::Weekends => "weekends",
+        }
+    }
+
+    pub fn allows(self, weekday_mon0: u8) -> bool {
+        match self {
+            WaterDays::Daily => true,
+            WaterDays::Weekdays => weekday_mon0 < 5,
+            WaterDays::Weekends => weekday_mon0 >= 5,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct WaterCfg {
+    pub enabled: bool,
+    /// Minutes between reminders.
+    pub interval_min: u32,
+    /// Daily goal in millilitres.
+    pub goal_ml: u32,
+    /// Daily goal in cups (legacy/compat; goal_ml is primary when > 0).
+    pub daily_goal_cups: u32,
+    /// Millilitres in one cup/button press.
+    pub cup_ml: u32,
+    /// Extra quick-add amount (ml) shown as a second button.
+    pub quick_add_ml: u32,
+    /// Active reminder window (local hours, 0..=23). If equal, reminders run all day.
+    pub active_start_hour: u8,
+    pub active_end_hour: u8,
+    pub active_days: WaterDays,
+    pub snooze_min: u32,
+    pub show_popup: bool,
+    pub sound: bool,
+    pub remind_after_goal: bool,
+    pub display_unit: WaterDisplayUnit,
+    pub popup_detail: WaterPopupDetail,
+}
+
+impl Default for WaterCfg {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            interval_min: 60,
+            goal_ml: 2000,
+            daily_goal_cups: 8,
+            cup_ml: 250,
+            quick_add_ml: 500,
+            active_start_hour: 8,
+            active_end_hour: 23,
+            active_days: WaterDays::Daily,
+            snooze_min: 10,
+            show_popup: true,
+            sound: true,
+            remind_after_goal: false,
+            display_unit: WaterDisplayUnit::Both,
+            popup_detail: WaterPopupDetail::Summary,
+        }
+    }
+}
+
+impl WaterCfg {
+    pub fn normalized_goal_ml(&self) -> u32 {
+        if self.goal_ml > 0 {
+            self.goal_ml.clamp(250, 10000)
+        } else {
+            self.daily_goal_cups.clamp(1, 32).saturating_mul(self.cup_ml.clamp(50, 1000))
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct HabitsCfg {
+    pub enabled: bool,
+    pub show_popup: bool,
+    pub sound: bool,
+    pub default_snooze_min: u32,
+    pub show_strip_indicator: bool,
+}
+
+impl Default for HabitsCfg {
+    fn default() -> Self {
+        Self { enabled: true, show_popup: true, sound: true, default_snooze_min: 10, show_strip_indicator: true }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 pub struct WidgetsCfg {
@@ -1028,6 +1134,8 @@ pub struct Config {
     pub notifications: NotificationsCfg,
     pub taskmgr: TaskMgrCfg,
     pub screentime: ScreenTimeCfg,
+    pub water: WaterCfg,
+    pub habits: HabitsCfg,
     pub taskbar: TaskbarCfg,
     pub widgets: WidgetsCfg,
     pub wallpapers: WallpapersCfg,
@@ -1053,6 +1161,8 @@ impl Default for Config {
             notifications: NotificationsCfg::default(),
             taskmgr: TaskMgrCfg::default(),
             screentime: ScreenTimeCfg::default(),
+            water: WaterCfg::default(),
+            habits: HabitsCfg::default(),
             taskbar: TaskbarCfg::default(),
             widgets: WidgetsCfg::default(),
             wallpapers: WallpapersCfg::default(),
@@ -1086,6 +1196,17 @@ impl Config {
         if self.panels.is_empty() {
             return;
         }
+        // Migrate old separate water/habits tabs into Health.
+        let mut seen_health = false;
+        self.panels = self.panels.iter().filter_map(|p| {
+            let low = p.to_ascii_lowercase();
+            if low == "water" || low == "habits" {
+                if seen_health { return None; }
+                seen_health = true;
+                return Some("health".to_string());
+            }
+            Some(p.clone())
+        }).collect();
         for (name, since) in LATER_PANELS {
             if since > self.panels_version && !self.panels.iter().any(|p| p.eq_ignore_ascii_case(name)) {
                 self.panels = with_panel(&self.panels, name);
@@ -1430,10 +1551,13 @@ speed = \"quick\"
     #[test]
     fn new_tabs_join_an_older_list_once() {
         let panels = |text: &str| parse(text).unwrap().panels;
-        assert_eq!(panels("panels = [\"controls\", \"calendar\", \"clipboard\"]"), ["controls", "calendar", "todo", "notes", "shelf", "screentime", "clipboard"]);
-        assert_eq!(panels("panels = [\"music\", \"tools\"]"), ["music", "todo", "notes", "tools", "shelf", "screentime"]);
-        assert_eq!(panels("panels = [\"music\", \"tools\"]\npanels_version = 1"), ["music", "todo", "tools"]);
-        assert_eq!(panels("panels = [\"music\", \"tools\"]\npanels_version = 2"), ["music", "tools"]);
+        assert_eq!(panels("panels = [\"controls\", \"calendar\", \"clipboard\"]"), ["controls", "calendar", "todo", "health", "notes", "shelf", "screentime", "clipboard"]);
+        assert_eq!(panels("panels = [\"music\", \"tools\"]"), ["music", "todo", "health", "notes", "tools", "shelf", "screentime"]);
+        assert_eq!(panels("panels = [\"music\", \"tools\"]\npanels_version = 1"), ["music", "todo", "health", "tools"]);
+        assert_eq!(panels("panels = [\"music\", \"tools\"]\npanels_version = 2"), ["music", "health", "tools"]);
+        assert_eq!(panels("panels = [\"music\", \"tools\"]\npanels_version = 3"), ["music", "health", "tools"]);
+        // Old water/habits names migrate to a single health tab.
+        assert_eq!(panels("panels = [\"music\", \"water\", \"habits\", \"tools\"]\npanels_version = 4"), ["music", "health", "tools"]);
     }
 
     #[test]
@@ -1524,20 +1648,8 @@ dodge = \"off\"").unwrap().island.dodge, Dodge::Off);
     }
 
     #[test]
-    fn pin_closed_lyrics_defaults_off_and_parses() {
-        assert!(!parse("").unwrap().music.pin_closed_lyrics);
-        assert!(parse("[music]\npin_closed_lyrics = true\n").unwrap().music.pin_closed_lyrics);
-    }
-
-    #[test]
     fn closed_lyrics_defaults_off_and_parses() {
         assert!(!parse("").unwrap().music.closed_lyrics);
         assert!(parse("[music]\nclosed_lyrics = true\n").unwrap().music.closed_lyrics);
-    }
-
-    #[test]
-    fn show_on_notification_defaults_off_and_parses() {
-        assert!(!parse("").unwrap().taskbar.show_on_notification);
-        assert!(parse("[taskbar]\nshow_on_notification = true\n").unwrap().taskbar.show_on_notification);
     }
 }

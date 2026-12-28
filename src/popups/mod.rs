@@ -14,6 +14,21 @@ use crate::config::Rgba;
 use crate::layout::{RectF, SizeClass};
 use crate::ui::painter::{Align, Painter, TextStyle};
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PopupAction {
+    WaterConfirm,
+    WaterDismiss,
+    WaterSnooze,
+    HabitDone(String),
+    HabitSnooze(String),
+}
+
+#[derive(Clone, Debug)]
+pub struct PopupHit {
+    pub rect: RectF,
+    pub action: PopupAction,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum PopupKind {
     Volume { level: f32, muted: bool },
@@ -30,6 +45,10 @@ pub enum PopupKind {
     Timer { minutes: u32 },
     /// A reminder from the Calendar tab.
     Reminder { what: String, when: String },
+    /// Time to drink water.
+    Water { title: String, detail: String },
+    /// A medication/habit reminder.
+    Habit { id: String, title: String, detail: String, glyph: char },
     /// `aumid`: the app it came from, opened by a click (empty: unknown).
     Notification { app: String, title: String, body: String, aumid: String },
     /// Asks once for a rating in the Store, or a star on GitHub; a click opens
@@ -42,6 +61,7 @@ pub enum PopupKind {
 const ERROR_MS: u64 = 5000;
 const TIMER_MS: u64 = 8000;
 const REMINDER_MS: u64 = 12_000;
+const ACTION_REMINDER_MS: u64 = 6 * 60 * 60 * 1000; // until confirmed/dismissed
 const LONG_MS: u64 = 3000;
 
 impl PopupKind {
@@ -51,7 +71,12 @@ impl PopupKind {
             PopupKind::Error(_) => ERROR_MS,
             PopupKind::Timer { .. } => TIMER_MS,
             PopupKind::Reminder { .. } | PopupKind::Rate => REMINDER_MS,
-            PopupKind::Bluetooth { .. } | PopupKind::BluetoothGone { .. } | PopupKind::Wifi { .. } | PopupKind::Notification { .. } | PopupKind::Note { .. } => LONG_MS,
+            PopupKind::Bluetooth { .. }
+            | PopupKind::BluetoothGone { .. }
+            | PopupKind::Wifi { .. }
+            | PopupKind::Notification { .. }
+            | PopupKind::Note { .. } => LONG_MS,
+            PopupKind::Water { .. } | PopupKind::Habit { .. } => ACTION_REMINDER_MS,
             _ => configured,
         }
     }
@@ -60,9 +85,17 @@ impl PopupKind {
     pub fn size(&self) -> SizeClass {
         match self {
             PopupKind::Volume { .. } | PopupKind::Brightness(_) | PopupKind::Mic(_) | PopupKind::Caps(_) => SizeClass::Level,
-            PopupKind::Bluetooth { .. } | PopupKind::BluetoothGone { .. } | PopupKind::Wifi { .. } | PopupKind::Error(_) | PopupKind::Timer { .. } | PopupKind::Reminder { .. } | PopupKind::Notification { .. } | PopupKind::Rate | PopupKind::Note { .. } => {
-                SizeClass::Popup
-            },
+            PopupKind::Bluetooth { .. }
+            | PopupKind::BluetoothGone { .. }
+            | PopupKind::Wifi { .. }
+            | PopupKind::Error(_)
+            | PopupKind::Timer { .. }
+            | PopupKind::Reminder { .. }
+            | PopupKind::Water { .. }
+            | PopupKind::Notification { .. }
+            | PopupKind::Rate
+            | PopupKind::Note { .. }
+            | PopupKind::Habit { .. } => SizeClass::Popup,
         }
     }
 
@@ -73,7 +106,7 @@ impl PopupKind {
 
     /// Waits until it can be seen, when the island is hidden or open.
     pub fn can_wait(&self) -> bool {
-        matches!(self, PopupKind::Reminder { .. } | PopupKind::Rate)
+        matches!(self, PopupKind::Reminder { .. } | PopupKind::Rate | PopupKind::Water { .. } | PopupKind::Habit { .. })
     }
 
     /// `other` takes its place; two reminders both show.
@@ -210,6 +243,8 @@ pub fn popup_content(k: &PopupKind) -> PopupContent {
         PopupKind::Error(msg) => ('\u{E783}', tr("Settings error").into(), msg.clone(), None),
         PopupKind::Timer { minutes } => ('\u{E916}', tr("Time's up").into(), trf("Your {} minute timer", &[minutes]), None),
         PopupKind::Reminder { what, when } => ('\u{E787}', what.clone(), when.clone(), None),
+        PopupKind::Water { title, detail } => ('\u{F1B1}', title.clone(), detail.clone(), None),
+        PopupKind::Habit { title, detail, glyph, .. } => (*glyph, title.clone(), detail.clone(), None),
         PopupKind::Notification { app, title, body, .. } => {
             let (head, line) = notification_lines(app, title, body);
             ('\u{EA8F}', head, line, None)
@@ -244,6 +279,48 @@ fn draw_small(p: &mut Painter, r: RectF, c: &PopupContent) {
     }
 }
 
+fn popup_actions(k: &PopupKind) -> Vec<(String, PopupAction)> {
+    match k {
+        PopupKind::Water { .. } => vec![
+            (tr("I drank").to_string(), PopupAction::WaterConfirm),
+            (tr("Not now").to_string(), PopupAction::WaterDismiss),
+            (tr("Snooze").to_string(), PopupAction::WaterSnooze),
+        ],
+        PopupKind::Habit { id, .. } => {
+            vec![
+                (tr("Done").to_string(), PopupAction::HabitDone(id.clone())),
+                (tr("Snooze").to_string(), PopupAction::HabitSnooze(id.clone())),
+            ]
+        }
+        _ => Vec::new(),
+    }
+}
+
+pub fn popup_hit_at(k: &PopupKind, r: RectF, x: f32, y: f32) -> Option<PopupAction> {
+    let mut hits = Vec::new();
+    layout_popup_actions(k, r, &mut hits);
+    hits.into_iter().find(|h| h.rect.contains(x, y)).map(|h| h.action)
+}
+
+fn layout_popup_actions(k: &PopupKind, r: RectF, hits: &mut Vec<PopupHit>) {
+    let actions = popup_actions(k);
+    if actions.is_empty() { return; }
+    let btn_h = 22.0;
+    let gap = 6.0;
+    let mut bw = 58.0;
+    let total_w = actions.len() as f32 * bw + (actions.len().saturating_sub(1) as f32) * gap;
+    let max_w = r.w - 72.0;
+    if total_w > max_w && !actions.is_empty() {
+        bw = ((max_w - (actions.len().saturating_sub(1) as f32) * gap) / actions.len() as f32).max(44.0);
+    }
+    let mut x = r.x + r.w - 12.0 - (actions.len() as f32 * bw + (actions.len().saturating_sub(1) as f32) * gap);
+    let y = r.y + r.h - btn_h - 8.0;
+    for (_, action) in actions {
+        hits.push(PopupHit { rect: RectF { x, y, w: bw, h: btn_h }, action });
+        x += bw + gap;
+    }
+}
+
 /// Draws a popup filling `r` (the island at the popup's size).
 pub fn draw(p: &mut Painter, r: RectF, k: &PopupKind) {
     let c = popup_content(k);
@@ -266,12 +343,26 @@ pub fn draw(p: &mut Painter, r: RectF, k: &PopupKind) {
         }
     }
 
+    let actions = popup_actions(k);
+    let has_actions = !actions.is_empty();
     let text_x = tile.x + tile.w + 12.0;
     let text_w = r.x + r.w - 16.0 - text_x;
     let title = TextStyle { size: 13.0, weight: 600, color: theme.text, ..TextStyle::default() };
     let sub = TextStyle { size: 12.0, weight: 400, color: theme.subtext, ..TextStyle::default() };
-    p.text(&c.title, RectF { x: text_x, y: r.y + 10.0, w: text_w, h: 20.0 }, &title);
-    p.text(&c.detail, RectF { x: text_x, y: r.y + 30.0, w: text_w, h: 18.0 }, &sub);
+    let title_y = if has_actions { r.y + 6.0 } else { r.y + 10.0 };
+    let detail_y = if has_actions { r.y + 24.0 } else { r.y + 30.0 };
+    p.text(&c.title, RectF { x: text_x, y: title_y, w: text_w, h: 20.0 }, &title);
+    p.text(&c.detail, RectF { x: text_x, y: detail_y, w: text_w, h: 18.0 }, &sub);
+
+    if has_actions {
+        let mut hits = Vec::new();
+        layout_popup_actions(k, r, &mut hits);
+        let btn_style = TextStyle { size: 10.5, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
+        for (hit, (label, _)) in hits.iter().zip(actions.iter()) {
+            p.round_rect(hit.rect, 7.0, Rgba(accent.0, accent.1, accent.2, 0x2A));
+            p.text(label, hit.rect, &btn_style);
+        }
+    }
 }
 
 #[cfg(test)]

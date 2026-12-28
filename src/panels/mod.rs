@@ -16,6 +16,7 @@ pub enum PanelId {
     Ai,
     Calendar,
     Todo,
+    Health,
     Notes,
     Widgets,
     Wallpapers,
@@ -36,6 +37,7 @@ impl PanelId {
             PanelId::Ai => "ai",
             PanelId::Calendar => "calendar",
             PanelId::Todo => "todo",
+            PanelId::Health => "health",
             PanelId::Notes => "notes",
             PanelId::Widgets => "widgets",
             PanelId::Wallpapers => "wallpapers",
@@ -56,6 +58,7 @@ impl PanelId {
             "ai" => Some(PanelId::Ai),
             "calendar" => Some(PanelId::Calendar),
             "todo" => Some(PanelId::Todo),
+            "health" | "water" | "habits" => Some(PanelId::Health),
             "notes" => Some(PanelId::Notes),
             "widgets" => Some(PanelId::Widgets),
             "wallpapers" => Some(PanelId::Wallpapers),
@@ -78,6 +81,7 @@ impl PanelId {
             PanelId::Ai => k!("AI"),
             PanelId::Calendar => k!("Calendar"),
             PanelId::Todo => k!("Todo"),
+            PanelId::Health => k!("Health"),
             PanelId::Notes => k!("Notes"),
             PanelId::Widgets => k!("Widgets"),
             PanelId::Wallpapers => k!("Wallpapers"),
@@ -99,6 +103,7 @@ impl PanelId {
             PanelId::Ai => '\u{E99A}',
             PanelId::Calendar => '\u{E787}',
             PanelId::Todo => '\u{E73A}',
+            PanelId::Health => '\u{E95E}',
             PanelId::Notes => '\u{E70B}',
             PanelId::Widgets => '\u{ECA5}',
             PanelId::Wallpapers => '\u{E91B}',
@@ -250,8 +255,6 @@ pub struct Live {
     pub artist: String,
     /// Current synced lyric line for the closed island, when enabled.
     pub lyric: Option<String>,
-    /// Synced lyrics are available for the closed island, even between lines.
-    pub has_lyrics: bool,
     /// Delay until the next lyric timestamp (ms), for a one-shot redraw.
     pub next_lyric_ms: Option<u32>,
 }

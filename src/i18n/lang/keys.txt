@@ -1,4 +1,5 @@
 +{} background
++{} ml
 +{} more
 0 min
 1 event
@@ -14,11 +15,15 @@ AI apps on this PC, a website, or any program
 About this PC
 Accent colour
 Accessibility
-Account settings
 Activation
+Active days
+Active from
+Active until
+Add 09:00
 Add a reminder, e.g. Meeting 15:30
 Add a task, e.g. Pay rent friday
 Add a time, like 6pm or tomorrow
+Add time
 Add your own
 Airplane mode
 All
@@ -26,7 +31,6 @@ All apps
 All day
 Allow it in Windows Settings › Privacy & security › Notifications
 Alt+Space
-Alt+Tab shows
 Alt+`
 Always
 Always show clock in fullscreen
@@ -34,7 +38,6 @@ Animation speed
 Anime
 App
 Appearance
-Apps
 Apps listed in the Task Manager tab
 Apps not kept
 Apps on each screen
@@ -105,7 +108,6 @@ Closed corners
 Closed height
 Closed width
 Closing…
-Cloud storage
 Cloudy
 Color filters
 Colors
@@ -133,26 +135,41 @@ Ctrl+Print Screen
 Ctrl+Shift+S
 Ctrl+Shift+Space
 Ctrl+Space
+Cup size
+Cups
 Cut
 DISK
 Daily
+Daily goal
+Daily goal reached
+Daily summary
 Data & about
 Data folder
 Data usage
 Date and time
 Date on the island's clock
 Day and month
+Days
+Days: {}  •  Times: {}
 Default apps
+Default snooze
+Delete
 Delete it?
 Delete settings and history too
 Desktop PCs only
 Device Manager
+Disabled
 Disconnect
 Disconnected
 Disk Management
 Display
+Display unit
 Do not disturb
 Do you like PixelPerch?
+Done
+Done today
+Done/Undo
+Dose/note
 Down and up beside the icon, every second
 Drag all
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc
@@ -163,14 +180,18 @@ Drop files here
 Drop pictures, videos or documents here
 Duplicate
 Dynamic Island and dock
+Edit reminder
 Empty Recycle Bin
 Empty pill
+Enable medication and habit reminders
+Enabled
 End
 End task
 Energy saver
 Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes
 Environment variables
 Events from the calendars you use
+Every day
 Every screen
 Everything that changed in each version
 Export
@@ -212,17 +233,20 @@ Getting today's pictures…
 Ghibli
 GitHub couldn't be asked
 Glass
-Good afternoon, {}
-Good evening, {}
-Good morning, {}
 Google Calendar, Outlook or Todoist, by their secret link
 Graphite
 Group Policy
+Habit
+Habit popups
+Habit reminders
+Habit sound
+Habit time
+Habits
 Hang from the edge like the notch, or float above it
 Hanging
 Hanging joins the top edge like a laptop notch
+Health
 Heavy rain
-Hibernate
 Hidden
 Hidden (password). Click to copy it again.
 Hidden on screen and encrypted for your Windows account
@@ -230,14 +254,23 @@ Hide in fullscreen
 Hide the dock
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.
 Hold it down and drag
+Hour when reminders can start (local time)
+Hour when reminders stop (local time)
 Hover
 How fast the dock moves
 How large the app icons are
+How long Snooze waits
+How long a habit is postponed
 How long the pointer rests before it opens
 How long volume, caps lock… popups stay
+How much one quick-add button adds
+How much water you want to drink in a day
+How often to remind you
 How quickly the island opens and closes
 How thick the dock is
 How thick the line is over maximised windows
+How water amounts are shown
+I drank
 IME mode
 Icon size
 Icon zoom
@@ -262,7 +295,6 @@ It couldn't be saved
 It couldn't be started: {}
 It is in the AI tab already.
 It is in {}
-It opens PixelPerch's Start, and Win+S its Search, where chosen above
 It starts with Windows, for this account only.
 It stays on your PC. Off in Settings, Tabs.
 Items to keep
@@ -270,10 +302,10 @@ Its icon and percentage
 Its level; a click opens the volume, the wheel over it turns it
 Its settings and history are gone too.
 Its settings are kept for the next time.
-Keep closed-island lyrics visible instead of shrinking to a thin line
 Keep on the shelf
 Keep password copies
 Keep pill
+Keep reminding after the daily goal is reached
 Keep room for the island
 Keep screen time
 Keep what you copy
@@ -297,9 +329,7 @@ Links
 Live captions
 Loading controls…
 Local Security Policy
-Local account
 Location
-Lock
 Lock screen
 Look for updates
 Looking for apps on this PC…
@@ -315,14 +345,17 @@ Make it…
 Make them… (one PDF for all)
 Maximised and snapped windows stop below it
 Measuring…
+Medication
+Medication time
 Memory
 Microphone
 Microphone in use
 Microphone is muted
 Microphone mute
 Microphone on the dock
-Microsoft account
 Middle-click closes an app
+Millilitres
+Millilitres and cups
 Minimal
 Mirror Windows notifications in the island
 Mobile hotspot
@@ -339,14 +372,13 @@ More files
 Mostly clear
 Mouse
 Move
-Move to front
 Multitasking
 Music
 Muted
 Muted apps
-My Microsoft account
 NET
 NPU
+Name
 Narrator
 Nature
 Nearby sharing
@@ -357,10 +389,16 @@ Network connections
 Network on the dock
 Network speed always shown
 Never
+New habit
+New habit or medication
+New med
 New note
 New notifications drop down from the island
 New notifications from your apps show up here
+New reminder
 New wallpaper every day
+Next reminder time
+Next reminder: {}
 Next to the original, which is unchanged
 Next: {}
 Night light
@@ -370,6 +408,8 @@ No Wi-Fi adapter
 No app has an icon there now.
 No app is playing sound
 No app matches
+No drink logged today
+No habits yet. Add a medication or habit.
 No lyrics for this track
 No matches
 No more fit
@@ -377,8 +417,10 @@ No networks found
 No output device
 No paired devices
 No place by that name
+No reminder scheduled
 No screenshot
 No sound device
+No times
 No wireless displays found
 None. Use the bell-off button on a notification to mute its app.
 None. Use the button on a clipboard item to skip its app.
@@ -390,6 +432,7 @@ Not connected
 Not converted
 Not converted: {}
 Not converted: {} and {} more
+Not now
 Not read yet
 Not saved. PixelPerch can't write to its folder: {}
 Not saved. There is a mistake in config.toml.
@@ -412,6 +455,7 @@ Notifications in the island
 Notifications need your permission
 Notifications: not set up yet: see the Notifications tab
 Notifications: set up
+Now
 Ocean
 Of the words in the island, the dock and Settings
 Off
@@ -448,6 +492,7 @@ Open island key
 Open network
 Open width
 Open {}
+Opens Windows' search
 Opens or closes the island from any app
 Opens the Search tab from any app
 Opens with a click; drop files on it to delete them
@@ -460,14 +505,14 @@ Partly cloudy
 Paste
 Paste link
 Paste on click
+Pause 2h
 Pause notch
 Paused
+Paused until {}
+Pending
 Permission wasn't given
 Photos
 Pick an area or a window, from any app
-Pin lyrics
-Pin lyrics over maximised windows
-Pin to Start
 Pin to taskbar
 Pinned
 Pinned items are always kept
@@ -481,14 +526,16 @@ PixelPerch isn't in that folder any more
 PixelPerch needs Windows 11, or Windows 10 version 2004 or later.
 PixelPerch's controls on the island, or Windows' quick settings
 PixelPerch's own dock
-PixelPerch's own has live windows gliding past, the chosen one large
-PixelPerch's own has your pins, all apps, your account and power
-PixelPerch's own keeps its history apart from the island's
+Play a sound with habit reminders
+Play a sound with the reminder
 Player doesn't report progress
 Player to follow
 Point at the closed island, or click it
 Pop up when Windows' banners are off
+Popup details
 Popup time
+Popup: off
+Popup: on
 Popups
 Power and battery
 Power plans
@@ -502,6 +549,7 @@ Project page
 Push the pointer against the edge to bring the dock back
 Quick
 Quick Controls
+Quick add amount
 Quick settings
 Quick settings button
 Quit
@@ -509,25 +557,29 @@ RAM
 Rain
 Ready to paste; each one is saved in your Screenshots folder too
 Recent
-Recently added
+Recent drinks
 Recovery
 Recycle Bin
+Remaining amount
+Remind after goal
 Reminder
+Reminder interval
 Remote Desktop
 Remove
 Remove PixelPerch
 Remove PixelPerch from this PC?
 Removing. Windows may ask for your permission…
+Reset today
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.
 Restart
 Restore
 Restore and restart
+Resume
 Right
-Right-click an app to pin it here
 Rose
-Run as administrator
 Same as Windows
 Same as before
+Save
 Saved as {}
 Saved just now
 Saved {} ago
@@ -544,8 +596,8 @@ Scroll over the dock to turn the volume
 Search
 Search key
 Search on the dock
-Search opens
 Search the web for “{}”
+Second quick-add button in the panel
 Second screen only
 Secured
 Select all
@@ -558,12 +610,17 @@ Settings, notes, tasks and reminders in one file
 Shape
 Show Windows taskbar
 Show Windows' taskbar
+Show a reminder to drink water
+Show a small indicator on the closed island when something is due
+Show an island popup when a habit is due
+Show an island popup when it is time to drink
 Show desktop
 Show hidden icons
-Show in folder
 Show it
 Show notch
 Show notifications
+Show on island
+Show popup
 Show the current line on the closed island while playing
 Show tray icon
 Showers
@@ -571,12 +628,12 @@ Shown beside the time; Windows means your short date
 Shown when you have more than one; a click switches
 Shows when it's muted or in use; a click opens its settings
 Shrink to a thin line so it never covers tabs
-Shut down
 Side
-Sign out
 Sign-in options
 Size
-Sleep
+Snooze
+Snooze time
+Snooze {}m
 Snow
 Solid when closed
 Some files are still in use: {}
@@ -585,6 +642,8 @@ Sound
 Sound devices
 Sound on the dock
 Sound output
+Sound: off
+Sound: on
 Space
 Space between an island dock and the screen edge
 Speakers
@@ -592,12 +651,10 @@ Start
 Start at the top and add below, or centred along the side
 Start button
 Start on the dock
-Start opens
 Start settings
 Start with Windows
 Startup apps
 Startup, updates and where the island shows
-Stay visible on notifications
 Sticky keys
 Sticky keys aren't available
 Stopped; the rest wasn't converted
@@ -634,7 +691,6 @@ The AI tab is full: hide one to add another.
 The Windows logo in your accent colour, or in Windows' blue
 The backup couldn't be restored. Nothing was changed.
 The backup couldn't be saved.
-The button beside Start
 The clipboard has no link or program path.
 The closed island stays a thin line; hover it to see the music
 The dock sits in the middle of this edge
@@ -674,8 +730,12 @@ This needs Microsoft Office or LibreOffice
 This replaces your settings, notes, tasks and reminders.
 Thunderstorm
 Ticked ones stay on the dock, the others go under ^
+Time
+Time for a glass of water
+Time to drink water
 Time's up
 Timer
+Times:
 To drag out again anywhere
 To {}  ·  {}%
 Today
@@ -701,9 +761,8 @@ Type your town to see it here
 Typing
 Under the record: the apps' icons, without their names
 Under “Publish a calendar”, pick a calendar and “Can view all details”, then Publish.
-Uninstall
+Undo
 Unknown title
-Unpin from Start
 Unpin from taskbar
 Unread badges
 Until {}
@@ -717,8 +776,6 @@ Updates come from the Microsoft Store
 Use PixelPerch's taskbar
 VPN
 Version {}
-View account
-View my benefits
 Violet
 Voice access
 Volume
@@ -729,17 +786,25 @@ Volume, Wi-Fi and more in one click
 Wait for this one first
 Wallpaper
 Wallpapers
+Water
+Water reminders
+Water reminders are off
+Water, medication and habit reminders
+Water, medication and habit reminders. It never leaves your PC.
 Weather
 Website
 Weekday
+Weekdays
+Weekends
 What drops down from the island
 What the closed island shows
+What the reminder popup shows
 What you copy, kept for later
-What you open here is kept for next time
 What's new
 Whatever you start shows up here
 When a network connects or disconnects
 When nothing is playing
+When reminders are allowed
 When several apps have music, the island shows this one
 Where PixelPerch goes
 Where things are kept, and the version
@@ -786,9 +851,7 @@ Windows' search isn't running, so files are left out
 Wired
 With Auto-hide off: maximised windows fill the screen
 With Auto-hide on
-With Auto-hide on: keep the dock out while an app has an unread notification or flashes
 With more than one screen
-With the Windows key too
 Without it, right-click the island for Settings and Quit
 Without it, the strip lights up only under the pointer
 Working on it…
@@ -802,12 +865,24 @@ Your info
 Your {} minute timer
 Yours
 admin
+cups
 min
 not on this PC yet
 now
 permission wasn't given
 there is no app to update
 under 1 min
+{}  ?  {} ml
+{}  •  {}
+{}  •  {} ml
+{} (in {} min)
+{} (in {}h {}m)
+{} / {} done today
+{} / {} ml
+{} / {} ml  ?  {} {}
+{} / {} ml  •  {} / {} {}
+{} / {} ml  •  {} {}
+{} / {} {}
 {} PDFs
 {} a day
 {} bytes
@@ -823,6 +898,7 @@ under 1 min
 {} is ready
 {} is taken by another app. Pick other keys in Settings.
 {} min
+{} ml left today
 {} more, scroll here
 {} on the shelf
 {} pictures
@@ -833,6 +909,8 @@ under 1 min
 {} — {} windows
 {}% less
 {}% more
+{}% of daily goal  ?  {} ml left
+{}% of daily goal  •  {} ml left
 {}, feels like {}
 {}: open the island and click Update
 {}d

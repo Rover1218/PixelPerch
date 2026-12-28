@@ -17,7 +17,7 @@ About this PC	バージョン情報
 Accent colour	アクセントカラー
 Accessibility	アクセシビリティ
 Activation	ライセンス認証
-Add a time, like 6pm or tomorrow	「明日15時」のように時刻を追加してください
+Add a time, like 6pm or tomorrow	6pm や tomorrow のように時刻を追加してください
 Airplane mode	機内モード
 All	すべて
 All apps	すべてのアプリ
@@ -376,6 +376,7 @@ Open data folder	データ フォルダーを開く
 Open height	開いたときの高さ
 Open width	開いたときの幅
 Open {}	{} を開く
+Opens Windows' search	Windows の検索を開きます
 Opens the Search tab from any app	どのアプリからでも検索タブを開きます
 Over maximised windows	ウィンドウ最大化時
 PC screen only	PC 画面のみ
@@ -441,40 +442,6 @@ Screenshot taken	スクリーンショットを撮りました
 Search	検索
 Search key	検索のキー
 Search on the dock	ドックの検索
-Recently added	最近追加されたもの
-Account settings	アカウントの設定
-Alt+Tab shows	Alt+Tab の表示
-Apps	アプリ
-Cloud storage	クラウド ストレージ
-Good afternoon, {}	こんにちは、{}さん
-Good evening, {}	こんばんは、{}さん
-Good morning, {}	おはようございます、{}さん
-Hibernate	休止状態
-It opens PixelPerch's Start, and Win+S its Search, where chosen above	上で選んだ場合、PixelPerch のスタートを開き、Win+S でその検索を開きます
-Local account	ローカル アカウント
-Lock	ロック
-Microsoft account	Microsoft アカウント
-Move to front	先頭に移動
-My Microsoft account	自分の Microsoft アカウント
-Pin to Start	スタートにピン留めする
-PixelPerch's own has live windows gliding past, the chosen one large	PixelPerch 版はウィンドウが動く映像のまま流れ、選んだものが大きく表示されます
-PixelPerch's own has your pins, all apps, your account and power	PixelPerch 版にはピン留め、すべてのアプリ、アカウント、電源があります
-PixelPerch's own keeps its history apart from the island's	PixelPerch 版の履歴はアイランドとは別に保存されます
-Right-click an app to pin it here	アプリを右クリックするとここにピン留めできます
-Run as administrator	管理者として実行
-Search opens	検索で開くもの
-Show in folder	フォルダーに表示
-Shut down	シャットダウン
-Sign out	サインアウト
-Sleep	スリープ
-Start opens	スタートで開くもの
-The button beside Start	スタートの隣のボタン
-Uninstall	アンインストール
-Unpin from Start	スタートからピン留めを外す
-View account	アカウントを表示
-View my benefits	特典を表示
-What you open here is kept for next time	ここで開いたものは次回のために残ります
-With the Windows key too	Windows キーでも開く
 Search the web for “{}”	「{}」を Web で検索
 Second screen only	セカンド スクリーンのみ
 Secured	セキュリティ保護あり
@@ -756,7 +723,7 @@ None. Use the button on a clipboard item to skip its app.	なし。クリップ�
 Ready to paste; each one is saved in your Screenshots folder too	すぐに貼り付け可能。スクリーンショット フォルダーにも保存されます
 Without it, right-click the island for Settings and Quit	オフのときは、アイランドを右クリックして設定と終了
 AI apps on this PC, a website, or any program	この PC の AI アプリ、Web サイト、または任意のプログラム
-Add a task, e.g. Pay rent friday	タスクを追加 (例: 金曜日に家賃を払う)
+Add a task, e.g. Pay rent friday	タスクを追加 (例: 家賃を払う 18:00)
 Add your own	自分で追加
 Apps show up here once they play something.	何かを再生するとアプリがここに表示されます。
 Assistants	アシスタント
@@ -840,8 +807,119 @@ Older days go at the next start or the next day	それより古い日は、次�
 2 years	2 年
 Compact status icons	コンパクトなステータスアイコン
 Less space between the status icons, without smaller icons	ステータスアイコンのサイズを変えずに間隔を狭くする
-Pin lyrics	歌詞を固定
-Pin lyrics over maximised windows	最大化したウィンドウの上に歌詞を固定
-Keep closed-island lyrics visible instead of shrinking to a thin line	閉じたアイランドを細い線に縮めず、歌詞を表示し続けます
-Stay visible on notifications	通知がある間は表示を維持
-With Auto-hide on: keep the dock out while an app has an unread notification or flashes	自動非表示がオンのとき、未読通知または点滅中のアプリがある間はドックを表示したままにします
+Water	Water
+Water reminders	Water reminders
+Show a reminder to drink water	Show a reminder to drink water
+Reminder interval	Reminder interval
+How often to remind you	How often to remind you
+Daily goal	Daily goal
+Cup size	Cup size
+Active from	Active from
+Hour when reminders can start (local time)	Hour when reminders can start (local time)
+Active until	Active until
+Hour when reminders stop (local time)	Hour when reminders stop (local time)
+Show popup	Show popup
+Show an island popup when it is time to drink	Show an island popup when it is time to drink
+Play a sound with the reminder	Play a sound with the reminder
+Water reminders are off	Water reminders are off
+Next reminder: {}	Next reminder: {}
+{} (in {}h {}m)	{} (in {}h {}m)
+{} (in {} min)	{} (in {} min)
+No reminder scheduled	No reminder scheduled
+No drink logged today	No drink logged today
+Undo	Undo
+cups	cups
+Now	今
++{} ml	+{} ml
+Active days	Active days
+Cups	Cups
+Daily goal reached	Daily goal reached
+Daily summary	Daily summary
+Display unit	Display unit
+Every day	Every day
+How long Snooze waits	How long Snooze waits
+How much one quick-add button adds	How much one quick-add button adds
+How much water you want to drink in a day	How much water you want to drink in a day
+How water amounts are shown	How water amounts are shown
+Keep reminding after the daily goal is reached	Keep reminding after the daily goal is reached
+Millilitres	Millilitres
+Millilitres and cups	Millilitres and cups
+Next reminder time	Next reminder time
+Pause 2h	Pause 2h
+Paused until {}	Paused until {}
+Popup details	Popup details
+Quick add amount	Quick add amount
+Recent drinks	Recent drinks
+Remaining amount	Remaining amount
+Remind after goal	Remind after goal
+Reset today	Reset today
+Resume	Resume
+Second quick-add button in the panel	Second quick-add button in the panel
+Snooze time	Snooze time
+Snooze {}m	Snooze {}m
+Time for a glass of water	Time for a glass of water
+Time to drink water	Time to drink water
+Weekdays	Weekdays
+Weekends	Weekends
+What the reminder popup shows	What the reminder popup shows
+When reminders are allowed	When reminders are allowed
+{}  •  {} ml	{}  •  {} ml
+{} / {} ml	{} / {} ml
+{} / {} ml  •  {} / {} {}	{} / {} ml  •  {} / {} {}
+{} / {} ml  •  {} {}	{} / {} ml  •  {} {}
+{} / {} {}	{} / {} {}
+{} ml left today	{} ml left today
+{}% of daily goal  •  {} ml left	{}% of daily goal  •  {} ml left
+Add 09:00	Add 09:00
+Days	Days
+Days: {}  •  Times: {}	Days: {}  •  Times: {}
+Default snooze	Default snooze
+Delete	Delete
+Done today	Done today
+Done/Undo	Done/Undo
+Enable medication and habit reminders	Enable medication and habit reminders
+Habit	Habit
+Habit reminders	Habit reminders
+Habit time	Habit time
+Habits	Habits
+How long a habit is postponed	How long a habit is postponed
+Medication	Medication
+Medication time	Medication time
+New habit or medication	New habit or medication
+No times	No times
+Pending	Pending
+Play a sound with habit reminders	Play a sound with habit reminders
+Show a small indicator on the closed island when something is due	Show a small indicator on the closed island when something is due
+Show an island popup when a habit is due	Show an island popup when a habit is due
+Show on island	Show on island
+{}  •  {}	{}  •  {}
+{} / {} done today	{} / {} done today
+Add time	Add time
+Disabled	Disabled
+Dose/note	Dose/note
+Edit reminder	Edit reminder
+Enabled	Enabled
+Habit popups	Habit popups
+Habit sound	Habit sound
+Health	Health
+Name	Name
+New habit	New habit
+New med	New med
+New reminder	New reminder
+Popup: off	Popup: off
+Popup: on	Popup: on
+Save	Save
+Snooze	Snooze
+Sound: off	Sound: off
+Sound: on	Sound: on
+Time	Time
+Times:	Times:
+Water, medication and habit reminders	Water, medication and habit reminders
+Water, medication and habit reminders. It never leaves your PC.	Water, medication and habit reminders. It never leaves your PC.
+{}  ?  {} ml	{}  ?  {} ml
+{} / {} ml  ?  {} {}	{} / {} ml  ?  {} {}
+{}% of daily goal  ?  {} ml left	{}% of daily goal  ?  {} ml left
+No habits yet. Add a medication or habit.	No habits yet. Add a medication or habit.
+Done	??
+I drank	???
+Not now	?????

@@ -47,12 +47,6 @@ pub const WM_APP_GPU_LOST: u32 = WM_APP + 16;
 pub const WM_APP_BIN: u32 = WM_APP + 17;
 /// Whether the Recycle Bin has anything in it (wParam).
 pub const WM_APP_BIN_FULL: u32 = WM_APP + 18;
-/// The Windows key or Win+S, for the dock's own Start or Search (wParam).
-pub const WM_APP_LAUNCHER: u32 = WM_APP + 19;
-/// For our own Alt+Tab: a `switcher::keys::Says` in wParam.
-pub const WM_APP_SWITCH: u32 = WM_APP + 20;
-/// Another program's window came to the front, or one of ours did.
-pub const WM_APP_FRONT: u32 = WM_APP + 21;
 
 #[derive(Debug)]
 pub enum AppEvent {
@@ -86,6 +80,20 @@ pub enum AppEvent {
     TimerEnded(u64),
     /// A reminder's time has come.
     ReminderDue,
+    /// Time to drink water.
+    WaterDue,
+    /// A habit/medication reminder is due.
+    HabitDue { id: String, name: String, kind: String, note: String },
+    /// User confirmed drinking water from popup.
+    WaterPopupConfirm,
+    /// User dismissed water reminder (not now) from popup.
+    WaterPopupDismiss,
+    /// User snoozed water reminder from popup.
+    WaterPopupSnooze,
+    /// User marked habit/medication done from popup.
+    HabitPopupDone { id: String },
+    /// User snoozed habit/medication from popup.
+    HabitPopupSnooze { id: String },
     /// The followed calendars were fetched again.
     CalendarsChanged,
     /// A calendar event starts soon (local minutes).
@@ -115,10 +123,6 @@ pub enum AppEvent {
     OpenControls,
     /// Found by the Search tab's background threads.
     Search(crate::search::News),
-    /// The same for the dock's own Search and Start.
-    DockSearch(crate::search::News),
-    /// Something was opened from them, or Esc was pressed: they close.
-    CloseDockSearch,
     /// A file was loaded for the preview.
     Preview(crate::preview::News),
     /// For the Tools tab.

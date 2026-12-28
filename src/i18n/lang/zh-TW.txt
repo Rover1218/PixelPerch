@@ -17,7 +17,7 @@ About this PC	系統資訊
 Accent colour	強調色
 Accessibility	協助工具
 Activation	啟用
-Add a time, like 6pm or tomorrow	請加上時間，例如「明天下午3點」
+Add a time, like 6pm or tomorrow	請加上時間，例如 6pm 或 tomorrow
 Airplane mode	飛航模式
 All	全部
 All apps	所有應用程式
@@ -376,6 +376,7 @@ Open data folder	開啟資料資料夾
 Open height	展開時高度
 Open width	展開時寬度
 Open {}	開啟 {}
+Opens Windows' search	開啟 Windows 搜尋
 Opens the Search tab from any app	在任何應用程式中開啟“搜尋”索引標籤
 Over maximised windows	視窗最大化時
 PC screen only	僅電腦螢幕
@@ -441,40 +442,6 @@ Screenshot taken	已截圖
 Search	搜尋
 Search key	搜尋快速鍵
 Search on the dock	工作列上的搜尋
-Recently added	最近新增
-Account settings	帳戶設定
-Alt+Tab shows	Alt+Tab 顯示
-Apps	應用程式
-Cloud storage	雲端儲存空間
-Good afternoon, {}	午安，{}
-Good evening, {}	晚安，{}
-Good morning, {}	早安，{}
-Hibernate	休眠
-It opens PixelPerch's Start, and Win+S its Search, where chosen above	在上方選擇後，它會開啟 PixelPerch 的「開始」，Win+S 開啟其搜尋
-Local account	本機帳戶
-Lock	鎖定
-Microsoft account	Microsoft 帳戶
-Move to front	移到最前面
-My Microsoft account	我的 Microsoft 帳戶
-Pin to Start	釘選到「開始」
-PixelPerch's own has live windows gliding past, the chosen one large	PixelPerch 的視窗以即時畫面滑過，選取的視窗放大顯示
-PixelPerch's own has your pins, all apps, your account and power	PixelPerch 的「開始」包含已釘選的應用程式、所有應用程式、你的帳戶和電源
-PixelPerch's own keeps its history apart from the island's	PixelPerch 的搜尋會另外保存歷程記錄，與靈動島分開
-Right-click an app to pin it here	以滑鼠右鍵按一下應用程式，即可釘選到這裡
-Run as administrator	以系統管理員身分執行
-Search opens	「搜尋」開啟
-Show in folder	在資料夾中顯示
-Shut down	關機
-Sign out	登出
-Sleep	睡眠
-Start opens	「開始」開啟
-The button beside Start	「開始」旁邊的按鈕
-Uninstall	解除安裝
-Unpin from Start	從「開始」取消釘選
-View account	檢視帳戶
-View my benefits	檢視我的權益
-What you open here is kept for next time	在這裡開啟過的項目會保留到下次
-With the Windows key too	也用 Windows 鍵開啟
 Search the web for “{}”	在網路上搜尋「{}」
 Second screen only	僅第二螢幕
 Secured	安全
@@ -756,7 +723,7 @@ None. Use the button on a clipboard item to skip its app.	暫無。在剪貼簿�
 Ready to paste; each one is saved in your Screenshots folder too	可直接貼上；每張也會儲存在“螢幕截圖”資料夾中
 Without it, right-click the island for Settings and Quit	關閉後，在靈動島上按右鍵即可開啟設定或結束程式
 AI apps on this PC, a website, or any program	此電腦上的 AI 應用程式、網站或任何程式
-Add a task, e.g. Pay rent friday	新增待辦，例如：週五交房租
+Add a task, e.g. Pay rent friday	新增待辦，例如：交房租 18:00
 Add your own	新增你自己的
 Apps show up here once they play something.	應用程式播放內容後會顯示在這裡。
 Assistants	助手
@@ -840,8 +807,119 @@ Older days go at the next start or the next day	更早的記錄會在下次啟�
 2 years	2 年
 Compact status icons	緊湊狀態圖示
 Less space between the status icons, without smaller icons	縮小狀態圖示之間的間距，保持圖示大小不變
-Pin lyrics	固定歌詞
-Pin lyrics over maximised windows	在最大化的視窗上方固定歌詞
-Keep closed-island lyrics visible instead of shrinking to a thin line	靈動島收起後仍會顯示歌詞，不會縮成一條細線
-Stay visible on notifications	有通知時保持顯示
-With Auto-hide on: keep the dock out while an app has an unread notification or flashes	開啟自動隱藏時：只要應用程式有未讀通知或正在閃爍，就保持 Dock 可見
+Water	Water
+Water reminders	Water reminders
+Show a reminder to drink water	Show a reminder to drink water
+Reminder interval	Reminder interval
+How often to remind you	How often to remind you
+Daily goal	Daily goal
+Cup size	Cup size
+Active from	Active from
+Hour when reminders can start (local time)	Hour when reminders can start (local time)
+Active until	Active until
+Hour when reminders stop (local time)	Hour when reminders stop (local time)
+Show popup	Show popup
+Show an island popup when it is time to drink	Show an island popup when it is time to drink
+Play a sound with the reminder	Play a sound with the reminder
+Water reminders are off	Water reminders are off
+Next reminder: {}	Next reminder: {}
+{} (in {}h {}m)	{} (in {}h {}m)
+{} (in {} min)	{} (in {} min)
+No reminder scheduled	No reminder scheduled
+No drink logged today	No drink logged today
+Undo	Undo
+cups	cups
+Now	現在
++{} ml	+{} ml
+Active days	Active days
+Cups	Cups
+Daily goal reached	Daily goal reached
+Daily summary	Daily summary
+Display unit	Display unit
+Every day	Every day
+How long Snooze waits	How long Snooze waits
+How much one quick-add button adds	How much one quick-add button adds
+How much water you want to drink in a day	How much water you want to drink in a day
+How water amounts are shown	How water amounts are shown
+Keep reminding after the daily goal is reached	Keep reminding after the daily goal is reached
+Millilitres	Millilitres
+Millilitres and cups	Millilitres and cups
+Next reminder time	Next reminder time
+Pause 2h	Pause 2h
+Paused until {}	Paused until {}
+Popup details	Popup details
+Quick add amount	Quick add amount
+Recent drinks	Recent drinks
+Remaining amount	Remaining amount
+Remind after goal	Remind after goal
+Reset today	Reset today
+Resume	Resume
+Second quick-add button in the panel	Second quick-add button in the panel
+Snooze time	Snooze time
+Snooze {}m	Snooze {}m
+Time for a glass of water	Time for a glass of water
+Time to drink water	Time to drink water
+Weekdays	Weekdays
+Weekends	Weekends
+What the reminder popup shows	What the reminder popup shows
+When reminders are allowed	When reminders are allowed
+{}  •  {} ml	{}  •  {} ml
+{} / {} ml	{} / {} ml
+{} / {} ml  •  {} / {} {}	{} / {} ml  •  {} / {} {}
+{} / {} ml  •  {} {}	{} / {} ml  •  {} {}
+{} / {} {}	{} / {} {}
+{} ml left today	{} ml left today
+{}% of daily goal  •  {} ml left	{}% of daily goal  •  {} ml left
+Add 09:00	Add 09:00
+Days	Days
+Days: {}  •  Times: {}	Days: {}  •  Times: {}
+Default snooze	Default snooze
+Delete	Delete
+Done today	Done today
+Done/Undo	Done/Undo
+Enable medication and habit reminders	Enable medication and habit reminders
+Habit	Habit
+Habit reminders	Habit reminders
+Habit time	Habit time
+Habits	Habits
+How long a habit is postponed	How long a habit is postponed
+Medication	Medication
+Medication time	Medication time
+New habit or medication	New habit or medication
+No times	No times
+Pending	Pending
+Play a sound with habit reminders	Play a sound with habit reminders
+Show a small indicator on the closed island when something is due	Show a small indicator on the closed island when something is due
+Show an island popup when a habit is due	Show an island popup when a habit is due
+Show on island	Show on island
+{}  •  {}	{}  •  {}
+{} / {} done today	{} / {} done today
+Add time	Add time
+Disabled	Disabled
+Dose/note	Dose/note
+Edit reminder	Edit reminder
+Enabled	Enabled
+Habit popups	Habit popups
+Habit sound	Habit sound
+Health	Health
+Name	Name
+New habit	New habit
+New med	New med
+New reminder	New reminder
+Popup: off	Popup: off
+Popup: on	Popup: on
+Save	Save
+Snooze	Snooze
+Sound: off	Sound: off
+Sound: on	Sound: on
+Time	Time
+Times:	Times:
+Water, medication and habit reminders	Water, medication and habit reminders
+Water, medication and habit reminders. It never leaves your PC.	Water, medication and habit reminders. It never leaves your PC.
+{}  ?  {} ml	{}  ?  {} ml
+{} / {} ml  ?  {} {}	{} / {} ml  ?  {} {}
+{}% of daily goal  ?  {} ml left	{}% of daily goal  ?  {} ml left
+No habits yet. Add a medication or habit.	No habits yet. Add a medication or habit.
+Done	???
+I drank	???
+Not now	??
