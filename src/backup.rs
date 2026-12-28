@@ -141,7 +141,7 @@ fn collect(dir: &Path) -> io::Result<Backup> {
         other => other?,
     };
     fn json_value(file: PathBuf) -> io::Result<Option<serde_json::Value>> {
-        match std::fs::read(&file) {
+        match kept::read(&file) {
             Ok(b) => Ok(Some(serde_json::from_slice(&b)?)),
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
             Err(e) => Err(e),
@@ -248,8 +248,8 @@ fn put(dir: &Path, b: &Backup) -> io::Result<()> {
     kept::save(&dir.join(REMINDERS), &b.reminders)?;
     // Only overwrite health files when the backup actually contains them.
     // Old backups (pre-Health) don't carry these fields.
-    if let Some(v) = &b.water { kept::write_plain(&dir.join(WATER), &serde_json::to_vec_pretty(v)?)?; }
-    if let Some(v) = &b.habits { kept::write_plain(&dir.join(HABITS), &serde_json::to_vec_pretty(v)?)?; }
+    if let Some(v) = &b.water { kept::save(&dir.join(WATER), v)?; }
+    if let Some(v) = &b.habits { kept::save(&dir.join(HABITS), v)?; }
     kept::write_plain(&dir.join(SETTINGS), settings.as_bytes())
 }
 

@@ -231,9 +231,33 @@ impl HealthPanel {
         let now = self.now();
         if let Some((at,item,slot)) = hsched::next_due(&self.hdata, now) { hsched::arm_at(tx, at, &item, slot); } else { hsched::disarm(); }
     }
-    fn rearm_habits_ctx(&mut self, ctx:&Ctx){ self.rearm_habits(ctx.tx); }
+    fn rearm_habits_ctx(&mut self, ctx:&Ctx){ self.rearm_habits(ctx.tx); self.catch_up_missed_habit(ctx); }
 
     fn fmt_time(min:u16)->String { format!("{:02}:{:02}", min/60, min%60) }
+
+    fn catch_up_missed_habit(&mut self, ctx:&Ctx) {
+        if !self.h_enabled { return; }
+        let now = self.now();
+        self.hdata.rollover(crate::calendar::dates::Day::from_number(now.div_euclid(crate::calendar::words::DAY_MIN)).number());
+        let pending = self.hdata.pending_today(now);
+        if let Some((item, slot)) = pending.into_iter().last() {
+            let key = slot_key(item.id, slot);
+            let last = self.hdata.state.last_notified.get(&key).copied().unwrap_or(i64::MIN);
+            if last == now { return; }
+            let before = self.hdata.clone();
+            self.hdata.state.last_notified.insert(key.clone(), now);
+            self.hdata.state.pending.insert(key, true);
+            let show_popup = (self.h_popup && item.popup) || (self.h_sound && item.sound);
+            if show_popup {
+                let title = match item.kind { HabitKind::Medication => tr("Medication time").to_string(), _ => tr("Habit time").to_string() };
+                let name = item.name.clone();
+                let detail = if item.note.trim().is_empty() { name } else { trf("{} - {}", &[&name, &item.note]) };
+                self.popups.push(PopupKind::Habit { id: item.id.to_string(), slot, title, detail, glyph: item.kind.glyph() });
+            }
+            if self.h_sound && item.sound { crate::reminders::start(crate::reminders::ReminderKind::Habit); }
+            let _ = self.persist_habits(&before);
+        }
+    }
 
     fn load_draft_from(&mut self, idx:usize) {
         if let Some(item)=self.hdata.items.get(idx).cloned() {
@@ -318,7 +342,8 @@ impl HealthPanel {
         }
         self.wstate.mark_due(now);
         let next = wsched::next_due(&cfg, now+1, Some(now));
-        if self.w_popup {
+        let show_popup = self.w_popup || self.w_sound;
+        if show_popup {
             let goal=self.w_goal; let rem=self.wstate.remaining_ml(goal);
             let detail = match self.w_popup_detail {
                 WaterPopupDetail::Summary => trf("{} / {} ml - {} {}", &[&self.wstate.drank_ml, &goal, &self.wstate.cups, &tr("cups")]),
@@ -349,7 +374,8 @@ impl HealthPanel {
                 }
                 self.hdata.state.last_notified.insert(key.clone(), now);
                 self.hdata.state.pending.insert(key.clone(), true);
-                if self.h_popup && item.popup {
+                let show_popup = (self.h_popup && item.popup) || (self.h_sound && item.sound);
+                if show_popup {
                     let title = match kind { "medication" => tr("Medication time").to_string(), _ => tr("Habit time").to_string() };
                     let detail = if note.trim().is_empty() { name.to_string() } else { trf("{} - {}", &[&name, &note]) };
                     self.popups.push(PopupKind::Habit { id: item.id.to_string(), slot, title, detail, glyph: item.kind.glyph() });
@@ -464,7 +490,8 @@ impl Panel for HealthPanel {
                 if last != now {
                     self.hdata.state.last_notified.insert(key.clone(), now);
                     self.hdata.state.pending.insert(key, true);
-                    if self.h_popup && item.popup {
+                    let show_popup = (self.h_popup && item.popup) || (self.h_sound && item.sound);
+                    if show_popup {
                         let title = match item.kind { HabitKind::Medication => tr("Medication time").to_string(), _ => tr("Habit time").to_string() };
                         let name = item.name.clone();
                         let detail = if item.note.trim().is_empty() { name } else { trf("{} - {}", &[&name, &item.note]) };
