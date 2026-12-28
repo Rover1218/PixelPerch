@@ -135,8 +135,9 @@ Its own Start, Search and Alt+Tab, if you want them
 ### Screenshots (Desktop)
 
 All eleven from `python scripts\pictures.py store`, in order. For all languages at
-once: put them in one folder with the listing's CSV, name them there without a
-path (`01-start.png`), and import the folder. Captions:
+once: put them in one folder with the listing's CSV (the only one there), name
+them in it with the folder's name in front (`my_folder/01-start.png`, Microsoft's
+rule), and import the folder: **Import listings**, **Import folder**. Captions:
 
 1. `Its own Start`
 2. `Alt+Tab with your live windows`
