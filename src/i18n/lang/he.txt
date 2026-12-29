@@ -866,3 +866,15 @@ Uses the microphone chosen in Bloodsnap's settings	משתמש במיקרופון
 5 minutes	5 דקות
 10 minutes	10 דקות
 Record	הקלט
+Record for	הקלטה למשך
+30 s	30 שנ׳
+1 min	1 דק׳
+2 min	2 דק׳
+5 min	5 דק׳
+10 min	10 דק׳
+Stop recording key	מקש עצירת הקלטה
+Ends a recording and keeps the clip, from any app	מסיים הקלטה ושומר את הקליפ, מכל אפליקציה
+Ctrl+Alt+R	Ctrl+Alt+R
+Ctrl+Shift+F10	Ctrl+Shift+F10
+This Bloodsnap doesn't keep a clip when stopped	Bloodsnap זה אינו שומר את הקליפ בעת עצירה
+Stop	עצור

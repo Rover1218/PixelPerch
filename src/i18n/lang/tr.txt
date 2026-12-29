@@ -865,3 +865,15 @@ Uses the microphone chosen in Bloodsnap's settings	Bloodsnap ayarlarında seçil
 5 minutes	5 dakika
 10 minutes	10 dakika
 Record	Kaydet
+Record for	Kayıt süresi
+30 s	30 sn
+1 min	1 dk
+2 min	2 dk
+5 min	5 dk
+10 min	10 dk
+Stop recording key	Kaydı durdurma tuşu
+Ends a recording and keeps the clip, from any app	Her uygulamadan kaydı bitirir ve klibi saklar
+Ctrl+Alt+R	Ctrl+Alt+R
+Ctrl+Shift+F10	Ctrl+Shift+F10
+This Bloodsnap doesn't keep a clip when stopped	Bu Bloodsnap durdurulunca klibi saklamaz
+Stop	Durdur

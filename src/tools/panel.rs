@@ -13,7 +13,8 @@ use super::convert::{self, Kind, Outcome, To};
 use super::documents::{self, Engine};
 use super::record::{self, Saved};
 use super::{News, choose, libre};
-use crate::config::Rgba;
+use crate::config::{RecordLength, Rgba};
+use crate::settings::edit;
 use crate::controls::system;
 use crate::events::AppEvent;
 use crate::i18n::{tr, trf};
@@ -33,6 +34,7 @@ const SHOT_W: f32 = 244.0;
 const HEAD: f32 = 20.0;
 const BUTTON_H: f32 = 32.0;
 const RECORD_H: f32 = 30.0;
+const TIME_H: f32 = 28.0;
 const CHIP_H: f32 = 28.0;
 const CHIP_PAD: f32 = 13.0;
 const TILE_ALPHA: u8 = 0x12;
@@ -47,6 +49,7 @@ const GLYPH_DONE: char = '\u{E73E}';
 pub const GLYPH_SHOT: char = '\u{E722}';
 pub const GLYPH_TROUBLE: char = '\u{E783}';
 pub const GLYPH_RECORD: char = '\u{E7C8}';
+pub const GLYPH_STOP: char = '\u{E71A}';
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum ToolAction {
@@ -66,10 +69,14 @@ pub enum ToolAction {
     Clear,
     /// Where to get LibreOffice.
     GetLibre,
-    /// Record the screen with Bloodsnap, for the length set for it.
+    /// Record the screen with Bloodsnap: asks how long first.
     Record,
-    /// End the recording that runs; nothing is kept.
-    CancelRecord,
+    /// Record for the time picked, at most.
+    RecordFor(RecordLength),
+    /// Go back from the time choices.
+    CloseChoose,
+    /// End the recording that runs; what was filmed is kept.
+    StopRecord,
     /// Show the last recording's file.
     ShowRecord,
     /// Where to get Bloodsnap.
@@ -92,6 +99,8 @@ enum Work {
 enum Rec {
     #[default]
     Idle,
+    /// Asking how long: the time choices take the place of the thumbnails.
+    Choosing,
     Running { since: Instant, seconds: u32 },
     Done(Saved),
 }
@@ -112,6 +121,8 @@ pub struct ToolsPanel {
     rec: Rec,
     /// Whether bsnap.exe was found on this PC.
     has_bsnap: bool,
+    /// The time a recording lasts at most: the one picked, or chosen in Settings.
+    length: RecordLength,
 }
 
 fn faint(c: Rgba, a: u8) -> Rgba {
@@ -151,6 +162,17 @@ fn rest_text(o: &Outcome) -> String {
         [] => tr("Next to the original, which is unchanged").into(),
         [one] => trf("Not converted: {}", &[&file_name(one)]),
         many => trf("Not converted: {} and {} more", &[&file_name(&many[0]), &(many.len() - 1)]),
+    }
+}
+
+/// The short label of a time choice in the tab.
+fn short(len: RecordLength) -> &'static str {
+    match len {
+        RecordLength::Sec30 => k!("30 s"),
+        RecordLength::Min1 => k!("1 min"),
+        RecordLength::Min2 => k!("2 min"),
+        RecordLength::Min5 => k!("5 min"),
+        RecordLength::Min10 => k!("10 min"),
     }
 }
 
@@ -232,10 +254,17 @@ impl ToolsPanel {
         let w = (inner.w - GAP) / 2.0;
         button(p, RectF { x: inner.x, y, w, h: BUTTON_H }, Some(GLYPH_AREA), tr("Area"), ToolAction::Area, hits);
         button(p, RectF { x: inner.x + w + GAP, y, w, h: BUTTON_H }, Some(GLYPH_SCREEN), tr("Screen"), ToolAction::Screen, hits);
+        // Below the two buttons: the last screenshots and the record row, or
+        // the time choices while they are open.
+        let lower = RectF { y: y + BUTTON_H + 10.0, h: inner.y + inner.h - y - BUTTON_H - 10.0, ..inner };
+        if matches!(self.rec, Rec::Choosing) {
+            self.draw_times(p, lower, hits);
+            return;
+        }
         // The record button keeps the tile's bottom line; the last screenshots
         // share the room above it.
         let rec = RectF { y: inner.y + inner.h - RECORD_H, h: RECORD_H, ..inner };
-        let row = RectF { y: y + BUTTON_H + 10.0, h: rec.y - 8.0 - y - BUTTON_H - 10.0, ..inner };
+        let row = RectF { h: rec.y - 8.0 - lower.y, ..lower };
         if self.shots.is_empty() {
             let st = TextStyle { size: 12.0, align: Align::Center, ..st };
             p.text(tr("The last ones show here"), row, &st);
@@ -251,6 +280,35 @@ impl ToolsPanel {
         self.draw_record(p, rec, hits);
     }
 
+    /// The time choices, in the room of the thumbnails and the record row.
+    fn draw_times(&self, p: &mut Painter, r: RectF, hits: &mut Vec<HitRegion>) {
+        let theme = p.theme.clone();
+        let soft = TextStyle { size: 12.0, color: theme.subtext, ..TextStyle::default() };
+        p.text(tr("Record for"), RectF { w: r.w - 28.0, h: 18.0, ..r }, &soft);
+        let close = RectF { x: r.x + r.w - 24.0, y: r.y - 5.0, w: 26.0, h: 24.0 };
+        p.icon(GLYPH_CLOSE, close, 11.0, theme.subtext);
+        hits.push(HitRegion { rect: close, action: Action::Tool(ToolAction::CloseChoose), drag: false });
+        let st = TextStyle { size: 12.0, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
+        let (mut x, mut y) = (r.x, r.y + 24.0);
+        for len in RecordLength::ALL {
+            let label = tr(short(len));
+            let w = (p.text_width(label, &st).ceil() + 20.0).max(40.0);
+            if x + w > r.x + r.w {
+                (x, y) = (r.x, y + TIME_H + 5.0);
+            }
+            let chip = RectF { x, y, w, h: TIME_H };
+            let fill = if len == self.length {
+                Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x40)
+            } else {
+                faint(theme.text, BUTTON_ALPHA)
+            };
+            p.round_rect(chip, TIME_H / 2.0, fill);
+            p.text(label, chip, &st);
+            hits.push(HitRegion { rect: chip, action: Action::Tool(ToolAction::RecordFor(len)), drag: false });
+            x += w + 5.0;
+        }
+    }
+
     /// The bottom line of the screenshot tile: recording with Bloodsnap.
     fn draw_record(&self, p: &mut Painter, r: RectF, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
@@ -259,11 +317,11 @@ impl ToolsPanel {
             Rec::Running { since, seconds } => {
                 let left = seconds.saturating_sub(since.elapsed().as_secs() as u32);
                 let label = trf("Recording… {} left", &[&record::clock_text(left)]);
-                let cancel = tr("Cancel");
-                let w = fit(p, cancel, 78.0).min(r.w / 2.0);
+                let stop = tr("Stop");
+                let w = fit(p, stop, 70.0).min(r.w / 2.0);
                 p.icon(GLYPH_RECORD, RectF { w: 16.0, ..r }, 13.0, theme.accent);
                 p.text(&label, RectF { x: r.x + 22.0, w: r.w - w - 30.0, ..r }, &st);
-                button(p, RectF { x: r.x + r.w - w, w, ..r }, None, cancel, ToolAction::CancelRecord, hits);
+                button(p, RectF { x: r.x + r.w - w, w, ..r }, Some(GLYPH_STOP), stop, ToolAction::StopRecord, hits);
             }
             Rec::Done(_) => {
                 let w = (r.w - GAP) / 2.0;
@@ -272,6 +330,8 @@ impl ToolsPanel {
             }
             Rec::Idle if self.has_bsnap => button(p, r, Some(GLYPH_RECORD), tr("Record screen"), ToolAction::Record, hits),
             Rec::Idle => button(p, r, None, tr("Get Bloodsnap"), ToolAction::GetBloodsnap, hits),
+            // The time choices fill the tile instead of this line.
+            Rec::Choosing => {}
         }
     }
 
@@ -392,6 +452,7 @@ impl Panel for ToolsPanel {
         capture::look(ctx.tx.clone());
         // Bloodsnap may have come since.
         self.has_bsnap = record::available();
+        self.length = ctx.cfg.recorder.length;
         // An Office may have come since.
         if let Work::Ready { kind, .. } = &self.work {
             self.engine = documents::engine(*kind);
@@ -400,6 +461,9 @@ impl Panel for ToolsPanel {
 
     fn on_close(&mut self, _ctx: &mut Ctx) {
         self.trouble = None;
+        if matches!(self.rec, Rec::Choosing) {
+            self.rec = Rec::Idle;
+        }
     }
 
     fn draw(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
@@ -443,14 +507,23 @@ impl Panel for ToolsPanel {
             }
             ToolAction::GetLibre => system::open(libre::SITE),
             ToolAction::Record => {
-                // One at a time; a finished one starts a new one.
+                // One at a time; a finished one asks for the time again.
                 if !matches!(self.rec, Rec::Running { .. }) {
-                    let seconds = ctx.cfg.recorder.length.seconds();
-                    self.rec = Rec::Running { since: Instant::now(), seconds };
-                    ctx.tx.send(AppEvent::Record);
+                    self.rec = Rec::Choosing;
                 }
             }
-            ToolAction::CancelRecord => record::stop(),
+            ToolAction::RecordFor(len) => {
+                let len = *len;
+                let seconds = len.seconds();
+                self.length = len;
+                if let Err(e) = edit::save_key("recorder", "length", &edit::toml_string(len.name())) {
+                    log::debug(&format!("recorder length: {e}"));
+                }
+                self.rec = Rec::Running { since: Instant::now(), seconds };
+                ctx.tx.send(AppEvent::Record { length: len });
+            }
+            ToolAction::CloseChoose => self.rec = Rec::Idle,
+            ToolAction::StopRecord => record::stop(),
             ToolAction::ShowRecord => {
                 if let Rec::Done(saved) = &self.rec {
                     show_in_folder(&saved.file.to_string_lossy());
@@ -489,7 +562,7 @@ impl Panel for ToolsPanel {
             News::Recorded(o) => {
                 self.rec = match o {
                     record::Outcome::Saved(saved) => Rec::Done(saved.clone()),
-                    record::Outcome::Stopped | record::Outcome::Failed(_) => Rec::Idle,
+                    record::Outcome::Failed(_) => Rec::Idle,
                 };
                 true
             }
@@ -561,6 +634,12 @@ mod tests {
         let o = |failed: &[&str], stopped| rest_text(&Outcome { made: s(&["a"]), failed: s(failed), stopped, ..Default::default() });
         assert_eq!(o(&["D:\\x.png", "D:\\y.png"], false), "Not converted: x.png and 1 more");
         assert!(o(&[], true).starts_with("Stopped"));
+    }
+
+    #[test]
+    fn the_time_choices_read_short() {
+        let labels: Vec<&str> = RecordLength::ALL.iter().map(|l| short(*l)).collect();
+        assert_eq!(labels, ["30 s", "1 min", "2 min", "5 min", "10 min"]);
     }
 
     #[test]

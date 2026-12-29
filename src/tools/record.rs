@@ -1,15 +1,23 @@
 //! Recording the screen with Bloodsnap's command line, `bsnap.exe`, when it
 //! is beside PixelPerch or on PATH. Bloodsnap asks once for its own switch,
 //! "Let agents capture screen and sound", before bsnap does anything.
+//!
+//! A recording runs for the time chosen (its most) or until it is stopped:
+//! bsnap is asked to stop the way Ctrl+Break in its console does, and a
+//! Bloodsnap that keeps what it filmed when stopped finishes the file and
+//! prints where it is. (Stock 1.2.0 ends with "bsnap: stopped" and keeps
+//! nothing.)
 
 use std::ffi::OsString;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use windows::Win32::System::Threading::CREATE_NO_WINDOW;
+use windows::Win32::System::Console::{AttachConsole, CTRL_BREAK_EVENT, FreeConsole, GenerateConsoleCtrlEvent, SetConsoleCtrlHandler};
+use windows::Win32::System::Threading::{CREATE_NEW_PROCESS_GROUP, CREATE_NO_WINDOW};
+use windows::core::BOOL;
 
 use super::News;
 use crate::config::RecorderCfg;
@@ -24,22 +32,24 @@ pub const SITE: &str = "https://github.com/navinor/bloodsnap/releases/latest";
 #[derive(Clone, Debug, PartialEq)]
 pub struct Saved {
     pub file: PathBuf,
-    /// What it really lasted: the window may have closed early.
+    /// What it really lasted: the time chosen, or less when stopped.
     pub seconds: f32,
 }
 
-/// How a recording ended. `Stopped`: ended by hand, and nothing is kept.
+/// How a recording ended.
 #[derive(Debug)]
 pub enum Outcome {
     Saved(Saved),
-    Stopped,
     Failed(String),
 }
 
-/// How often the running bsnap is looked at, so that a cancel ends it soon.
+/// How often the running bsnap is looked at, so that a stop ends it soon.
 const LOOK: Duration = Duration::from_millis(100);
+/// After being asked to stop, how long bsnap gets to finish its file.
+const STOP_WAIT: Duration = Duration::from_secs(8);
 
-/// One recording at a time; `stop` asks the running one to end now.
+/// One recording at a time; `stop` asks the running one to end and keep what
+/// it has.
 static BUSY: AtomicBool = AtomicBool::new(false);
 static STOP: AtomicBool = AtomicBool::new(false);
 
@@ -61,7 +71,7 @@ pub fn available() -> bool {
     locate().is_some()
 }
 
-/// The arguments for `bsnap record`: the length, the sound asked for, and
+/// The arguments for `bsnap record`: the most time, the sound asked for, and
 /// JSON so that the path of the file can be read back.
 fn arguments(cfg: &RecorderCfg) -> Vec<OsString> {
     let mut a: Vec<OsString> = vec!["record".into(), "--seconds".into(), cfg.length.seconds().to_string().into()];
@@ -84,29 +94,47 @@ fn parse_saved(stdout: &str) -> Option<Saved> {
     Some(Saved { file, seconds })
 }
 
-/// What to tell the user when bsnap ended with an error. Its own message
-/// about its switch is the one worth saying; the rest goes to the log.
-fn trouble(stderr: &str) -> String {
+/// What to tell the user when bsnap ended with an error. Its own messages
+/// about its switch and about stopping are the ones worth saying; the rest
+/// goes to the log.
+fn trouble(stderr: &str, stopped: bool) -> String {
     if stderr.contains("Let agents capture screen and sound") {
-        tr("Turn on agent captures in Bloodsnap's settings").to_string()
+        tr("Turn on agent captures in Bloodsnap's settings").into()
+    } else if stopped && stderr.contains("stopped") {
+        tr("This Bloodsnap doesn't keep a clip when stopped").into()
     } else {
-        tr("Bloodsnap couldn't record the screen").to_string()
+        tr("Bloodsnap couldn't record the screen").into()
     }
 }
 
-fn end_early(child: &mut Child) -> Outcome {
-    let _ = child.kill();
-    let _ = child.wait();
-    Outcome::Stopped
+/// Asks bsnap to end the recording now, as Ctrl+Break in its console does.
+/// This process must not take the signal: it goes to every process on that
+/// console, this one included while attached.
+fn ask_stop(pid: u32) -> bool {
+    unsafe extern "system" fn ignored(_: u32) -> BOOL {
+        BOOL(1)
+    }
+    unsafe {
+        let _ = FreeConsole();
+        if AttachConsole(pid).is_err() {
+            return false;
+        }
+        let _ = SetConsoleCtrlHandler(Some(ignored), true);
+        let sent = GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, 0).is_ok();
+        let _ = SetConsoleCtrlHandler(Some(ignored), false);
+        let _ = FreeConsole();
+        sent
+    }
 }
 
-/// Records for the length in `cfg`; `stop` ends it early and keeps nothing.
+/// Records for at most the time in `cfg`, or until `stop` is set; then the
+/// file is finished and kept.
 fn record(cfg: &RecorderCfg, stop: &AtomicBool) -> Outcome {
     let Some(program) = locate() else {
         return Outcome::Failed(tr("Bloodsnap isn't on this PC").into());
     };
     let mut run = Command::new(&program);
-    run.args(arguments(cfg)).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).creation_flags(CREATE_NO_WINDOW.0);
+    run.args(arguments(cfg)).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).creation_flags(CREATE_NO_WINDOW.0 | CREATE_NEW_PROCESS_GROUP.0);
     let mut child = match run.spawn() {
         Ok(c) => c,
         Err(e) => {
@@ -114,12 +142,22 @@ fn record(cfg: &RecorderCfg, stop: &AtomicBool) -> Outcome {
             return Outcome::Failed(tr("Bloodsnap couldn't record the screen").into());
         }
     };
+    let mut stop_asked = false;
+    let mut deadline: Option<Instant> = None;
     loop {
         match child.try_wait() {
             Ok(Some(_)) => break,
             Ok(None) => {
-                if stop.load(Ordering::Relaxed) {
-                    return end_early(&mut child);
+                if !stop_asked && stop.load(Ordering::Relaxed) {
+                    stop_asked = true;
+                    deadline = Some(Instant::now() + STOP_WAIT);
+                    if !ask_stop(child.id()) {
+                        let _ = child.kill();
+                    }
+                } else if deadline.is_some_and(|at| Instant::now() > at) {
+                    // A bsnap that doesn't take the signal is ended, keeping nothing.
+                    let _ = child.kill();
+                    deadline = None;
                 }
                 std::thread::sleep(LOOK);
             }
@@ -141,7 +179,7 @@ fn record(cfg: &RecorderCfg, stop: &AtomicBool) -> Outcome {
     let said = String::from_utf8_lossy(&out.stderr);
     if !out.status.success() {
         log::debug(&format!("bsnap record failed ({}): {}", out.status, said.trim()));
-        return Outcome::Failed(if out.status.code() == Some(1) { trouble(&said) } else { tr("Bloodsnap couldn't record the screen").into() });
+        return Outcome::Failed(if out.status.code() == Some(1) { trouble(&said, stop_asked) } else { tr("Bloodsnap couldn't record the screen").into() });
     }
     let printed = String::from_utf8_lossy(&out.stdout);
     match parse_saved(&printed) {
@@ -170,7 +208,7 @@ pub fn start(cfg: RecorderCfg, tx: EventSender) {
     }
 }
 
-/// Ends the recording that runs: nothing is kept.
+/// Ends the recording that runs; what was filmed is kept.
 pub fn stop() {
     if BUSY.load(Ordering::Relaxed) {
         STOP.store(true, Ordering::Relaxed);
@@ -188,7 +226,7 @@ mod tests {
     use crate::config::RecordLength;
 
     fn cfg(length: RecordLength, sound: bool, microphone: bool) -> RecorderCfg {
-        RecorderCfg { length, sound, microphone }
+        RecorderCfg { length, sound, microphone, ..RecorderCfg::default() }
     }
 
     fn words(c: &RecorderCfg) -> Vec<String> {
@@ -212,10 +250,12 @@ mod tests {
     }
 
     #[test]
-    fn its_own_switch_is_said_plainly_and_other_errors_stay_short() {
+    fn its_own_messages_are_said_plainly_and_other_errors_stay_short() {
         let off = "bsnap: Captures from the command line are off. To allow them, right-click the Bloodsnap icon, open Settings and turn on \"Let agents capture screen and sound\".";
-        assert_eq!(trouble(off), "Turn on agent captures in Bloodsnap's settings");
-        assert_eq!(trouble("something else"), "Bloodsnap couldn't record the screen");
+        assert_eq!(trouble(off, false), "Turn on agent captures in Bloodsnap's settings");
+        assert_eq!(trouble("bsnap: stopped", true), "This Bloodsnap doesn't keep a clip when stopped");
+        assert_eq!(trouble("bsnap: stopped", false), "Bloodsnap couldn't record the screen");
+        assert_eq!(trouble("something else", true), "Bloodsnap couldn't record the screen");
     }
 
     #[test]

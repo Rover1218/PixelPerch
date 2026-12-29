@@ -25,7 +25,7 @@ use windows::core::{HSTRING, Result, w};
 
 use crate::calendar::dates::Day;
 use crate::i18n::{tr, trf};
-use crate::config::{self, ClockDate, Config, ConfigHolder, Dodge, FollowMode};
+use crate::config::{self, ClockDate, Config, ConfigHolder, Dodge, FollowMode, RecordLength};
 use crate::events::{
     AppEvent, EventSender, WM_APP_ANIM_DONE, WM_APP_EVENT, WM_APP_FOREGROUND, WM_APP_FRAME, WM_APP_FRONT, WM_APP_GPU_LOST, WM_APP_PICKER, WM_APP_PREVIEW, WM_APP_QUIT, WM_APP_SHOW, WM_APP_TRAY,
 };
@@ -268,6 +268,8 @@ pub struct App {
     picker: Option<Picker>,
     /// The screenshot waiting for the island to close is of the whole screen.
     shot_whole: bool,
+    /// The recording waiting for the island to close lasts this long at most.
+    record_for: RecordLength,
     /// The wallpaper section a new picture comes from every day.
     daily_from: Option<crate::wallpaper::sources::Section>,
     /// The calendar was opened for want of music, not picked.
@@ -741,6 +743,7 @@ impl App {
             preview: None,
             picker: None,
             shot_whole: false,
+            record_for: RecordLength::Min1,
             daily_from: None,
             stood_in: false,
             tray,
@@ -858,6 +861,7 @@ impl App {
             let key = match job {
                 Job::Search if has(PanelId::Search) => self.cfg.current.search.key,
                 Job::Screenshot if has(PanelId::Tools) => self.cfg.current.screenshots.key,
+                Job::StopRecording if has(PanelId::Tools) => self.cfg.current.recorder.key,
                 Job::ToggleIsland => self.cfg.current.island.key,
                 _ => Default::default(),
             };
@@ -968,7 +972,6 @@ impl App {
             News::Recorded(tools::record::Outcome::Failed(why)) => {
                 self.note(tools::panel::GLYPH_TROUBLE, tr("No recording"), why);
             }
-            News::Recorded(tools::record::Outcome::Stopped) => {}
             News::Shots(_) | News::Progress { .. } | News::Converted { .. } => {}
         }
     }
@@ -1914,8 +1917,9 @@ impl App {
                     SetTimer(Some(self.hwnd()), TIMER_SHOT, SHOT_WAIT_MS, None);
                 }
             }
-            AppEvent::Record => {
+            AppEvent::Record { length } => {
                 // The island closes first, so it isn't in the recording.
+                self.record_for = length;
                 self.collapse();
                 unsafe {
                     SetTimer(Some(self.hwnd()), TIMER_RECORD, SHOT_WAIT_MS, None);
@@ -2796,7 +2800,7 @@ impl App {
                 unsafe {
                     let _ = KillTimer(Some(self.hwnd()), TIMER_RECORD);
                 }
-                tools::record::start(self.cfg.current.recorder.clone(), self.tx.clone());
+                tools::record::start(config::RecorderCfg { length: self.record_for, ..self.cfg.current.recorder.clone() }, self.tx.clone());
                 Some(LRESULT(0))
             }
             WM_TIMER if wparam.0 == TIMER_PREVIEW => {
@@ -2809,6 +2813,7 @@ impl App {
                 match Job::from_id(wparam.0) {
                     Some(Job::Search) if self.picker.is_none() => self.toggle_search(),
                     Some(Job::Screenshot) => self.take_shot(false),
+                    Some(Job::StopRecording) => tools::record::stop(),
                     Some(Job::ToggleIsland) if self.picker.is_none() => self.toggle_island(),
                     _ => {}
                 }

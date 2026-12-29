@@ -865,3 +865,15 @@ Uses the microphone chosen in Bloodsnap's settings	Bloodsnap की सेटि
 5 minutes	5 मिनट
 10 minutes	10 मिनट
 Record	रिकॉर्ड करें
+Record for	कितनी देर रिकॉर्ड करें
+30 s	30 सेकंड
+1 min	1 मिनट
+2 min	2 मिनट
+5 min	5 मिनट
+10 min	10 मिनट
+Stop recording key	रिकॉर्डिंग रोकने की कुंजी
+Ends a recording and keeps the clip, from any app	किसी भी ऐप से रिकॉर्डिंग समाप्त करता है और क्लिप रखता है
+Ctrl+Alt+R	Ctrl+Alt+R
+Ctrl+Shift+F10	Ctrl+Shift+F10
+This Bloodsnap doesn't keep a clip when stopped	यह Bloodsnap रुकने पर क्लिप नहीं रखता
+Stop	रोकें

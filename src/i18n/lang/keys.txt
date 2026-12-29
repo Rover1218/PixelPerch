@@ -2,14 +2,19 @@
 +{} more
 0 min
 1 event
+1 min
 1 minute
 1 year
+10 min
 10 minutes
+2 min
 2 minutes
 2 weeks
 2 years
 3 months
+30 s
 30 seconds
+5 min
 5 minutes
 7 days
 A note before events
@@ -136,7 +141,9 @@ Couldn't keep a copy of your own wallpaper, so nothing was changed
 Couldn't save the picture
 Couldn't save the picture: {}
 Counts an app's new notifications on its icon
+Ctrl+Alt+R
 Ctrl+Print Screen
+Ctrl+Shift+F10
 Ctrl+Shift+S
 Ctrl+Shift+Space
 Ctrl+Space
@@ -174,6 +181,7 @@ Empty Recycle Bin
 Empty pill
 End
 End task
+Ends a recording and keeps the clip, from any app
 Energy saver
 Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes
 Environment variables
@@ -521,6 +529,7 @@ Ready to paste; each one is saved in your Screenshots folder too
 Recent
 Recently added
 Record
+Record for
 Record screen
 Record the PC's sound
 Record the microphone
@@ -618,6 +627,8 @@ Startup, updates and where the island shows
 Stay visible on notifications
 Sticky keys
 Sticky keys aren't available
+Stop
+Stop recording key
 Stopped; the rest wasn't converted
 Storage
 Sunset
@@ -681,6 +692,7 @@ These never pop up
 Thin line
 Thin line thickness
 Thin line while music plays
+This Bloodsnap doesn't keep a clip when stopped
 This file can't be made into that format
 This file can't be read: {}
 This file couldn't be converted

@@ -273,14 +273,16 @@ with a password, and videos Windows can't play, can't be converted.
 The Tools tab records the screen with [Bloodsnap](https://github.com/navinor/bloodsnap)'s
 command line, `bsnap.exe`: put it beside PixelPerch or leave it on PATH
 (Bloodsnap's setup adds it when ticked), and switch on **Let agents capture
-screen and sound** in Bloodsnap's own settings once. The length (30 seconds to
-10 minutes, one minute unless you choose otherwise), the PC's sound and the
-microphone are in **Settings, Tabs**. The island closes before recording starts
-so it stays out of the clip; when it is done, it says so, and the Tools tab
-offers **Show it**. Recordings are kept by Bloodsnap, in
-`Videos\Screen Recordings`. A recording lasts its set length and can't be
-stopped early with its file kept; **Cancel** while it runs ends it and keeps
-nothing.
+screen and sound** in Bloodsnap's own settings once. Press **Record screen**
+and pick how long right there (30 seconds to 10 minutes, at most); the choice
+is kept, together with the PC's sound and the microphone, in **Settings, Tabs**.
+The island closes before recording starts so it stays out of the clip. It ends
+by itself after the time picked, or when **Stop** is pressed in the Tools tab
+or its key (**Ctrl+Alt+R**, changeable in **Settings, Tabs**), and keeps what
+was recorded: the stop is the same as Ctrl+Break in bsnap's console, so it
+needs a Bloodsnap that finishes the file when stopped (stock 1.2.0 keeps
+nothing). When it is done, the island says so and the Tools tab offers
+**Show it**. Recordings are kept by Bloodsnap, in `Videos\Screen Recordings`.
 
 ### Quick Controls
 

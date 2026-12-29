@@ -19,6 +19,7 @@ fn panel_words(id: PanelId) -> &'static str {
 
 const SEARCH_KEYS: &[(&str, &str)] = &[("alt+space", k!("Alt+Space")), ("ctrl+space", k!("Ctrl+Space")), ("off", k!("Off"))];
 const SHOT_KEYS: &[(&str, &str)] = &[("ctrl+printscreen", k!("Ctrl+Print Screen")), ("ctrl+shift+s", k!("Ctrl+Shift+S")), ("off", k!("Off"))];
+const RECORD_KEYS: &[(&str, &str)] = &[("ctrl+alt+r", k!("Ctrl+Alt+R")), ("ctrl+shift+f10", k!("Ctrl+Shift+F10")), ("off", k!("Off"))];
 const ISLAND_KEYS: &[(&str, &str)] = &[("alt+`", k!("Alt+`")), ("ctrl+shift+space", k!("Ctrl+Shift+Space")), ("off", k!("Off"))];
 
 /// Which of `options` is in use; none when config.toml has other keys.
@@ -599,6 +600,16 @@ pub fn pages() -> Vec<Page> {
                     ),
                     row(k!("Record the PC's sound"), k!("Screen recordings from the Tools tab include what the speakers play"), toggle("recorder", "sound", |c| c.recorder.sound)),
                     row(k!("Record the microphone"), k!("Uses the microphone chosen in Bloodsnap's settings"), toggle("recorder", "microphone", |c| c.recorder.microphone)),
+                    row(
+                        k!("Stop recording key"),
+                        k!("Ends a recording and keeps the clip, from any app"),
+                        Control::Choice {
+                            table: "recorder",
+                            key: "key",
+                            options: RECORD_KEYS,
+                            get: |c| chosen_key(RECORD_KEYS, c.recorder.key),
+                        },
+                    ),
                     row(k!("Preview files with Space"), k!("In Explorer and on the desktop; arrow keys go on, Space or Esc closes"), toggle("preview", "enabled", |c| c.preview.enabled)).apart(),
                     row(k!("New wallpaper every day"), k!("From the section you switch \"Daily\" on for in the Wallpapers tab"), toggle("wallpapers", "daily", |c| c.wallpapers.daily)),
                     row(

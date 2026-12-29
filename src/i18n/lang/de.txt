@@ -865,3 +865,15 @@ Uses the microphone chosen in Bloodsnap's settings	Nutzt das in den Bloodsnap-Ei
 5 minutes	5 Minuten
 10 minutes	10 Minuten
 Record	Aufnehmen
+Record for	Aufnehmen für
+30 s	30 s
+1 min	1 Min.
+2 min	2 Min.
+5 min	5 Min.
+10 min	10 Min.
+Stop recording key	Taste zum Stoppen der Aufnahme
+Ends a recording and keeps the clip, from any app	Beendet eine Aufnahme und behält den Clip, aus jeder App
+Ctrl+Alt+R	Ctrl+Alt+R
+Ctrl+Shift+F10	Ctrl+Shift+F10
+This Bloodsnap doesn't keep a clip when stopped	Dieses Bloodsnap behält beim Stoppen keinen Clip
+Stop	Stoppen

@@ -865,3 +865,15 @@ Uses the microphone chosen in Bloodsnap's settings	Bloodsnap の設定で選ん�
 5 minutes	5 分
 10 minutes	10 分
 Record	録画
+Record for	録画時間
+30 s	30 秒
+1 min	1 分
+2 min	2 分
+5 min	5 分
+10 min	10 分
+Stop recording key	録画停止キー
+Ends a recording and keeps the clip, from any app	どのアプリからでも録画を終了し、クリップを残します
+Ctrl+Alt+R	Ctrl+Alt+R
+Ctrl+Shift+F10	Ctrl+Shift+F10
+This Bloodsnap doesn't keep a clip when stopped	この Bloodsnap は停止してもクリップを残しません
+Stop	停止

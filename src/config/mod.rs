@@ -1028,6 +1028,8 @@ pub enum RecordLength {
 }
 
 impl RecordLength {
+    pub const ALL: [RecordLength; 5] = [RecordLength::Sec30, RecordLength::Min1, RecordLength::Min2, RecordLength::Min5, RecordLength::Min10];
+
     pub fn name(self) -> &'static str {
         match self {
             RecordLength::Sec30 => "30 seconds",
@@ -1060,11 +1062,13 @@ pub struct RecorderCfg {
     pub sound: bool,
     /// Records the microphone Bloodsnap has chosen.
     pub microphone: bool,
+    /// Ends a recording from any app.
+    pub key: Hotkey,
 }
 
 impl Default for RecorderCfg {
     fn default() -> Self {
-        Self { length: RecordLength::Min1, sound: true, microphone: false }
+        Self { length: RecordLength::Min1, sound: true, microphone: false, key: Hotkey::parse("ctrl+alt+r").unwrap_or_default() }
     }
 }
 
@@ -1479,12 +1483,12 @@ speed = \"quick\"
     #[test]
     fn the_recorder_records_a_minute_with_the_sound_unless_chosen_otherwise() {
         let d = parse("").unwrap().recorder;
-        assert_eq!(d, RecorderCfg { length: RecordLength::Min1, sound: true, microphone: false });
-        let c = parse("[recorder]\nlength = \"5 minutes\"\nsound = false\nmicrophone = true\n").unwrap().recorder;
+        assert_eq!((d.length, d.sound, d.microphone), (RecordLength::Min1, true, false));
+        assert!(d.key.is("ctrl+alt+r"));
+        let c = parse("[recorder]\nlength = \"5 minutes\"\nsound = false\nmicrophone = true\nkey = \"ctrl+shift+f10\"\n").unwrap().recorder;
         assert_eq!((c.length.seconds(), c.sound, c.microphone), (300, false, true));
-        for l in [RecordLength::Sec30, RecordLength::Min1, RecordLength::Min2, RecordLength::Min5, RecordLength::Min10] {
-            assert!((1..=600).contains(&l.seconds()), "{:?}", l);
-        }
+        assert!(c.key.is("ctrl+shift+f10"));
+        assert_eq!(RecordLength::ALL.map(RecordLength::seconds), [30, 60, 120, 300, 600]);
         assert!(parse("[recorder]\nlength = \"1 hour\"").is_err());
     }
 

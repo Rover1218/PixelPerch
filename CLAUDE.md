@@ -753,15 +753,21 @@ New in 1.4.1 (2026-12-27):
   `data\\screenshots` instead (`keep_in` in `tools/capture.rs`). The Tools tab
   lists both folders, and its folder button opens the newest one's.
 - **Screen recording with Bloodsnap** (`tools/record.rs`, the Tools tab, #314):
-  Bloodsnap's `bsnap.exe`, beside the exe or on PATH, records for the length
-  and sound of `[recorder]` in config (`RecordLength`, 30 s to 10 min; sound
-  on, microphone off). The island closes first (`TIMER_RECORD`, as for a
-  screenshot) so it isn't in the clip. One recording at a time (`BUSY`/`STOP`);
-  Cancel kills bsnap and keeps nothing, as bsnap leaves no file when stopped.
-  Without `-o` bsnap names the file where Bloodsnap keeps recordings, and its
-  JSON gives the path. Exit code 1 with its switch's words in stderr means
-  "Let agents capture screen and sound" is off in Bloodsnap
-  (`trouble`); the raw text is only logged.
+  Bloodsnap's `bsnap.exe`, beside the exe or on PATH, records at most the time
+  of `[recorder] length` (30 s to 10 min, picked in the tab: the chips in
+  `draw_times` save it with `settings::edit::save_key` and tell the app in
+  `AppEvent::Record { length }`), with `[recorder] sound` on and `microphone`
+  off. The island closes first (`TIMER_RECORD`, as for a screenshot) so it
+  isn't in the clip. One recording at a time (`BUSY`/`STOP`); **Stop**, or
+  `[recorder] key` (`Job::StopRecording`, Ctrl+Alt+R), sends bsnap Ctrl+Break
+  in its console (`ask_stop`: AttachConsole and GenerateConsoleCtrlEvent, with
+  a no-op handler in this process since it shares that console while attached).
+  A bsnap that keeps the clip when stopped (its `film` loop breaks on the
+  signal instead of failing) finishes the file and prints its JSON; stock
+  1.2.0 prints `bsnap: stopped` and keeps nothing, said in `trouble`. Without
+  `-o` bsnap names the file where Bloodsnap keeps recordings. Its own switch
+  message ("Let agents capture screen and sound" off) is said plainly too; the
+  raw stderr is only logged.
 - **What's new** in Settings, Data & about (`settings/notes.rs` reads
   `CHANGELOG.md`, built in; `settings/notes_view.rs` draws it): a page of its
   own, not in the sidebar (it has no room for one more), with the versions as
