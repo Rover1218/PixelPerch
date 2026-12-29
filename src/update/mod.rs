@@ -24,7 +24,7 @@ pub const PAGE: &str = "https://github.com/Rover1218/PixelPerch";
 /// The videos about PixelPerch.
 pub const CHANNEL: &str = "https://www.youtube.com/@Rover_Op";
 /// Where people talk about it and help each other. The invite never expires.
-pub const DISCORD: &str = "https://discord.gg/wv94T8DtTW";
+pub const DISCORD: &str = "https://discord.gg/HwNubv9J5U";
 /// Where people can support the project with a coffee or a monthly amount.
 pub const SPONSOR: &str = "https://github.com/sponsors/Rover1218";
 /// Where the newest release keeps its files. Set while building to try
