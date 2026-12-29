@@ -16,12 +16,14 @@ use super::tray::click::{TrayClick, post_click};
 use super::tray::host::{Icon, OwnedIcon};
 use super::tray::parse::TrayId;
 use super::tray::settings::{self, IconSetting};
+use super::tray::store::TrayIcon;
 use super::tray::{choice_key, in_order, is_mic_sign, on_dock, order_key, sign_page, split_icons};
 use super::tuck::{menu_against, rect_of};
 use super::{Host, TIMER_TRAY_MENU, clock, icons};
 use crate::config::BarMonitors;
 use crate::layout::RectI;
 use crate::log;
+use crate::monitors::MonitorInfo;
 use crate::render::image::sign_bitmap;
 use crate::window::tray::wants_dark_menu;
 use crate::i18n::tr;
@@ -428,6 +430,41 @@ impl Host {
         self.publish_tray_rects_for(Some(bar));
         post_click(&icon, TrayClick::Hover, cursor());
         self.tip.show(&self.dev, &self.text, &self.theme, &icon.tip, anchor, &mon, self.side);
+        self.tip.names_icon(icon.id, icon.tip);
+    }
+
+    /// The icons were read again: a tip up over one of them says its app's
+    /// new text at once, not only when the pointer comes back. The app gets
+    /// no other hover for it.
+    pub(super) fn update_tray_tip(&mut self) {
+        if self.tip.icon().is_none() {
+            return;
+        }
+        let under = self.tray_icon_under_pointer();
+        let more = self.flyout.as_ref().filter(|f| f.is_overflow());
+        let icons = more.map_or(&self.tray_view.shown, |f| &f.tray);
+        let Some((id, text)) = tip_news(self.tip.icon(), under.as_ref().map(|u| u.0), icons) else { return };
+        let Some((_, anchor, mon)) = under.filter(|_| !text.is_empty()) else { return self.tip.hide() };
+        self.tip.update(&self.dev, &self.text, &self.theme, &text, anchor, &mon, self.side);
+        self.tip.names_icon(id, text);
+    }
+
+    /// The tray icon the pointer is on now, and where it is on which screen:
+    /// in an open "^" flyout, or else on the dock. `hover` only has its
+    /// number, which another icon may have by now.
+    fn tray_icon_under_pointer(&self) -> Option<(TrayId, RectI, MonitorInfo)> {
+        let (x, y) = cursor();
+        if let Some(f) = self.flyout.as_ref().filter(|f| f.is_overflow()) {
+            let win = rect_of(f.flyout.hwnd)?;
+            let (x, y) = f.flyout.to_dip(x - win.left, y - win.top);
+            let k = flyout::menu_hit(&flyout::overflow_cells(f.tray.len()), x, y)?;
+            return Some((f.tray.get(k)?.id, overflow_on_screen(f).get(k).copied()?, self.bars.get(f.bar)?.monitor.clone()));
+        }
+        let (key, _) = self.hover?;
+        let bar = self.bars.iter().find(|b| b.hwnd.0 as isize == key)?;
+        let win = rect_of(bar.hwnd)?;
+        let Some(part @ BarHit::Tray(k)) = bar.hit(x - win.left, y - win.top) else { return None };
+        Some((self.tray_view.shown.get(k)?.id, bar.part_on_screen(part)?, bar.monitor.clone()))
     }
 
     /// The volume changed: a tip up over the speaker says the new level at
@@ -457,11 +494,13 @@ impl Host {
         {
             return;
         }
+        let mut icon = None;
         let text = match part {
             BarHit::Tray(k) => match self.tray_view.shown.get(k).cloned() {
                 Some(ic) => {
                     self.publish_tray_rects_for(Some(i));
                     post_click(&ic, TrayClick::Hover, cursor());
+                    icon = Some(ic.id);
                     ic.tip
                 }
                 None => String::new(),
@@ -491,6 +530,9 @@ impl Host {
         let Some(anchor) = self.bars[i].part_on_screen(part) else { return };
         let mon = self.bars[i].monitor.clone();
         self.tip.show(&self.dev, &self.text, &self.theme, &text, anchor, &mon, self.side);
+        if let Some(id) = icon {
+            self.tip.names_icon(id, text);
+        }
     }
 }
 
@@ -517,6 +559,17 @@ fn sound_words(volume: Option<(f32, bool)>) -> String {
         Some((level, false)) => format!("{} {}%", tr("Volume"), (level * 100.0).round() as u8),
         None => tr("Sound").into(),
     }
+}
+
+/// What the tip that is `up` (whose icon it names, and its words) has to say
+/// now that the icons were read again; `None` when that is nothing new. The
+/// icon is known by its id, as others come and go beside it. No words take
+/// the tip down, and so does an icon that is gone or no longer the one
+/// `under` the pointer.
+fn tip_news<I>(up: Option<(TrayId, &str)>, under: Option<TrayId>, icons: &[TrayIcon<I>]) -> Option<(TrayId, String)> {
+    let (id, said) = up?;
+    let now = icons.iter().find(|i| i.id == id && under == Some(id)).map_or("", |i| i.tip.as_str());
+    (now != said).then(|| (id, now.to_string()))
 }
 
 /// How often an icon's open menu is looked for.
@@ -553,6 +606,57 @@ mod tests {
         assert_eq!(sound_words(Some((0.45, false))), "Volume 45%");
         assert_eq!(sound_words(Some((0.45, true))), "Muted");
         assert_eq!(sound_words(None), "Sound");
+    }
+
+    fn saying(uid: u32, tip: &str) -> TrayIcon<u8> {
+        TrayIcon { id: TrayId::Window(1, uid), hwnd: 1, uid, callback: 0, icon: None, tip: tip.into(), hidden: false, version: 0, exe: String::new() }
+    }
+
+    #[test]
+    fn an_open_tip_says_its_icons_new_text() {
+        let id = TrayId::Window(1, 7);
+        let icons = [saying(6, "Chat"), saying(7, "processor 41%")];
+        assert_eq!(tip_news(Some((id, "processor 36%")), Some(id), &icons), Some((id, "processor 41%".into())));
+    }
+
+    #[test]
+    fn an_open_tip_is_left_alone_while_its_icons_text_is_the_same() {
+        let id = TrayId::Window(1, 7);
+        // Another app's new text is none of its business.
+        let icons = [saying(6, "Chat: 1 new"), saying(7, "processor 36%")];
+        assert_eq!(tip_news(Some((id, "processor 36%")), Some(id), &icons), None);
+    }
+
+    #[test]
+    fn an_open_tip_follows_its_icon_as_others_come_and_go() {
+        let id = TrayId::Window(1, 7);
+        let said = Some((id, "processor 36%"));
+        let first = [saying(7, "processor 41%"), saying(6, "Chat")];
+        let last = [saying(6, "Chat"), saying(5, "Mail"), saying(7, "processor 41%")];
+        assert_eq!(tip_news(said, Some(id), &first), Some((id, "processor 41%".into())));
+        assert_eq!(tip_news(said, Some(id), &last), Some((id, "processor 41%".into())));
+    }
+
+    #[test]
+    fn an_open_tip_goes_when_its_icon_has_no_text_or_is_gone() {
+        let id = TrayId::Window(1, 7);
+        let said = Some((id, "processor 36%"));
+        assert_eq!(tip_news(said, Some(id), &[saying(6, "Chat"), saying(7, "")]), Some((id, String::new())));
+        assert_eq!(tip_news(said, Some(id), &[saying(6, "Chat")]), Some((id, String::new())));
+    }
+
+    #[test]
+    fn an_open_tip_goes_when_its_icon_moved_away_from_the_pointer() {
+        let id = TrayId::Window(1, 7);
+        let said = Some((id, "processor 36%"));
+        let icons = [saying(6, "Chat"), saying(7, "processor 41%")];
+        assert_eq!(tip_news(said, Some(TrayId::Window(1, 6)), &icons), Some((id, String::new())), "another icon is there now");
+        assert_eq!(tip_news(said, None, &icons), Some((id, String::new())), "no icon is there");
+    }
+
+    #[test]
+    fn a_new_text_opens_no_tip() {
+        assert_eq!(tip_news(None, Some(TrayId::Window(1, 7)), &[saying(7, "processor 41%")]), None);
     }
 
     #[test]

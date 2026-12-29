@@ -17,6 +17,7 @@ use windows::core::{BOOL, PCWSTR, Result, w};
 
 use super::flyout::pop_origin;
 use super::geometry::{self, Side};
+use super::tray::parse::TrayId;
 use crate::config::Theme;
 use crate::layout::{RectF, RectI};
 use crate::log;
@@ -42,6 +43,8 @@ const GAP: f32 = 8.0;
 #[derive(Default)]
 pub struct Tip {
     shown: Option<TipWindow>,
+    /// The tray icon it names, and its words as the app gave them.
+    icon: Option<(TrayId, String)>,
 }
 
 impl Tip {
@@ -76,10 +79,22 @@ impl Tip {
 
     pub fn hide(&mut self) {
         self.shown = None;
+        self.icon = None;
     }
 
     pub fn is_shown(&self) -> bool {
         self.shown.is_some()
+    }
+
+    /// The tip just put up is tray icon `id`'s and says `text`, so that it
+    /// can follow what the app says next. Not when none came up.
+    pub fn names_icon(&mut self, id: TrayId, text: String) {
+        self.icon = self.is_shown().then_some((id, text));
+    }
+
+    /// The tray icon the tip that is up names, and its words.
+    pub fn icon(&self) -> Option<(TrayId, &str)> {
+        self.icon.as_ref().map(|(id, text)| (*id, text.as_str()))
     }
 }
 
@@ -208,6 +223,13 @@ impl Drop for TipWindow {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tip_that_did_not_come_up_names_no_icon() {
+        let mut tip = Tip::default();
+        tip.names_icon(TrayId::Window(1, 7), "processor 36%".into());
+        assert_eq!(tip.icon(), None);
+    }
 
     #[test]
     fn a_tip_keeps_its_first_lines_without_blanks() {

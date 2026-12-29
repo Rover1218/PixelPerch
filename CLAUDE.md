@@ -708,7 +708,8 @@ Planned for 1.4.3 (the owner's list; not built yet unless it says so):
 - **Starting while the graphics driver isn't ready** (#462): wait and try again,
   where `App::new` gives up now.
 - Built already: the picture of a window that was minimised no longer flies to
-  the left with Alt+Tab.
+  the left with Alt+Tab; and the tip of a tray icon changes with its app's text
+  while the pointer rests on it (`update_tray_tip` in `taskbar/traybar.rs`).
 
 New in 1.4.2 (2026-12-28), besides its own Start, Search and Alt+Tab:
 

@@ -849,9 +849,12 @@ impl Host {
         self.refresh_overflow();
         if self.mic_button() != was {
             // On every screen's dock.
-            return self.redraw_all();
+            self.redraw_all();
+        } else {
+            self.redraw_tray_bars();
         }
-        self.redraw_tray_bars();
+        // Last: the icons may stand elsewhere now.
+        self.update_tray_tip();
     }
 
     /// Makes the bars again for `cfg`, with Windows' bar left as it is.
