@@ -698,6 +698,18 @@ New in 1.4.0 (2026-12-22):
   #210, #211, #215, #217, #234, #235 (#209), #236, #244, #247, #248, #253, #263, #268, #270,
   #272, #273, #275, #277, #279, #284, #285, #304.
 
+Planned for 1.4.3 (the owner's list; not built yet unless it says so):
+
+- **A Liquid Glass theme**, beside "Glass" (asked for on 2026-12-29): clearer than
+  Glass, with a bright rim and light that follows the edge, for the island, the
+  dock, Start, Search and Alt+Tab. It has to stay as light as the others: no
+  pictures of the screen taken again and again, and memory measured in the real
+  app. On Windows 10 and without transparency it falls back like Glass.
+- **Starting while the graphics driver isn't ready** (#462): wait and try again,
+  where `App::new` gives up now.
+- Built already: the picture of a window that was minimised no longer flies to
+  the left with Alt+Tab.
+
 New in 1.4.2 (2026-12-28), besides its own Start, Search and Alt+Tab:
 
 - **Typing with a composing keyboard** (#417): `ui/ime.rs` tells Windows where the
