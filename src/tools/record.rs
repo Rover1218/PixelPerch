@@ -107,20 +107,39 @@ fn trouble(stderr: &str, stopped: bool) -> String {
     }
 }
 
+/// Set by `ask_stop`'s handler when this process sees the stop signal.
+static SEEN: AtomicBool = AtomicBool::new(false);
+
 /// Asks bsnap to end the recording now, as Ctrl+Break in its console does.
 /// This process must not take the signal: it goes to every process on that
-/// console, this one included while attached.
+/// console, this one included while attached. The handler stays on until it
+/// has seen the signal, so none arrives after the console is let go.
 fn ask_stop(pid: u32) -> bool {
     unsafe extern "system" fn ignored(_: u32) -> BOOL {
+        SEEN.store(true, Ordering::Relaxed);
         BOOL(1)
     }
     unsafe {
+        SEEN.store(false, Ordering::Relaxed);
         let _ = FreeConsole();
         if AttachConsole(pid).is_err() {
             return false;
         }
-        let _ = SetConsoleCtrlHandler(Some(ignored), true);
+        if SetConsoleCtrlHandler(Some(ignored), true).is_err() {
+            let _ = FreeConsole();
+            return false;
+        }
+        // In place before the signal goes out.
+        std::thread::sleep(Duration::from_millis(100));
         let sent = GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, 0).is_ok();
+        for _ in 0..20 {
+            if SEEN.load(Ordering::Relaxed) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        // The console tells the other processes on it too.
+        std::thread::sleep(Duration::from_millis(100));
         let _ = SetConsoleCtrlHandler(Some(ignored), false);
         let _ = FreeConsole();
         sent
