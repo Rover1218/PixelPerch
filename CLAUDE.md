@@ -750,8 +750,18 @@ New in 1.4.1 (2026-12-27):
   asked again for a while.
 - **Screenshots that Windows' folder won't take** (#312): Controlled folder
   access or a OneDrive folder that is away. They are kept in
-  `data\screenshots` instead (`keep_in` in `tools/capture.rs`). The Tools tab
+  `data\\screenshots` instead (`keep_in` in `tools/capture.rs`). The Tools tab
   lists both folders, and its folder button opens the newest one's.
+- **Screen recording with Bloodsnap** (`tools/record.rs`, the Tools tab, #314):
+  Bloodsnap's `bsnap.exe`, beside the exe or on PATH, records for the length
+  and sound of `[recorder]` in config (`RecordLength`, 30 s to 10 min; sound
+  on, microphone off). The island closes first (`TIMER_RECORD`, as for a
+  screenshot) so it isn't in the clip. One recording at a time (`BUSY`/`STOP`);
+  Cancel kills bsnap and keeps nothing, as bsnap leaves no file when stopped.
+  Without `-o` bsnap names the file where Bloodsnap keeps recordings, and its
+  JSON gives the path. Exit code 1 with its switch's words in stderr means
+  "Let agents capture screen and sound" is off in Bloodsnap
+  (`trouble`); the raw text is only logged.
 - **What's new** in Settings, Data & about (`settings/notes.rs` reads
   `CHANGELOG.md`, built in; `settings/notes_view.rs` draws it): a page of its
   own, not in the sidebar (it has no room for one more), with the versions as

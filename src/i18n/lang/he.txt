@@ -846,3 +846,23 @@ Pin lyrics over maximised windows	הצמדת מילות השיר מעל חלונ
 Keep closed-island lyrics visible instead of shrinking to a thin line	כשהאי סגור, הוא ממשיך להציג את מילות השיר במקום להצטמצם לקו דק
 Stay visible on notifications	השאר גלוי בעת התראות
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	כאשר הסתרה אוטומטית פעילה: משאיר את הסרגל גלוי כל עוד לאפליקציה יש התראה שלא נקראה או שהיא מהבהבת
+Record screen	הקלטת מסך
+Get Bloodsnap	הורדת Bloodsnap
+Recording… {} left	מקליט… נותרו {}
+Recording saved	ההקלטה נשמרה
+No recording	ההקלטה נכשלה
+Turn on agent captures in Bloodsnap's settings	יש להפעיל לכידה לסוכנים בהגדרות של Bloodsnap
+Bloodsnap couldn't record the screen	Bloodsnap לא הצליח להקליט את המסך
+Bloodsnap isn't on this PC	Bloodsnap אינו במחשב הזה
+Recording length	משך ההקלטה
+How long Bloodsnap records each time, from the Tools tab	כמה זמן Bloodsnap מקליט בכל פעם, מלשונית הכלים
+Record the PC's sound	הקלטת הצליל של המחשב
+Screen recordings from the Tools tab include what the speakers play	הקלטות מלשונית הכלים כוללות את מה שהרמקולים משמיעים
+Record the microphone	הקלטת המיקרופון
+Uses the microphone chosen in Bloodsnap's settings	משתמש במיקרופון שנבחר בהגדרות של Bloodsnap
+30 seconds	30 שניות
+1 minute	1 דקה
+2 minutes	2 דקות
+5 minutes	5 דקות
+10 minutes	10 דקות
+Record	הקלט

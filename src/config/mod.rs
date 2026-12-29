@@ -1010,6 +1010,64 @@ impl Default for ScreenshotsCfg {
     }
 }
 
+/// How long Bloodsnap records each time: its command line takes 1 to 600
+/// seconds.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+pub enum RecordLength {
+    #[serde(rename = "30 seconds")]
+    Sec30,
+    #[default]
+    #[serde(rename = "1 minute")]
+    Min1,
+    #[serde(rename = "2 minutes")]
+    Min2,
+    #[serde(rename = "5 minutes")]
+    Min5,
+    #[serde(rename = "10 minutes")]
+    Min10,
+}
+
+impl RecordLength {
+    pub fn name(self) -> &'static str {
+        match self {
+            RecordLength::Sec30 => "30 seconds",
+            RecordLength::Min1 => "1 minute",
+            RecordLength::Min2 => "2 minutes",
+            RecordLength::Min5 => "5 minutes",
+            RecordLength::Min10 => "10 minutes",
+        }
+    }
+
+    /// In seconds, within what bsnap takes: 1 to 600.
+    pub const fn seconds(self) -> u32 {
+        match self {
+            RecordLength::Sec30 => 30,
+            RecordLength::Min1 => 60,
+            RecordLength::Min2 => 120,
+            RecordLength::Min5 => 300,
+            RecordLength::Min10 => 600,
+        }
+    }
+}
+
+/// The screen recorder: Bloodsnap's bsnap.exe, from the Tools tab.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct RecorderCfg {
+    /// How long each recording is.
+    pub length: RecordLength,
+    /// Records what the speakers play.
+    pub sound: bool,
+    /// Records the microphone Bloodsnap has chosen.
+    pub microphone: bool,
+}
+
+impl Default for RecorderCfg {
+    fn default() -> Self {
+        Self { length: RecordLength::Min1, sound: true, microphone: false }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
@@ -1034,6 +1092,7 @@ pub struct Config {
     pub search: SearchCfg,
     pub preview: PreviewCfg,
     pub screenshots: ScreenshotsCfg,
+    pub recorder: RecorderCfg,
     pub ai: AiCfg,
 }
 
@@ -1059,6 +1118,7 @@ impl Default for Config {
             search: SearchCfg::default(),
             preview: PreviewCfg::default(),
             screenshots: ScreenshotsCfg::default(),
+            recorder: RecorderCfg::default(),
             ai: AiCfg::default(),
         };
         c.add_builtin_themes();
@@ -1414,6 +1474,18 @@ speed = \"quick\"
         let odd = parse("[general]\nlanguage = \"tlh\"").expect("unknown language still loads");
         assert_eq!(crate::i18n::resolve(&odd.general.language, "ja-JP"), crate::i18n::Lang::Ja);
         assert!(parse("[general]\nlanguage = 3").is_err());
+    }
+
+    #[test]
+    fn the_recorder_records_a_minute_with_the_sound_unless_chosen_otherwise() {
+        let d = parse("").unwrap().recorder;
+        assert_eq!(d, RecorderCfg { length: RecordLength::Min1, sound: true, microphone: false });
+        let c = parse("[recorder]\nlength = \"5 minutes\"\nsound = false\nmicrophone = true\n").unwrap().recorder;
+        assert_eq!((c.length.seconds(), c.sound, c.microphone), (300, false, true));
+        for l in [RecordLength::Sec30, RecordLength::Min1, RecordLength::Min2, RecordLength::Min5, RecordLength::Min10] {
+            assert!((1..=600).contains(&l.seconds()), "{:?}", l);
+        }
+        assert!(parse("[recorder]\nlength = \"1 hour\"").is_err());
     }
 
     #[test]

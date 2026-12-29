@@ -845,3 +845,23 @@ Pin lyrics over maximised windows	Закрепить текст песни по�
 Keep closed-island lyrics visible instead of shrinking to a thin line	Закрытый остров продолжает показывать текст песни вместо того, чтобы сворачиваться в тонкую линию
 Stay visible on notifications	Оставлять видимой при уведомлениях
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	При включённом автоскрытии: держать панель открытой, пока у приложения есть непрочитанное уведомление или оно мигает
+Record screen	Запись экрана
+Get Bloodsnap	Скачать Bloodsnap
+Recording… {} left	Запись… осталось {}
+Recording saved	Запись сохранена
+No recording	Запись не удалась
+Turn on agent captures in Bloodsnap's settings	Включите захват для агентов в параметрах Bloodsnap
+Bloodsnap couldn't record the screen	Bloodsnap не смог записать экран
+Bloodsnap isn't on this PC	Bloodsnap не установлен на этом ПК
+Recording length	Длительность записи
+How long Bloodsnap records each time, from the Tools tab	Сколько Bloodsnap записывает за раз, во вкладке «Инструменты»
+Record the PC's sound	Записывать звук ПК
+Screen recordings from the Tools tab include what the speakers play	Записи из вкладки «Инструменты» включают то, что играют динамики
+Record the microphone	Записывать микрофон
+Uses the microphone chosen in Bloodsnap's settings	Использует микрофон, выбранный в параметрах Bloodsnap
+30 seconds	30 секунд
+1 minute	1 минута
+2 minutes	2 минуты
+5 minutes	5 минут
+10 minutes	10 минут
+Record	Записать

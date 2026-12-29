@@ -845,3 +845,23 @@ Pin lyrics over maximised windows	Songtext über maximierten Fenstern anheften
 Keep closed-island lyrics visible instead of shrinking to a thin line	Die geschlossene Insel zeigt den Songtext weiter an, statt zu einer dünnen Linie zu schrumpfen
 Stay visible on notifications	Bei Benachrichtigungen sichtbar bleiben
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	Bei aktivem automatischem Ausblenden: Dock sichtbar lassen, solange eine App ungelesene Benachrichtigungen hat oder blinkt
+Record screen	Bildschirm aufnehmen
+Get Bloodsnap	Bloodsnap holen
+Recording… {} left	Aufnahme… {} übrig
+Recording saved	Aufnahme gespeichert
+No recording	Keine Aufnahme
+Turn on agent captures in Bloodsnap's settings	In den Bloodsnap-Einstellungen Agent-Aufnahmen aktivieren
+Bloodsnap couldn't record the screen	Bloodsnap konnte den Bildschirm nicht aufnehmen
+Bloodsnap isn't on this PC	Bloodsnap ist auf diesem PC nicht vorhanden
+Recording length	Aufnahmedauer
+How long Bloodsnap records each time, from the Tools tab	Wie lange Bloodsnap im Tab „Tools“ jeweils aufnimmt
+Record the PC's sound	Ton des PCs aufnehmen
+Screen recordings from the Tools tab include what the speakers play	Aufnahmen aus dem Tab „Tools“ enthalten, was die Lautsprecher abspielen
+Record the microphone	Mikrofon aufnehmen
+Uses the microphone chosen in Bloodsnap's settings	Nutzt das in den Bloodsnap-Einstellungen gewählte Mikrofon
+30 seconds	30 Sekunden
+1 minute	1 Minute
+2 minutes	2 Minuten
+5 minutes	5 Minuten
+10 minutes	10 Minuten
+Record	Aufnehmen

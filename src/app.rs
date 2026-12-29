@@ -113,6 +113,8 @@ const TIMER_REVEAL: usize = 19;
 /// when it can be.
 const TIMER_CONFIG: usize = 20;
 const CONFIG_AGAIN_MS: u32 = 2000;
+/// The island has closed: a recording with Bloodsnap starts once it is gone.
+const TIMER_RECORD: usize = 21;
 /// The pointer moving over a scrolling tab wakes its bar this often at most (ms).
 const BAR_WAKE_MS: u64 = 500;
 const AREA_AGAIN_MS: u32 = 400;
@@ -959,6 +961,14 @@ impl App {
                 log::debug(&format!("screenshot not kept: {e}"));
                 self.note(tools::panel::GLYPH_TROUBLE, tr("No screenshot"), tr("It couldn't be saved"));
             }
+            News::Recorded(tools::record::Outcome::Saved(saved)) => {
+                let detail = saved.file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                self.note(tools::panel::GLYPH_RECORD, tr("Recording saved"), &detail);
+            }
+            News::Recorded(tools::record::Outcome::Failed(why)) => {
+                self.note(tools::panel::GLYPH_TROUBLE, tr("No recording"), why);
+            }
+            News::Recorded(tools::record::Outcome::Stopped) => {}
             News::Shots(_) | News::Progress { .. } | News::Converted { .. } => {}
         }
     }
@@ -1904,6 +1914,13 @@ impl App {
                     SetTimer(Some(self.hwnd()), TIMER_SHOT, SHOT_WAIT_MS, None);
                 }
             }
+            AppEvent::Record => {
+                // The island closes first, so it isn't in the recording.
+                self.collapse();
+                unsafe {
+                    SetTimer(Some(self.hwnd()), TIMER_RECORD, SHOT_WAIT_MS, None);
+                }
+            }
             AppEvent::Preview(n) => {
                 if let Some(p) = &mut self.preview {
                     p.on_news(n, &self.dev, self.cfg.current.active_theme());
@@ -2773,6 +2790,13 @@ impl App {
                     let _ = KillTimer(Some(self.hwnd()), TIMER_SHOT);
                 }
                 self.take_shot(self.shot_whole);
+                Some(LRESULT(0))
+            }
+            WM_TIMER if wparam.0 == TIMER_RECORD => {
+                unsafe {
+                    let _ = KillTimer(Some(self.hwnd()), TIMER_RECORD);
+                }
+                tools::record::start(self.cfg.current.recorder.clone(), self.tx.clone());
                 Some(LRESULT(0))
             }
             WM_TIMER if wparam.0 == TIMER_PREVIEW => {

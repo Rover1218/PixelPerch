@@ -845,3 +845,23 @@ Pin lyrics over maximised windows	Ghim lời bài hát trên cửa sổ phóng t
 Keep closed-island lyrics visible instead of shrinking to a thin line	Đảo khi đóng vẫn hiển thị lời bài hát thay vì thu lại thành một đường mảnh
 Stay visible on notifications	Giữ hiển thị khi có thông báo
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	Khi bật Tự động ẩn: giữ thanh dock hiển thị trong khi một ứng dụng có thông báo chưa đọc hoặc nhấp nháy
+Record screen	Ghi màn hình
+Get Bloodsnap	Tải Bloodsnap
+Recording… {} left	Đang ghi… còn {}
+Recording saved	Đã lưu bản ghi
+No recording	Không ghi được
+Turn on agent captures in Bloodsnap's settings	Bật cho phép tác nhân chụp trong cài đặt Bloodsnap
+Bloodsnap couldn't record the screen	Bloodsnap không ghi được màn hình
+Bloodsnap isn't on this PC	Máy này không có Bloodsnap
+Recording length	Độ dài bản ghi
+How long Bloodsnap records each time, from the Tools tab	Bloodsnap ghi mỗi lần bao lâu, từ thẻ Công cụ
+Record the PC's sound	Ghi âm thanh của PC
+Screen recordings from the Tools tab include what the speakers play	Bản ghi từ Công cụ gồm cả âm thanh loa đang phát
+Record the microphone	Ghi micrô
+Uses the microphone chosen in Bloodsnap's settings	Dùng micrô đã chọn trong cài đặt Bloodsnap
+30 seconds	30 giây
+1 minute	1 phút
+2 minutes	2 phút
+5 minutes	5 phút
+10 minutes	10 phút
+Record	Ghi

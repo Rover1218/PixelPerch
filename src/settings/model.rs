@@ -581,6 +581,24 @@ pub fn pages() -> Vec<Page> {
                         },
                     ),
                     row(k!("Copy screenshots"), k!("Ready to paste; each one is saved in your Screenshots folder too"), toggle("screenshots", "copy", |c| c.screenshots.copy)),
+                    row(
+                        k!("Recording length"),
+                        k!("How long Bloodsnap records each time, from the Tools tab"),
+                        Control::Choice {
+                            table: "recorder",
+                            key: "length",
+                            options: &[
+                                ("30 seconds", k!("30 seconds")),
+                                ("1 minute", k!("1 minute")),
+                                ("2 minutes", k!("2 minutes")),
+                                ("5 minutes", k!("5 minutes")),
+                                ("10 minutes", k!("10 minutes")),
+                            ],
+                            get: |c| c.recorder.length.name(),
+                        },
+                    ),
+                    row(k!("Record the PC's sound"), k!("Screen recordings from the Tools tab include what the speakers play"), toggle("recorder", "sound", |c| c.recorder.sound)),
+                    row(k!("Record the microphone"), k!("Uses the microphone chosen in Bloodsnap's settings"), toggle("recorder", "microphone", |c| c.recorder.microphone)),
                     row(k!("Preview files with Space"), k!("In Explorer and on the desktop; arrow keys go on, Space or Esc closes"), toggle("preview", "enabled", |c| c.preview.enabled)).apart(),
                     row(k!("New wallpaper every day"), k!("From the section you switch \"Daily\" on for in the Wallpapers tab"), toggle("wallpapers", "daily", |c| c.wallpapers.daily)),
                     row(

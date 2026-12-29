@@ -845,3 +845,23 @@ Pin lyrics over maximised windows	在最大化的視窗上方固定歌詞
 Keep closed-island lyrics visible instead of shrinking to a thin line	靈動島收起後仍會顯示歌詞，不會縮成一條細線
 Stay visible on notifications	有通知時保持顯示
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	開啟自動隱藏時：只要應用程式有未讀通知或正在閃爍，就保持 Dock 可見
+Record screen	錄製螢幕
+Get Bloodsnap	取得 Bloodsnap
+Recording… {} left	錄製中… 還剩 {}
+Recording saved	錄製已儲存
+No recording	錄製失敗
+Turn on agent captures in Bloodsnap's settings	請在 Bloodsnap 設定中開啟代理擷取
+Bloodsnap couldn't record the screen	Bloodsnap 無法錄製螢幕
+Bloodsnap isn't on this PC	這台電腦上沒有 Bloodsnap
+Recording length	錄製長度
+How long Bloodsnap records each time, from the Tools tab	Bloodsnap 每次從工具分頁錄製的長度
+Record the PC's sound	錄製電腦聲音
+Screen recordings from the Tools tab include what the speakers play	工具分頁的錄製包含喇叭播放的聲音
+Record the microphone	錄製麥克風
+Uses the microphone chosen in Bloodsnap's settings	使用 Bloodsnap 設定中選擇的麥克風
+30 seconds	30 秒
+1 minute	1 分鐘
+2 minutes	2 分鐘
+5 minutes	5 分鐘
+10 minutes	10 分鐘
+Record	錄製

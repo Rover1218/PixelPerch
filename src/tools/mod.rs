@@ -11,6 +11,7 @@ pub mod pages;
 pub mod panel;
 pub mod pdf;
 pub mod picker;
+pub mod record;
 mod shade;
 
 use capture::{Saved, Thumb};
@@ -29,4 +30,6 @@ pub enum News {
     /// How far job number `job` is (0..=1).
     Progress { job: u64, part: f32 },
     Converted { job: u64, outcome: convert::Outcome },
+    /// A screen recording with Bloodsnap ended, or why it didn't start.
+    Recorded(record::Outcome),
 }

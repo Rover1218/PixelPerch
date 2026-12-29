@@ -157,7 +157,7 @@ Windows, or pick one in **Settings, General**.
 | **AI**: ChatGPT, Claude, Gemini and others, one click away in your browser. Drag the tiles into your own order.<br>![AI](docs/pictures/ai.png) | **Calendar**: the month, and reminders. Write "call mum 6pm", and the island tells you then.<br>![Calendar](docs/pictures/calendar.png) |
 | **Notes**: write something down. It is saved by itself.<br>![Notes](docs/pictures/notes.png) | **File shelf**: drop files on the island, go to another folder or app, and drag them out again.<br>![File shelf](docs/pictures/shelf.png) |
 | **Widgets**: weather, your drives and a timer.<br>![Widgets](docs/pictures/widgets.png) | **Wallpapers**: sections such as Calm, Nature and Space, cut to your screen. "Daily" brings a new one every day.<br>![Wallpapers](docs/pictures/wallpapers.png) |
-| **Tools**: screenshots, and files into other formats.<br>![Tools](docs/pictures/tools.png) | **Task Manager**: what your PC is doing (the NPU too, if it has one), and an ✕ to end an app.<br>![Task Manager](docs/pictures/taskmgr.png) |
+| **Tools**: screenshots, screen recording, and files into other formats.<br>![Tools](docs/pictures/tools.png) | **Task Manager**: what your PC is doing (the NPU too, if it has one), and an ✕ to end an app.<br>![Task Manager](docs/pictures/taskmgr.png) |
 | **Screen time**: how long you used each app, today, in the last 7 days, and by month and year if you keep it longer than 2 weeks.<br>![Screen time](docs/pictures/screentime.png) | **Clipboard**: what you copied, to paste, pin, search or drag out.<br>![Clipboard](docs/pictures/clipboard.png) |
 | **Notifications**: the same ones as in Windows' notification centre. A small count on the closed island says how many are new; click one to open its app, or swipe it aside. A button turns Windows' Do Not Disturb on and off; while it is on, nothing pops up.<br>![Notifications](docs/pictures/notifications.png) | **Quick Controls**: volume, brightness, Wi-Fi, Bluetooth, night light and more.<br>![Quick Controls](docs/pictures/controls.png) |
 
@@ -267,6 +267,20 @@ to the original, which is never changed or overwritten.
 Documents need Microsoft Office or LibreOffice (free) on the PC. Pictures,
 sound, video and PDF pages need nothing. Everything happens on your PC. Files
 with a password, and videos Windows can't play, can't be converted.
+
+### Record the screen
+
+The Tools tab records the screen with [Bloodsnap](https://github.com/navinor/bloodsnap)'s
+command line, `bsnap.exe`: put it beside PixelPerch or leave it on PATH
+(Bloodsnap's setup adds it when ticked), and switch on **Let agents capture
+screen and sound** in Bloodsnap's own settings once. The length (30 seconds to
+10 minutes, one minute unless you choose otherwise), the PC's sound and the
+microphone are in **Settings, Tabs**. The island closes before recording starts
+so it stays out of the clip; when it is done, it says so, and the Tools tab
+offers **Show it**. Recordings are kept by Bloodsnap, in
+`Videos\Screen Recordings`. A recording lasts its set length and can't be
+stopped early with its file kept; **Cancel** while it runs ends it and keeps
+nothing.
 
 ### Quick Controls
 

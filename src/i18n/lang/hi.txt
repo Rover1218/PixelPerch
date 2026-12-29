@@ -845,3 +845,23 @@ Pin lyrics over maximised windows	अधिकतम आकार की वि�
 Keep closed-island lyrics visible instead of shrinking to a thin line	बंद आइलैंड को पतली लाइन में समेटने के बजाय उस पर गाने के बोल दिखाते रहें
 Stay visible on notifications	सूचनाओं पर दृश्यमान रहें
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	ऑटो-हाइड चालू होने पर: जब तक किसी ऐप में अपठित सूचना हो या वह फ़्लैश कर रहा हो, डॉक को बाहर रखें
+Record screen	स्क्रीन रिकॉर्ड करें
+Get Bloodsnap	Bloodsnap प्राप्त करें
+Recording… {} left	रिकॉर्ड हो रहा है… {} शेष
+Recording saved	रिकॉर्डिंग सहेजी गई
+No recording	कोई रिकॉर्डिंग नहीं
+Turn on agent captures in Bloodsnap's settings	Bloodsnap की सेटिंग्स में एजेंट कैप्चर चालू करें
+Bloodsnap couldn't record the screen	Bloodsnap स्क्रीन रिकॉर्ड नहीं कर सका
+Bloodsnap isn't on this PC	Bloodsnap इस PC पर नहीं है
+Recording length	रिकॉर्डिंग की अवधि
+How long Bloodsnap records each time, from the Tools tab	Bloodsnap हर बार कितनी देर रिकॉर्ड करता है, टूल्स टैब से
+Record the PC's sound	PC की ध्वनि रिकॉर्ड करें
+Screen recordings from the Tools tab include what the speakers play	टूल्स से रिकॉर्डिंग में स्पीकर पर बजने वाली ध्वनि शामिल होती है
+Record the microphone	माइक्रोफ़ोन रिकॉर्ड करें
+Uses the microphone chosen in Bloodsnap's settings	Bloodsnap की सेटिंग्स में चुना गया माइक्रोफ़ोन इस्तेमाल करता है
+30 seconds	30 सेकंड
+1 minute	1 मिनट
+2 minutes	2 मिनट
+5 minutes	5 मिनट
+10 minutes	10 मिनट
+Record	रिकॉर्ड करें

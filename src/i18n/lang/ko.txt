@@ -845,3 +845,23 @@ Pin lyrics over maximised windows	최대화된 창 위에 가사 고정
 Keep closed-island lyrics visible instead of shrinking to a thin line	닫힌 아일랜드를 얇은 선으로 줄이지 않고 가사를 계속 표시합니다
 Stay visible on notifications	알림 시 계속 표시
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	자동 숨기기가 켜져 있을 때 읽지 않은 알림이 있거나 깜박이는 앱이 있으면 독을 계속 표시합니다
+Record screen	화면 녹화
+Get Bloodsnap	Bloodsnap 받기
+Recording… {} left	녹화 중… {} 남음
+Recording saved	녹화를 저장했습니다
+No recording	녹화 실패
+Turn on agent captures in Bloodsnap's settings	Bloodsnap 설정에서 에이전트 캡처를 켜세요
+Bloodsnap couldn't record the screen	Bloodsnap이 화면을 녹화하지 못했습니다
+Bloodsnap isn't on this PC	이 PC에 Bloodsnap이 없습니다
+Recording length	녹화 길이
+How long Bloodsnap records each time, from the Tools tab	도구 탭에서 Bloodsnap이 한 번에 녹화하는 길이
+Record the PC's sound	PC 소리 녹음
+Screen recordings from the Tools tab include what the speakers play	도구 탭의 녹화에는 스피커에서 나오는 소리가 포함됩니다
+Record the microphone	마이크 녹음
+Uses the microphone chosen in Bloodsnap's settings	Bloodsnap 설정에서 고른 마이크를 사용합니다
+30 seconds	30초
+1 minute	1분
+2 minutes	2분
+5 minutes	5분
+10 minutes	10분
+Record	녹화

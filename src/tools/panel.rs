@@ -1,14 +1,17 @@
-//! The Tools tab: screenshots at the left, the file converter at the right.
+//! The Tools tab: screenshots and screen recording at the left, the file
+//! converter at the right.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Instant;
 
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 
 use super::capture::{self, SHOWN};
 use super::convert::{self, Kind, Outcome, To};
 use super::documents::{self, Engine};
+use super::record::{self, Saved};
 use super::{News, choose, libre};
 use crate::config::Rgba;
 use crate::controls::system;
@@ -29,6 +32,7 @@ const RADIUS: f32 = 16.0;
 const SHOT_W: f32 = 244.0;
 const HEAD: f32 = 20.0;
 const BUTTON_H: f32 = 32.0;
+const RECORD_H: f32 = 30.0;
 const CHIP_H: f32 = 28.0;
 const CHIP_PAD: f32 = 13.0;
 const TILE_ALPHA: u8 = 0x12;
@@ -42,6 +46,7 @@ const GLYPH_CLOSE: char = '\u{E711}';
 const GLYPH_DONE: char = '\u{E73E}';
 pub const GLYPH_SHOT: char = '\u{E722}';
 pub const GLYPH_TROUBLE: char = '\u{E783}';
+pub const GLYPH_RECORD: char = '\u{E7C8}';
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum ToolAction {
@@ -61,6 +66,14 @@ pub enum ToolAction {
     Clear,
     /// Where to get LibreOffice.
     GetLibre,
+    /// Record the screen with Bloodsnap, for the length set for it.
+    Record,
+    /// End the recording that runs; nothing is kept.
+    CancelRecord,
+    /// Show the last recording's file.
+    ShowRecord,
+    /// Where to get Bloodsnap.
+    GetBloodsnap,
 }
 
 /// Where the converter is.
@@ -72,6 +85,15 @@ enum Work {
     Running { job: u64, to: To, part: f32, kind: Kind, files: Vec<String>, stop: Arc<AtomicBool> },
     /// At least one file was made.
     Done(Outcome),
+}
+
+/// Where screen recording is.
+#[derive(Default)]
+enum Rec {
+    #[default]
+    Idle,
+    Running { since: Instant, seconds: u32 },
+    Done(Saved),
 }
 
 #[derive(Default)]
@@ -86,6 +108,10 @@ pub struct ToolsPanel {
     trouble: Option<String>,
     jobs: u64,
     popups: Vec<PopupKind>,
+    /// Recording with Bloodsnap, and what it kept when done.
+    rec: Rec,
+    /// Whether bsnap.exe was found on this PC.
+    has_bsnap: bool,
 }
 
 fn faint(c: Rgba, a: u8) -> Rgba {
@@ -206,18 +232,46 @@ impl ToolsPanel {
         let w = (inner.w - GAP) / 2.0;
         button(p, RectF { x: inner.x, y, w, h: BUTTON_H }, Some(GLYPH_AREA), tr("Area"), ToolAction::Area, hits);
         button(p, RectF { x: inner.x + w + GAP, y, w, h: BUTTON_H }, Some(GLYPH_SCREEN), tr("Screen"), ToolAction::Screen, hits);
-        let row = RectF { y: y + BUTTON_H + 10.0, h: inner.y + inner.h - y - BUTTON_H - 10.0, ..inner };
+        // The record button keeps the tile's bottom line; the last screenshots
+        // share the room above it.
+        let rec = RectF { y: inner.y + inner.h - RECORD_H, h: RECORD_H, ..inner };
+        let row = RectF { y: y + BUTTON_H + 10.0, h: rec.y - 8.0 - y - BUTTON_H - 10.0, ..inner };
         if self.shots.is_empty() {
             let st = TextStyle { size: 12.0, align: Align::Center, ..st };
             p.text(tr("The last ones show here"), row, &st);
-            return;
+        } else {
+            let tw = (row.w - GAP * (SHOWN as f32 - 1.0)) / SHOWN as f32;
+            for (i, (_, bmp, size)) in self.shots.iter().enumerate() {
+                let cell = RectF { x: row.x + i as f32 * (tw + GAP), w: tw, ..row };
+                p.round_rect(cell, 8.0, faint(theme.text, TILE_ALPHA));
+                p.image(bmp, fitted(*size, cell.inset(3.0)), 5.0);
+                hits.push(HitRegion { rect: cell, action: Action::Tool(ToolAction::OpenShot(i)), drag: false });
+            }
         }
-        let tw = (row.w - GAP * (SHOWN as f32 - 1.0)) / SHOWN as f32;
-        for (i, (_, bmp, size)) in self.shots.iter().enumerate() {
-            let cell = RectF { x: row.x + i as f32 * (tw + GAP), w: tw, ..row };
-            p.round_rect(cell, 8.0, faint(theme.text, TILE_ALPHA));
-            p.image(bmp, fitted(*size, cell.inset(3.0)), 5.0);
-            hits.push(HitRegion { rect: cell, action: Action::Tool(ToolAction::OpenShot(i)), drag: false });
+        self.draw_record(p, rec, hits);
+    }
+
+    /// The bottom line of the screenshot tile: recording with Bloodsnap.
+    fn draw_record(&self, p: &mut Painter, r: RectF, hits: &mut Vec<HitRegion>) {
+        let theme = p.theme.clone();
+        let st = TextStyle { size: 12.0, color: theme.text, ..TextStyle::default() };
+        match &self.rec {
+            Rec::Running { since, seconds } => {
+                let left = seconds.saturating_sub(since.elapsed().as_secs() as u32);
+                let label = trf("Recording… {} left", &[&record::clock_text(left)]);
+                let cancel = tr("Cancel");
+                let w = fit(p, cancel, 78.0).min(r.w / 2.0);
+                p.icon(GLYPH_RECORD, RectF { w: 16.0, ..r }, 13.0, theme.accent);
+                p.text(&label, RectF { x: r.x + 22.0, w: r.w - w - 30.0, ..r }, &st);
+                button(p, RectF { x: r.x + r.w - w, w, ..r }, None, cancel, ToolAction::CancelRecord, hits);
+            }
+            Rec::Done(_) => {
+                let w = (r.w - GAP) / 2.0;
+                button(p, RectF { w, ..r }, Some(GLYPH_FOLDER), tr("Show it"), ToolAction::ShowRecord, hits);
+                button(p, RectF { x: r.x + w + GAP, w, ..r }, Some(GLYPH_RECORD), tr("Record"), ToolAction::Record, hits);
+            }
+            Rec::Idle if self.has_bsnap => button(p, r, Some(GLYPH_RECORD), tr("Record screen"), ToolAction::Record, hits),
+            Rec::Idle => button(p, r, None, tr("Get Bloodsnap"), ToolAction::GetBloodsnap, hits),
         }
     }
 
@@ -336,6 +390,8 @@ impl Panel for ToolsPanel {
         let key = ctx.cfg.screenshots.key;
         self.key = if key == Default::default() { String::new() } else { key.to_string() };
         capture::look(ctx.tx.clone());
+        // Bloodsnap may have come since.
+        self.has_bsnap = record::available();
         // An Office may have come since.
         if let Work::Ready { kind, .. } = &self.work {
             self.engine = documents::engine(*kind);
@@ -386,6 +442,21 @@ impl Panel for ToolsPanel {
                 }
             }
             ToolAction::GetLibre => system::open(libre::SITE),
+            ToolAction::Record => {
+                // One at a time; a finished one starts a new one.
+                if !matches!(self.rec, Rec::Running { .. }) {
+                    let seconds = ctx.cfg.recorder.length.seconds();
+                    self.rec = Rec::Running { since: Instant::now(), seconds };
+                    ctx.tx.send(AppEvent::Record);
+                }
+            }
+            ToolAction::CancelRecord => record::stop(),
+            ToolAction::ShowRecord => {
+                if let Rec::Done(saved) = &self.rec {
+                    show_in_folder(&saved.file.to_string_lossy());
+                }
+            }
+            ToolAction::GetBloodsnap => system::open(record::SITE),
             ToolAction::Clear => {
                 self.work = Work::Empty;
                 self.trouble = None;
@@ -415,7 +486,19 @@ impl Panel for ToolsPanel {
             }
             News::Progress { job, part } => self.on_progress(*job, *part),
             News::Converted { job, outcome } => self.on_converted(*job, outcome),
+            News::Recorded(o) => {
+                self.rec = match o {
+                    record::Outcome::Saved(saved) => Rec::Done(saved.clone()),
+                    record::Outcome::Stopped | record::Outcome::Failed(_) => Rec::Idle,
+                };
+                true
+            }
         }
+    }
+
+    fn tick_ms(&self) -> Option<u32> {
+        // The time left moves each second while a recording runs.
+        matches!(self.rec, Rec::Running { .. }).then_some(1000)
     }
 
     fn take_popups(&mut self) -> Vec<PopupKind> {
@@ -483,7 +566,7 @@ mod tests {
     #[test]
     #[ignore = "a picture for the README"]
     fn picture_tools() {
-        let mut t = ToolsPanel { key: "Ctrl+Print Screen".into(), engine: Some(Engine::Office), ..ToolsPanel::new() };
+        let mut t = ToolsPanel { key: "Ctrl+Print Screen".into(), engine: Some(Engine::Office), has_bsnap: true, ..ToolsPanel::new() };
         t.work = Work::Ready { kind: Kind::Document, files: s(&["D:\\Trip\\Holiday plan.docx"]) };
         use crate::ui::painter::shot;
         shot::tab(PanelId::Tools, |p, area, hits| {

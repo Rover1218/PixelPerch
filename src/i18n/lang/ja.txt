@@ -845,3 +845,23 @@ Pin lyrics over maximised windows	最大化したウィンドウの上に歌詞�
 Keep closed-island lyrics visible instead of shrinking to a thin line	閉じたアイランドを細い線に縮めず、歌詞を表示し続けます
 Stay visible on notifications	通知がある間は表示を維持
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	自動非表示がオンのとき、未読通知または点滅中のアプリがある間はドックを表示したままにします
+Record screen	画面を録画
+Get Bloodsnap	Bloodsnap を入手
+Recording… {} left	録画中… 残り {}
+Recording saved	録画を保存しました
+No recording	録画できませんでした
+Turn on agent captures in Bloodsnap's settings	Bloodsnap の設定でエージェントのキャプチャをオンにしてください
+Bloodsnap couldn't record the screen	Bloodsnap は画面を録画できませんでした
+Bloodsnap isn't on this PC	この PC に Bloodsnap がありません
+Recording length	録画の長さ
+How long Bloodsnap records each time, from the Tools tab	ツールタブから Bloodsnap が一度に録画する長さ
+Record the PC's sound	PC の音を録音
+Screen recordings from the Tools tab include what the speakers play	ツールタブの録画にはスピーカーから再生される音が入ります
+Record the microphone	マイクを録音
+Uses the microphone chosen in Bloodsnap's settings	Bloodsnap の設定で選んだマイクを使います
+30 seconds	30 秒
+1 minute	1 分
+2 minutes	2 分
+5 minutes	5 分
+10 minutes	10 分
+Record	録画

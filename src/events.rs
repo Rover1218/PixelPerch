@@ -127,6 +127,8 @@ pub enum AppEvent {
     /// Take a screenshot once the island is out of the way: of the whole
     /// screen, or of what is picked.
     Screenshot { whole: bool },
+    /// Record the screen with Bloodsnap once the island is out of the way.
+    Record,
     /// The open tab is done (something was opened from it).
     CloseIsland,
     /// What looking for an update has found.

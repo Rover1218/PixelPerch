@@ -2,10 +2,15 @@
 +{} more
 0 min
 1 event
+1 minute
 1 year
+10 minutes
+2 minutes
 2 weeks
 2 years
 3 months
+30 seconds
+5 minutes
 7 days
 A note before events
 A thin strip at the end of the dock
@@ -52,6 +57,8 @@ Battery on the dock
 Battery opens
 Behaviour
 Black
+Bloodsnap couldn't record the screen
+Bloodsnap isn't on this PC
 Bluetooth
 Bluetooth and devices
 Bluetooth devices
@@ -207,6 +214,7 @@ Games and videos get the whole screen
 Gap from edge
 Gap from top
 General
+Get Bloodsnap
 Get LibreOffice
 Getting today's pictures…
 Ghibli
@@ -233,6 +241,7 @@ Hold it down and drag
 Hover
 How fast the dock moves
 How large the app icons are
+How long Bloodsnap records each time, from the Tools tab
 How long the pointer rests before it opens
 How long volume, caps lock… popups stay
 How quickly the island opens and closes
@@ -377,6 +386,7 @@ No networks found
 No output device
 No paired devices
 No place by that name
+No recording
 No screenshot
 No sound device
 No wireless displays found
@@ -510,6 +520,13 @@ Rain
 Ready to paste; each one is saved in your Screenshots folder too
 Recent
 Recently added
+Record
+Record screen
+Record the PC's sound
+Record the microphone
+Recording length
+Recording saved
+Recording… {} left
 Recovery
 Recycle Bin
 Reminder
@@ -534,6 +551,7 @@ Saved {} ago
 Saved. Anyone who has the file can read the notes in it.
 Say Yes when Windows asks
 Screen
+Screen recordings from the Tools tab include what the speakers play
 Screen time
 Screen {}
 Screens
@@ -695,6 +713,7 @@ Turn auto-hide off
 Turn auto-hide on
 Turn off an app's banners in Windows to see it only here
 Turn on PixelPerch's taskbar to choose them here.
+Turn on agent captures in Bloodsnap's settings
 Turn on location for desktop apps to see networks
 Turn on the color filter shortcut in Settings once
 Type your town to see it here
@@ -715,6 +734,7 @@ Updated
 Updates
 Updates come from the Microsoft Store
 Use PixelPerch's taskbar
+Uses the microphone chosen in Bloodsnap's settings
 VPN
 Version {}
 View account
