@@ -351,6 +351,7 @@ const GLYPH_SWITCH: char = '\u{E8AB}';
 /// The brightness card's screen chip.
 const SCREEN_CHIP_W: f32 = 96.0;
 const SCREEN_CHIP_H: f32 = 22.0;
+const SCREEN_CHIP_INSETS: f32 = 30.0;
 /// Room for "100%" after the brightness slider.
 const PERCENT_W: f32 = 42.0;
 const GLYPH_SPEAKERS: char = '\u{E7F5}';
@@ -641,11 +642,14 @@ impl ControlsPanel {
         // the one the slider changes; a click goes on to the next (#36).
         match st.screen.filter(|_| st.screens > 1) {
             Some(screen) => {
-                heading(p, r, ico, tr("Brightness"), None);
-                let chip = screen_chip(r, ico);
-                p.round_rect(chip, SCREEN_CHIP_H / 2.0, fade(theme.text, 0x10));
+                let label = tr("Brightness");
+                let name = screen_name(screen);
+                let (row, title) = heading_label(r, ico, theme.text);
                 let t = TextStyle { size: 11.0, color: theme.subtext, ..TextStyle::default() };
-                p.text(&screen_name(screen), RectF { x: chip.x + 9.0, w: chip.w - 30.0, ..chip }, &t);
+                let (label_rect, chip) = screen_heading(r, row, p.text_width(label, &title), p.text_width(&name, &t));
+                p.text(label, label_rect, &title);
+                p.round_rect(chip, SCREEN_CHIP_H / 2.0, fade(theme.text, 0x10));
+                p.text(&name, RectF { x: chip.x + 9.0, w: chip.w - SCREEN_CHIP_INSETS, ..chip }, &t);
                 p.icon(GLYPH_SWITCH, RectF { x: chip.x + chip.w - 22.0, w: 16.0, ..chip }, 10.0, theme.subtext);
                 hits.push(HitRegion { rect: chip, action: Action::Ctl(CtlAction::SwitchScreen), drag: false });
             }
@@ -1030,10 +1034,11 @@ fn button_w(p: &Painter, label: &str, r: RectF) -> f32 {
     (p.text_width(label, &button_style(p.theme.text)).ceil() + 24.0).clamp(88.0, (r.w * 0.4).max(88.0))
 }
 
-/// Where the brightness card's screen chip goes: at the right of its
-/// heading, level with the icon.
-fn screen_chip(card: RectF, icon: RectF) -> RectF {
-    RectF { x: card.x + card.w - CARD_PAD - SCREEN_CHIP_W, y: icon.y + (icon.h - SCREEN_CHIP_H) / 2.0, w: SCREEN_CHIP_W, h: SCREEN_CHIP_H }
+// Use spare button space before truncating the brightness label.
+fn screen_heading(card: RectF, row: RectF, label_w: f32, name_w: f32) -> (RectF, RectF) {
+    let w = (row.w - label_w.ceil()).max(name_w.ceil() + SCREEN_CHIP_INSETS).min(SCREEN_CHIP_W);
+    let chip = RectF { x: card.x + card.w - CARD_PAD - w, y: row.y + (row.h - SCREEN_CHIP_H) / 2.0, w, h: SCREEN_CHIP_H };
+    (RectF { w: chip.x - row.x - 2.0, ..row }, chip)
 }
 
 /// The brightness slider in its `row`: shorter when the percentage stands at
@@ -1083,13 +1088,16 @@ fn left_cards(left: RectF) -> (RectF, RectF) {
     (RectF { h: vol_h, ..left }, RectF { y: left.y + vol_h + GAP, h: left.h - vol_h - GAP, ..left })
 }
 
-fn heading(p: &mut Painter, card: RectF, icon: RectF, label: &str, value: Option<&str>) {
-    let theme = p.theme.clone();
+fn heading_label(card: RectF, icon: RectF, color: Rgba) -> (RectF, TextStyle) {
     let row = RectF { x: icon.x + icon.w + 8.0, w: card.x + card.w - icon.x - icon.w - 22.0, ..icon };
-    let t = TextStyle { size: 12.5, weight: 700, color: theme.text, ..TextStyle::default() };
+    (row, TextStyle { size: 12.5, weight: 700, color, ..TextStyle::default() })
+}
+
+fn heading(p: &mut Painter, card: RectF, icon: RectF, label: &str, value: Option<&str>) {
+    let (row, t) = heading_label(card, icon, p.theme.text);
     p.text(label, row, &t);
     if let Some(v) = value {
-        let s = TextStyle { size: 12.0, color: theme.subtext, align: Align::Right, mono: true, ..TextStyle::default() };
+        let s = TextStyle { size: 12.0, color: p.theme.subtext, align: Align::Right, mono: true, ..TextStyle::default() };
         p.text(v, row, &s);
     }
 }
@@ -1702,6 +1710,40 @@ mod tests {
             assert_eq!(sliders.len(), 2, "{h}");
             assert!(sliders.iter().all(|s| s.y + s.h <= foot), "{h}: {sliders:?}");
         }
+    }
+
+    #[test]
+    fn the_brightness_label_keeps_clear_of_the_screen_button() {
+        use crate::controls::display::Screen;
+        use crate::ui::painter::shot;
+        let dev = shot::device();
+        let panel = ControlsPanel::new();
+        // At 520 wide, the shoulders and tab margins leave a 194-wide card.
+        let card = RectF { x: 0.0, y: 0.0, w: 194.0, h: 68.0 };
+        for screen in [Screen::External(0), Screen::BuiltIn] {
+            let st = ControlsState { screen: Some(screen), screens: 2, ..state() };
+            let mut hits = Vec::new();
+            let pixels = shot::drawn(&dev, (194, 68), 1.0, (0, 0), Rgba(0, 0, 0, 255), |p| panel.draw_brightness(p, card, &st, &mut hits));
+            let chip = hits.iter().find(|h| h.action == Action::Ctl(CtlAction::SwitchScreen)).unwrap().rect;
+            let end = chip.x as usize;
+            for row in pixels.chunks_exact(194 * 4).skip(chip.y as usize).take(chip.h as usize) {
+                let gap = &row[(end - 2) * 4..end * 4];
+                assert_eq!(&gap[..4], &gap[4..], "{screen:?}: text touches the screen button");
+            }
+        }
+    }
+
+    #[test]
+    fn a_short_screen_name_leaves_room_for_the_full_brightness_label() {
+        let card = RectF { x: 28.0, y: 146.0, w: 194.0, h: 108.0 };
+        let icon = RectF { x: card.x + CARD_PAD, y: 176.0, w: CARD_ICON, h: CARD_ICON };
+        let (row, _) = heading_label(card, icon, Theme::default().text);
+        let (label, chip) = screen_heading(card, row, 62.1, 39.7);
+        assert!(label.w >= 62.1 && chip.w - SCREEN_CHIP_INSETS >= 39.7);
+        assert!(label.x + label.w < chip.x);
+        let (shorter, wide) = screen_heading(card, row, 62.1, 108.0);
+        assert!(shorter.x + shorter.w < wide.x && wide.w == SCREEN_CHIP_W);
+        assert_eq!(chip.x + chip.w, wide.x + wide.w);
     }
 
     #[test]
