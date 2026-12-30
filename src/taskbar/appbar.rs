@@ -2,7 +2,7 @@
 //! work area itself, so Explorer and the dock never fight over it.
 
 use windows::Win32::Foundation::{HWND, LPARAM, RECT};
-use windows::Win32::UI::Shell::{ABE_BOTTOM, ABE_LEFT, ABE_RIGHT, ABE_TOP, ABM_NEW, ABM_REMOVE, ABM_SETPOS, APPBARDATA, SHAppBarMessage};
+use windows::Win32::UI::Shell::{ABE_BOTTOM, ABE_LEFT, ABE_RIGHT, ABE_TOP, ABM_NEW, ABM_QUERYPOS, ABM_REMOVE, ABM_SETPOS, APPBARDATA, SHAppBarMessage};
 
 use super::geometry::Side;
 use crate::events::WM_APP_APPBAR;
@@ -68,11 +68,21 @@ pub fn apply(hwnd: HWND, side: Side, held: Option<RectI>, want: Option<RectI>) -
                 log::debug("taskbar: Windows refused the dock as an app bar");
                 return None;
             }
-            // The strip is the dock's own, so Windows' answer isn't used to
-            // move it; the work area follows what is sent.
+            // Win32 AppBar protocol: query first so Windows adjusts for other
+            // app bars, then restore the desired thickness along `side` before
+            // committing with ABM_SETPOS.
+            unsafe {
+                SHAppBarMessage(ABM_QUERYPOS, &mut d);
+            }
+            match side {
+                Side::Bottom => d.rc.top = d.rc.bottom - strip.height(),
+                Side::Top => d.rc.bottom = d.rc.top + strip.height(),
+                Side::Left => d.rc.right = d.rc.left + strip.width(),
+                Side::Right => d.rc.left = d.rc.right - strip.width(),
+            }
             let answer = unsafe { SHAppBarMessage(ABM_SETPOS, &mut d) };
             log::debug(&format!("taskbar: app bar holds {strip:?} (new {new}, answer {answer}, given {}..{})", d.rc.top, d.rc.bottom));
-            Some(strip)
+            Some(RectI { left: d.rc.left, top: d.rc.top, right: d.rc.right, bottom: d.rc.bottom })
         }
     }
 }

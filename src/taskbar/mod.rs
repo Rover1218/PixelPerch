@@ -907,6 +907,13 @@ impl Host {
         // The island sits below a dock along the top, so it looks again.
         if kept != self.kept {
             self.kept = kept;
+            if stays {
+                for b in &self.bars {
+                    if let Some(strip) = b.appbar.or(stays.then_some(b.area)) {
+                        workarea::clear_strip(strip, b.side);
+                    }
+                }
+            }
             self.tx.send(AppEvent::WorkArea);
         }
         if held_back && let Some(b) = self.bars.first() {

@@ -13,9 +13,10 @@
 
 use windows::Win32::Foundation::{HWND, LPARAM, RECT};
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, HMONITOR, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromRect, MonitorFromWindow};
+use windows::Win32::System::Threading::GetCurrentProcessId;
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetWindowRect, IsIconic, IsWindowArranged, IsWindowVisible, IsZoomed, SPI_SETWORKAREA, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE,
-    SWP_NOZORDER, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetWindowPos, SystemParametersInfoW,
+    EnumWindows, GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowArranged, IsWindowVisible, IsZoomed, SPI_SETWORKAREA,
+    SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOZORDER, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetWindowPos, SystemParametersInfoW,
 };
 use windows::core::BOOL;
 
@@ -93,6 +94,110 @@ pub fn followed(r: RectI, old: RectI, new: RectI) -> Option<RectI> {
         bottom: edge(r.bottom, old.bottom, new.bottom),
     };
     (moved != r).then_some(moved)
+}
+
+/// Clamps a normal (non-maximised, non-fullscreen) window at `r` so it does
+/// not sit behind a fixed dock reserving `work` on `side`.
+/// First shifts the window away from the dock keeping its size; if it is too
+/// large to fit inside `work`, trims the side touching the dock so the title
+/// bar is never pushed off-screen. Returns `None` if `r` is already clear.
+pub fn clamped_to_work(r: RectI, work: RectI, side: Side) -> Option<RectI> {
+    let moved = match side {
+        Side::Bottom if r.bottom > work.bottom => {
+            let over = r.bottom - work.bottom;
+            let shift = over.min((r.top - work.top).max(0));
+            let top = r.top - shift;
+            let bottom = (r.bottom - shift).min(work.bottom);
+            RectI { top, bottom, ..r }
+        }
+        Side::Top if r.top < work.top => {
+            let over = work.top - r.top;
+            let shift = over.min((work.bottom - r.bottom).max(0));
+            let bottom = r.bottom + shift;
+            let top = (r.top + shift).max(work.top);
+            RectI { top, bottom, ..r }
+        }
+        Side::Left if r.left < work.left => {
+            let over = work.left - r.left;
+            let shift = over.min((work.right - r.right).max(0));
+            let right = r.right + shift;
+            let left = (r.left + shift).max(work.left);
+            RectI { left, right, ..r }
+        }
+        Side::Right if r.right > work.right => {
+            let over = r.right - work.right;
+            let shift = over.min((r.left - work.left).max(0));
+            let left = r.left - shift;
+            let right = (r.right - shift).min(work.right);
+            RectI { left, right, ..r }
+        }
+        _ => return None,
+    };
+    (moved != r && moved.width() > 0 && moved.height() > 0).then_some(moved)
+}
+
+/// Pushes visible non-fullscreen windows on `strip`'s monitor out of the
+/// fixed dock strip so none remain covered behind the dock.
+pub fn clear_strip(strip: RectI, side: Side) {
+    let r = RECT { left: strip.left, top: strip.top, right: strip.right, bottom: strip.bottom };
+    let monitor = unsafe { MonitorFromRect(&r, MONITOR_DEFAULTTONEAREST) };
+    let mut mi = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+    if !unsafe { GetMonitorInfoW(monitor, &mut mi) }.as_bool() {
+        return;
+    }
+    let screen = rect_i(mi.rcMonitor);
+    let work = taken(rect_i(mi.rcWork), screen, strip).unwrap_or_else(|| rect_i(mi.rcWork));
+    let own_pid = unsafe { GetCurrentProcessId() };
+
+    struct Walk {
+        monitor: HMONITOR,
+        screen: RectI,
+        work: RectI,
+        side: Side,
+        own_pid: u32,
+    }
+
+    unsafe extern "system" fn each(hwnd: HWND, lp: LPARAM) -> BOOL {
+        // SAFETY: lp is &Walk, alive for the EnumWindows call.
+        let w = unsafe { &*(lp.0 as *const Walk) };
+        unsafe {
+            if !IsWindowVisible(hwnd).as_bool() || IsIconic(hwnd).as_bool() {
+                return BOOL(1);
+            }
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(hwnd, Some(&mut pid));
+            if pid == w.own_pid {
+                return BOOL(1);
+            }
+            if MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) != w.monitor {
+                return BOOL(1);
+            }
+            let mut wr = RECT::default();
+            if GetWindowRect(hwnd, &mut wr).is_err() {
+                return BOOL(1);
+            }
+            let r = rect_i(wr);
+            // Skip borderless fullscreen apps and desktop shell windows.
+            if r.left <= w.screen.left && r.top <= w.screen.top && r.right >= w.screen.right && r.bottom >= w.screen.bottom && !IsZoomed(hwnd).as_bool() {
+                return BOOL(1);
+            }
+            let to = if IsZoomed(hwnd).as_bool() || IsWindowArranged(hwnd).as_bool() {
+                followed(r, w.screen, w.work)
+            } else {
+                clamped_to_work(r, w.work, w.side)
+            };
+            if let Some(to) = to {
+                let flags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS;
+                let _ = SetWindowPos(hwnd, None, to.left, to.top, to.width(), to.height(), flags);
+            }
+        }
+        BOOL(1)
+    }
+
+    let walk = Walk { monitor, screen, work, side, own_pid };
+    unsafe {
+        let _ = EnumWindows(Some(each), LPARAM(&walk as *const Walk as isize));
+    }
 }
 
 /// The most a window's frame hangs over the work area (physical px).
@@ -291,5 +396,23 @@ mod tests {
         let wait = g.opens_in(20_100);
         assert_eq!(wait, GUARD_MS - 100);
         assert!(g.pass(20_100 + wait));
+    }
+
+    #[test]
+    fn normal_windows_are_clamped_out_of_fixed_dock_strip() {
+        let work = RectI { left: 0, top: 0, right: 1920, bottom: 1020 };
+        // Already clear: untouched.
+        let ok = RectI { left: 100, top: 100, right: 900, bottom: 800 };
+        assert_eq!(clamped_to_work(ok, work, Side::Bottom), None);
+        // Short window intruding 40 px into bottom dock: shifted up keeping height.
+        let low = RectI { left: 100, top: 460, right: 900, bottom: 1060 };
+        assert_eq!(clamped_to_work(low, work, Side::Bottom), Some(RectI { left: 100, top: 420, right: 900, bottom: 1020 }));
+        // Tall window starting at top of work area: trimmed at bottom, title bar never pushed above work.top.
+        let tall = RectI { left: 100, top: 0, right: 900, bottom: 1070 };
+        assert_eq!(clamped_to_work(tall, work, Side::Bottom), Some(RectI { left: 100, top: 0, right: 900, bottom: 1020 }));
+        // Left/top/right fixed docks work symmetrically.
+        let work_l = RectI { left: 60, top: 0, right: 1920, bottom: 1080 };
+        let intrude_l = RectI { left: 20, top: 100, right: 820, bottom: 600 };
+        assert_eq!(clamped_to_work(intrude_l, work_l, Side::Left), Some(RectI { left: 60, top: 100, right: 860, bottom: 600 }));
     }
 }
