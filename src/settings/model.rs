@@ -735,6 +735,50 @@ pub fn is_glass(b: Backdrop) -> bool {
     b == Backdrop::Glass
 }
 
+/// Returns `(page_idx, row_idx)` for every Settings row matching all words in `query`,
+/// checking both translated UI strings and original English keys (page title, label,
+/// description, and choice option labels).
+pub fn search_rows(pages: &[Page], query: &str) -> Vec<(usize, usize)> {
+    let q = crate::i18n::fold(query.trim());
+    let words: Vec<&str> = q.split_whitespace().collect();
+    if words.is_empty() {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    for (pi, page) in pages.iter().enumerate() {
+        let p_en = crate::i18n::fold(page.title);
+        let p_tr = crate::i18n::fold(crate::i18n::tr(page.title));
+        for (ri, row) in page.rows.iter().enumerate() {
+            let mut hay = String::with_capacity(256);
+            for s in [
+                p_en.as_str(),
+                p_tr.as_str(),
+                &crate::i18n::fold(row.label),
+                &crate::i18n::fold(crate::i18n::tr(row.label)),
+                &crate::i18n::fold(row.desc),
+                &crate::i18n::fold(crate::i18n::tr(row.desc)),
+            ] {
+                if !s.is_empty() {
+                    hay.push(' ');
+                    hay.push_str(s);
+                }
+            }
+            if let Control::Choice { options, .. } = row.control {
+                for &(_, opt_label) in options {
+                    hay.push(' ');
+                    hay.push_str(&crate::i18n::fold(opt_label));
+                    hay.push(' ');
+                    hay.push_str(&crate::i18n::fold(crate::i18n::tr(opt_label)));
+                }
+            }
+            if words.iter().all(|w| hay.contains(w)) {
+                out.push((pi, ri));
+            }
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -882,5 +926,15 @@ mod tests {
         assert_eq!(slider_value(0.26, 0.0, 1000.0, 50.0), 250.0);
         assert_eq!(slider_value(2.0, 4.0, 12.0, 1.0), 12.0);
         assert_eq!(slider_toml(250.0, 50.0), "250");
+    }
+
+    #[test]
+    fn settings_search_finds_matching_options_across_pages() {
+        let all = pages();
+        assert!(search_rows(&all, "").is_empty());
+        assert!(search_rows(&all, "   ").is_empty());
+        assert!(!search_rows(&all, "clock").is_empty(), "should find clock options across pages");
+        assert!(!search_rows(&all, "language").is_empty(), "should find language option");
+        assert!(search_rows(&all, "zzzz_nonexistent_option").is_empty());
     }
 }
