@@ -68,10 +68,11 @@ pub enum Lang {
     Vi,
     Tr,
     He,
+    Uk,
 }
 
 impl Lang {
-    pub const ALL: [Lang; 14] = [Lang::En, Lang::PtBr, Lang::ZhCn, Lang::ZhTw, Lang::Es, Lang::Fr, Lang::De, Lang::Hi, Lang::Ja, Lang::Ko, Lang::Ru, Lang::Vi, Lang::Tr, Lang::He];
+    pub const ALL: [Lang; 15] = [Lang::En, Lang::PtBr, Lang::ZhCn, Lang::ZhTw, Lang::Es, Lang::Fr, Lang::De, Lang::Hi, Lang::Ja, Lang::Ko, Lang::Ru, Lang::Vi, Lang::Tr, Lang::He, Lang::Uk];
 
     /// Its value for `general.language`.
     pub fn code(self) -> &'static str {
@@ -90,6 +91,7 @@ impl Lang {
             Lang::Vi => "vi",
             Lang::Tr => "tr",
             Lang::He => "he",
+            Lang::Uk => "uk",
         }
     }
 
@@ -110,6 +112,7 @@ impl Lang {
             Lang::Vi => "Tiếng Việt",
             Lang::Tr => "Türkçe",
             Lang::He => "עברית",
+            Lang::Uk => "Українська",
         }
     }
 
@@ -131,6 +134,7 @@ impl Lang {
             Lang::Vi => "vi-VN",
             Lang::Tr => "tr-TR",
             Lang::He => "he-IL",
+            Lang::Uk => "uk-UA",
         }
     }
 
@@ -156,6 +160,7 @@ impl Lang {
             Lang::Vi => include_bytes!(concat!(env!("OUT_DIR"), "/vi.packed")),
             Lang::Tr => include_bytes!(concat!(env!("OUT_DIR"), "/tr.packed")),
             Lang::He => include_bytes!(concat!(env!("OUT_DIR"), "/he.packed")),
+            Lang::Uk => include_bytes!(concat!(env!("OUT_DIR"), "/uk.packed")),
         };
         match pack::unpack(packed).map(String::from_utf8) {
             Some(Ok(text)) => text.leak(),
@@ -230,6 +235,7 @@ pub fn from_locale(name: &str) -> Option<Lang> {
         "ru" => Lang::Ru,
         "vi" => Lang::Vi,
         "tr" => Lang::Tr,
+        "uk" => Lang::Uk,
         // "iw" is Hebrew's old code, which some systems still give.
         "he" | "iw" => Lang::He,
         _ => return None,
@@ -381,6 +387,8 @@ mod tests {
         assert_eq!(from_locale("tr-TR"), Some(Lang::Tr));
         assert_eq!(from_locale("he-IL"), Some(Lang::He));
         assert_eq!(from_locale("iw-IL"), Some(Lang::He));
+        assert_eq!(from_locale("uk-UA"), Some(Lang::Uk));
+        assert_eq!(from_locale("uk"), Some(Lang::Uk));
         assert_eq!(from_locale("nl-NL"), None);
         assert_eq!(from_locale(""), None);
     }
@@ -398,6 +406,8 @@ mod tests {
         assert_eq!(resolve("vi", "en-US"), Lang::Vi);
         assert_eq!(resolve("system", "tr-TR"), Lang::Tr);
         assert_eq!(resolve("system", "he-IL"), Lang::He);
+        assert_eq!(resolve("system", "uk-UA"), Lang::Uk);
+        assert_eq!(resolve("uk", "en-US"), Lang::Uk);
         assert_eq!(resolve("", "fr-FR"), Lang::Fr);
     }
 
