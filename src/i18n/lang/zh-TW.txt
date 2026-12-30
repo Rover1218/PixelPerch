@@ -602,7 +602,7 @@ Unpin from taskbar	從工作列取消固定
 Unread badges	未讀徽章
 Until {}	直到 {}
 Untitled window	無標題視窗
-Up to 8 calendars can be followed.	最多可追蹤 8 個行事曆。
+Up to {} calendars can be followed.	最多可追蹤 {} 個行事曆。
 Update	更新
 Update ready	更新已就緒
 Updated	已更新

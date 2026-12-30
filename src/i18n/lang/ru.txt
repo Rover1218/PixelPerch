@@ -602,7 +602,7 @@ Unpin from taskbar	Открепить от панели задач
 Unread badges	Значки непрочитанного
 Until {}	До {}
 Untitled window	Окно без названия
-Up to 8 calendars can be followed.	Можно подписаться не более чем на 8 календарей.
+Up to {} calendars can be followed.	Можно подписаться не более чем на {} календарей.
 Update	Обновить
 Update ready	Обновление готово
 Updated	Обновлено

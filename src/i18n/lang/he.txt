@@ -676,7 +676,7 @@ Unpin from taskbar	בטל הצמדה משורת המשימות
 Unread badges	סימוני הודעות שלא נקראו
 Until {}	עד {}
 Untitled window	חלון ללא כותרת
-Up to 8 calendars can be followed.	ניתן לעקוב אחר עד 8 לוחות שנה.
+Up to {} calendars can be followed.	ניתן לעקוב אחר עד {} לוחות שנה.
 Update	עדכן
 Update ready	העדכון מוכן
 Updated	עודכן

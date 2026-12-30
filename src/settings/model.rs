@@ -79,6 +79,12 @@ impl Control {
         matches!(self, Control::Toggle { .. } | Control::Panel(_))
     }
 
+    /// Single Source of Truth (SSOT): controls that can be interacted with directly
+    /// inside Settings search results without jumping to their page.
+    pub fn is_inline_searchable(&self) -> bool {
+        matches!(self, Control::Toggle { .. } | Control::Choice { .. } | Control::Panel(_))
+    }
+
     /// Shows more than one line of things, so it has a card to itself.
     pub fn is_block(&self) -> bool {
         matches!(
@@ -735,6 +741,141 @@ pub fn is_glass(b: Backdrop) -> bool {
     b == Backdrop::Glass
 }
 
+/// OOP cached search state for the Settings window wrapping the SSOT `ui::field::Field`
+/// (click-to-focus, caret, Ctrl+A/C/V/X, Ctrl+Backspace, Esc) and caching matches by
+/// `(query, active_lang)` so hover/scroll redraws perform zero allocations.
+#[derive(Default)]
+pub struct SettingsSearch {
+    field: crate::ui::field::Field,
+    cached_query: String,
+    cached_lang: Option<Lang>,
+    matches: Vec<(usize, usize)>,
+}
+
+impl SettingsSearch {
+    pub fn field(&self) -> &crate::ui::field::Field {
+        &self.field
+    }
+
+    pub fn query(&self) -> &str {
+        &self.field.text
+    }
+
+    pub fn active(&self) -> bool {
+        self.field.active()
+    }
+
+    pub fn is_active(&self) -> bool {
+        !self.field.text.trim().is_empty()
+    }
+
+    pub fn focus(&mut self, hwnd: windows::Win32::Foundation::HWND) {
+        self.field.focus(hwnd);
+    }
+
+    pub fn blur(&mut self) {
+        self.field.let_go();
+    }
+
+    /// Handles a `WM_CHAR` event (including Ctrl+A/C/V/X, Ctrl+Backspace, Esc, Ctrl+F).
+    /// Returns true if the visual state or text changed.
+    pub fn on_char(&mut self, c: char, hwnd: windows::Win32::Foundation::HWND) -> bool {
+        // Ctrl+F focuses the search box from anywhere in Settings.
+        if c == '\u{06}' {
+            let was = self.field.active();
+            self.field.focus(hwnd);
+            return !was;
+        }
+        // Typing a printable char anywhere in Settings auto-focuses the search box.
+        if !self.field.active() && !c.is_control() {
+            self.field.focus(hwnd);
+        }
+        if c == '\u{1b}' {
+            let changed = !self.field.text.is_empty() || self.field.active();
+            self.clear();
+            self.field.let_go();
+            return changed;
+        }
+        let before = (self.field.text.clone(), self.field.all_selected());
+        self.field.on_char(c, hwnd);
+        (self.field.text.as_str(), self.field.all_selected()) != (before.0.as_str(), before.1)
+    }
+
+    pub fn clear(&mut self) -> bool {
+        if self.field.text.is_empty() {
+            return false;
+        }
+        self.field.text.clear();
+        self.cached_query.clear();
+        self.matches.clear();
+        true
+    }
+
+    /// Refreshes cached results only if `query` or `i18n::current()` changed.
+    pub fn refresh(&mut self, pages: &[Page]) -> &[(usize, usize)] {
+        let lang = crate::i18n::current();
+        if self.cached_query != self.field.text || self.cached_lang != Some(lang) {
+            self.matches = search_rows(pages, &self.field.text);
+            self.cached_query.clone_from(&self.field.text);
+            self.cached_lang = Some(lang);
+        }
+        &self.matches
+    }
+
+    pub fn matches(&self) -> &[(usize, usize)] {
+        &self.matches
+    }
+
+    #[cfg(test)]
+    pub fn set_for_test(&mut self, text: &str) {
+        self.field = crate::ui::field::Field::typed(text);
+    }
+}
+
+/// Returns `(page_idx, row_idx)` for every Settings row matching all words in `query`,
+/// checking both translated UI strings and original English keys (page title, label,
+/// description, and choice option labels).
+pub fn search_rows(pages: &[Page], query: &str) -> Vec<(usize, usize)> {
+    let q = crate::i18n::fold(query.trim());
+    let words: Vec<&str> = q.split_whitespace().collect();
+    if words.is_empty() {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    for (pi, page) in pages.iter().enumerate() {
+        let p_en = crate::i18n::fold(page.title);
+        let p_tr = crate::i18n::fold(crate::i18n::tr(page.title));
+        for (ri, row) in page.rows.iter().enumerate() {
+            let mut hay = String::with_capacity(256);
+            for s in [
+                p_en.as_str(),
+                p_tr.as_str(),
+                &crate::i18n::fold(row.label),
+                &crate::i18n::fold(crate::i18n::tr(row.label)),
+                &crate::i18n::fold(row.desc),
+                &crate::i18n::fold(crate::i18n::tr(row.desc)),
+            ] {
+                if !s.is_empty() {
+                    hay.push(' ');
+                    hay.push_str(s);
+                }
+            }
+            if let Control::Choice { options, .. } = row.control {
+                for &(_, opt_label) in options {
+                    hay.push(' ');
+                    hay.push_str(&crate::i18n::fold(opt_label));
+                    hay.push(' ');
+                    hay.push_str(&crate::i18n::fold(crate::i18n::tr(opt_label)));
+                }
+            }
+            if words.iter().all(|w| hay.contains(w)) {
+                out.push((pi, ri));
+            }
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -882,5 +1023,15 @@ mod tests {
         assert_eq!(slider_value(0.26, 0.0, 1000.0, 50.0), 250.0);
         assert_eq!(slider_value(2.0, 4.0, 12.0, 1.0), 12.0);
         assert_eq!(slider_toml(250.0, 50.0), "250");
+    }
+
+    #[test]
+    fn settings_search_finds_matching_options_across_pages() {
+        let all = pages();
+        assert!(search_rows(&all, "").is_empty());
+        assert!(search_rows(&all, "   ").is_empty());
+        assert!(!search_rows(&all, "clock").is_empty(), "should find clock options across pages");
+        assert!(!search_rows(&all, "language").is_empty(), "should find language option");
+        assert!(search_rows(&all, "zzzz_nonexistent_option").is_empty());
     }
 }

@@ -575,7 +575,7 @@ Unpin from taskbar	Bỏ ghim khỏi thanh tác vụ
 Unread badges	Huy hiệu chưa đọc
 Until {}	Đến {}
 Untitled window	Cửa sổ không có tiêu đề
-Up to 8 calendars can be followed.	Có thể theo dõi tối đa 8 lịch.
+Up to {} calendars can be followed.	Có thể theo dõi tối đa {} lịch.
 Update	Cập nhật
 Update ready	Bản cập nhật đã sẵn sàng
 Updated	Đã cập nhật

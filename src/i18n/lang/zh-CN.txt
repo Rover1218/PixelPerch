@@ -602,7 +602,7 @@ Unpin from taskbar	从任务栏取消固定
 Unread badges	未读徽章
 Until {}	直到 {}
 Untitled window	无标题窗口
-Up to 8 calendars can be followed.	最多可关注 8 个日历。
+Up to {} calendars can be followed.	最多可关注 {} 个日历。
 Update	更新
 Update ready	更新已就绪
 Updated	已更新

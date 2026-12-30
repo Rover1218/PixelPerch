@@ -602,7 +602,7 @@ Unpin from taskbar	Desanclar de la barra de tareas
 Unread badges	Distintivos de no leídos
 Until {}	Hasta {}
 Untitled window	Ventana sin título
-Up to 8 calendars can be followed.	Puedes seguir hasta 8 calendarios.
+Up to {} calendars can be followed.	Puedes seguir hasta {} calendarios.
 Update	Actualizar
 Update ready	Actualización lista
 Updated	Actualizado

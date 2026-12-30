@@ -602,7 +602,7 @@ Unpin from taskbar	Von Taskleiste lösen
 Unread badges	Ungelesen-Zähler
 Until {}	Bis {}
 Untitled window	Fenster ohne Titel
-Up to 8 calendars can be followed.	Bis zu 8 Kalender können abonniert werden.
+Up to {} calendars can be followed.	Bis zu {} Kalender können abonniert werden.
 Update	Update
 Update ready	Update bereit
 Updated	Aktualisiert

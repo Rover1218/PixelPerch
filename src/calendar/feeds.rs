@@ -33,18 +33,25 @@ pub const NOTE_BEFORE: i64 = 10;
 /// The days kept, around today.
 const DAYS_BACK: i64 = 62;
 const DAYS_ON: i64 = 400;
-const MOST_FEEDS: usize = 8;
+/// Maximum number of calendars followed simultaneously (SSOT).
+pub const MOST_FEEDS: usize = 24;
 const LONGEST_LINK: usize = 2048;
 /// A larger calendar file is refused.
 const MOST_BYTES: u32 = 10 * 1024 * 1024;
-/// One colour per calendar, in turn.
-const COLOURS: [Rgba; 6] = [
+/// Distinct high-contrast colours assigned to followed calendars in turn.
+const COLOURS: [Rgba; 12] = [
     Rgba(0x4C, 0x9A, 0xFF, 0xFF),
     Rgba(0x34, 0xC7, 0x59, 0xFF),
     Rgba(0xFF, 0x9F, 0x0A, 0xFF),
     Rgba(0xFF, 0x5E, 0x8A, 0xFF),
     Rgba(0xB4, 0x7C, 0xFF, 0xFF),
     Rgba(0x30, 0xC8, 0xC8, 0xFF),
+    Rgba(0xFF, 0x6B, 0x4A, 0xFF),
+    Rgba(0xA3, 0xE6, 0x35, 0xFF),
+    Rgba(0xF4, 0x72, 0xB6, 0xFF),
+    Rgba(0x38, 0xBD, 0xF8, 0xFF),
+    Rgba(0xFB, 0xBF, 0x24, 0xFF),
+    Rgba(0x81, 0x8C, 0xF8, 0xFF),
 ];
 
 /// One calendar as kept on disk.
@@ -82,13 +89,17 @@ fn new_id() -> u64 {
     NEXT_ID.fetch_add(1, Ordering::Relaxed)
 }
 
-/// Where adding a link stands, for Settings.
+/// Where adding one or more calendar links stands, for Settings.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub enum Check {
     #[default]
     Idle,
     Checking,
+    /// Multiple calendar links are being checked concurrently.
+    CheckingMany { done: usize, total: usize },
     Found { name: String, events: usize },
+    /// Summary after checking multiple links in one batch / concurrent burst.
+    Batch { added: usize, events: usize, already: usize, failed: usize, limit_hit: bool },
     /// Not a web link that starts with https:// or webcal://.
     NotALink,
     /// The page answered, but with something else (often a sign-in page:
@@ -99,6 +110,120 @@ pub enum Check {
     TooMany,
 }
 
+impl Check {
+    /// Whether one or more calendar links are currently being verified in the background.
+    pub fn is_checking(&self) -> bool {
+        matches!(self, Check::Checking | Check::CheckingMany { .. })
+    }
+}
+
+/// Tracks one or more concurrent calendar additions so pasting multiple links
+/// (or clicking Paste link repeatedly) works in parallel without dropping links.
+#[derive(Default)]
+struct BatchTracker {
+    in_flight: Vec<String>,
+    total: usize,
+    done: usize,
+    added: usize,
+    events: usize,
+    already: usize,
+    failed: usize,
+    limit_hit: bool,
+    last_single: Option<Check>,
+}
+
+impl BatchTracker {
+    fn reset(&mut self) {
+        self.in_flight.clear();
+        self.total = 0;
+        self.done = 0;
+        self.added = 0;
+        self.events = 0;
+        self.already = 0;
+        self.failed = 0;
+        self.limit_hit = false;
+        self.last_single = None;
+    }
+
+    /// Queues normalized links against current `feeds` and already in-flight links.
+    /// Returns the subset of links that must be fetched concurrently.
+    fn enqueue(&mut self, links: Vec<String>, feeds: &[Feed]) -> Vec<String> {
+        if self.in_flight.is_empty() {
+            self.reset();
+        }
+        let mut to_fetch = Vec::new();
+        for link in links {
+            self.total += 1;
+            if feeds.iter().any(|f| f.link == link) || self.in_flight.iter().any(|u| u == &link) {
+                self.already += 1;
+                self.done += 1;
+                self.last_single = Some(Check::Already);
+                continue;
+            }
+            if feeds.len() + self.in_flight.len() >= MOST_FEEDS {
+                self.limit_hit = true;
+                self.done += 1;
+                self.last_single = Some(Check::TooMany);
+                continue;
+            }
+            self.in_flight.push(link.clone());
+            to_fetch.push(link);
+        }
+        to_fetch
+    }
+
+    /// Records the completion of a single fetched link.
+    fn complete(&mut self, link: &str, outcome: Result<(String, usize), Check>) {
+        if let Some(pos) = self.in_flight.iter().position(|u| u == link) {
+            self.in_flight.swap_remove(pos);
+        }
+        self.done = (self.done + 1).min(self.total);
+        match outcome {
+            Ok((name, events)) => {
+                self.added += 1;
+                self.events += events;
+                self.last_single = Some(Check::Found { name, events });
+            }
+            Err(Check::Already) => {
+                self.already += 1;
+                self.last_single = Some(Check::Already);
+            }
+            Err(Check::TooMany) => {
+                self.limit_hit = true;
+                self.last_single = Some(Check::TooMany);
+            }
+            Err(err) => {
+                self.failed += 1;
+                self.last_single = Some(err);
+            }
+        }
+    }
+
+    /// Projects the tracker state into the SSOT `Check` status for Settings.
+    fn status(&self) -> Check {
+        if !self.in_flight.is_empty() {
+            return if self.total <= 1 {
+                Check::Checking
+            } else {
+                Check::CheckingMany { done: self.done, total: self.total }
+            };
+        }
+        if self.total == 0 {
+            return Check::Idle;
+        }
+        if self.total == 1 {
+            return self.last_single.clone().unwrap_or(Check::Idle);
+        }
+        Check::Batch {
+            added: self.added,
+            events: self.events,
+            already: self.already,
+            failed: self.failed,
+            limit_hit: self.limit_hit,
+        }
+    }
+}
+
 #[derive(Default)]
 struct State {
     /// The calendars were read from disk.
@@ -107,9 +232,26 @@ struct State {
     /// Each with the id of the feed it came from.
     events: Vec<(u64, Event)>,
     check: Check,
+    batch: BatchTracker,
 }
 
-static STATE: Mutex<State> = Mutex::new(State { loaded: false, feeds: Vec::new(), events: Vec::new(), check: Check::Idle });
+static STATE: Mutex<State> = Mutex::new(State {
+    loaded: false,
+    feeds: Vec::new(),
+    events: Vec::new(),
+    check: Check::Idle,
+    batch: BatchTracker {
+        in_flight: Vec::new(),
+        total: 0,
+        done: 0,
+        added: 0,
+        events: 0,
+        already: 0,
+        failed: 0,
+        limit_hit: false,
+        last_single: None,
+    },
+});
 /// Whether a note comes before events (`[calendar] notes`).
 static NOTES: AtomicBool = AtomicBool::new(true);
 
@@ -311,6 +453,23 @@ pub fn normal_link(text: &str) -> Option<String> {
     (rest.contains('.') && !rest.starts_with('/')).then(|| format!("https://{rest}"))
 }
 
+/// Extracts one or more valid calendar links from arbitrary text (newline-,
+/// whitespace-, comma- or semicolon-separated, optionally wrapped in quotes or
+/// angle brackets). Deduplicates while preserving order via `normal_link` SSOT.
+pub fn parse_links(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut seen = HashSet::new();
+    for raw in text.split(|c: char| c.is_whitespace() || matches!(c, ',' | ';')) {
+        let trimmed = raw.trim_matches(|c: char| matches!(c, '<' | '>' | '"' | '\'' | '(' | ')' | '[' | ']'));
+        if let Some(link) = normal_link(trimmed) {
+            if seen.insert(link.clone()) {
+                out.push(link);
+            }
+        }
+    }
+    out
+}
+
 /// A name for a calendar without one of its own, from where it comes.
 pub fn name_from_link(link: &str) -> String {
     let host = link.trim_start_matches("https://").split(['/', '?']).next().unwrap_or("").to_ascii_lowercase();
@@ -331,47 +490,48 @@ fn free_colour(feeds: &[Feed]) -> usize {
     (0..COLOURS.len()).find(|c| feeds.iter().all(|f| f.colour_index != *c)).unwrap_or(feeds.len() % COLOURS.len())
 }
 
-/// Follows the calendar behind the link on the clipboard: checked first,
-/// in the background (see `check`).
+/// Follows one or more calendars behind the link(s) in `text`: checked
+/// concurrently in the background (see `check`).
 pub fn add(text: &str) {
-    let Some(link) = normal_link(text) else {
-        state().check = Check::NotALink;
+    let links = parse_links(text);
+    if links.is_empty() {
+        let mut s = state();
+        if !s.check.is_checking() {
+            s.check = Check::NotALink;
+        }
         return;
-    };
-    {
-        let mut s = state();
-        if s.check == Check::Checking {
-            // One at a time.
-            return;
-        }
-        s.check = match room_for(&s.feeds, &link) {
-            Ok(()) => Check::Checking,
-            Err(why) => why,
-        };
-        if s.check != Check::Checking {
-            return;
-        }
     }
-    net::spawn("calendar check", move || {
-        let found = fetch(&link);
+    let to_fetch = {
         let mut s = state();
-        // Asked again: the list may have changed while it was read.
-        s.check = match found.and_then(|f| room_for(&s.feeds, &link).map(|()| f)) {
-            Ok((name, events)) => {
-                let name = name.unwrap_or_else(|| name_from_link(&link));
-                let colour_index = free_colour(&s.feeds);
-                let count = events.len();
-                let id = new_id();
-                s.feeds.push(Feed { id, name: name.clone(), link, colour: COLOURS[colour_index], colour_index, count: Some(count) });
-                s.events.extend(events.into_iter().map(|e| (id, e)));
-                save(&s.feeds);
-                Check::Found { name, events: count }
-            }
-            Err(why) => why,
-        };
-        drop(s);
-        wake();
-    });
+        let feeds_snapshot = s.feeds.clone();
+        let queued = s.batch.enqueue(links, &feeds_snapshot);
+        s.check = s.batch.status();
+        queued
+    };
+    for link in to_fetch {
+        net::spawn("calendar check", move || {
+            let found = fetch(&link);
+            let mut s = state();
+            // Checked again: the list may have changed while it was read.
+            let outcome = match found.and_then(|f| room_for(&s.feeds, &link).map(|()| f)) {
+                Ok((name, events)) => {
+                    let name = name.unwrap_or_else(|| name_from_link(&link));
+                    let colour_index = free_colour(&s.feeds);
+                    let count = events.len();
+                    let id = new_id();
+                    s.feeds.push(Feed { id, name: name.clone(), link: link.clone(), colour: COLOURS[colour_index], colour_index, count: Some(count) });
+                    s.events.extend(events.into_iter().map(|e| (id, e)));
+                    save(&s.feeds);
+                    Ok((name, count))
+                }
+                Err(why) => Err(why),
+            };
+            s.batch.complete(&link, outcome);
+            s.check = s.batch.status();
+            drop(s);
+            wake();
+        });
+    }
 }
 
 /// Stops following calendar `i`; its link is forgotten.
@@ -501,7 +661,7 @@ mod tests {
     }
 
     fn three() -> State {
-        State { loaded: true, feeds: vec![followed(1, "https://a.com/1"), followed(2, "https://a.com/2"), followed(3, "https://a.com/3")], events: Vec::new(), check: Check::Idle }
+        State { loaded: true, feeds: vec![followed(1, "https://a.com/1"), followed(2, "https://a.com/2"), followed(3, "https://a.com/3")], events: Vec::new(), check: Check::Idle, batch: BatchTracker::default() }
     }
 
     fn ids_of(s: &State) -> Vec<(u64, i64)> {
@@ -560,5 +720,76 @@ mod tests {
         assert_eq!(free_colour(&[feed(0), feed(2)]), 1);
         let all: Vec<Feed> = (0..COLOURS.len()).map(feed).collect();
         assert_eq!(free_colour(&all), 0);
+    }
+
+    #[test]
+    fn parse_links_extracts_multiple_deduped_calendar_links() {
+        let raw = "
+            - <https://calendar.google.com/calendar/ical/work/basic.ics>
+            webcal://outlook.live.com/owa/calendar/home/calendar.ics,
+            \"https://ext.todoist.com/export/ical/todoist?user_id=1\";
+            not-a-link http://insecure.example.com/a.ics
+            https://calendar.google.com/calendar/ical/work/basic.ics
+        ";
+        assert_eq!(
+            parse_links(raw),
+            vec![
+                "https://calendar.google.com/calendar/ical/work/basic.ics",
+                "https://outlook.live.com/owa/calendar/home/calendar.ics",
+                "https://ext.todoist.com/export/ical/todoist?user_id=1",
+            ]
+        );
+        assert!(parse_links("just some notes without links").is_empty());
+    }
+
+    #[test]
+    fn batch_tracker_handles_concurrent_multi_calendar_additions() {
+        let s = three();
+        let mut tracker = BatchTracker::default();
+        // Queue 3 links at once: 1 already followed + 2 new.
+        let queued = tracker.enqueue(
+            vec![
+                "https://a.com/2".into(),
+                "https://a.com/4".into(),
+                "https://a.com/5".into(),
+            ],
+            &s.feeds,
+        );
+        assert_eq!(queued, vec!["https://a.com/4", "https://a.com/5"]);
+        assert_eq!(tracker.status(), Check::CheckingMany { done: 1, total: 3 });
+        assert!(tracker.status().is_checking());
+
+        // While those 2 are still in flight, user pastes another burst (1 duplicate in-flight + 1 new).
+        let queued2 = tracker.enqueue(
+            vec!["https://a.com/4".into(), "https://a.com/6".into()],
+            &s.feeds,
+        );
+        assert_eq!(queued2, vec!["https://a.com/6"]);
+        assert_eq!(tracker.status(), Check::CheckingMany { done: 2, total: 5 });
+
+        tracker.complete("https://a.com/4", Ok(("Work".into(), 10)));
+        assert_eq!(tracker.status(), Check::CheckingMany { done: 3, total: 5 });
+        tracker.complete("https://a.com/5", Err(Check::NotCalendar));
+        tracker.complete("https://a.com/6", Ok(("Personal".into(), 5)));
+        assert_eq!(
+            tracker.status(),
+            Check::Batch { added: 2, events: 15, already: 2, failed: 1, limit_hit: false }
+        );
+        assert!(!tracker.status().is_checking());
+    }
+
+    #[test]
+    fn batch_tracker_preserves_single_link_behaviour_and_enforces_most_feeds() {
+        let mut tracker = BatchTracker::default();
+        let q = tracker.enqueue(vec!["https://a.com/1".into()], &[]);
+        assert_eq!(q.len(), 1);
+        assert_eq!(tracker.status(), Check::Checking);
+        tracker.complete("https://a.com/1", Ok(("Work".into(), 7)));
+        assert_eq!(tracker.status(), Check::Found { name: "Work".into(), events: 7 });
+
+        let full: Vec<Feed> = (0..MOST_FEEDS as u64).map(|i| followed(i, &format!("https://b.com/{i}"))).collect();
+        let mut tracker2 = BatchTracker::default();
+        assert!(tracker2.enqueue(vec!["https://c.com/1".into()], &full).is_empty());
+        assert_eq!(tracker2.status(), Check::TooMany);
     }
 }

@@ -29,7 +29,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GetSystemMetrics, GetWindowLongPtrW, HICON, IDC_ARROW, PostMessageW, IMAGE_ICON, IsIconic, LR_DEFAULTCOLOR, LoadCursorW, LoadIconW, LoadImageW, MINMAXINFO,
     SM_CXSMICON, SM_CYSMICON, RegisterClassExW, SW_RESTORE, SW_SHOWNORMAL,
     SWP_NOACTIVATE, SWP_NOZORDER, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow, WM_ACTIVATE, WM_CAPTURECHANGED,
-    WM_APP, WM_CLOSE, WM_DPICHANGED, WM_GETMINMAXINFO, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCDESTROY,
+    WM_APP, WM_CHAR, WM_CLOSE, WM_DPICHANGED, WM_GETMINMAXINFO, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCDESTROY,
     WM_SIZE, WNDCLASSEXW, WS_EX_NOREDIRECTIONBITMAP, WS_OVERLAPPEDWINDOW,
 };
 use windows::core::{BOOL, HSTRING, Interface, PCWSTR, Result, w};
@@ -37,11 +37,12 @@ use windows::core::{BOOL, HSTRING, Interface, PCWSTR, Result, w};
 use super::apps::{self, AppsHit};
 use super::calendars::{self, CalHit, PROVIDERS};
 use super::edit::{SaveError, toml_array, toml_string};
-use crate::calendar::feeds::{self, Check};
+use crate::calendar::feeds;
+use crate::ui::field::Field;
 use super::notes::{self, Release};
 use super::notes_view::{self, NotesHit};
 use super::tray::{self, TrayApp, TrayHit};
-use super::model::{Control, Page, Row, cards, chosen_language, languages, needs, pages, slider_toml, slider_value, toggle_panel};
+use super::model::{Control, Page, Row, SettingsSearch, cards, chosen_language, languages, needs, pages, slider_toml, slider_value, toggle_panel};
 use super::widgets::{self, INSET, Look, Pointer, R_CARD, R_CONTROL, WHITE, faint, ink, lit};
 use crate::backup;
 use crate::config::{self, Config, Rgba, Theme};
@@ -74,10 +75,12 @@ const CARD_GAP: f32 = 18.0;
 /// Room left under the last card when scrolled to the end.
 const BOTTOM_ROOM: f32 = 28.0;
 const WHEEL_STEP: f32 = 60.0;
-/// The sidebar's pages: where the first is, how far apart, how tall.
-const NAV_TOP: f32 = 82.0;
-const NAV_STEP: f32 = 40.0;
-const NAV_H: f32 = 36.0;
+/// The sidebar's search box and pages: where the first is, how far apart, how tall.
+const SEARCH_Y: f32 = 64.0;
+const SEARCH_H: f32 = 32.0;
+const NAV_TOP: f32 = 104.0;
+const NAV_STEP: f32 = 36.0;
+const NAV_H: f32 = 32.0;
 /// From the window's side to a sidebar line.
 const NAV_X: f32 = 8.0;
 /// A sidebar line's icon, and the accent bar of the chosen one.
@@ -119,6 +122,12 @@ const MAX_LATER: usize = 64;
 #[derive(Clone, Debug)]
 enum Hit {
     Nav(usize),
+    /// Click inside the Settings search box to focus it for typing/selection.
+    SearchFocus,
+    /// Clear the Settings search filter.
+    SearchClear,
+    /// Jump to a Settings page from a search result and clear the filter.
+    JumpTo(usize),
     Toggle(&'static str, &'static str, bool),
     Choice(&'static str, &'static str, &'static str),
     Language(&'static str),
@@ -208,6 +217,10 @@ struct View {
     notes_h: Cell<f32>,
     /// The icons by the clock, as last looked at.
     tray: Vec<TrayApp>,
+    /// Live cached search filter across all Settings pages (OOP/SSOT).
+    search: SettingsSearch,
+    /// Multi-link calendar URL input on the Calendar page (SSOT Field).
+    cal_input: Field,
 }
 
 /// Opens the Settings window, or brings it forward if it is already open.
@@ -433,7 +446,7 @@ impl Win {
             content,
             surface,
             text: TextCache::default(),
-            view: View { pages: pages(), page: 0, cfg: read_config(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr: Pointer::default(), size: (0.0, 0.0), flip: None, notes: None, releases: Vec::new(), notes_h: Cell::new(0.0), tray: Vec::new() },
+            view: View { pages: pages(), page: 0, cfg: read_config(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr: Pointer::default(), size: (0.0, 0.0), flip: None, notes: None, releases: Vec::new(), notes_h: Cell::new(0.0), tray: Vec::new(), search: SettingsSearch::default(), cal_input: Field::with_room(16_384) },
             hits: Vec::new(),
             finger: None,
             tracking: false,
@@ -523,6 +536,38 @@ impl Win {
                 self.view.scroll -= delta / 120.0 * WHEEL_STEP;
                 self.redraw();
             }
+            WM_CHAR => {
+                if let Some(c) = char::from_u32(wparam.0 as u32) {
+                    if self.view.cal_input.active() {
+                        match c {
+                            '\r' => {
+                                self.submit_calendar_input();
+                                self.redraw();
+                            }
+                            '\u{1b}' => {
+                                self.view.cal_input.let_go();
+                                self.redraw();
+                            }
+                            other => {
+                                self.view.cal_input.on_char(other, self.hwnd);
+                                self.redraw();
+                            }
+                        }
+                    } else if c == '\u{16}' && !self.view.search.active() && self.is_on_calendar_page() {
+                        // Ctrl+V directly on the Calendar page pastes one or more links immediately.
+                        let text = crate::clipboard::watch::read_text(self.hwnd).unwrap_or_default();
+                        feeds::add(&text);
+                        unsafe {
+                            SetTimer(Some(self.hwnd), TIMER_CHECK, CHECK_MS, None);
+                        }
+                        self.redraw();
+                    } else if self.view.search.on_char(c, self.hwnd) {
+                        self.view.close_notes();
+                        self.view.scroll = 0.0;
+                        self.redraw();
+                    }
+                }
+            }
             WM_TIMER if wparam.0 == TIMER_APPS => {
                 if !apps::looking() {
                     unsafe {
@@ -542,7 +587,7 @@ impl Win {
                 self.redraw();
             }
             WM_TIMER if wparam.0 == TIMER_CHECK => {
-                if feeds::check() != Check::Checking {
+                if !feeds::check().is_checking() {
                     unsafe {
                         let _ = KillTimer(Some(self.hwnd), TIMER_CHECK);
                     }
@@ -681,10 +726,45 @@ impl Win {
 
     fn on_down(&mut self, (x, y): (f32, f32)) {
         let Some(hit) = self.hit_at((x, y)) else {
+            let mut changed = false;
+            if self.view.search.active() {
+                self.view.search.blur();
+                changed = true;
+            }
+            if self.view.cal_input.active() {
+                self.view.cal_input.let_go();
+                changed = true;
+            }
+            if changed {
+                self.redraw();
+            }
             return;
         };
+        if !matches!(hit, Hit::Cal(CalHit::InputFocus | CalHit::AddInput)) && self.view.cal_input.active() {
+            self.view.cal_input.let_go();
+        }
         match hit {
+            Hit::SearchFocus => {
+                self.view.search.focus(self.hwnd);
+            }
+            Hit::SearchClear => {
+                self.view.search.clear();
+                self.view.search.focus(self.hwnd);
+                self.view.scroll = 0.0;
+            }
+            Hit::JumpTo(i) => {
+                self.view.search.clear();
+                self.view.search.blur();
+                self.view.close_notes();
+                self.view.page = i;
+                self.view.scroll = 0.0;
+                self.view.apps_said = None;
+                self.view.tray.clear();
+                self.look_at_tray();
+            }
             Hit::Nav(i) => {
+                self.view.search.clear();
+                self.view.search.blur();
                 self.view.close_notes();
                 self.view.page = i;
                 self.view.scroll = 0.0;
@@ -808,6 +888,23 @@ impl Win {
         }
     }
 
+    fn is_on_calendar_page(&self) -> bool {
+        !self.view.search.is_active()
+            && self.view.notes.is_none()
+            && self.view.pages[self.view.page].rows.iter().any(|r| matches!(r.control, Control::Calendars))
+    }
+
+    fn submit_calendar_input(&mut self) {
+        let text = std::mem::take(&mut self.view.cal_input.text);
+        if text.trim().is_empty() {
+            return;
+        }
+        feeds::add(&text);
+        unsafe {
+            SetTimer(Some(self.hwnd), TIMER_CHECK, CHECK_MS, None);
+        }
+    }
+
     fn on_calendar(&mut self, h: CalHit) {
         match h {
             CalHit::Provider(i) => self.view.provider = i,
@@ -819,6 +916,13 @@ impl Win {
                 unsafe {
                     SetTimer(Some(self.hwnd), TIMER_CHECK, CHECK_MS, None);
                 }
+            }
+            CalHit::InputFocus => {
+                self.view.search.blur();
+                self.view.cal_input.focus(self.hwnd);
+            }
+            CalHit::AddInput => {
+                self.submit_calendar_input();
             }
             CalHit::Remove(i) => feeds::remove(i),
         }
@@ -942,14 +1046,50 @@ impl View {
 
     fn draw_sidebar(&self, p: &mut Painter, h: f32, hits: &mut Vec<(RectF, Hit)>) {
         draw_brand(p);
+        self.draw_search_box(p, hits);
+        let searching = self.search.is_active();
         for (i, page) in self.pages.iter().enumerate() {
             let r = RectF { x: NAV_X, y: NAV_TOP + i as f32 * NAV_STEP, w: SIDEBAR_W - 2.0 * NAV_X, h: NAV_H };
-            self.draw_nav(p, r, page, i == self.page);
+            self.draw_nav(p, r, page, !searching && i == self.page);
             hits.push((r, Hit::Nav(i)));
         }
         if let Some(r) = support_spot(h, self.pages.len()) {
             self.draw_support(p, r);
             hits.push((r, Hit::Support));
+        }
+    }
+
+    fn draw_search_box(&self, p: &mut Painter, hits: &mut Vec<(RectF, Hit)>) {
+        let r = RectF { x: NAV_X, y: SEARCH_Y, w: SIDEBAR_W - 2.0 * NAV_X, h: SEARCH_H };
+        let focused = self.search.active();
+        let look = self.ptr.look(r);
+        let has_text = !self.search.query().is_empty();
+        let bg = if focused {
+            faint(0x1E)
+        } else if look != Look::Idle {
+            faint(0x18)
+        } else {
+            faint(0x12)
+        };
+        p.round_rect(r, R_CONTROL, bg);
+        if focused {
+            p.round_rect_stroke(r, R_CONTROL, 1.5, p.theme.accent);
+        } else {
+            p.round_rect_stroke(r, R_CONTROL, 1.0, faint(if look != Look::Idle { 0x36 } else { 0x20 }));
+        }
+        p.icon('\u{E721}', RectF { x: r.x + 8.0, y: r.y, w: 18.0, h: r.h }, 12.5, if focused { p.theme.accent } else { faint(0xA8) });
+        let clear_w = if has_text { 26.0 } else { 10.0 };
+        let text_r = RectF { x: r.x + 30.0, y: r.y, w: r.w - 30.0 - clear_w, h: r.h };
+        self.search.field().draw(p, text_r, tr("Search"), 12.5);
+        hits.push((r, Hit::SearchFocus));
+        if has_text {
+            let clear_r = RectF { x: r.x + r.w - 26.0, y: r.y, w: 24.0, h: r.h };
+            let clear_look = self.ptr.look(clear_r);
+            if clear_look != Look::Idle {
+                p.round_rect(RectF { x: clear_r.x + 2.0, y: clear_r.y + 4.0, w: 20.0, h: clear_r.h - 8.0 }, 5.0, faint(0x1E));
+            }
+            p.icon('\u{E711}', clear_r, 9.5, faint(0xC0));
+            hits.push((clear_r, Hit::SearchClear));
         }
     }
 
@@ -994,6 +1134,20 @@ impl View {
             self.scroll = self.scroll.clamp(0.0, (self.notes_h.get() - view_h + BOTTOM_ROOM).max(0.0));
             return;
         }
+        if self.search.is_active() {
+            let pages = &self.pages;
+            let matches: Vec<(usize, usize)> = self.search.refresh(pages).to_vec();
+            let total: f32 = matches
+                .iter()
+                .map(|&(pi, ri)| {
+                    let row = &self.pages[pi].rows[ri];
+                    let h = if row.control.is_inline_searchable() { self.row_height(row) } else { 68.0 };
+                    h + 8.0
+                })
+                .sum();
+            self.scroll = self.scroll.clamp(0.0, (total - view_h + BOTTOM_ROOM).max(0.0));
+            return;
+        }
         let page = &self.pages[self.page];
         let (_, rows) = stack(&self.row_heights(), &cards(&page.rows));
         let total = Self::preview_room(page) + rows;
@@ -1001,6 +1155,10 @@ impl View {
     }
 
     fn draw_page(&self, p: &mut Painter, area: RectF, hits: &mut Vec<(RectF, Hit)>) {
+        if self.search.is_active() {
+            self.draw_search_results(p, area, hits);
+            return;
+        }
         let page = &self.pages[self.page];
         let (x, w) = (area.x + PAD, self.content_w());
         draw_head(p, page, self.unsaved.as_deref(), x, w);
@@ -1036,7 +1194,66 @@ impl View {
             }
         }
         p.pop_clip();
-        hits.retain(|(r, h)| matches!(h, Hit::Nav(_)) || shows(*r));
+        hits.retain(|(r, h)| matches!(h, Hit::Nav(_) | Hit::SearchFocus | Hit::SearchClear) || shows(*r));
+    }
+
+    /// Draws live cross-page search results when `self.search` is non-empty.
+    fn draw_search_results(&self, p: &mut Painter, area: RectF, hits: &mut Vec<(RectF, Hit)>) {
+        let (x, w) = (area.x + PAD, self.content_w());
+        let title = TextStyle { size: 28.0, weight: 600, color: ink(), ..TextStyle::default() };
+        p.text(tr("Search"), RectF { x, y: TITLE_Y, w, h: 38.0 }, &title);
+        let sub = TextStyle { size: 13.0, color: faint(0x9E), ..TextStyle::default() };
+        p.text(self.search.query().trim(), RectF { x, y: SUBTITLE_Y, w, h: 20.0 }, &sub);
+        let view = RectF { x: area.x, y: TOP, w: area.w, h: area.h - TOP };
+        if self.scroll > 0.0 {
+            widgets::hairline(p, area.x, TOP - 1.0, area.w);
+        }
+        let matches = self.search.matches();
+        p.push_clip(view);
+        if matches.is_empty() {
+            let empty = TextStyle { size: 14.0, color: faint(0x9E), align: Align::Center, ..TextStyle::default() };
+            p.text(tr("No matches"), RectF { x, y: TOP + 48.0, w, h: 24.0 }, &empty);
+            p.pop_clip();
+            return;
+        }
+        let shows = |r: RectF| r.y + r.h > view.y && r.y < view.y + view.h;
+        let mut y = TOP - self.scroll;
+        for &(pi, ri) in matches {
+            let page = &self.pages[pi];
+            let row = &page.rows[ri];
+            let direct = row.control.is_inline_searchable();
+            let h = if direct { self.row_height(row) } else { 68.0 };
+            let r = RectF { x, y, w, h };
+            y += h + 8.0;
+            if !shows(r) {
+                continue;
+            }
+            widgets::card(p, r);
+            if direct {
+                if row.control.flips() {
+                    widgets::card_lit(p, r, self.ptr.look(r));
+                }
+                self.draw_row(p, r, ri, row, hits);
+            } else {
+                widgets::card_lit(p, r, self.ptr.look(r));
+                let badge_st = TextStyle { size: 11.5, weight: 600, color: page.colour, align: Align::Right, ..TextStyle::default() };
+                let badge = tr(page.title);
+                let bw = p.text_width(badge, &badge_st).ceil() + 20.0;
+                p.text(badge, RectF { x: r.x + r.w - INSET - bw, y: r.y, w: bw, h: r.h }, &badge_st);
+                let lw = r.w - 2.0 * INSET - bw - 12.0;
+                let lst = TextStyle { size: 13.5, weight: 500, color: ink(), ..TextStyle::default() };
+                if row.desc.is_empty() {
+                    p.text(tr(row.label), RectF { x: r.x + INSET, y: r.y, w: lw, h: r.h }, &lst);
+                } else {
+                    p.text(tr(row.label), RectF { x: r.x + INSET, y: r.y + 13.0, w: lw, h: 20.0 }, &lst);
+                    let dst = TextStyle { size: 11.5, color: faint(0x9E), ..TextStyle::default() };
+                    p.text(tr(row.desc), RectF { x: r.x + INSET, y: r.y + 35.0, w: lw, h: 18.0 }, &dst);
+                }
+                hits.push((r, Hit::JumpTo(pi)));
+            }
+        }
+        p.pop_clip();
+        hits.retain(|(r, h)| matches!(h, Hit::Nav(_) | Hit::SearchFocus | Hit::SearchClear) || shows(*r));
     }
 
     /// The island as it will look: closed and open, in the current theme.
@@ -1127,7 +1344,7 @@ impl View {
             Control::Language => self.draw_languages(p, r, hits),
             Control::Calendars => {
                 let mut cal = Vec::new();
-                calendars::draw(p, &self.ptr, r, self.provider, &mut cal);
+                calendars::draw(p, &self.ptr, r, self.provider, &self.cal_input, &mut cal);
                 hits.extend(cal.into_iter().map(|(r, h)| (r, Hit::Cal(h))));
             }
             Control::TrayIcons => {
@@ -1577,7 +1794,7 @@ mod tests {
     fn view(title: &str, ptr: Pointer) -> View {
         let pages = pages();
         let page = pages.iter().position(|p| p.title == title).expect("page");
-        let mut v = View { pages, page, cfg: Config::default(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr, size: (W, H), flip: None, notes: None, releases: Vec::new(), notes_h: Cell::new(0.0), tray: Vec::new() };
+        let mut v = View { pages, page, cfg: Config::default(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr, size: (W, H), flip: None, notes: None, releases: Vec::new(), notes_h: Cell::new(0.0), tray: Vec::new(), search: SettingsSearch::default(), cal_input: Field::with_room(16_384) };
         v.clamp_scroll();
         v
     }
@@ -1842,5 +2059,62 @@ mod tests {
         assert_eq!(under(&hits, Some((10.0, 20.0))), Some(a));
         assert_eq!(under(&hits, Some((10.0, 50.0))), None);
         assert_eq!(under(&hits, None), None);
+    }
+
+    #[test]
+    fn settings_search_ui_ux_oracle() {
+        // 1. Idle state: SearchFocus hit exists, does NOT overlap brand (y >= 60) or Nav(0), no SearchClear yet.
+        let idle = view("General", Pointer::default());
+        let idle_hits = drawn("settings-search-idle", &idle);
+        let search_r = idle_hits.iter().find_map(|(r, h)| matches!(h, Hit::SearchFocus).then_some(*r)).expect("SearchFocus hit must exist");
+        let nav0_r = idle_hits.iter().find_map(|(r, h)| matches!(h, Hit::Nav(0)).then_some(*r)).expect("Nav(0) hit must exist");
+        assert!(search_r.y >= 60.0, "search box must not overlap brand header: y={}", search_r.y);
+        assert!(search_r.y + search_r.h <= nav0_r.y, "search box must not overlap Nav(0): bottom={} nav0={}", search_r.y + search_r.h, nav0_r.y);
+        assert!(!idle_hits.iter().any(|(_, h)| matches!(h, Hit::SearchClear)), "no clear button when empty");
+
+        // 2. Active typing state ("clock"): renders SearchFocus + SearchClear (topmost at x button) + live interactive hits.
+        let mut active = view("General", Pointer::default());
+        active.search.set_for_test("clock");
+        active.clamp_scroll();
+        let active_hits = drawn("settings-search-active", &active);
+        let clear_r = active_hits.iter().find_map(|(r, h)| matches!(h, Hit::SearchClear).then_some(*r)).expect("SearchClear hit must exist when typing");
+        // Verify topmost hit at clear button center is SearchClear (not shadowed by SearchFocus)
+        let cx = clear_r.x + clear_r.w / 2.0;
+        let cy = clear_r.y + clear_r.h / 2.0;
+        let top = active_hits.iter().rev().find(|(r, _)| cx >= r.x && cx <= r.x + r.w && cy >= r.y && cy <= r.y + r.h).map(|(_, h)| h);
+        assert!(matches!(top, Some(Hit::SearchClear)), "clear button must be topmost hit at ({cx},{cy})");
+        // Verify topmost hit at left side of search box is SearchFocus
+        let fx = search_r.x + 20.0;
+        let fy = search_r.y + search_r.h / 2.0;
+        let top_f = active_hits.iter().rev().find(|(r, _)| fx >= r.x && fx <= r.x + r.w && fy >= r.y && fy <= r.y + r.h).map(|(_, h)| h);
+        assert!(matches!(top_f, Some(Hit::SearchFocus)), "search box body must hit SearchFocus at ({fx},{fy})");
+        // Verify interactive result hits (Toggle/Choice/JumpTo) exist for "clock"
+        assert!(
+            active_hits.iter().any(|(_, h)| matches!(h, Hit::Toggle(..) | Hit::Choice(..) | Hit::JumpTo(_))),
+            "search results must expose clickable controls or JumpTo hits"
+        );
+    }
+
+    #[test]
+    fn calendars_multi_ui_ux_oracle() {
+        let ev = |start: i64| crate::calendar::ics::Event { title: "Meeting".into(), start, end: start + 30, all_day: false };
+        feeds::pretend(&["Work", "Personal", "Todoist", "Holidays"], vec![(0, ev(10)), (0, ev(20)), (1, ev(30)), (2, ev(40))]);
+
+        let mut v = view("Calendar", Pointer::default());
+        v.cal_input = Field::typed("https://cal.google.com/a.ics https://outlook.live.com/b.ics");
+        v.clamp_scroll();
+        let hits = drawn("settings-calendar-multi", &v);
+
+        let paste_r = hits.iter().find_map(|(r, h)| matches!(h, Hit::Cal(CalHit::Paste)).then_some(*r)).expect("Paste hit must exist");
+        let input_r = hits.iter().find_map(|(r, h)| matches!(h, Hit::Cal(CalHit::InputFocus)).then_some(*r)).expect("InputFocus hit must exist");
+        let add_r = hits.iter().find_map(|(r, h)| matches!(h, Hit::Cal(CalHit::AddInput)).then_some(*r)).expect("AddInput hit must exist");
+        let rem0_r = hits.iter().find_map(|(r, h)| matches!(h, Hit::Cal(CalHit::Remove(0))).then_some(*r)).expect("Remove(0) hit must exist");
+        let rem3_r = hits.iter().find_map(|(r, h)| matches!(h, Hit::Cal(CalHit::Remove(3))).then_some(*r)).expect("Remove(3) hit must exist");
+
+        // Zero overlap between Paste button, multi-link input, "+" button, and calendar feed list.
+        assert!(paste_r.y + paste_r.h <= input_r.y, "Paste overlaps input: {} > {}", paste_r.y + paste_r.h, input_r.y);
+        assert!(input_r.x + input_r.w <= add_r.x, "Input overlaps + button: {} > {}", input_r.x + input_r.w, add_r.x);
+        assert!(input_r.y + input_r.h < rem0_r.y, "Input overlaps feed list: {} >= {}", input_r.y + input_r.h, rem0_r.y);
+        assert!(rem0_r.y + rem0_r.h <= rem3_r.y, "Feed rows overlap");
     }
 }

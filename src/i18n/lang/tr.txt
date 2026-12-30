@@ -596,7 +596,7 @@ Unpin from taskbar	Görev çubuğundan sabitlemeyi kaldır
 Unread badges	Okunmamış rozetleri
 Until {}	{} saatine kadar
 Untitled window	Adsız pencere
-Up to 8 calendars can be followed.	En fazla 8 takvim izlenebilir.
+Up to {} calendars can be followed.	En fazla {} takvim izlenebilir.
 Update	Güncelle
 Update ready	Güncelleme hazır
 Updated	Güncellendi

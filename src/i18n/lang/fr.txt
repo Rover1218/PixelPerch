@@ -602,7 +602,7 @@ Unpin from taskbar	Détacher de la barre des tâches
 Unread badges	Badges non lus
 Until {}	Jusqu'à {}
 Untitled window	Fenêtre sans titre
-Up to 8 calendars can be followed.	Vous pouvez suivre jusqu'à 8 calendriers.
+Up to {} calendars can be followed.	Vous pouvez suivre jusqu'à {} calendriers.
 Update	Mettre à jour
 Update ready	Mise à jour prête
 Updated	Mis à jour

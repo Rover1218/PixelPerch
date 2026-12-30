@@ -708,7 +708,7 @@ Unpin from taskbar
 Unread badges
 Until {}
 Untitled window
-Up to 8 calendars can be followed.
+Up to {} calendars can be followed.
 Update
 Update ready
 Updated
