@@ -75,7 +75,27 @@ pub fn expand_argv(argv: &[String], ctx: &ExpandCtx<'_>) -> Vec<String> {
     out
 }
 
-/// Runs a direct executable without invoking `cmd.exe` or a shell, enforcing a timeout and output cap.
+/// Drains a pipe in a background thread up to `MAX_OUTPUT_BYTES` so large child outputs
+/// never deadlock while waiting for exit.
+fn drain_capped(mut r: impl Read + Send + 'static) -> std::thread::JoinHandle<Vec<u8>> {
+    std::thread::spawn(move || {
+        let mut out = Vec::new();
+        let mut chunk = [0u8; 4096];
+        while let Ok(n) = r.read(&mut chunk) {
+            if n == 0 {
+                break;
+            }
+            let room = MAX_OUTPUT_BYTES.saturating_sub(out.len());
+            if room > 0 {
+                out.extend_from_slice(&chunk[..n.min(room)]);
+            }
+        }
+        out
+    })
+}
+
+/// Runs a direct executable without invoking `cmd.exe` or a shell, draining stdout/stderr
+/// concurrently and enforcing a timeout and output cap.
 pub fn run_argv(argv: &[String], timeout_ms: u64) -> Result<String, String> {
     let (program, args) = argv.split_first().ok_or_else(|| "empty argv".to_string())?;
     let mut child = ProcessCommand::new(program)
@@ -87,22 +107,13 @@ pub fn run_argv(argv: &[String], timeout_ms: u64) -> Result<String, String> {
         .spawn()
         .map_err(|e| format!("failed to spawn {program:?}: {e}"))?;
 
+    let out_handle = child.stdout.take().map(drain_capped);
+    let err_handle = child.stderr.take().map(drain_capped);
+
     let deadline = Instant::now() + Duration::from_millis(timeout_ms.max(100));
-    loop {
+    let status = loop {
         match child.try_wait() {
-            Ok(Some(status)) => {
-                let output = child.wait_with_output().map_err(|e| format!("read output failed: {e}"))?;
-                let mut bytes = output.stdout;
-                if bytes.is_empty() {
-                    bytes = output.stderr;
-                }
-                bytes.truncate(MAX_OUTPUT_BYTES);
-                let text = String::from_utf8_lossy(&bytes).trim().to_string();
-                if status.success() {
-                    return Ok(text);
-                }
-                return Err(format!("{program} exited with {}: {text}", status.code().unwrap_or(-1)));
-            }
+            Ok(Some(st)) => break st,
             Ok(None) => {
                 if Instant::now() >= deadline {
                     let _ = child.kill();
@@ -113,6 +124,17 @@ pub fn run_argv(argv: &[String], timeout_ms: u64) -> Result<String, String> {
             }
             Err(e) => return Err(format!("wait failed: {e}")),
         }
+    };
+
+    let mut bytes = out_handle.and_then(|h| h.join().ok()).unwrap_or_default();
+    if bytes.is_empty() {
+        bytes = err_handle.and_then(|h| h.join().ok()).unwrap_or_default();
+    }
+    let text = String::from_utf8_lossy(&bytes).trim().to_string();
+    if status.success() {
+        Ok(text)
+    } else {
+        Err(format!("{program} exited with {}: {text}", status.code().unwrap_or(-1)))
     }
 }
 
@@ -163,6 +185,21 @@ pub fn expand_prompt(template: &str, ctx: &ExpandCtx<'_>) -> String {
         .replace("{clipboard}", ctx.clipboard)
 }
 
+/// Decodes an HTTP/1.1 `Transfer-Encoding: chunked` body (used by Ollama/llama.cpp).
+fn decode_chunked(mut rest: &str) -> String {
+    let mut out = String::new();
+    while let Some((size_line, after)) = rest.split_once("\r\n") {
+        let hex = size_line.split(';').next().unwrap_or("").trim();
+        let Ok(len) = usize::from_str_radix(hex, 16) else { break };
+        if len == 0 || after.len() < len {
+            break;
+        }
+        out.push_str(&after[..len]);
+        rest = after[len..].strip_prefix("\r\n").unwrap_or(&after[len..]);
+    }
+    out
+}
+
 /// Pure-Rust zero-subprocess HTTP/1.1 POST for local `http://127.0.0.1` / `localhost`
 /// zero-credit AI endpoints (eliminates ~50ms `curl.exe` spawn overhead).
 fn post_local_http_json(url: &str, payload: &str, api_key: Option<&str>) -> Result<String, String> {
@@ -189,14 +226,24 @@ fn post_local_http_json(url: &str, payload: &str, api_key: Option<&str>) -> Resu
     let mut raw = Vec::new();
     stream.read_to_end(&mut raw).map_err(|e| format!("read failed: {e}"))?;
     let text = String::from_utf8_lossy(&raw);
-    let body = text.split_once("\r\n\r\n").map(|(_, b)| b).unwrap_or(&text);
-    Ok(body.trim().to_string())
+    let (headers, body) = text.split_once("\r\n\r\n").unwrap_or(("", &text));
+    let is_chunked = headers.lines().any(|l| {
+        let low = l.to_ascii_lowercase();
+        low.starts_with("transfer-encoding:") && low.contains("chunked")
+    });
+    let decoded = if is_chunked { decode_chunked(body) } else { body.to_string() };
+    Ok(decoded.trim().to_string())
 }
 
 /// Executes an AI prompt against a local zero-credit or remote OpenAI-compatible `/chat/completions` endpoint.
 pub fn run_ai_prompt(prompt: &str, ep: &AiEndpoint) -> Result<String, String> {
-    if !ep.is_local_zero_credit() && ep.api_key.is_none() {
-        return Err("Remote AI endpoint requires PIXELPERCH_AI_API_KEY (or use local Ollama at http://127.0.0.1:11434/v1 for zero-credit mode)".into());
+    if !ep.is_local_zero_credit() {
+        if !ep.base_url.to_ascii_lowercase().starts_with("https://") {
+            return Err("Non-loopback AI endpoints must use https:// to protect credentials".into());
+        }
+        if ep.api_key.is_none() {
+            return Err("Remote AI endpoint requires PIXELPERCH_AI_API_KEY (or use local Ollama at http://127.0.0.1:11434/v1 for zero-credit mode)".into());
+        }
     }
     let url = format!("{}/chat/completions", ep.base_url.trim_end_matches('/'));
     let body = serde_json::json!({
@@ -294,5 +341,12 @@ mod tests {
         let reply = run_ai_prompt("Fix this typo", &ep).unwrap();
         assert_eq!(reply, "Fixed text.");
         server.join().unwrap();
+
+        // Non-loopback HTTP with credentials must be rejected
+        let insecure = AiEndpoint { base_url: "http://remote.example.com/v1".into(), model: "m".into(), api_key: Some("sk-test".into()) };
+        assert!(run_ai_prompt("hi", &insecure).is_err());
+
+        // Chunked HTTP/1.1 transfer decoding
+        assert_eq!(decode_chunked("5\r\nhello\r\n6\r\n world\r\n0\r\n\r\n"), "hello world");
     }
 }

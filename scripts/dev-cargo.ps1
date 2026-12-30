@@ -97,7 +97,9 @@ if (-not $haveEnv) {
         $env:LIB = ($libs -join ";") + $(if ($env:LIB) { ";$($env:LIB)" } else { "" })
         $env:INCLUDE = ($incs -join ";") + $(if ($env:INCLUDE) { ";$($env:INCLUDE)" } else { "" })
         if ($env:RUSTFLAGS -notlike "*IGNORE:4099*") {
-            $env:RUSTFLAGS = "$($env:RUSTFLAGS) -C link-arg=/IGNORE:4099".Trim()
+            # Preserve .cargo/config.toml's +crt-static flag when setting RUSTFLAGS
+            $crt = if ($env:RUSTFLAGS -notlike "*crt-static*") { "-C target-feature=+crt-static " } else { "" }
+            $env:RUSTFLAGS = "$($env:RUSTFLAGS) ${crt}-C link-arg=/IGNORE:4099".Trim()
         }
     }
     $rcTools = Join-Path (Split-Path $xwin -Parent) "tools\bin"

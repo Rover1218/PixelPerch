@@ -179,14 +179,24 @@ pub fn check_http_url(url: &str, allowed_hosts: &[String]) -> Result<(), String>
     if authority.contains('@') || authority.is_empty() {
         return Err("userinfo or empty host disallowed".into());
     }
-    let host = authority.split(':').next().unwrap_or("");
-    let is_loopback = host == "localhost" || host == "127.0.0.1" || host == "[::1]" || host.ends_with(".local");
-    let granted = allowed_hosts.iter().any(|h| h.eq_ignore_ascii_case(host) || h == "*");
+    let host = if authority.starts_with('[') {
+        authority.split(']').next().map(|h| format!("{h}]")).unwrap_or_default()
+    } else {
+        authority.split(':').next().unwrap_or("").to_string()
+    };
+    let bare_ip = host.trim_start_matches('[').trim_end_matches(']');
+    let is_ip_literal = bare_ip.parse::<std::net::IpAddr>().is_ok();
+    let is_local = host == "localhost" || host.ends_with(".local") || host.ends_with(".internal");
+    let explicit_match = allowed_hosts.iter().any(|h| h.eq_ignore_ascii_case(&host));
+    if is_ip_literal || is_local {
+        if !explicit_match {
+            return Err(format!("IP literal or local host {host:?} must be explicitly listed"));
+        }
+        return Ok(());
+    }
+    let granted = explicit_match || allowed_hosts.iter().any(|h| h == "*");
     if !granted {
         return Err(format!("host {host:?} not in [capabilities].http"));
-    }
-    if is_loopback && !allowed_hosts.iter().any(|h| h.eq_ignore_ascii_case(host)) {
-        return Err(format!("loopback host {host:?} must be explicitly listed"));
     }
     Ok(())
 }
@@ -575,12 +585,19 @@ fn dispatch_host_call(caller: &mut Caller<'_, HostState>, op: u32, payload: &[u8
                 Some(ciborium::Value::Integer(i)) => i128::from(*i).clamp(0, MAX_RANDOM_BYTES as i128) as usize,
                 _ => 16,
             };
-            let state = caller.data_mut();
-            let mut bytes = Vec::with_capacity(count);
-            for _ in 0..count {
-                state.entropy_counter = state.entropy_counter.wrapping_add(1);
-                let x = state.entropy_counter.wrapping_mul(0x9e37_79b9_7f4a_7c15);
-                bytes.push(((x ^ (x >> 30)) & 0xFF) as u8);
+            let mut bytes = vec![0u8; count];
+            if !bytes.is_empty() {
+                use windows::Win32::Security::Cryptography::{BCRYPT_USE_SYSTEM_PREFERRED_RNG, BCryptGenRandom};
+                let ok = unsafe { BCryptGenRandom(None, &mut bytes, BCRYPT_USE_SYSTEM_PREFERRED_RNG) }.is_ok();
+                if !ok {
+                    // Fallback if OS RNG unavailable
+                    let state = caller.data_mut();
+                    for b in &mut bytes {
+                        state.entropy_counter = state.entropy_counter.wrapping_add(1);
+                        let x = state.entropy_counter.wrapping_mul(0x9e37_79b9_7f4a_7c15);
+                        *b = ((x ^ (x >> 30)) & 0xFF) as u8;
+                    }
+                }
             }
             cbor_ok(vec![("b".into(), ciborium::Value::Bytes(bytes))])
         }
@@ -856,6 +873,7 @@ mod tests {
         assert!(check_http_url("file:///C:/Windows/win.ini", &allowed).is_err());
         assert!(check_http_url("https://user:pass@api.github.com/", &allowed).is_err());
         assert!(check_http_url("http://127.0.0.1:8080/", &vec!["*".into()]).is_err());
+        assert!(check_http_url("http://169.254.169.254/latest/meta-data/", &vec!["*".into()]).is_err());
         assert!(check_http_url("http://127.0.0.1:11434/v1", &vec!["127.0.0.1".into()]).is_ok());
     }
 

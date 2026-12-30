@@ -209,7 +209,7 @@ impl SearchProvider for OcrProvider {
         let q = query.trim();
         if q.eq_ignore_ascii_case("ocr")
             || q.eq_ignore_ascii_case("screen ocr")
-            || (q.len() > 4 && q[..4].eq_ignore_ascii_case("ocr "))
+            || q.get(..4).is_some_and(|p| p.eq_ignore_ascii_case("ocr "))
         {
             vec![(
                 1,
@@ -234,13 +234,13 @@ pub struct PasteDeckProvider {
 impl SearchProvider for PasteDeckProvider {
     fn search(&self, query: &str) -> Vec<(u32, Found)> {
         let q = query.trim();
-        let is_deck = q.eq_ignore_ascii_case("deck") || (q.len() > 5 && q[..5].eq_ignore_ascii_case("deck "));
+        let is_deck = q.eq_ignore_ascii_case("deck") || q.get(..5).is_some_and(|p| p.eq_ignore_ascii_case("deck "));
         if !is_deck {
             return Vec::new();
         }
         let arg = q.get(4..).unwrap_or("").trim();
         let queued = format!("{} queued", self.deck.len());
-        if let Some(rest) = arg.get(..5).filter(|p| p.eq_ignore_ascii_case("push ")).map(|_| arg[5..].trim()).filter(|s| !s.is_empty()) {
+        if let Some(rest) = arg.get(..5).filter(|p| p.eq_ignore_ascii_case("push ")).and_then(|_| arg.get(5..)).map(str::trim).filter(|s| !s.is_empty()) {
             return vec![(
                 1,
                 Found {

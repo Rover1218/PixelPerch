@@ -8,8 +8,8 @@ use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, M
 use windows::Win32::System::Threading::GetCurrentProcessId;
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GWL_EXSTYLE, GetClassNameW, GetWindowLongPtrW, GetWindowRect, GetWindowThreadProcessId,
-    IsIconic, IsWindowVisible, SW_RESTORE, SWP_NOZORDER, SWP_SHOWWINDOW, SetForegroundWindow, SetWindowPos,
-    ShowWindow, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+    IsIconic, IsWindowVisible, SW_RESTORE, SWP_ASYNCWINDOWPOS, SWP_NOZORDER, SWP_SHOWWINDOW, SetForegroundWindow,
+    SetWindowPos, ShowWindowAsync, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
 };
 use windows::core::BOOL;
 
@@ -166,9 +166,19 @@ pub fn snap_window(hwnd: HWND, kind: SnapKind) -> bool {
         let r: RECT = mi.rcWork;
         let work = RectI { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
         let dst = target_rect(work, kind);
-        let _ = ShowWindow(hwnd, SW_RESTORE);
+        // Use async Win32 calls so a hung target window never freezes PixelPerch's UI thread.
+        let _ = ShowWindowAsync(hwnd, SW_RESTORE);
         let adjusted = compensate_dwm_frame(hwnd, dst);
-        let ok = SetWindowPos(hwnd, None, adjusted.left, adjusted.top, adjusted.width(), adjusted.height(), SWP_NOZORDER | SWP_SHOWWINDOW).is_ok();
+        let ok = SetWindowPos(
+            hwnd,
+            None,
+            adjusted.left,
+            adjusted.top,
+            adjusted.width(),
+            adjusted.height(),
+            SWP_NOZORDER | SWP_SHOWWINDOW | SWP_ASYNCWINDOWPOS,
+        )
+        .is_ok();
         if ok {
             let _ = SetForegroundWindow(hwnd);
         }
@@ -272,6 +282,20 @@ mod tests {
             let expected = target_rect(work, SnapKind::LeftHalf);
 
             assert!(snap_window(hwnd, SnapKind::LeftHalf), "snap_window must succeed");
+            // Pump pending async window-pos messages on this test thread before reading oracle rect.
+            std::thread::sleep(std::time::Duration::from_millis(25));
+            let mut msg = windows::Win32::UI::WindowsAndMessaging::MSG::default();
+            while windows::Win32::UI::WindowsAndMessaging::PeekMessageW(
+                &mut msg,
+                Some(hwnd),
+                0,
+                0,
+                windows::Win32::UI::WindowsAndMessaging::PM_REMOVE,
+            )
+            .as_bool()
+            {
+                let _ = windows::Win32::UI::WindowsAndMessaging::DispatchMessageW(&msg);
+            }
 
             // Independent Win32 oracle: read actual post-condition rect from OS
             let mut actual = RECT::default();

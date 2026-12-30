@@ -2,7 +2,9 @@
 //! `SearchProvider` instances and dispatches execution for extension,
 //! snippet, SSH, and quick-action targets.
 
+use std::collections::HashMap;
 use std::path::Path;
+use std::sync::{Arc, Mutex, OnceLock};
 
 use windows::Win32::Foundation::HWND;
 
@@ -11,6 +13,38 @@ use crate::config::data_dir;
 use crate::controls::system;
 use crate::log;
 use crate::search::{Found, Target};
+
+/// Per-plugin-slug lock serializing concurrent runs so KV/secrets persistence never races.
+fn plugin_lock(slug: &str) -> Arc<Mutex<()>> {
+    static LOCKS: OnceLock<Mutex<HashMap<String, Arc<Mutex<()>>>>> = OnceLock::new();
+    let map = LOCKS.get_or_init(|| Mutex::new(HashMap::new()));
+    let mut guard = map.lock().unwrap_or_else(|e| e.into_inner());
+    guard.entry(slug.to_string()).or_insert_with(|| Arc::new(Mutex::new(()))).clone()
+}
+
+#[derive(Default)]
+struct WasmEffectState {
+    kv_dirty: bool,
+    sec_dirty: bool,
+    http_jobs: Vec<(u64, String)>,
+}
+
+/// Single Source of Truth (SSOT) effect dispatcher used for both `plugin_init` and `plugin_update`.
+fn apply_wasm_effects(id: &str, effects: Vec<Effect>, state: &mut WasmEffectState) {
+    for eff in effects {
+        match eff {
+            Effect::ClipWrite { text } | Effect::ClipPaste { text, .. } => {
+                let _ = write(HWND::default(), Payload::Text(&text), false);
+            }
+            Effect::OpenUrl(u) => system::open(&u),
+            Effect::Toast(m) => log::debug(&format!("wasm toast ({id}): {m}")),
+            Effect::StoreDirty => state.kv_dirty = true,
+            Effect::SecretsDirty => state.sec_dirty = true,
+            Effect::HttpSend { req_id, url, .. } => state.http_jobs.push((req_id, url)),
+            _ => {}
+        }
+    }
+}
 
 use super::manifest::CommandTarget;
 use super::provider::{
@@ -88,12 +122,11 @@ impl ExtensionHub {
         }
     }
 
-    fn run_extension(&self, id: &str, arg: &str, hwnd: HWND) -> bool {
+    fn run_extension(&self, id: &str, arg: &str, _hwnd: HWND) -> bool {
         let Some(cmd) = self.manifests.registry.find(id).cloned() else { return false };
         let arg_name = cmd.arg.as_ref().map_or("arg", |a| a.name.as_str()).to_string();
         let optional = cmd.arg.as_ref().is_none_or(|a| a.optional);
         let arg_owned = arg.to_string();
-        let hwnd_raw = hwnd.0 as isize;
 
         match cmd.target {
             CommandTarget::Url(template) => {
@@ -116,7 +149,7 @@ impl ExtensionHub {
                     let expanded = expand_argv(&argv, &ectx);
                     match run_argv(&expanded, 15_000) {
                         Ok(out) if !out.is_empty() => {
-                            let _ = write(HWND(hwnd_raw as *mut _), Payload::Text(&out), false);
+                            let _ = write(HWND::default(), Payload::Text(&out), false);
                         }
                         Ok(_) => {}
                         Err(e) => log::debug(&format!("extension argv error ({id_owned}): {e}")),
@@ -132,7 +165,7 @@ impl ExtensionHub {
                     let ep = AiEndpoint::from_env();
                     match run_ai_prompt(&prompt, &ep) {
                         Ok(reply) if !reply.is_empty() => {
-                            let _ = write(HWND(hwnd_raw as *mut _), Payload::Text(&reply), false);
+                            let _ = write(HWND::default(), Payload::Text(&reply), false);
                         }
                         Ok(_) => {}
                         Err(e) => log::debug(&format!("extension ai prompt error ({id_owned}): {e}")),
@@ -154,6 +187,8 @@ impl ExtensionHub {
                     .unwrap_or_default();
                 let plugin_dir = data_dir().join("plugins").join(&slug);
                 crate::net::spawn("ext-wasm", move || {
+                    let lock = plugin_lock(&slug);
+                    let _serial = lock.lock().unwrap_or_else(|e| e.into_inner());
                     let Ok(bytes) = std::fs::read(&module_path) else {
                         log::debug(&format!("wasm module missing ({id_owned}): {}", module_path.display()));
                         return;
@@ -169,44 +204,28 @@ impl ExtensionHub {
                     let turn = TurnInput { now_ms, mono_ms: 0, clipboard_text: String::new() };
                     match PluginInstance::spawn_cached(&module_path, &bytes, grants, init_cbor, turn, kv, secrets) {
                         Ok((mut inst, outcome)) => {
-                            let mut kv_dirty = false;
-                            let mut sec_dirty = false;
-                            let mut http_jobs = Vec::new();
-                            for eff in outcome.effects {
-                                match eff {
-                                    Effect::ClipWrite { text } | Effect::ClipPaste { text, .. } => {
-                                        let _ = write(HWND(hwnd_raw as *mut _), Payload::Text(&text), false);
-                                    }
-                                    Effect::OpenUrl(u) => system::open(&u),
-                                    Effect::Toast(m) => log::debug(&format!("wasm toast ({id_owned}): {m}")),
-                                    Effect::StoreDirty => kv_dirty = true,
-                                    Effect::SecretsDirty => sec_dirty = true,
-                                    Effect::HttpSend { req_id, url, .. } => http_jobs.push((req_id, url)),
-                                    _ => {}
-                                }
-                            }
-                            if !http_jobs.is_empty() {
+                            let mut eff_state = WasmEffectState::default();
+                            apply_wasm_effects(&id_owned, outcome.effects, &mut eff_state);
+                            if !eff_state.http_jobs.is_empty() {
+                                let jobs = std::mem::take(&mut eff_state.http_jobs);
                                 if let Ok(net) = crate::net::Net::new() {
-                                    for (req_id, url) in http_jobs {
-                                        if let Ok(Some(body)) = net.bytes_up_to(&url, 4 * 1024 * 1024) {
-                                            let ev = wasm::encode_http_done_event(req_id, 200, body);
-                                            if let Ok(upd) = inst.send_event(ev, TurnInput::default()) {
-                                                for eff in upd.effects {
-                                                    if let Effect::ClipWrite { text } = eff {
-                                                        let _ = write(HWND(hwnd_raw as *mut _), Payload::Text(&text), false);
-                                                    } else if matches!(eff, Effect::StoreDirty) {
-                                                        kv_dirty = true;
-                                                    }
-                                                }
-                                            }
+                                    for (req_id, url) in jobs {
+                                        let (status, body) = match net.bytes_up_to(&url, 4 * 1024 * 1024) {
+                                            Ok(Some(b)) => (200u16, b),
+                                            Ok(None) => (502u16, Vec::new()),
+                                            Err(_) => (0u16, Vec::new()),
+                                        };
+                                        let ev = wasm::encode_http_done_event(req_id, status, body);
+                                        if let Ok(upd) = inst.send_event(ev, TurnInput::default()) {
+                                            apply_wasm_effects(&id_owned, upd.effects, &mut eff_state);
                                         }
                                     }
                                 }
                             }
-                            if kv_dirty {
+                            if eff_state.kv_dirty {
                                 let _ = wasm::save_kv(&kv_path, &inst.kv_snapshot());
                             }
-                            if sec_dirty {
+                            if eff_state.sec_dirty {
                                 let _ = wasm::save_kv(&sec_path, &inst.secrets_snapshot());
                             }
                             inst.close();
@@ -227,12 +246,11 @@ impl ExtensionHub {
             return false;
         }
         if action == "ocr:screen" {
-            let hwnd_raw = hwnd.0 as isize;
             crate::net::spawn("screen-ocr", move || {
                 let rect = crate::tools::capture::whole();
                 match crate::tools::ocr::recognize_rect(rect) {
                     Ok(text) if !text.is_empty() => {
-                        let _ = write(HWND(hwnd_raw as *mut _), Payload::Text(&text), false);
+                        let _ = write(HWND::default(), Payload::Text(&text), false);
                     }
                     Ok(_) => log::debug("screen OCR found no text"),
                     Err(e) => log::debug(&format!("screen OCR failed: {e}")),

@@ -41,7 +41,7 @@ use crate::calendar::feeds::{self, Check};
 use super::notes::{self, Release};
 use super::notes_view::{self, NotesHit};
 use super::tray::{self, TrayApp, TrayHit};
-use super::model::{Control, Page, Row, cards, chosen_language, languages, needs, pages, search_rows, slider_toml, slider_value, toggle_panel};
+use super::model::{Control, Page, Row, SettingsSearch, cards, chosen_language, languages, needs, pages, slider_toml, slider_value, toggle_panel};
 use super::widgets::{self, INSET, Look, Pointer, R_CARD, R_CONTROL, WHITE, faint, ink, lit};
 use crate::backup;
 use crate::config::{self, Config, Rgba, Theme};
@@ -214,8 +214,8 @@ struct View {
     notes_h: Cell<f32>,
     /// The icons by the clock, as last looked at.
     tray: Vec<TrayApp>,
-    /// Live search filter across all Settings pages.
-    search: String,
+    /// Live cached search filter across all Settings pages (OOP/SSOT).
+    search: SettingsSearch,
 }
 
 /// Opens the Settings window, or brings it forward if it is already open.
@@ -441,7 +441,7 @@ impl Win {
             content,
             surface,
             text: TextCache::default(),
-            view: View { pages: pages(), page: 0, cfg: read_config(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr: Pointer::default(), size: (0.0, 0.0), flip: None, notes: None, releases: Vec::new(), notes_h: Cell::new(0.0), tray: Vec::new(), search: String::new() },
+            view: View { pages: pages(), page: 0, cfg: read_config(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr: Pointer::default(), size: (0.0, 0.0), flip: None, notes: None, releases: Vec::new(), notes_h: Cell::new(0.0), tray: Vec::new(), search: SettingsSearch::default() },
             hits: Vec::new(),
             finger: None,
             tracking: false,
@@ -534,17 +534,9 @@ impl Win {
             WM_CHAR => {
                 if let Some(c) = char::from_u32(wparam.0 as u32) {
                     let changed = match c {
-                        '\u{08}' => self.view.search.pop().is_some(),
-                        '\u{1b}' => {
-                            let had = !self.view.search.is_empty();
-                            self.view.search.clear();
-                            had
-                        }
-                        c if !c.is_control() && self.view.search.chars().count() < 64 => {
-                            self.view.search.push(c);
-                            true
-                        }
-                        _ => false,
+                        '\u{08}' => self.view.search.pop(),
+                        '\u{1b}' => self.view.search.clear(),
+                        c => self.view.search.push(c),
                     };
                     if changed {
                         self.view.close_notes();
@@ -987,7 +979,7 @@ impl View {
     fn draw_sidebar(&self, p: &mut Painter, h: f32, hits: &mut Vec<(RectF, Hit)>) {
         draw_brand(p);
         self.draw_search_box(p, hits);
-        let searching = !self.search.trim().is_empty();
+        let searching = self.search.is_active();
         for (i, page) in self.pages.iter().enumerate() {
             let r = RectF { x: NAV_X, y: NAV_TOP + i as f32 * NAV_STEP, w: SIDEBAR_W - 2.0 * NAV_X, h: NAV_H };
             self.draw_nav(p, r, page, !searching && i == self.page);
@@ -1001,13 +993,14 @@ impl View {
 
     fn draw_search_box(&self, p: &mut Painter, hits: &mut Vec<(RectF, Hit)>) {
         let r = RectF { x: NAV_X, y: SEARCH_Y, w: SIDEBAR_W - 2.0 * NAV_X, h: SEARCH_H };
-        let bg = if self.search.is_empty() { faint(0x14) } else { faint(0x22) };
+        let q = self.search.query();
+        let has_text = !q.is_empty();
+        let bg = if has_text { faint(0x22) } else { faint(0x14) };
         p.round_rect(r, 8.0, bg);
         p.icon('\u{E721}', RectF { x: r.x + 8.0, y: r.y, w: 18.0, h: r.h }, 12.5, faint(0xA8));
-        let has_text = !self.search.is_empty();
         let clear_w = if has_text { 26.0 } else { 8.0 };
         let text_r = RectF { x: r.x + 30.0, y: r.y, w: r.w - 30.0 - clear_w, h: r.h };
-        let (label, color) = if has_text { (self.search.as_str(), ink()) } else { (tr("Search"), faint(0x88)) };
+        let (label, color) = if has_text { (q, ink()) } else { (tr("Search"), faint(0x88)) };
         let st = TextStyle { size: 12.5, color, ..TextStyle::default() };
         p.text(label, text_r, &st);
         if has_text {
@@ -1058,17 +1051,14 @@ impl View {
             self.scroll = self.scroll.clamp(0.0, (self.notes_h.get() - view_h + BOTTOM_ROOM).max(0.0));
             return;
         }
-        if !self.search.trim().is_empty() {
-            let matches = search_rows(&self.pages, &self.search);
+        if self.search.is_active() {
+            let pages = &self.pages;
+            let matches: Vec<(usize, usize)> = self.search.refresh(pages).to_vec();
             let total: f32 = matches
                 .iter()
                 .map(|&(pi, ri)| {
                     let row = &self.pages[pi].rows[ri];
-                    let h = if matches!(row.control, Control::Toggle { .. } | Control::Choice { .. } | Control::Panel(_)) {
-                        self.row_height(row)
-                    } else {
-                        68.0
-                    };
+                    let h = if row.control.is_inline_searchable() { self.row_height(row) } else { 68.0 };
                     h + 8.0
                 })
                 .sum();
@@ -1082,7 +1072,7 @@ impl View {
     }
 
     fn draw_page(&self, p: &mut Painter, area: RectF, hits: &mut Vec<(RectF, Hit)>) {
-        if !self.search.trim().is_empty() {
+        if self.search.is_active() {
             self.draw_search_results(p, area, hits);
             return;
         }
@@ -1130,12 +1120,12 @@ impl View {
         let title = TextStyle { size: 28.0, weight: 600, color: ink(), ..TextStyle::default() };
         p.text(tr("Search"), RectF { x, y: TITLE_Y, w, h: 38.0 }, &title);
         let sub = TextStyle { size: 13.0, color: faint(0x9E), ..TextStyle::default() };
-        p.text(self.search.trim(), RectF { x, y: SUBTITLE_Y, w, h: 20.0 }, &sub);
+        p.text(self.search.query().trim(), RectF { x, y: SUBTITLE_Y, w, h: 20.0 }, &sub);
         let view = RectF { x: area.x, y: TOP, w: area.w, h: area.h - TOP };
         if self.scroll > 0.0 {
             widgets::hairline(p, area.x, TOP - 1.0, area.w);
         }
-        let matches = search_rows(&self.pages, &self.search);
+        let matches = self.search.matches();
         p.push_clip(view);
         if matches.is_empty() {
             let empty = TextStyle { size: 14.0, color: faint(0x9E), align: Align::Center, ..TextStyle::default() };
@@ -1145,10 +1135,10 @@ impl View {
         }
         let shows = |r: RectF| r.y + r.h > view.y && r.y < view.y + view.h;
         let mut y = TOP - self.scroll;
-        for (pi, ri) in matches {
+        for &(pi, ri) in matches {
             let page = &self.pages[pi];
             let row = &page.rows[ri];
-            let direct = matches!(row.control, Control::Toggle { .. } | Control::Choice { .. } | Control::Panel(_));
+            let direct = row.control.is_inline_searchable();
             let h = if direct { self.row_height(row) } else { 68.0 };
             let r = RectF { x, y, w, h };
             y += h + 8.0;
@@ -1721,7 +1711,7 @@ mod tests {
     fn view(title: &str, ptr: Pointer) -> View {
         let pages = pages();
         let page = pages.iter().position(|p| p.title == title).expect("page");
-        let mut v = View { pages, page, cfg: Config::default(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr, size: (W, H), flip: None, notes: None, releases: Vec::new(), notes_h: Cell::new(0.0), tray: Vec::new(), search: String::new() };
+        let mut v = View { pages, page, cfg: Config::default(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr, size: (W, H), flip: None, notes: None, releases: Vec::new(), notes_h: Cell::new(0.0), tray: Vec::new(), search: SettingsSearch::default() };
         v.clamp_scroll();
         v
     }

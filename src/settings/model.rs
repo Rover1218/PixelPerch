@@ -79,6 +79,12 @@ impl Control {
         matches!(self, Control::Toggle { .. } | Control::Panel(_))
     }
 
+    /// Single Source of Truth (SSOT): controls that can be interacted with directly
+    /// inside Settings search results without jumping to their page.
+    pub fn is_inline_searchable(&self) -> bool {
+        matches!(self, Control::Toggle { .. } | Control::Choice { .. } | Control::Panel(_))
+    }
+
     /// Shows more than one line of things, so it has a card to itself.
     pub fn is_block(&self) -> bool {
         matches!(
@@ -733,6 +739,63 @@ pub fn needs(table: &str, key: &str, on: bool) -> Option<&'static str> {
 /// Is this theme a glass (see-through) one, for its preview card.
 pub fn is_glass(b: Backdrop) -> bool {
     b == Backdrop::Glass
+}
+
+/// OOP cached search state for the Settings window: recomputes matches only
+/// when `query` or the active UI language changes (zero allocations on hover/scroll redraws).
+#[derive(Default)]
+pub struct SettingsSearch {
+    query: String,
+    cached_query: String,
+    cached_lang: Option<Lang>,
+    matches: Vec<(usize, usize)>,
+}
+
+impl SettingsSearch {
+    pub fn query(&self) -> &str {
+        &self.query
+    }
+
+    pub fn is_active(&self) -> bool {
+        !self.query.trim().is_empty()
+    }
+
+    pub fn push(&mut self, c: char) -> bool {
+        if c.is_control() || self.query.chars().count() >= 64 {
+            return false;
+        }
+        self.query.push(c);
+        true
+    }
+
+    pub fn pop(&mut self) -> bool {
+        self.query.pop().is_some()
+    }
+
+    pub fn clear(&mut self) -> bool {
+        if self.query.is_empty() {
+            return false;
+        }
+        self.query.clear();
+        self.cached_query.clear();
+        self.matches.clear();
+        true
+    }
+
+    /// Refreshes cached results only if `query` or `i18n::current()` changed.
+    pub fn refresh(&mut self, pages: &[Page]) -> &[(usize, usize)] {
+        let lang = crate::i18n::current();
+        if self.cached_query != self.query || self.cached_lang != Some(lang) {
+            self.matches = search_rows(pages, &self.query);
+            self.cached_query.clone_from(&self.query);
+            self.cached_lang = Some(lang);
+        }
+        &self.matches
+    }
+
+    pub fn matches(&self) -> &[(usize, usize)] {
+        &self.matches
+    }
 }
 
 /// Returns `(page_idx, row_idx)` for every Settings row matching all words in `query`,
