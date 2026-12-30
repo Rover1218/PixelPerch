@@ -1,0 +1,20 @@
+schema = 2
+plugin_abi = 1
+slug = "uuid"
+title = "UUID Generator"
+subtitle = "Generate RFC-4122 UUID v4 (Switchblade WASM plugin_abi = 1)"
+version = "0.1.0"
+wasm = "plugin.wasm"
+
+[capabilities]
+clipboard = "write"
+notify = true
+memory_mb = 16
+
+[[commands]]
+name = "generate"
+title = "Generate UUID v4"
+subtitle = "Generate a random UUID v4 and copy to clipboard"
+keyword = "uuid"
+keywords = ["uuid", "guid", "random", "id"]
+mode = "no-view"

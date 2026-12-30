@@ -1,0 +1,20 @@
+schema = 2
+plugin_abi = 1
+slug = "coin-flip"
+title = "Coin Flip"
+subtitle = "Flip a coin and copy Heads or Tails (Switchblade WASM plugin_abi = 1)"
+version = "0.1.0"
+wasm = "plugin.wasm"
+
+[capabilities]
+clipboard = "write"
+notify = true
+memory_mb = 16
+
+[[commands]]
+name = "flip"
+title = "Flip a Coin"
+subtitle = "Flip Heads or Tails and copy to clipboard"
+keyword = "flip"
+keywords = ["coin", "flip", "heads", "tails", "random"]
+mode = "no-view"

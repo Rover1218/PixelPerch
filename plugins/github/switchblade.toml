@@ -1,0 +1,29 @@
+schema = 1
+slug = "github"
+title = "GitHub"
+subtitle = "Pull requests, issues, and repository quick access"
+
+[[commands]]
+name = "prs"
+title = "GitHub Pull Requests"
+subtitle = "Open your GitHub Pull Requests dashboard"
+keyword = "prs"
+keywords = ["github", "pr", "pull", "requests", "reviews"]
+url = "https://github.com/pulls"
+
+[[commands]]
+name = "issues"
+title = "GitHub Issues"
+subtitle = "Open your GitHub Issues dashboard"
+keyword = "issues"
+keywords = ["github", "issues", "bugs"]
+url = "https://github.com/issues"
+
+[[commands]]
+name = "repo"
+title = "Open GitHub Repo"
+subtitle = "Open github.com/<owner>/<repo>"
+keyword = "repo"
+keywords = ["github", "repository", "code"]
+url = "https://github.com/{arg}"
+arg = "owner/repo"

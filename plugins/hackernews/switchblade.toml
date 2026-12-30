@@ -1,0 +1,21 @@
+schema = 1
+slug = "hackernews"
+title = "Hacker News"
+subtitle = "Top stories and Algolia search on Hacker News"
+
+[[commands]]
+name = "top"
+title = "Hacker News Top Stories"
+subtitle = "Open Hacker News front page"
+keyword = "hn"
+keywords = ["hackernews", "hn", "news", "tech"]
+url = "https://news.ycombinator.com/"
+
+[[commands]]
+name = "search"
+title = "Search Hacker News"
+subtitle = "Search Hacker News stories via Algolia"
+keyword = "hns"
+keywords = ["hackernews", "hn", "search", "algolia"]
+url = "https://hn.algolia.com/?q={arg}"
+arg = "Search HN"

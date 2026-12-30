@@ -876,4 +876,34 @@ mod tests {
         assert_eq!(load_kv(&path), kv);
         let _ = std::fs::remove_file(&path);
     }
+
+    #[test]
+    fn executes_real_compiled_uuid_and_coin_flip_wasm_plugins() {
+        let grants = Capabilities { clipboard: ClipboardGrant::Write, notify: true, memory_mb: 16, ..Capabilities::default() };
+
+        let uuid_path = std::path::Path::new("plugins/uuid/plugin.wasm");
+        if uuid_path.is_file() {
+            let bytes = std::fs::read(uuid_path).unwrap();
+            let (mut inst, out) = PluginInstance::spawn(&bytes, grants.clone(), Vec::new(), TurnInput::default()).unwrap();
+            let clip = out.effects.iter().find_map(|e| match e {
+                Effect::ClipWrite { text } => Some(text.as_str()),
+                _ => None,
+            }).expect("uuid plugin must emit ClipWrite");
+            assert_eq!(clip.len(), 36, "valid UUID length: {clip}");
+            assert_eq!(clip.as_bytes()[14], b'4', "UUID v4 marker: {clip}");
+            inst.close();
+        }
+
+        let coin_path = std::path::Path::new("plugins/coin-flip/plugin.wasm");
+        if coin_path.is_file() {
+            let bytes = std::fs::read(coin_path).unwrap();
+            let (mut inst, out) = PluginInstance::spawn(&bytes, grants, Vec::new(), TurnInput::default()).unwrap();
+            let clip = out.effects.iter().find_map(|e| match e {
+                Effect::ClipWrite { text } => Some(text.as_str()),
+                _ => None,
+            }).expect("coin-flip plugin must emit ClipWrite");
+            assert!(matches!(clip, "Heads" | "Tails"), "unexpected coin-flip output: {clip}");
+            inst.close();
+        }
+    }
 }

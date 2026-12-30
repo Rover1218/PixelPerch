@@ -1,4 +1,6 @@
 /target
+/dist-portable
+/plugins/*/target
 /app
 /.tmp
 /.superpowers
