@@ -915,6 +915,10 @@ fn glyph_for(t: &Target) -> char {
         Target::Web(_) => GLYPH_WEB,
         Target::Answer(_) => '\u{E8EF}',
         Target::App(_) | Target::Window(_) => GLYPH_APP,
+        Target::Extension { .. } => '\u{EA86}',
+        Target::Snippet(_) => '\u{E8C8}',
+        Target::Ssh(_) => '\u{E756}',
+        Target::QuickAction(_) => '\u{E945}',
     }
 }
 

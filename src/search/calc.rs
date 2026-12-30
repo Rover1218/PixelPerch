@@ -13,10 +13,201 @@ pub fn eval(text: &str) -> Option<f64> {
 }
 
 /// The answer to `text` as written in the result row, with a comma where
-/// `text` has one.
+/// `text` has one. Also handles Switchblade-style natural answers:
+/// - percentages (`20% off 150`, `15% of 200`)
+/// - unit conversions (`72 F to C`, `10 km to mi`, `5 kg to lb`, `2 gb to mb`)
+/// - timezone conversions (`3pm pst in est`, `14:00 utc in cet`)
+/// - hex color conversions (`#ff5500` -> `rgb(...) · hsl(...)`)
 pub fn answer(text: &str) -> Option<String> {
-    let shown = shown(eval(text)?);
-    Some(if text.contains(',') { shown.replace('.', ",") } else { shown })
+    if let Some(v) = eval(text) {
+        let s = shown(v);
+        return Some(if text.contains(',') { s.replace('.', ",") } else { s });
+    }
+    natural_answer(text)
+}
+
+fn natural_answer(text: &str) -> Option<String> {
+    let t = text.trim();
+    if t.is_empty() {
+        return None;
+    }
+    color_convert(t)
+        .or_else(|| percent_phrase(t))
+        .or_else(|| unit_convert(t))
+        .or_else(|| tz_convert(t))
+}
+
+fn color_convert(t: &str) -> Option<String> {
+    let hex = t.strip_prefix('#')?;
+    if !hex.chars().all(|c| c.is_ascii_hexdigit()) {
+        return None;
+    }
+    let (r, g, b) = match hex.len() {
+        3 => {
+            let d = |i: usize| u8::from_str_radix(&hex[i..i + 1], 16).ok().map(|v| v * 17);
+            (d(0)?, d(1)?, d(2)?)
+        }
+        6 => {
+            let b = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).ok();
+            (b(0)?, b(2)?, b(4)?)
+        }
+        _ => return None,
+    };
+    let (rf, gf, bf) = (f64::from(r) / 255.0, f64::from(g) / 255.0, f64::from(b) / 255.0);
+    let max = rf.max(gf).max(bf);
+    let min = rf.min(gf).min(bf);
+    let l = (max + min) / 2.0;
+    let (h, s) = if (max - min).abs() < 1e-9 {
+        (0.0, 0.0)
+    } else {
+        let d = max - min;
+        let s = if l > 0.5 { d / (2.0 - max - min) } else { d / (max + min) };
+        let h = if (max - rf).abs() < 1e-9 {
+            ((gf - bf) / d + if gf < bf { 6.0 } else { 0.0 }) * 60.0
+        } else if (max - gf).abs() < 1e-9 {
+            ((bf - rf) / d + 2.0) * 60.0
+        } else {
+            ((rf - gf) / d + 4.0) * 60.0
+        };
+        (h, s)
+    };
+    Some(format!("rgb({r}, {g}, {b}) · hsl({}°, {}%, {}%)", h.round() as u32, (s * 100.0).round() as u32, (l * 100.0).round() as u32))
+}
+
+fn percent_phrase(t: &str) -> Option<String> {
+    let low = t.to_ascii_lowercase();
+    let parts: Vec<&str> = low.split_whitespace().collect();
+    if parts.len() != 3 {
+        return None;
+    }
+    let pct: f64 = parts[0].strip_suffix('%')?.parse().ok()?;
+    let base: f64 = parts[2].parse().ok()?;
+    let val = match parts[1] {
+        "of" => base * (pct / 100.0),
+        "off" => base * (1.0 - pct / 100.0),
+        "on" | "plus" => base * (1.0 + pct / 100.0),
+        _ => return None,
+    };
+    Some(shown(finite(val)?))
+}
+
+fn unit_convert(t: &str) -> Option<String> {
+    let low = t.to_ascii_lowercase();
+    let (left, right) = low.split_once(" to ").or_else(|| low.split_once(" in "))?;
+    let to_unit = right.trim();
+    if to_unit.is_empty() || to_unit.contains(char::is_whitespace) {
+        return None;
+    }
+    let left = left.trim();
+    let split_at = left.find(|c: char| !(c.is_ascii_digit() || matches!(c, '.' | '-' | '+')))?;
+    let num: f64 = left[..split_at].trim().parse().ok()?;
+    let from_unit = left[split_at..].trim();
+    if from_unit.is_empty() {
+        return None;
+    }
+    // Temperature
+    let temp = match (from_unit, to_unit) {
+        ("f" | "fahrenheit", "c" | "celsius") => Some(((num - 32.0) * 5.0 / 9.0, "°C")),
+        ("c" | "celsius", "f" | "fahrenheit") => Some((num * 9.0 / 5.0 + 32.0, "°F")),
+        ("c" | "celsius", "k" | "kelvin") => Some((num + 273.15, "K")),
+        ("k" | "kelvin", "c" | "celsius") => Some((num - 273.15, "°C")),
+        _ => None,
+    };
+    if let Some((v, sym)) = temp {
+        return Some(format!("{} {sym}", shown((v * 100.0).round() / 100.0)));
+    }
+    // Linear dimensions: (group, factor_to_base, display_label)
+    let linear = |u: &str| -> Option<(&'static str, f64, &'static str)> {
+        match u {
+            "mm" => Some(("len", 0.001, "mm")),
+            "cm" => Some(("len", 0.01, "cm")),
+            "m" | "meter" | "meters" => Some(("len", 1.0, "m")),
+            "km" | "kilometer" | "kilometers" => Some(("len", 1000.0, "km")),
+            "in" | "inch" | "inches" => Some(("len", 0.0254, "in")),
+            "ft" | "foot" | "feet" => Some(("len", 0.3048, "ft")),
+            "yd" | "yard" | "yards" => Some(("len", 0.9144, "yd")),
+            "mi" | "mile" | "miles" => Some(("len", 1609.344, "mi")),
+            "mg" => Some(("mass", 0.001, "mg")),
+            "g" | "gram" | "grams" => Some(("mass", 1.0, "g")),
+            "kg" | "kilogram" | "kilograms" => Some(("mass", 1000.0, "kg")),
+            "oz" | "ounce" | "ounces" => Some(("mass", 28.349523125, "oz")),
+            "lb" | "lbs" | "pound" | "pounds" => Some(("mass", 453.59237, "lb")),
+            "b" | "byte" | "bytes" => Some(("data", 1.0, "B")),
+            "kb" => Some(("data", 1024.0, "KB")),
+            "mb" => Some(("data", 1024.0 * 1024.0, "MB")),
+            "gb" => Some(("data", 1024.0 * 1024.0 * 1024.0, "GB")),
+            "tb" => Some(("data", 1024.0 * 1024.0 * 1024.0 * 1024.0, "TB")),
+            _ => None,
+        }
+    };
+    let (g1, f1, _) = linear(from_unit)?;
+    let (g2, f2, label) = linear(to_unit)?;
+    if g1 != g2 {
+        return None;
+    }
+    let out = finite(num * f1 / f2)?;
+    Some(format!("{} {label}", shown((out * 10_000.0).round() / 10_000.0)))
+}
+
+fn tz_offset_min(tz: &str) -> Option<(i32, &'static str)> {
+    match tz {
+        "utc" | "gmt" => Some((0, "UTC")),
+        "cet" => Some((60, "CET")),
+        "cest" => Some((120, "CEST")),
+        "est" => Some((-300, "EST")),
+        "edt" => Some((-240, "EDT")),
+        "cst" => Some((-360, "CST")),
+        "cdt" => Some((-300, "CDT")),
+        "mst" => Some((-420, "MST")),
+        "mdt" => Some((-360, "MDT")),
+        "pst" => Some((-480, "PST")),
+        "pdt" => Some((-420, "PDT")),
+        "ist" => Some((330, "IST")),
+        "jst" => Some((540, "JST")),
+        _ => None,
+    }
+}
+
+fn tz_convert(t: &str) -> Option<String> {
+    let low = t.to_ascii_lowercase();
+    let (left, right) = low.split_once(" in ").or_else(|| low.split_once(" to "))?;
+    let (to_off, to_label) = tz_offset_min(right.trim())?;
+    let mut parts = left.split_whitespace();
+    let time_s = parts.next()?;
+    let from_tz = parts.next()?;
+    if parts.next().is_some() {
+        return None;
+    }
+    let (from_off, _) = tz_offset_min(from_tz)?;
+
+    let (is_pm, is_am, core) = if let Some(c) = time_s.strip_suffix("pm") {
+        (true, false, c)
+    } else if let Some(c) = time_s.strip_suffix("am") {
+        (false, true, c)
+    } else {
+        (false, false, time_s)
+    };
+    let (mut h, m): (i32, i32) = match core.split_once(':') {
+        Some((hs, ms)) => (hs.parse().ok()?, ms.parse().ok()?),
+        None => (core.parse().ok()?, 0),
+    };
+    if m < 0 || m >= 60 {
+        return None;
+    }
+    if is_pm || is_am {
+        if !(1..=12).contains(&h) {
+            return None;
+        }
+        if is_pm && h != 12 {
+            h += 12;
+        } else if is_am && h == 12 {
+            h = 0;
+        }
+    } else if !(0..=23).contains(&h) {
+        return None;
+    }
+    let total = (h * 60 + m - from_off + to_off).rem_euclid(24 * 60);
+    Some(format!("{:02}:{:02} {to_label}", total / 60, total % 60))
 }
 
 /// "2024-12-12", "12/12/2024": a file is looked for, not a sum.
@@ -350,5 +541,18 @@ mod tests {
         assert_eq!(eval("-(50%)^2"), Some(-0.25));
         assert_eq!(eval("(-50%)^2"), Some(0.25));
         assert_eq!(eval("2^-2^2"), Some(0.0625));
+    }
+
+    #[test]
+    fn switchblade_style_natural_conversions_work() {
+        assert_eq!(answer("20% off 150").as_deref(), Some("120"));
+        assert_eq!(answer("15% of 200").as_deref(), Some("30"));
+        assert_eq!(answer("72 F to C").as_deref(), Some("22.22 °C"));
+        assert_eq!(answer("100 C to F").as_deref(), Some("212 °F"));
+        assert_eq!(answer("10 km to mi").as_deref(), Some("6.2137 mi"));
+        assert_eq!(answer("2 gb to mb").as_deref(), Some("2048 MB"));
+        assert_eq!(answer("3pm pst in est").as_deref(), Some("18:00 EST"));
+        assert_eq!(answer("14:00 utc in cet").as_deref(), Some("15:00 CET"));
+        assert_eq!(answer("#ff5500").as_deref(), Some("rgb(255, 85, 0) · hsl(20°, 100%, 50%)"));
     }
 }

@@ -6,6 +6,7 @@ pub mod convert;
 pub mod documents;
 pub mod libre;
 pub mod media;
+pub mod ocr;
 pub mod office;
 pub mod pages;
 pub mod panel;

@@ -38,7 +38,7 @@ impl Entry {
             Target::Page(address) => (Kind::Page, *address),
             Target::File(path) => (Kind::File, path.as_str()),
             Target::Web(words) => (Kind::Web, words.as_str()),
-            Target::Answer(_) | Target::Window(_) => return None,
+            Target::Answer(_) | Target::Window(_) | Target::Extension { .. } | Target::Snippet(_) | Target::Ssh(_) | Target::QuickAction(_) => return None,
         };
         Some(Entry { kind, name: f.name.clone(), detail: f.detail.clone(), what: what.into() })
     }
@@ -88,7 +88,7 @@ impl Recent {
     }
 
     pub fn add(&mut self, f: &Found) {
-        if matches!(f.target, Target::Answer(_) | Target::Window(_)) {
+        if matches!(f.target, Target::Answer(_) | Target::Window(_) | Target::Extension { .. } | Target::Snippet(_) | Target::Ssh(_) | Target::QuickAction(_)) {
             return;
         }
         self.set(with(&self.list, f));

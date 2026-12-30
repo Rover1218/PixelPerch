@@ -37,6 +37,14 @@ pub enum Target {
     Answer(String),
     /// An open window of the app above it.
     Window(isize),
+    /// A Switchblade-compatible extension command (`<slug>:<name>`, optional argument).
+    Extension { id: String, arg: String },
+    /// A snippet whose expanded text is copied on Enter.
+    Snippet(String),
+    /// An SSH host alias from `~/.ssh/config`.
+    Ssh(String),
+    /// A built-in quick action (window snap, screen OCR, paste deck).
+    QuickAction(String),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -63,7 +71,7 @@ impl Found {
     /// "Settings" in the current language.
     pub fn shown_detail(&self) -> &str {
         match self.target {
-            Target::File(_) => &self.detail,
+            Target::File(_) | Target::Extension { .. } | Target::Snippet(_) | Target::Ssh(_) | Target::QuickAction(_) => &self.detail,
             _ => tr(&self.detail),
         }
     }

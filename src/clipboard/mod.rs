@@ -1,3 +1,4 @@
+pub mod deck;
 pub mod dragout;
 pub mod imaging;
 pub mod panel;
