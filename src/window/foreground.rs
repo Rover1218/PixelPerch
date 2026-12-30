@@ -101,7 +101,16 @@ fn exe_file_name(path: &str) -> &str {
 }
 
 fn strip_exe(name: &str) -> &str {
-    name.strip_suffix(".exe").or_else(|| name.strip_suffix(".EXE")).unwrap_or(name)
+    if name.len() >= 4 && name.is_char_boundary(name.len() - 4) && name[name.len() - 4..].eq_ignore_ascii_case(".exe") {
+        &name[..name.len() - 4]
+    } else {
+        name
+    }
+}
+
+/// Unicode-aware case-insensitive comparison for fullscreen ignore entries.
+pub fn same_ignore_entry(a: &str, b: &str) -> bool {
+    a.to_lowercase() == b.to_lowercase()
 }
 
 /// Whether a window whose program is `exe` and title is `title` matches any
@@ -110,18 +119,22 @@ pub fn is_ignored(exe: &str, title: &str, ignore: &[String]) -> bool {
     if ignore.is_empty() {
         return false;
     }
-    let file = exe_file_name(exe.trim());
-    let stem = strip_exe(file);
-    let title = title.trim();
+    let exe_trimmed = exe.trim();
+    let file = exe_file_name(exe_trimmed);
+    let file_low = file.to_lowercase();
+    let stem_low = strip_exe(file).to_lowercase();
+    let exe_low = exe_trimmed.to_lowercase();
+    let title_low = title.trim().to_lowercase();
     ignore.iter().any(|raw| {
         let pat = raw.trim();
         if pat.is_empty() {
             return false;
         }
-        let pat_stem = strip_exe(pat);
-        (!file.is_empty() && (file.eq_ignore_ascii_case(pat) || (!pat_stem.is_empty() && stem.eq_ignore_ascii_case(pat_stem))))
-            || (!exe.is_empty() && exe.trim().eq_ignore_ascii_case(pat))
-            || (!title.is_empty() && title.eq_ignore_ascii_case(pat))
+        let pat_low = pat.to_lowercase();
+        let pat_stem_low = strip_exe(pat).to_lowercase();
+        (!file_low.is_empty() && (file_low == pat_low || (!pat_stem_low.is_empty() && stem_low == pat_stem_low)))
+            || (!exe_low.is_empty() && exe_low == pat_low)
+            || (!title_low.is_empty() && title_low == pat_low)
     })
 }
 
@@ -186,7 +199,7 @@ pub fn running_app_names() -> Vec<String> {
             {
                 return BOOL(1);
             }
-            if !walk.0.iter().any(|existing| existing.eq_ignore_ascii_case(name)) {
+            if !walk.0.iter().any(|existing| same_ignore_entry(existing, name)) {
                 walk.0.push(name.to_string());
             }
         }
@@ -467,14 +480,17 @@ mod tests {
 
     #[test]
     fn fullscreen_ignore_matches_exe_stem_path_or_title() {
-        let exe = r"C:\Apps\DesktopPet\DesktopPet.exe";
+        let exe = r"C:\Apps\DesktopPet\DesktopPet.Exe";
         let title = "Desktop Pet";
         assert!(!is_ignored(exe, title, &[]));
-        assert!(!is_ignored(exe, title, &["".into(), "   ".into(), ".exe".into()]));
+        assert!(!is_ignored(exe, title, &["".into(), "   ".into(), ".exe".into(), ".Exe".into()]));
         assert!(is_ignored(exe, title, &["desktoppet.exe".into()]));
         assert!(is_ignored(exe, title, &["DesktopPet".into()]));
         assert!(is_ignored(exe, title, &["desktop pet".into()]));
         assert!(is_ignored(exe, title, &[r"c:\apps\desktoppet\desktoppet.exe".into()]));
         assert!(!is_ignored(exe, title, &["browser.exe".into()]));
+        // Unicode-aware case matching for titles and exe names.
+        assert!(is_ignored(r"C:\Apps\Über.Exe", "ÜBERLAGERUNG", &["überlagerung".into()]));
+        assert!(is_ignored(r"C:\Apps\Über.Exe", "Other", &["ÜBER".into()]));
     }
 }

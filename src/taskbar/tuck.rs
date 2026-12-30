@@ -145,19 +145,15 @@ impl Host {
     /// The windows changed: docks go or come back as `hide` says.
     pub(super) fn refresh_hiding(&mut self) {
         let wanted: HashSet<isize> = self.tasks.handles().collect();
+        let seen: Vec<(HWND, String, Seen)> = in_front_order(&wanted).into_iter().filter_map(|h| see(h).map(|(id, s)| (h, id, s))).collect();
+        // Keep ignored windows in screen tracking so their buttons stay on the right dock.
+        self.note_screens(seen.iter().filter(|(_, _, s)| !monitors::is_desktop(&s.class)).map(|(h, id, _)| (h.0 as isize, id.clone())).collect());
         let ignore = &self.whole.island.fullscreen_ignore;
-        let seen: Vec<(isize, String, Seen)> = in_front_order(&wanted)
+        let windows: Vec<(String, Seen)> = seen
             .into_iter()
-            .filter_map(|h| {
-                let (id, s) = see(h)?;
-                if !monitors::is_desktop(&s.class) && crate::window::foreground::ignored_hwnd(h, ignore) {
-                    return None;
-                }
-                Some((h.0 as isize, id, s))
-            })
+            .filter(|(h, _, s)| monitors::is_desktop(&s.class) || !crate::window::foreground::ignored_hwnd(*h, ignore))
+            .map(|(_, id, s)| (id, s))
             .collect();
-        self.note_screens(seen.iter().filter(|(_, _, s)| !monitors::is_desktop(&s.class)).map(|(h, id, _)| (*h, id.clone())).collect());
-        let windows: Vec<(String, Seen)> = seen.into_iter().map(|(_, id, s)| (id, s)).collect();
         let game = monitors::game_holds_screen();
         let mut reshaped = false;
         for i in 0..self.bars.len() {
