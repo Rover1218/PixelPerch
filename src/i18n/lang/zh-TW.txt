@@ -845,3 +845,10 @@ Pin lyrics over maximised windows	在最大化的視窗上方固定歌詞
 Keep closed-island lyrics visible instead of shrinking to a thin line	靈動島收起後仍會顯示歌詞，不會縮成一條細線
 Stay visible on notifications	有通知時保持顯示
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	開啟自動隱藏時：只要應用程式有未讀通知或正在閃爍，就保持 Dock 可見
+Already in the list.	已在清單中。
+Ignore in fullscreen	全螢幕時忽略的應用程式
+None. Pick an open app below, or paste its name.	無。可在下方點選已開啟的應用程式，或貼上應用程式名稱。
+Open apps	目前開啟的應用程式
+Paste name	貼上名稱
+The clipboard has no app name.	剪貼簿中沒有應用程式名稱。
+These apps never hide the island	這些應用程式不會觸發全螢幕隱藏

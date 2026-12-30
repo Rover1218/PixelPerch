@@ -845,3 +845,10 @@ Pin lyrics over maximised windows	Закрепить текст песни по�
 Keep closed-island lyrics visible instead of shrinking to a thin line	Закрытый остров продолжает показывать текст песни вместо того, чтобы сворачиваться в тонкую линию
 Stay visible on notifications	Оставлять видимой при уведомлениях
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	При включённом автоскрытии: держать панель открытой, пока у приложения есть непрочитанное уведомление или оно мигает
+Already in the list.	Уже в списке.
+Ignore in fullscreen	Игнорировать в полном экране
+None. Pick an open app below, or paste its name.	Нет. Выберите открытое приложение ниже или вставьте его имя.
+Open apps	Открытые приложения
+Paste name	Вставить имя
+The clipboard has no app name.	В буфере обмена нет имени приложения.
+These apps never hide the island	Эти приложения никогда не скрывают остров

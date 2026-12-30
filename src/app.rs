@@ -2177,7 +2177,7 @@ impl App {
     fn compute_presence(&self) -> Presence {
         let cfg = &self.cfg.current.island;
         let screen = self.monitor.rect;
-        let (fullscreen, maximized) = foreground::screen_state(&foreground::app_windows(screen), screen);
+        let (fullscreen, maximized) = foreground::screen_state(&foreground::app_windows(screen, &cfg.fullscreen_ignore), screen);
         presence(fullscreen, maximized, cfg)
     }
 

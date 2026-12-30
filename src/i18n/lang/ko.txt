@@ -845,3 +845,10 @@ Pin lyrics over maximised windows	최대화된 창 위에 가사 고정
 Keep closed-island lyrics visible instead of shrinking to a thin line	닫힌 아일랜드를 얇은 선으로 줄이지 않고 가사를 계속 표시합니다
 Stay visible on notifications	알림 시 계속 표시
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	자동 숨기기가 켜져 있을 때 읽지 않은 알림이 있거나 깜박이는 앱이 있으면 독을 계속 표시합니다
+Already in the list.	이미 목록에 있습니다.
+Ignore in fullscreen	전체 화면에서 제외
+None. Pick an open app below, or paste its name.	없음. 아래에서 열려 있는 앱을 선택하거나 이름을 붙여넣으세요.
+Open apps	열려 있는 앱
+Paste name	이름 붙여넣기
+The clipboard has no app name.	클립보드에 앱 이름이 없습니다.
+These apps never hide the island	이 앱들은 아일랜드를 숨기지 않습니다

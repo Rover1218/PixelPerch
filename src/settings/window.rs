@@ -128,6 +128,10 @@ enum Hit {
     Unmute(String),
     /// Keep the clipboard copies of this app again.
     Unskip(String),
+    /// Add or remove an app from `[island] fullscreen_ignore`, or paste one.
+    IgnoreAdd(String),
+    IgnoreRemove(String),
+    IgnorePaste,
     OpenData,
     OpenConfig,
     /// Save a backup, choose one, put the chosen one in place, or not.
@@ -192,6 +196,10 @@ struct View {
     provider: usize,
     /// What the last Paste link found wrong.
     apps_said: Option<&'static str>,
+    /// What the last Paste name in fullscreen ignore found wrong.
+    ignore_said: Option<&'static str>,
+    /// Currently open app executable names offered in fullscreen ignore.
+    open_apps: Vec<String>,
     /// Why the last change wasn't saved, until one is.
     unsaved: Option<String>,
     /// The mouse, for what lights up under it.
@@ -433,7 +441,7 @@ impl Win {
             content,
             surface,
             text: TextCache::default(),
-            view: View { pages: pages(), page: 0, cfg: read_config(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr: Pointer::default(), size: (0.0, 0.0), flip: None, notes: None, releases: Vec::new(), notes_h: Cell::new(0.0), tray: Vec::new() },
+            view: View { pages: pages(), page: 0, cfg: read_config(), scroll: 0.0, drag: None, provider: 0, apps_said: None, ignore_said: None, open_apps: crate::window::foreground::running_app_names(), unsaved: None, ptr: Pointer::default(), size: (0.0, 0.0), flip: None, notes: None, releases: Vec::new(), notes_h: Cell::new(0.0), tray: Vec::new() },
             hits: Vec::new(),
             finger: None,
             tracking: false,
@@ -689,6 +697,10 @@ impl Win {
                 self.view.page = i;
                 self.view.scroll = 0.0;
                 self.view.apps_said = None;
+                self.view.ignore_said = None;
+                if self.view.pages[i].rows.iter().any(|r| matches!(r.control, Control::FullscreenIgnore)) {
+                    self.view.open_apps = crate::window::foreground::running_app_names();
+                }
                 self.view.tray.clear();
                 self.look_at_tray();
                 if self.view.pages[i].rows.iter().any(|r| matches!(r.control, Control::AiAdd)) {
@@ -727,6 +739,22 @@ impl Win {
             Hit::Unskip(app) => {
                 let list: Vec<String> = self.view.cfg.clipboard.skip_apps.iter().filter(|a| **a != app).cloned().collect();
                 self.write("clipboard", "skip_apps", &toml_array(&list));
+            }
+            Hit::IgnoreAdd(app) => {
+                self.add_fullscreen_ignore(&app);
+            }
+            Hit::IgnoreRemove(app) => {
+                let list: Vec<String> = self.view.cfg.island.fullscreen_ignore.iter().filter(|a| **a != app).cloned().collect();
+                self.view.ignore_said = None;
+                self.write("island", "fullscreen_ignore", &toml_array(&list));
+                self.view.clamp_scroll();
+            }
+            Hit::IgnorePaste => {
+                let text = crate::clipboard::watch::read_text(self.hwnd).unwrap_or_default();
+                match normalize_ignore_entry(&text) {
+                    Some(entry) => self.add_fullscreen_ignore(&entry),
+                    None => self.view.ignore_said = Some(k!("The clipboard has no app name.")),
+                }
             }
             Hit::OpenData => shell_open(&config::data_dir().to_string_lossy()),
             Hit::OpenConfig => shell_open(&config::config_path().to_string_lossy()),
@@ -806,6 +834,18 @@ impl Win {
             }
             AppsHit::Player(id) => self.write("music", "player", &toml_string(&id)),
         }
+    }
+
+    fn add_fullscreen_ignore(&mut self, entry: &str) {
+        if self.view.cfg.island.fullscreen_ignore.iter().any(|a| crate::window::foreground::same_ignore_entry(a, entry)) {
+            self.view.ignore_said = Some(k!("Already in the list."));
+            return;
+        }
+        let mut list = self.view.cfg.island.fullscreen_ignore.clone();
+        list.push(entry.to_string());
+        self.view.ignore_said = None;
+        self.write("island", "fullscreen_ignore", &toml_array(&list));
+        self.view.clamp_scroll();
     }
 
     fn on_calendar(&mut self, h: CalHit) {
@@ -967,6 +1007,7 @@ impl View {
     fn row_height(&self, r: &Row) -> f32 {
         match r.control {
             Control::TrayIcons => tray::height(&self.tray, self.content_w()),
+            Control::FullscreenIgnore => fullscreen_ignore_height(&self.cfg.island.fullscreen_ignore, &self.open_apps, self.content_w()),
             _ => row_height(r, self.content_w(), &self.cfg),
         }
     }
@@ -1121,6 +1162,7 @@ impl View {
                 let hint = tr("None. Use the button on a clipboard item to skip its app.");
                 self.draw_chips(p, r, &self.cfg.clipboard.skip_apps, hint, Hit::Unskip, hits);
             }
+            Control::FullscreenIgnore => self.draw_fullscreen_ignore(p, r, hits),
             Control::DataFolder => draw_data(p, &self.ptr, r, hits),
             Control::Backup => draw_backup(p, &self.ptr, r, &backup::state(), hits),
             Control::Updates => draw_updates(p, &self.ptr, r, &crate::update::status(), hits),
@@ -1245,6 +1287,45 @@ impl View {
         }
     }
 
+    /// Excluded apps (with × to remove), open apps to pick from, and Paste name.
+    fn draw_fullscreen_ignore(&self, p: &mut Painter, r: RectF, hits: &mut Vec<(RectF, Hit)>) {
+        let ignored = &self.cfg.island.fullscreen_ignore;
+        let mut y = r.y + apps::TOP;
+        if ignored.is_empty() {
+            apps::note(p, r, y, tr("None. Pick an open app below, or paste its name."));
+            y += apps::LINE_H;
+        } else {
+            for (i, app) in ignored.iter().enumerate() {
+                let chip = apps::chip_at(r, y, i);
+                widgets::own_chip(p, &self.ptr, chip, app, None);
+                let x = RectF { x: chip.x + chip.w - 30.0, w: 26.0, ..chip };
+                widgets::cross(p, &self.ptr, x, 9.0);
+                hits.push((x, Hit::IgnoreRemove(app.clone())));
+            }
+            y += apps::grid_h(ignored.len(), r.w);
+        }
+        let open: Vec<&String> = available_open_apps(ignored, &self.open_apps);
+        if !open.is_empty() {
+            y += IGNORE_GAP;
+            apps::note(p, r, y, tr("Open apps"));
+            y += apps::LINE_H + 6.0;
+            for (i, app) in open.iter().enumerate() {
+                let chip = apps::chip_at(r, y, i);
+                widgets::chip(p, &self.ptr, chip, app, Some(tr("Click to add")), false);
+                hits.push((chip, Hit::IgnoreAdd((*app).clone())));
+            }
+            y += apps::grid_h(open.len(), r.w);
+        }
+        y += IGNORE_GAP;
+        let b = widgets::button(p, &self.ptr, r.x + INSET, y, tr("Paste name"));
+        hits.push((b, Hit::IgnorePaste));
+        if let Some(said) = self.ignore_said {
+            let st = TextStyle { size: 12.0, color: faint(0xB0), ..TextStyle::default() };
+            let x = b.x + b.w + 12.0;
+            p.text(tr(said), RectF { x, y: y + 5.0, w: (r.x + r.w - INSET - x).max(0.0), h: apps::LINE_H }, &st);
+        }
+    }
+
     fn slider_of(&self, i: usize) -> Option<(&'static str, &'static str, f32, f32, f32)> {
         match self.pages[self.page].rows.get(i)?.control {
             Control::Slider { table, key, min, max, step, .. } => Some((table, key, min, max, step)),
@@ -1358,6 +1439,37 @@ fn language_height(w: f32) -> f32 {
 /// How many fit side by side in a row this wide.
 fn themes_in_row(w: f32) -> usize {
     ((w - 2.0 * INSET + SWATCH_GAP) / (SWATCH_W + SWATCH_GAP)).max(1.0) as usize
+}
+
+const IGNORE_GAP: f32 = 10.0;
+const IGNORE_BTN_H: f32 = 30.0;
+
+fn available_open_apps<'a>(ignored: &[String], open: &'a [String]) -> Vec<&'a String> {
+    open.iter().filter(|a| !ignored.iter().any(|g| crate::window::foreground::same_ignore_entry(g, a))).collect()
+}
+
+fn fullscreen_ignore_height(ignored: &[String], open: &[String], w: f32) -> f32 {
+    let mut h = apps::TOP + if ignored.is_empty() { apps::LINE_H } else { apps::grid_h(ignored.len(), w) };
+    let avail = available_open_apps(ignored, open).len();
+    if avail > 0 {
+        h += IGNORE_GAP + apps::LINE_H + 6.0 + apps::grid_h(avail, w);
+    }
+    h + IGNORE_GAP + IGNORE_BTN_H + apps::BOTTOM
+}
+
+/// Cleans a pasted app name, window title, or executable path into a
+/// single-line entry for `[island] fullscreen_ignore`.
+fn normalize_ignore_entry(raw: &str) -> Option<String> {
+    let line = raw.lines().map(str::trim).find(|l| !l.is_empty())?;
+    let trimmed = line.trim_matches(|c| c == '"' || c == '\'').trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    if (trimmed.contains('\\') || trimmed.contains('/')) && trimmed.to_ascii_lowercase().ends_with(".exe") {
+        let name = trimmed.rsplit(['\\', '/']).next().unwrap_or(trimmed).trim();
+        return (!name.is_empty()).then(|| name.to_string());
+    }
+    Some(trimmed.to_string())
 }
 
 fn row_height(r: &Row, w: f32, cfg: &Config) -> f32 {
@@ -1577,7 +1689,7 @@ mod tests {
     fn view(title: &str, ptr: Pointer) -> View {
         let pages = pages();
         let page = pages.iter().position(|p| p.title == title).expect("page");
-        let mut v = View { pages, page, cfg: Config::default(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr, size: (W, H), flip: None, notes: None, releases: Vec::new(), notes_h: Cell::new(0.0), tray: Vec::new() };
+        let mut v = View { pages, page, cfg: Config::default(), scroll: 0.0, drag: None, provider: 0, apps_said: None, ignore_said: None, open_apps: Vec::new(), unsaved: None, ptr, size: (W, H), flip: None, notes: None, releases: Vec::new(), notes_h: Cell::new(0.0), tray: Vec::new() };
         v.clamp_scroll();
         v
     }
@@ -1842,5 +1954,30 @@ mod tests {
         assert_eq!(under(&hits, Some((10.0, 20.0))), Some(a));
         assert_eq!(under(&hits, Some((10.0, 50.0))), None);
         assert_eq!(under(&hits, None), None);
+    }
+
+    #[test]
+    fn fullscreen_ignore_draws_and_normalizes_pasted_entries() {
+        assert_eq!(normalize_ignore_entry("  \n  "), None);
+        assert_eq!(normalize_ignore_entry("\"C:\\Apps\\DesktopPet\\DesktopPet.exe\""), Some("DesktopPet.exe".into()));
+        assert_eq!(normalize_ignore_entry("  Desktop Pet  \nsecond line"), Some("Desktop Pet".into()));
+
+        let mut v = view("General", Pointer::default());
+        v.cfg.island.fullscreen_ignore = vec!["DesktopPet.exe".into(), "über.exe".into()];
+        v.open_apps = vec!["DesktopPet.exe".into(), "ÜBER.exe".into(), "browser.exe".into()];
+        let rows = &v.pages[v.page].rows;
+        let i = rows.iter().position(|r| matches!(r.control, Control::FullscreenIgnore)).expect("its row");
+        let h = v.row_height(&rows[i]);
+        let mut hits = Vec::new();
+        crate::ui::painter::shot::take("settings-fullscreen-ignore", 720, h as u32, |p| {
+            v.draw_row(p, RectF { x: 0.0, y: 0.0, w: v.content_w(), h }, i, &rows[i], &mut hits)
+        });
+        assert!(hits.iter().any(|(_, hit)| matches!(hit, Hit::IgnoreRemove(a) if a == "DesktopPet.exe")));
+        assert!(hits.iter().any(|(_, hit)| matches!(hit, Hit::IgnoreAdd(a) if a == "browser.exe")));
+        assert!(!hits.iter().any(|(_, hit)| matches!(hit, Hit::IgnoreAdd(a) if a == "DesktopPet.exe" || a == "ÜBER.exe")));
+        assert!(hits.iter().any(|(_, hit)| matches!(hit, Hit::IgnorePaste)));
+        for (r, _) in &hits {
+            assert!(r.x >= 0.0 && r.x + r.w <= v.content_w() && r.y + r.h <= h, "{r:?}");
+        }
     }
 }
