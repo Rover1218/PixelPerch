@@ -119,6 +119,7 @@ const GLYPH_WIFI_1: char = '\u{E872}';
 const GLYPH_WIFI_2: char = '\u{E873}';
 const GLYPH_WIFI_3: char = '\u{E874}';
 const GLYPH_WIRED: char = '\u{E839}';
+const GLYPH_OFFLINE: char = '\u{F384}';
 /// The speaker with no, one, two and three waves.
 const GLYPH_SOUND: [char; 4] = ['\u{E992}', '\u{E993}', '\u{E994}', '\u{E995}'];
 const GLYPH_SOUND_MUTED: char = '\u{E74F}';
@@ -169,6 +170,9 @@ pub enum Net {
     /// Wi-Fi, with its signal bars (0..=4) when Windows knows them.
     Wifi(Option<u8>),
     Wired,
+    // The speed tip still needs the connection on a network without internet.
+    LocalWifi,
+    LocalWired,
     Offline,
 }
 
@@ -1180,7 +1184,6 @@ fn windows_logo(p: &mut Painter, cell: RectF, colours: [Rgba; 4], zoom: f32) {
     }
 }
 
-/// Wi-Fi by its bars, a cable when wired, a faint Wi-Fi when offline.
 fn net_look(n: Net, theme: &Theme) -> (char, Rgba) {
     match n {
         Net::Wifi(Some(0 | 1)) => (GLYPH_WIFI_1, theme.text),
@@ -1188,7 +1191,7 @@ fn net_look(n: Net, theme: &Theme) -> (char, Rgba) {
         Net::Wifi(Some(3)) => (GLYPH_WIFI_3, theme.text),
         Net::Wifi(_) => (GLYPH_WIFI, theme.text),
         Net::Wired => (GLYPH_WIRED, theme.text),
-        Net::Offline => (GLYPH_WIFI, theme.subtext),
+        Net::LocalWifi | Net::LocalWired | Net::Offline => (GLYPH_OFFLINE, theme.subtext),
     }
 }
 
@@ -1315,12 +1318,16 @@ mod tests {
         let t = Theme::default();
         assert_eq!(net_look(Net::Wifi(Some(4)), &t).0, GLYPH_WIFI);
         assert_eq!(net_look(Net::Wifi(None), &t).0, GLYPH_WIFI);
+        assert_eq!(net_look(Net::Wifi(Some(0)), &t).0, GLYPH_WIFI_1);
         assert_eq!(net_look(Net::Wifi(Some(1)), &t).0, GLYPH_WIFI_1);
         assert_eq!(net_look(Net::Wifi(Some(2)), &t).0, GLYPH_WIFI_2);
         assert_eq!(net_look(Net::Wifi(Some(3)), &t).0, GLYPH_WIFI_3);
         assert_eq!((GLYPH_WIFI_1, GLYPH_WIFI_2, GLYPH_WIFI_3), ('\u{E872}', '\u{E873}', '\u{E874}'));
         assert_eq!(net_look(Net::Wired, &t), (GLYPH_WIRED, t.text));
-        assert_eq!(net_look(Net::Offline, &t), (GLYPH_WIFI, t.subtext));
+        assert_ne!(net_look(Net::Offline, &t).0, net_look(Net::Wifi(Some(4)), &t).0);
+        for n in [Net::Offline, Net::LocalWifi, Net::LocalWired] {
+            assert_eq!(net_look(n, &t), ('\u{F384}', t.subtext));
+        }
     }
 
     #[test]

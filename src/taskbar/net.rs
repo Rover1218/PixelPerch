@@ -31,13 +31,22 @@ pub struct Speed {
 /// The connection Windows uses for the internet, as the button shows it.
 pub fn link() -> Net {
     let Ok(p) = NetworkInformation::GetInternetConnectionProfile() else { return Net::Offline };
-    if p.GetNetworkConnectivityLevel().is_ok_and(|l| l == NetworkConnectivityLevel::None) {
-        return Net::Offline;
-    }
-    if p.IsWlanConnectionProfile().unwrap_or(false) {
-        Net::Wifi(p.GetSignalBars().ok().and_then(|b| b.Value().ok()))
-    } else {
-        Net::Wired
+    connection(
+        p.GetNetworkConnectivityLevel().ok(),
+        || p.IsWlanConnectionProfile().unwrap_or(false),
+        || p.GetSignalBars().ok().and_then(|b| b.Value().ok()),
+    )
+}
+
+fn connection(level: Option<NetworkConnectivityLevel>, wifi: impl FnOnce() -> bool, bars: impl FnOnce() -> Option<u8>) -> Net {
+    use NetworkConnectivityLevel as Level;
+    match level {
+        Some(Level::None) => Net::Offline,
+        Some(Level::LocalAccess | Level::ConstrainedInternetAccess) => {
+            if wifi() { Net::LocalWifi } else { Net::LocalWired }
+        }
+        _ if wifi() => Net::Wifi(bars()),
+        _ => Net::Wired,
     }
 }
 
@@ -160,7 +169,7 @@ impl Host {
         if self.speed.is_some() {
             return self.stop_speed();
         }
-        self.net = link();
+        self.on_net_changed();
         self.speed = Some(Speed { bar: i, last: net_octets_each_way(), at: Instant::now() });
         unsafe {
             SetTimer(Some(self.bars[i].hwnd), TIMER_NET, NET_MS, None);
@@ -205,8 +214,8 @@ impl Host {
     /// The network's name, and its speed each way when given.
     pub(super) fn speed_tip(&self, rates: Option<(f64, f64)>) -> String {
         let name = match self.net {
-            Net::Wifi(_) => crate::controls::network::wifi_name().unwrap_or_else(|| tr("Wi-Fi").into()),
-            Net::Wired => tr("Wired").into(),
+            Net::Wifi(_) | Net::LocalWifi => crate::controls::network::wifi_name().unwrap_or_else(|| tr("Wi-Fi").into()),
+            Net::Wired | Net::LocalWired => tr("Wired").into(),
             Net::Offline => return tr("Not connected").into(),
         };
         match rates {
@@ -219,6 +228,21 @@ impl Host {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_network_without_internet_keeps_its_connection_for_the_speed_tip() {
+        use NetworkConnectivityLevel as Level;
+        let link = |level, wifi| connection(level, || wifi, || Some(4));
+        for level in [Level::LocalAccess, Level::ConstrainedInternetAccess] {
+            assert_eq!(link(Some(level), true), Net::LocalWifi);
+            assert_eq!(link(Some(level), false), Net::LocalWired);
+        }
+        assert_eq!(link(Some(Level::None), true), Net::Offline);
+        for level in [Some(Level::InternetAccess), None] {
+            assert_eq!(link(level, true), Net::Wifi(Some(4)));
+            assert_eq!(link(level, false), Net::Wired);
+        }
+    }
 
     #[test]
     fn speeds_read_in_bits_like_windows_shows_them() {
