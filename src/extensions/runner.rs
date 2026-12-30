@@ -4,6 +4,8 @@
 //! endpoints (Ollama `127.0.0.1:11434`, LM Studio `127.0.0.1:1234`, llama.cpp,
 //! OpenCode) without requiring paid API keys.
 
+use std::io::{Read, Write};
+use std::net::TcpStream;
 use std::os::windows::process::CommandExt;
 use std::process::{Command as ProcessCommand, Stdio};
 use std::time::{Duration, Instant};
@@ -161,6 +163,36 @@ pub fn expand_prompt(template: &str, ctx: &ExpandCtx<'_>) -> String {
         .replace("{clipboard}", ctx.clipboard)
 }
 
+/// Pure-Rust zero-subprocess HTTP/1.1 POST for local `http://127.0.0.1` / `localhost`
+/// zero-credit AI endpoints (eliminates ~50ms `curl.exe` spawn overhead).
+fn post_local_http_json(url: &str, payload: &str, api_key: Option<&str>) -> Result<String, String> {
+    let rest = url.strip_prefix("http://").ok_or_else(|| "expected http:// URL".to_string())?;
+    let (host_port, path) = match rest.find('/') {
+        Some(idx) => (&rest[..idx], &rest[idx..]),
+        None => (rest, "/"),
+    };
+    let mut stream = TcpStream::connect(host_port).map_err(|e| format!("connect {host_port} failed: {e}"))?;
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(12)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
+
+    let mut req = format!(
+        "POST {path} HTTP/1.1\r\nHost: {host_port}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n",
+        payload.len()
+    );
+    if let Some(key) = api_key {
+        req.push_str(&format!("Authorization: Bearer {key}\r\n"));
+    }
+    req.push_str("\r\n");
+    req.push_str(payload);
+
+    stream.write_all(req.as_bytes()).map_err(|e| format!("write failed: {e}"))?;
+    let mut raw = Vec::new();
+    stream.read_to_end(&mut raw).map_err(|e| format!("read failed: {e}"))?;
+    let text = String::from_utf8_lossy(&raw);
+    let body = text.split_once("\r\n\r\n").map(|(_, b)| b).unwrap_or(&text);
+    Ok(body.trim().to_string())
+}
+
 /// Executes an AI prompt against a local zero-credit or remote OpenAI-compatible `/chat/completions` endpoint.
 pub fn run_ai_prompt(prompt: &str, ep: &AiEndpoint) -> Result<String, String> {
     if !ep.is_local_zero_credit() && ep.api_key.is_none() {
@@ -173,23 +205,28 @@ pub fn run_ai_prompt(prompt: &str, ep: &AiEndpoint) -> Result<String, String> {
         "temperature": 0.2
     });
     let payload = serde_json::to_string(&body).map_err(|e| e.to_string())?;
-    let mut args = vec![
-        "curl.exe".to_string(),
-        "-sS".into(),
-        "--max-time".into(),
-        "12".into(),
-        "-H".into(),
-        "Content-Type: application/json".into(),
-    ];
-    if let Some(key) = &ep.api_key {
-        args.push("-H".into());
-        args.push(format!("Authorization: Bearer {key}"));
-    }
-    args.push("-d".into());
-    args.push(payload);
-    args.push(url);
 
-    let raw = run_argv(&args, DEFAULT_TIMEOUT_MS)?;
+    let raw = if ep.is_local_zero_credit() {
+        post_local_http_json(&url, &payload, ep.api_key.as_deref())?
+    } else {
+        let mut args = vec![
+            "curl.exe".to_string(),
+            "-sS".into(),
+            "--max-time".into(),
+            "12".into(),
+            "-H".into(),
+            "Content-Type: application/json".into(),
+        ];
+        if let Some(key) = &ep.api_key {
+            args.push("-H".into());
+            args.push(format!("Authorization: Bearer {key}"));
+        }
+        args.push("-d".into());
+        args.push(payload);
+        args.push(url);
+        run_argv(&args, DEFAULT_TIMEOUT_MS)?
+    };
+
     let parsed: serde_json::Value = serde_json::from_str(&raw).map_err(|e| format!("AI response is not valid JSON: {e}"))?;
     if let Some(content) = parsed["choices"][0]["message"]["content"].as_str() {
         return Ok(content.trim().to_string());
@@ -230,5 +267,32 @@ mod tests {
         let remote = AiEndpoint { base_url: "https://api.openai.com/v1".into(), model: "gpt-4o-mini".into(), api_key: None };
         assert!(!remote.is_local_zero_credit());
         assert!(run_ai_prompt("hi", &remote).is_err());
+    }
+
+    #[test]
+    fn ephemeral_http_oracle_verifies_zero_credit_local_ai_round_trip() {
+        use std::net::TcpListener;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut buf = [0u8; 4096];
+            let n = stream.read(&mut buf).unwrap();
+            let req = String::from_utf8_lossy(&buf[..n]);
+            assert!(req.starts_with("POST /v1/chat/completions HTTP/1.1"), "unexpected request: {req}");
+            assert!(req.contains("Fix this typo"), "prompt missing in body");
+            let json = r#"{"choices":[{"message":{"content":"Fixed text."}}]}"#;
+            let resp = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{json}",
+                json.len()
+            );
+            stream.write_all(resp.as_bytes()).unwrap();
+        });
+
+        let ep = AiEndpoint { base_url: format!("http://{addr}/v1"), model: "qwen2.5:3b".into(), api_key: None };
+        let reply = run_ai_prompt("Fix this typo", &ep).unwrap();
+        assert_eq!(reply, "Fixed text.");
+        server.join().unwrap();
     }
 }

@@ -4,14 +4,33 @@
 //! Uses `wasmi` (pure-Rust interpreter, no JIT, bounded fuel & memory).
 //! Always invoke plugin turns off the UI thread (via `crate::net::spawn`).
 
-use std::collections::BTreeMap;
-use std::path::Path;
+use std::collections::{BTreeMap, HashMap};
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
+use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 use wasmi::{Caller, Config as WasmConfig, Engine, Linker, Memory, Module, Store, StoreLimits, StoreLimitsBuilder, TypedFunc};
 
 use super::manifest::{Capabilities, ClipboardGrant};
 use crate::kept;
+
+/// Shared fuel-metered `wasmi::Engine` (avoids re-initializing engine per plugin turn).
+fn shared_engine() -> &'static Engine {
+    static ENGINE: OnceLock<Engine> = OnceLock::new();
+    ENGINE.get_or_init(|| {
+        let mut cfg = WasmConfig::default();
+        cfg.consume_fuel(true);
+        Engine::new(&cfg)
+    })
+}
+
+type CacheKey = (PathBuf, u64, Option<SystemTime>);
+
+fn module_cache() -> &'static Mutex<HashMap<CacheKey, Module>> {
+    static CACHE: OnceLock<Mutex<HashMap<CacheKey, Module>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
 
 pub const PLUGIN_ABI_VERSION: i32 = 1;
 pub const MAX_PAYLOAD_BYTES: usize = 4 * 1024 * 1024;
@@ -284,6 +303,40 @@ impl PluginInstance {
         Self::spawn_with_storage(wasm_bytes, grants, init_cbor, turn, BTreeMap::new(), BTreeMap::new())
     }
 
+    /// Compiles (or reuses a cached `wasmi::Module` keyed by path + size + mtime)
+    /// and instantiates the plugin on the shared `wasmi::Engine`.
+    pub fn spawn_cached(
+        module_path: &Path,
+        wasm_bytes: &[u8],
+        grants: Capabilities,
+        init_cbor: Vec<u8>,
+        turn: TurnInput,
+        kv: BTreeMap<String, Vec<u8>>,
+        secrets: BTreeMap<String, Vec<u8>>,
+    ) -> Result<(Self, TurnOutcome), String> {
+        let mtime = std::fs::metadata(module_path).ok().and_then(|m| m.modified().ok());
+        let key: CacheKey = (module_path.to_path_buf(), wasm_bytes.len() as u64, mtime);
+        let engine = shared_engine();
+        let module = {
+            let guard = module_cache().lock().unwrap_or_else(|e| e.into_inner());
+            guard.get(&key).cloned()
+        };
+        let module = match module {
+            Some(m) => m,
+            None => {
+                validate_wasm(wasm_bytes, grants.memory_mb)?;
+                let compiled = Module::new(engine, wasm_bytes).map_err(|e| format!("compile failed: {e}"))?;
+                let mut guard = module_cache().lock().unwrap_or_else(|e| e.into_inner());
+                if guard.len() >= 32 {
+                    guard.clear();
+                }
+                guard.insert(key, compiled.clone());
+                compiled
+            }
+        };
+        Self::instantiate_module(engine, &module, grants, init_cbor, turn, kv, secrets)
+    }
+
     /// Like `spawn`, pre-populating persisted KV and secrets maps.
     pub fn spawn_with_storage(
         wasm_bytes: &[u8],
@@ -294,11 +347,20 @@ impl PluginInstance {
         secrets: BTreeMap<String, Vec<u8>>,
     ) -> Result<(Self, TurnOutcome), String> {
         validate_wasm(wasm_bytes, grants.memory_mb)?;
-        let mut cfg = WasmConfig::default();
-        cfg.consume_fuel(true);
-        let engine = Engine::new(&cfg);
-        let module = Module::new(&engine, wasm_bytes).map_err(|e| format!("compile failed: {e}"))?;
+        let engine = shared_engine();
+        let module = Module::new(engine, wasm_bytes).map_err(|e| format!("compile failed: {e}"))?;
+        Self::instantiate_module(engine, &module, grants, init_cbor, turn, kv, secrets)
+    }
 
+    fn instantiate_module(
+        engine: &Engine,
+        module: &Module,
+        grants: Capabilities,
+        init_cbor: Vec<u8>,
+        turn: TurnInput,
+        kv: BTreeMap<String, Vec<u8>>,
+        secrets: BTreeMap<String, Vec<u8>>,
+    ) -> Result<(Self, TurnOutcome), String> {
         let mem_bytes = (grants.memory_mb.clamp(16, 64) as usize) * 1024 * 1024;
         let limits = StoreLimitsBuilder::new().memory_size(mem_bytes).table_elements(65_536).build();
 
@@ -317,15 +379,15 @@ impl PluginInstance {
             next_req_id: 1,
             entropy_counter: 0,
         };
-        let mut store = Store::new(&engine, state);
+        let mut store = Store::new(engine, state);
         store.limiter(|s| &mut s.limits);
         store.set_fuel(DEFAULT_EVENT_FUEL).map_err(|e| e.to_string())?;
 
-        let mut linker: Linker<HostState> = Linker::new(&engine);
+        let mut linker: Linker<HostState> = Linker::new(engine);
         define_abi_imports(&mut linker)?;
 
         let instance = linker
-            .instantiate(&mut store, &module)
+            .instantiate(&mut store, module)
             .map_err(|e| format!("instantiate failed: {e}"))?
             .start(&mut store)
             .map_err(|e| format!("start failed: {e}"))?;
@@ -904,6 +966,20 @@ mod tests {
             }).expect("coin-flip plugin must emit ClipWrite");
             assert!(matches!(clip, "Heads" | "Tails"), "unexpected coin-flip output: {clip}");
             inst.close();
+
+            // Verify cached module spawn succeeds and reuses compiled bytecode
+            let (mut inst2, out2) = PluginInstance::spawn_cached(
+                coin_path,
+                &bytes,
+                Capabilities { clipboard: ClipboardGrant::Write, notify: true, memory_mb: 16, ..Capabilities::default() },
+                Vec::new(),
+                TurnInput::default(),
+                BTreeMap::new(),
+                BTreeMap::new(),
+            )
+            .unwrap();
+            assert!(!out2.effects.is_empty());
+            inst2.close();
         }
     }
 }

@@ -331,6 +331,8 @@ pub struct Bar {
     pub full: bool,
     /// Down a side: icons start at the top rather than being centred.
     top: bool,
+    /// Horizontal dock alignment (`Center`, `Left`, `Right`).
+    align: crate::config::BarAlign,
     status_order: [StatusItem; 8],
     compact_status_icons: bool,
 }
@@ -435,9 +437,10 @@ impl Bar {
         let hang = notch.then(|| edge_of(side));
         let full = cfg.width == crate::config::BarWidth::Full;
         let top = cfg.vertical_align == VerticalAlign::Top;
+        let align = cfg.align;
         let (edge, _) = flat(full, gap);
         let area = geometry::reserve_rect(mon.rect, mon.scale, thick + ZOOM_ROOM, edge, side);
-        let first = geometry::dock_rect(area, mon.scale, thick, edge, thick, side, top);
+        let first = geometry::dock_rect_aligned(area, mon.scale, thick, edge, thick, side, top, align);
         let hwnd = create_window(first)?;
         let visual = match IslandVisual::new(dev, hwnd) {
             Ok(v) => v,
@@ -477,6 +480,7 @@ impl Bar {
             hang,
             full,
             top,
+            align,
             status_order: resolved_status_order(&cfg.status_order),
             compact_status_icons: cfg.compact_status_icons,
         };
@@ -501,7 +505,7 @@ impl Bar {
 
     /// Where a dock goes for contents of length `len` (DIP).
     fn dock_for(&self, len: f32) -> RectI {
-        geometry::dock_rect(self.area, self.monitor.scale, self.thick + ZOOM_ROOM, self.edge_gap(), self.dock_len(len), self.side, self.top)
+        geometry::dock_rect_aligned(self.area, self.monitor.scale, self.thick + ZOOM_ROOM, self.edge_gap(), self.dock_len(len), self.side, self.top, self.align)
     }
 
     /// Between the dock and the screen's edge (DIP): none while full width.

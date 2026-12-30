@@ -64,14 +64,23 @@ pub fn reserve_rect(monitor: RectI, scale: f32, thick_dip: f32, gap_dip: f32, si
 /// sits at the top instead, `gap_dip` below it, so growing apps extend it
 /// downwards and no gap opens above.
 pub fn dock_rect(area: RectI, scale: f32, thick_dip: f32, gap_dip: f32, len_dip: f32, side: Side, top: bool) -> RectI {
+    dock_rect_aligned(area, scale, thick_dip, gap_dip, len_dip, side, top, crate::config::BarAlign::Center)
+}
+
+/// Like `dock_rect`, with horizontal alignment (`Center`, `Left`, `Right`) for bottom/top docks.
+pub fn dock_rect_aligned(area: RectI, scale: f32, thick_dip: f32, gap_dip: f32, len_dip: f32, side: Side, top: bool, align: crate::config::BarAlign) -> RectI {
     let px = |d: f32| (d * scale).round() as i32;
     let (t, g) = (px(thick_dip), px(gap_dip));
     let span = if side.is_vertical() { area.bottom - area.top } else { area.right - area.left };
     let len = px(len_dip).min(span);
-    let a = if side.is_vertical() && top {
-        area.top + g
+    let a = if side.is_vertical() {
+        if top { area.top + g } else { area.top + (span - len) / 2 }
     } else {
-        (if side.is_vertical() { area.top } else { area.left }) + (span - len) / 2
+        match align {
+            crate::config::BarAlign::Left => area.left + g,
+            crate::config::BarAlign::Right => (area.right - g - len).max(area.left),
+            crate::config::BarAlign::Center => area.left + (span - len) / 2,
+        }
     };
     match side {
         Side::Bottom => RectI { left: a, top: area.bottom - g - t, right: a + len, bottom: area.bottom - g },
@@ -229,6 +238,8 @@ mod tests {
         assert_eq!(dock_rect(m, 1.25, 48.0, 8.0, 400.0, Side::Bottom, true), RectI { left: 710, top: 1010, right: 1210, bottom: 1070 });
         assert_eq!(dock_rect(m, 1.25, 48.0, 8.0, 400.0, Side::Left, true), RectI { left: 10, top: 10, right: 70, bottom: 510 });
         assert_eq!(dock_rect(m, 1.25, 48.0, 8.0, 400.0, Side::Left, false), RectI { left: 10, top: 290, right: 70, bottom: 790 });
+        assert_eq!(dock_rect_aligned(m, 1.25, 48.0, 8.0, 400.0, Side::Bottom, false, crate::config::BarAlign::Left), RectI { left: 10, top: 1010, right: 510, bottom: 1070 });
+        assert_eq!(dock_rect_aligned(m, 1.25, 48.0, 8.0, 400.0, Side::Bottom, false, crate::config::BarAlign::Right), RectI { left: 1410, top: 1010, right: 1910, bottom: 1070 });
     }
 
     #[test]

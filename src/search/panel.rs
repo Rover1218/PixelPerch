@@ -109,7 +109,7 @@ impl Only {
             Target::App(_) | Target::Window(_) => self == Only::Apps,
             Target::File(_) => self == Only::Files,
             Target::Page(_) => self == Only::Settings,
-            Target::Web(_) | Target::Answer(_) | Target::Extension { .. } | Target::Snippet(_) | Target::Ssh(_) | Target::QuickAction(_) => false,
+            _ => false,
         }
     }
 }
@@ -209,10 +209,7 @@ pub struct SearchPanel {
     many: Vec<String>,
     shell: Option<Shell>,
     index: Option<Files>,
-    extensions: crate::extensions::registry::Registry,
-    snippets: crate::extensions::snippets::SnippetStore,
-    ssh_hosts: Vec<crate::extensions::ssh::SshHost>,
-    paste_deck: crate::clipboard::deck::PasteDeck,
+    hub: crate::extensions::hub::ExtensionHub,
 }
 
 fn faint(c: Rgba, a: u8) -> Rgba {
@@ -275,23 +272,12 @@ fn icon_of(t: &Target) -> Option<String> {
     match t {
         Target::App(id) => Some(format!("shell:AppsFolder\\{id}")),
         Target::File(path) => Some(path.clone()),
-        Target::Page(_) | Target::Web(_) | Target::Answer(_) | Target::Window(_) | Target::Extension { .. } | Target::Snippet(_) | Target::Ssh(_) | Target::QuickAction(_) => None,
+        _ => None,
     }
 }
 
 fn glyph_of(t: &Target) -> char {
-    match t {
-        Target::App(_) => GLYPH_APP,
-        Target::Page(_) => GLYPH_SETTINGS,
-        Target::File(_) => GLYPH_FILE,
-        Target::Web(_) => GLYPH_WEB,
-        Target::Answer(_) => GLYPH_SUM,
-        Target::Window(_) => GLYPH_WINDOW,
-        Target::Extension { .. } => '\u{EA86}',
-        Target::Snippet(_) => '\u{E8C8}',
-        Target::Ssh(_) => '\u{E756}',
-        Target::QuickAction(_) => '\u{E945}',
-    }
+    t.glyph()
 }
 
 /// Brings an already-running window of `id` to the front, or launches it
@@ -330,18 +316,8 @@ fn open(t: &Target, name: &str, new: bool, many: &[String]) -> bool {
         Target::File(path) => return pins::launch(path),
         Target::Page(address) => system::open(&pages::tool_path(address).unwrap_or_else(|| address.to_string())),
         Target::Web(words) => system::open(&format!("{WEB}{}", url_encode(words))),
-        // Copied by `run`, which has the window the clipboard needs.
-        Target::Answer(_) | Target::Snippet(_) => return false,
-        Target::Ssh(alias) => {
-            let alias = alias.clone();
-            crate::net::spawn("ssh-launch", move || {
-                let _ = std::process::Command::new("wt.exe")
-                    .args(["ssh", &alias])
-                    .spawn()
-                    .or_else(|_| std::process::Command::new("cmd.exe").args(["/C", "start", "ssh", &alias]).spawn());
-            });
-        }
-        Target::Extension { .. } | Target::QuickAction(_) => return false,
+        // Handled by `run` or `ExtensionHub::execute`.
+        _ => return false,
     }
     true
 }
@@ -660,111 +636,11 @@ impl SearchPanel {
         if self.only.is_none() {
             let q = self.field.text.trim();
             if !q.is_empty() && super::typed_path(q).is_none() {
-                let mut extras: Vec<(u32, Found)> = Vec::new();
-                for m in self.extensions.search(q).into_iter().take(4) {
-                    let name = if m.arg.is_empty() { m.command.title.clone() } else { format!("{}: {}", m.command.title, m.arg) };
-                    extras.push((
-                        m.score,
-                        Found {
-                            name,
-                            detail: m.command.pack_title.clone(),
-                            target: Target::Extension { id: m.command.id(), arg: m.arg },
-                        },
-                    ));
+                let extra_found = self.hub.search(q);
+                if !extra_found.is_empty() {
+                    let insert_at = usize::from(out.first().is_some_and(|f| matches!(f.target, Target::Answer(_))));
+                    out.splice(insert_at..insert_at, extra_found);
                 }
-                for (s, sn) in self.snippets.search(q).into_iter().take(3) {
-                    extras.push((
-                        s,
-                        Found {
-                            name: sn.name.clone(),
-                            detail: format!("Snippet {}", sn.keyword),
-                            target: Target::Snippet(sn.body.clone()),
-                        },
-                    ));
-                }
-                for (s, h) in crate::extensions::ssh::search(&self.ssh_hosts, q).into_iter().take(3) {
-                    extras.push((
-                        s,
-                        Found {
-                            name: format!("ssh {}", h.alias),
-                            detail: h.hostname.clone().unwrap_or_else(|| "SSH".into()),
-                            target: Target::Ssh(h.alias.clone()),
-                        },
-                    ));
-                }
-                for (s, em) in crate::extensions::emoji::search(q).into_iter().take(4) {
-                    extras.push((
-                        s,
-                        Found {
-                            name: format!("{} {}", em.glyph, em.name),
-                            detail: "Emoji".into(),
-                            target: Target::Answer(em.glyph.into()),
-                        },
-                    ));
-                }
-                for (s, sp) in crate::extensions::snap::search(q).into_iter().take(4) {
-                    extras.push((
-                        s,
-                        Found {
-                            name: sp.title.into(),
-                            detail: "Window Snap".into(),
-                            target: Target::QuickAction(format!("snap:{}", sp.id)),
-                        },
-                    ));
-                }
-                let ql = q.to_ascii_lowercase();
-                if ql == "ocr" || ql == "screen ocr" || ql.starts_with("ocr ") {
-                    extras.push((
-                        1,
-                        Found {
-                            name: "Screen OCR (Copy screen text)".into(),
-                            detail: "Tools · OCR".into(),
-                            target: Target::QuickAction("ocr:screen".into()),
-                        },
-                    ));
-                }
-                if ql == "deck" || ql.starts_with("deck ") {
-                    let arg = q[4..].trim();
-                    if let Some(item) = arg.strip_prefix("push ").map(str::trim).filter(|s| !s.is_empty()) {
-                        extras.push((
-                            1,
-                            Found {
-                                name: format!("Paste Deck: Queue \"{item}\""),
-                                detail: format!("{} queued", self.paste_deck.len()),
-                                target: Target::QuickAction(format!("deck:push:{item}")),
-                            },
-                        ));
-                    } else {
-                        extras.push((
-                            2,
-                            Found {
-                                name: "Paste Deck: Copy Next".into(),
-                                detail: format!("{} queued", self.paste_deck.len()),
-                                target: Target::QuickAction("deck:pop".into()),
-                            },
-                        ));
-                        extras.push((
-                            3,
-                            Found {
-                                name: "Paste Deck: Paste Together".into(),
-                                detail: format!("{} queued", self.paste_deck.len()),
-                                target: Target::QuickAction("deck:together".into()),
-                            },
-                        ));
-                        extras.push((
-                            4,
-                            Found {
-                                name: "Paste Deck: Clear".into(),
-                                detail: format!("{} queued", self.paste_deck.len()),
-                                target: Target::QuickAction("deck:clear".into()),
-                            },
-                        ));
-                    }
-                }
-                extras.sort_by_key(|(s, _)| *s);
-                let insert_at = usize::from(out.first().is_some_and(|f| matches!(f.target, Target::Answer(_))));
-                let extra_found: Vec<Found> = extras.into_iter().map(|(_, f)| f).collect();
-                out.splice(insert_at..insert_at, extra_found);
             }
         }
         out
@@ -814,203 +690,6 @@ impl SearchPanel {
         }
     }
 
-    fn run_extension(&self, id: &str, arg: &str, ctx: &Ctx) -> bool {
-        let Some(cmd) = self.extensions.find(id).cloned() else { return false };
-        let arg_name = cmd.arg.as_ref().map_or("arg", |a| a.name.as_str()).to_string();
-        let optional = cmd.arg.as_ref().is_none_or(|a| a.optional);
-        let arg_owned = arg.to_string();
-        match cmd.target {
-            crate::extensions::manifest::CommandTarget::Url(template) => {
-                let ectx = crate::extensions::runner::ExpandCtx {
-                    arg_name: &arg_name,
-                    arg: &arg_owned,
-                    optional,
-                    clipboard: "",
-                    selection: "",
-                };
-                match crate::extensions::runner::expand_url(&template, &ectx) {
-                    Ok(url) => {
-                        system::open(&url);
-                        true
-                    }
-                    Err(e) => {
-                        log::debug(&format!("extension url error ({id}): {e}"));
-                        false
-                    }
-                }
-            }
-            crate::extensions::manifest::CommandTarget::Argv(argv) => {
-                let id_owned = id.to_string();
-                let hwnd_raw = ctx.hwnd.0 as isize;
-                crate::net::spawn("ext-argv", move || {
-                    let ectx = crate::extensions::runner::ExpandCtx {
-                        arg_name: &arg_name,
-                        arg: &arg_owned,
-                        optional,
-                        clipboard: "",
-                        selection: "",
-                    };
-                    let expanded = crate::extensions::runner::expand_argv(&argv, &ectx);
-                    match crate::extensions::runner::run_argv(&expanded, 15_000) {
-                        Ok(out) if !out.is_empty() => {
-                            let _ = write(windows::Win32::Foundation::HWND(hwnd_raw as *mut _), Payload::Text(&out), false);
-                        }
-                        Ok(_) => {}
-                        Err(e) => log::debug(&format!("extension argv error ({id_owned}): {e}")),
-                    }
-                });
-                true
-            }
-            crate::extensions::manifest::CommandTarget::Prompt { template, .. } => {
-                let id_owned = id.to_string();
-                let hwnd_raw = ctx.hwnd.0 as isize;
-                crate::net::spawn("ext-ai", move || {
-                    let ectx = crate::extensions::runner::ExpandCtx {
-                        arg_name: &arg_name,
-                        arg: &arg_owned,
-                        optional,
-                        clipboard: "",
-                        selection: "",
-                    };
-                    let prompt = crate::extensions::runner::expand_prompt(&template, &ectx);
-                    let ep = crate::extensions::runner::AiEndpoint::from_env();
-                    match crate::extensions::runner::run_ai_prompt(&prompt, &ep) {
-                        Ok(reply) if !reply.is_empty() => {
-                            let _ = write(windows::Win32::Foundation::HWND(hwnd_raw as *mut _), Payload::Text(&reply), false);
-                        }
-                        Ok(_) => {}
-                        Err(e) => log::debug(&format!("extension ai prompt error ({id_owned}): {e}")),
-                    }
-                });
-                true
-            }
-            crate::extensions::manifest::CommandTarget::Wasm { module_path, .. } => {
-                let id_owned = id.to_string();
-                let slug = cmd.pack_slug.clone();
-                let cmd_name = cmd.name.clone();
-                let (grants, version) = self
-                    .extensions
-                    .packs
-                    .iter()
-                    .find(|p| p.slug == cmd.pack_slug)
-                    .map(|p| (p.capabilities.clone(), p.version.clone()))
-                    .unwrap_or_default();
-                let hwnd_raw = ctx.hwnd.0 as isize;
-                let plugin_dir = data_dir().join("plugins").join(&slug);
-                crate::net::spawn("ext-wasm", move || {
-                    let Ok(bytes) = std::fs::read(&module_path) else {
-                        log::debug(&format!("wasm module missing ({id_owned}): {}", module_path.display()));
-                        return;
-                    };
-                    let kv_path = plugin_dir.join("kv.json");
-                    let sec_path = plugin_dir.join("secrets.json");
-                    let kv = crate::extensions::wasm::load_kv(&kv_path);
-                    let secrets = crate::extensions::wasm::load_kv(&sec_path);
-                    let now_ms = std::time::SystemTime::now()
-                        .duration_since(std::time::UNIX_EPOCH)
-                        .map_or(0, |d| d.as_millis() as i64);
-                    let init_cbor = crate::extensions::wasm::encode_init_context(&slug, &version, &cmd_name, &arg_owned, now_ms, 0);
-                    let turn = crate::extensions::wasm::TurnInput { now_ms, mono_ms: 0, clipboard_text: String::new() };
-                    match crate::extensions::wasm::PluginInstance::spawn_with_storage(&bytes, grants, init_cbor, turn, kv, secrets) {
-                        Ok((mut inst, outcome)) => {
-                            let mut kv_dirty = false;
-                            let mut sec_dirty = false;
-                            let mut http_jobs = Vec::new();
-                            for eff in outcome.effects {
-                                match eff {
-                                    crate::extensions::wasm::Effect::ClipWrite { text }
-                                    | crate::extensions::wasm::Effect::ClipPaste { text, .. } => {
-                                        let _ = write(windows::Win32::Foundation::HWND(hwnd_raw as *mut _), Payload::Text(&text), false);
-                                    }
-                                    crate::extensions::wasm::Effect::OpenUrl(u) => system::open(&u),
-                                    crate::extensions::wasm::Effect::Toast(m) => log::debug(&format!("wasm toast ({id_owned}): {m}")),
-                                    crate::extensions::wasm::Effect::StoreDirty => kv_dirty = true,
-                                    crate::extensions::wasm::Effect::SecretsDirty => sec_dirty = true,
-                                    crate::extensions::wasm::Effect::HttpSend { req_id, url, .. } => http_jobs.push((req_id, url)),
-                                    _ => {}
-                                }
-                            }
-                            if !http_jobs.is_empty() {
-                                if let Ok(net) = crate::net::Net::new() {
-                                    for (req_id, url) in http_jobs {
-                                        if let Ok(Some(body)) = net.bytes_up_to(&url, 4 * 1024 * 1024) {
-                                            let ev = crate::extensions::wasm::encode_http_done_event(req_id, 200, body);
-                                            if let Ok(upd) = inst.send_event(ev, crate::extensions::wasm::TurnInput::default()) {
-                                                for eff in upd.effects {
-                                                    if let crate::extensions::wasm::Effect::ClipWrite { text } = eff {
-                                                        let _ = write(windows::Win32::Foundation::HWND(hwnd_raw as *mut _), Payload::Text(&text), false);
-                                                    } else if matches!(eff, crate::extensions::wasm::Effect::StoreDirty) {
-                                                        kv_dirty = true;
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            if kv_dirty {
-                                let _ = crate::extensions::wasm::save_kv(&kv_path, &inst.kv_snapshot());
-                            }
-                            if sec_dirty {
-                                let _ = crate::extensions::wasm::save_kv(&sec_path, &inst.secrets_snapshot());
-                            }
-                            inst.close();
-                        }
-                        Err(e) => log::debug(&format!("wasm plugin error ({id_owned}): {e}")),
-                    }
-                });
-                true
-            }
-        }
-    }
-
-    fn run_quick_action(&mut self, action: &str, ctx: &Ctx) -> bool {
-        if let Some(id) = action.strip_prefix("snap:") {
-            if let Some(spec) = crate::extensions::snap::SNAPS.iter().find(|s| s.id == id) {
-                return crate::extensions::snap::snap_foreground(spec.kind, ctx.hwnd);
-            }
-            return false;
-        }
-        if action == "ocr:screen" {
-            let hwnd_raw = ctx.hwnd.0 as isize;
-            crate::net::spawn("screen-ocr", move || {
-                let rect = crate::tools::capture::whole();
-                match crate::tools::ocr::recognize_rect(rect) {
-                    Ok(text) if !text.is_empty() => {
-                        let _ = write(windows::Win32::Foundation::HWND(hwnd_raw as *mut _), Payload::Text(&text), false);
-                    }
-                    Ok(_) => log::debug("screen OCR found no text"),
-                    Err(e) => log::debug(&format!("screen OCR failed: {e}")),
-                }
-            });
-            return true;
-        }
-        if let Some(text) = action.strip_prefix("deck:push:") {
-            self.paste_deck.push(text);
-            return true;
-        }
-        match action {
-            "deck:pop" => {
-                if let Some(next) = self.paste_deck.pop_next() {
-                    return copy_answer(&next, ctx.hwnd);
-                }
-                false
-            }
-            "deck:together" => {
-                let joined = self.paste_deck.take_together("\n");
-                if !joined.is_empty() {
-                    return copy_answer(&joined, ctx.hwnd);
-                }
-                false
-            }
-            "deck:clear" => {
-                self.paste_deck.clear();
-                true
-            }
-            _ => false,
-        }
-    }
-
     fn run(&mut self, i: usize, show: bool, ctx: &Ctx) {
         let Some(f) = self.found.get(i).cloned() else { return };
         let opened = match &f.target {
@@ -1019,13 +698,7 @@ impl SearchPanel {
                 true
             }
             Target::Answer(answer) => copy_answer(answer, ctx.hwnd),
-            Target::Snippet(body) => {
-                let expanded = crate::extensions::snippets::SnippetStore::expand(body, "");
-                copy_answer(&expanded, ctx.hwnd)
-            }
-            Target::Extension { id, arg } => self.run_extension(id, arg, ctx),
-            Target::QuickAction(action) => self.run_quick_action(action, ctx),
-            t => open(t, &f.name, show, &self.many),
+            t => self.hub.execute(t, ctx.hwnd).unwrap_or_else(|| open(t, &f.name, show, &self.many)),
         };
         self.selected = i;
         self.failed = !opened;
@@ -1159,12 +832,7 @@ impl Panel for SearchPanel {
         if !self.recent.is_loaded() {
             self.recent = Recent::load(data_dir().join(self.place.history()));
         }
-        let dir = data_dir();
-        self.extensions = crate::extensions::registry::Registry::load(&dir);
-        self.snippets = crate::extensions::snippets::SnippetStore::load(&dir.join("snippets.json"));
-        self.ssh_hosts = crate::extensions::ssh::default_config_path()
-            .map(|p| crate::extensions::ssh::load_hosts(&p))
-            .unwrap_or_default();
+        self.hub.reload(&data_dir());
         self.refresh();
     }
 

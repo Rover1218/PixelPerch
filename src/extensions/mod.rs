@@ -3,7 +3,9 @@
 
 pub mod bundled;
 pub mod emoji;
+pub mod hub;
 pub mod manifest;
+pub mod provider;
 pub mod registry;
 pub mod runner;
 pub mod snap;

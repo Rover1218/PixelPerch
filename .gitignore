@@ -1,5 +1,6 @@
 /target
 /dist-portable
+/backup-store-localstate
 /plugins/*/target
 /app
 /.tmp

@@ -910,15 +910,8 @@ fn source_of(f: &Found) -> Option<String> {
 
 fn glyph_for(t: &Target) -> char {
     match t {
-        Target::Page(_) => GLYPH_SETTINGS,
-        Target::File(_) => GLYPH_FILE,
-        Target::Web(_) => GLYPH_WEB,
-        Target::Answer(_) => '\u{E8EF}',
         Target::App(_) | Target::Window(_) => GLYPH_APP,
-        Target::Extension { .. } => '\u{EA86}',
-        Target::Snippet(_) => '\u{E8C8}',
-        Target::Ssh(_) => '\u{E756}',
-        Target::QuickAction(_) => '\u{E945}',
+        other => other.glyph(),
     }
 }
 

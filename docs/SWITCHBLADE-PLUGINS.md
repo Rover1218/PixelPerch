@@ -34,7 +34,14 @@ This fork integrates Switchblade's missing capabilities into PixelPerch across t
 - **Security & Persistence**: bounded linear memory (16–64 MiB), per-turn fuel budgets (`5M` event / `2M` view, verified by infinite-loop trap test), pure-view guard (verified to reject host calls during `plugin_view`), SSRF-safe HTTP host policy (`check_http_url`), persisted KV & secrets (`data/plugins/<slug>/{kv,secrets}.json` via `kept.rs`), async HTTP round-trip (`HttpDone` -> `plugin_update`), and linear memory zeroing on `close()`.
 - **Threading**: always spawned on `crate::net::spawn`, never on the UI thread.
 
-## 4. Lessons & Runbook for Zero-Credit / Local Agents
+## 4. Architecture (SSOT + OOP) & Optimizations
+
+- **SSOT**: `Target::glyph()`, `Target::is_ephemeral()`, and `Target::shows_raw_detail()` in `src/search/mod.rs` are the single source of truth across island Search, dock Search, Recent, and Start.
+- **OOP**: `SearchProvider` trait (`src/extensions/provider.rs`) + `ExtensionHub` facade (`src/extensions/hub.rs`) encapsulate all 7 providers (`ManifestProvider`, `SnippetProvider`, `SshProvider`, `EmojiProvider`, `SnapProvider`, `OcrProvider`, `PasteDeckProvider`) with mtime-based lazy reload.
+- **Optimizations**: shared `OnceLock<wasmi::Engine>` + `(path, size, mtime)` compiled `wasmi::Module` cache; zero-subprocess pure-Rust HTTP/1.1 `TcpStream` client for local zero-credit AI; DWM invisible frame compensation (`DWMWA_EXTENDED_FRAME_BOUNDS`) in `snap.rs`; horizontal dock alignment (`[taskbar] align = "left" | "center" | "right"`).
+- **Oracles**: live Win32 `CreateWindowExW` + `GetMonitorInfoW` oracle for `snap`, ephemeral local `TcpListener` HTTP oracle for zero-credit AI, and `chrono-tz` differential oracle for timezone conversions.
+
+## 5. Lessons & Runbook for Zero-Credit / Local Agents
 
 1. **Always use `scripts/verify-all.ps1` or `scripts/dev-cargo.ps1`** instead of raw `cargo`:
    ```powershell

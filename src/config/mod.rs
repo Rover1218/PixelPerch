@@ -677,6 +677,17 @@ pub fn resolved_status_order(configured: &[StatusItem]) -> [StatusItem; 8] {
     normalize_status_order(configured).try_into().expect("each status item appears once")
 }
 
+/// Horizontal alignment of a bottom or top dock (`center`, `left`, `right`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum BarAlign {
+    #[default]
+    #[serde(alias = "centre")]
+    Center,
+    Left,
+    Right,
+}
+
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct TaskbarCfg {
@@ -713,6 +724,8 @@ pub struct TaskbarCfg {
     pub speed: BarSpeed,
     /// On a dock down a side: start its icons at the top or centre them.
     pub vertical_align: VerticalAlign,
+    /// On a horizontal dock (bottom/top): align `center`, `left`, or `right`.
+    pub align: BarAlign,
     /// The Recycle Bin after the apps (#364).
     pub recycle_bin: bool,
     /// A thin strip at the end that shows the desktop.
@@ -801,6 +814,7 @@ impl Default for TaskbarCfg {
             highlight: true,
             speed: BarSpeed::Normal,
             vertical_align: VerticalAlign::Centre,
+            align: BarAlign::Center,
             recycle_bin: false,
             desktop: false,
             desktop_line: true,

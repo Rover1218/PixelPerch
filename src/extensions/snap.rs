@@ -3,7 +3,7 @@
 //! cloaked/tool/desktop windows) and moves it to the target rect on its monitor's work area.
 
 use windows::Win32::Foundation::{HWND, LPARAM, RECT};
-use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
+use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute};
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow};
 use windows::Win32::System::Threading::GetCurrentProcessId;
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -128,11 +128,35 @@ pub fn find_target_window(exclude_hwnd: HWND) -> Option<HWND> {
     ctx.found
 }
 
-/// Applies `kind` to the topmost non-PixelPerch application window in Z-order.
-pub fn snap_foreground(kind: SnapKind, exclude_hwnd: HWND) -> bool {
-    let Some(hwnd) = find_target_window(exclude_hwnd) else {
-        return false;
-    };
+/// Compensates Windows 11 invisible DWM shadow borders (`GetWindowRect - DWMWA_EXTENDED_FRAME_BOUNDS`)
+/// so the visible window frame aligns flush with `dst` without a 7px visual gap.
+fn compensate_dwm_frame(hwnd: HWND, dst: RectI) -> RectI {
+    unsafe {
+        let mut outer = RECT::default();
+        let mut visible = RECT::default();
+        if GetWindowRect(hwnd, &mut outer).is_ok()
+            && DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, (&raw mut visible).cast(), size_of::<RECT>() as u32).is_ok()
+        {
+            let pad_l = visible.left - outer.left;
+            let pad_t = visible.top - outer.top;
+            let pad_r = outer.right - visible.right;
+            let pad_b = outer.bottom - visible.bottom;
+            // Only apply sane DWM shadow margins (0..=24 px)
+            if (0..=24).contains(&pad_l) && (0..=24).contains(&pad_t) && (0..=24).contains(&pad_r) && (0..=24).contains(&pad_b) {
+                return RectI {
+                    left: dst.left - pad_l,
+                    top: dst.top - pad_t,
+                    right: dst.right + pad_r,
+                    bottom: dst.bottom + pad_b,
+                };
+            }
+        }
+    }
+    dst
+}
+
+/// Applies `kind` to a specific `hwnd` on its monitor's work area.
+pub fn snap_window(hwnd: HWND, kind: SnapKind) -> bool {
     unsafe {
         let mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
         let mut mi = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
@@ -143,12 +167,21 @@ pub fn snap_foreground(kind: SnapKind, exclude_hwnd: HWND) -> bool {
         let work = RectI { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
         let dst = target_rect(work, kind);
         let _ = ShowWindow(hwnd, SW_RESTORE);
-        let ok = SetWindowPos(hwnd, None, dst.left, dst.top, dst.width(), dst.height(), SWP_NOZORDER | SWP_SHOWWINDOW).is_ok();
+        let adjusted = compensate_dwm_frame(hwnd, dst);
+        let ok = SetWindowPos(hwnd, None, adjusted.left, adjusted.top, adjusted.width(), adjusted.height(), SWP_NOZORDER | SWP_SHOWWINDOW).is_ok();
         if ok {
             let _ = SetForegroundWindow(hwnd);
         }
         ok
     }
+}
+
+/// Applies `kind` to the topmost non-PixelPerch application window in Z-order.
+pub fn snap_foreground(kind: SnapKind, exclude_hwnd: HWND) -> bool {
+    let Some(hwnd) = find_target_window(exclude_hwnd) else {
+        return false;
+    };
+    snap_window(hwnd, kind)
 }
 
 /// Matches window-snapping commands from Search (triggers on `snap ...` or exact title).
@@ -208,6 +241,51 @@ mod tests {
             let mut pid = 0u32;
             unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
             assert_ne!(pid, unsafe { GetCurrentProcessId() });
+        }
+    }
+
+    #[test]
+    fn live_win32_oracle_snaps_real_window_to_monitor_work_area() {
+        use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, WS_OVERLAPPEDWINDOW, WS_VISIBLE};
+        use windows::core::w;
+        unsafe {
+            let hwnd = CreateWindowExW(
+                Default::default(),
+                w!("STATIC"),
+                w!("PixelPerchSnapOracle"),
+                WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                100,
+                100,
+                400,
+                300,
+                None,
+                None,
+                None,
+                None,
+            )
+            .expect("create disposable oracle window");
+
+            let mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+            let mut mi = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+            assert!(GetMonitorInfoW(mon, &mut mi).as_bool());
+            let work = RectI { left: mi.rcWork.left, top: mi.rcWork.top, right: mi.rcWork.right, bottom: mi.rcWork.bottom };
+            let expected = target_rect(work, SnapKind::LeftHalf);
+
+            assert!(snap_window(hwnd, SnapKind::LeftHalf), "snap_window must succeed");
+
+            // Independent Win32 oracle: read actual post-condition rect from OS
+            let mut actual = RECT::default();
+            let got_dwm = DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, (&raw mut actual).cast(), size_of::<RECT>() as u32).is_ok();
+            if !got_dwm {
+                GetWindowRect(hwnd, &mut actual).unwrap();
+            }
+            let _ = DestroyWindow(hwnd);
+
+            let tol = 20; // Allow minor Win11 DPI/theme border rounding
+            assert!((actual.left - expected.left).abs() <= tol, "left: {} vs {}", actual.left, expected.left);
+            assert!((actual.top - expected.top).abs() <= tol, "top: {} vs {}", actual.top, expected.top);
+            assert!((actual.right - expected.right).abs() <= tol, "right: {} vs {}", actual.right, expected.right);
+            assert!((actual.bottom - expected.bottom).abs() <= tol, "bottom: {} vs {}", actual.bottom, expected.bottom);
         }
     }
 }

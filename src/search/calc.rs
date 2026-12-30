@@ -555,4 +555,24 @@ mod tests {
         assert_eq!(answer("14:00 utc in cet").as_deref(), Some("15:00 CET"));
         assert_eq!(answer("#ff5500").as_deref(), Some("rgb(255, 85, 0) · hsl(20°, 100%, 50%)"));
     }
+
+    #[test]
+    fn differential_oracle_against_chrono_tz_matches_standard_timezones() {
+        use chrono::{TimeZone, Timelike};
+        use chrono_tz::Tz;
+        // Use a winter date (Jan 15) where standard offsets (EST/PST/CET/UTC/IST/JST) match IANA zones exactly
+        let cases: [(&str, Tz, Tz, u32, u32, &str); 5] = [
+            ("3pm pst in est", chrono_tz::Etc::GMTPlus8, chrono_tz::Etc::GMTPlus5, 15, 0, "EST"),
+            ("14:00 utc in cet", chrono_tz::UTC, chrono_tz::Etc::GMTMinus1, 14, 0, "CET"),
+            ("11pm utc in jst", chrono_tz::UTC, chrono_tz::Asia::Tokyo, 23, 0, "JST"),
+            ("12am est in utc", chrono_tz::Etc::GMTPlus5, chrono_tz::UTC, 0, 0, "UTC"),
+            ("12pm utc in ist", chrono_tz::UTC, chrono_tz::Asia::Kolkata, 12, 0, "IST"),
+        ];
+        for (query, from_tz, to_tz, h, m, label) in cases {
+            let src = from_tz.with_ymd_and_hms(2026, 1, 15, h, m, 0).unwrap();
+            let dst = src.with_timezone(&to_tz);
+            let oracle = format!("{:02}:{:02} {label}", dst.hour(), dst.minute());
+            assert_eq!(answer(query).as_deref(), Some(oracle.as_str()), "mismatch for {query}");
+        }
+    }
 }

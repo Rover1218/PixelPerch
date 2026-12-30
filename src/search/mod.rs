@@ -47,6 +47,49 @@ pub enum Target {
     QuickAction(String),
 }
 
+impl Target {
+    /// Single Source of Truth (SSOT) for result glyphs across island Search, dock Search, and Start.
+    pub fn glyph(&self) -> char {
+        match self {
+            Target::App(_) => '\u{ECAA}',
+            Target::Page(_) => '\u{E713}',
+            Target::File(_) => '\u{E8A5}',
+            Target::Web(_) => '\u{E774}',
+            Target::Answer(_) => '\u{E8EF}',
+            Target::Window(_) => '\u{E737}',
+            Target::Extension { .. } => '\u{EA86}',
+            Target::Snippet(_) => '\u{E8C8}',
+            Target::Ssh(_) => '\u{E756}',
+            Target::QuickAction(_) => '\u{E945}',
+        }
+    }
+
+    /// True for transient targets that should not be persisted in Recent history.
+    pub fn is_ephemeral(&self) -> bool {
+        matches!(
+            self,
+            Target::Answer(_)
+                | Target::Window(_)
+                | Target::Extension { .. }
+                | Target::Snippet(_)
+                | Target::Ssh(_)
+                | Target::QuickAction(_)
+        )
+    }
+
+    /// True when `Found.detail` is already formatted/raw rather than an i18n key.
+    pub fn shows_raw_detail(&self) -> bool {
+        matches!(
+            self,
+            Target::File(_)
+                | Target::Extension { .. }
+                | Target::Snippet(_)
+                | Target::Ssh(_)
+                | Target::QuickAction(_)
+        )
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Found {
     /// A settings page's in English (see `shown_name`).
@@ -70,10 +113,7 @@ impl Found {
     /// What it is, as shown: a file's folder as it is, "App" and
     /// "Settings" in the current language.
     pub fn shown_detail(&self) -> &str {
-        match self.target {
-            Target::File(_) | Target::Extension { .. } | Target::Snippet(_) | Target::Ssh(_) | Target::QuickAction(_) => &self.detail,
-            _ => tr(&self.detail),
-        }
+        if self.target.shows_raw_detail() { &self.detail } else { tr(&self.detail) }
     }
 }
 
