@@ -55,7 +55,7 @@ Back	Назад
 Background	Фон
 Backup	Резервне копіювання
 Battery on the dock	Індикатор акумулятора на доку
-Battery opens	Відкриває елементи керування PixelPerch на острівці або швидкі налаштування Windows
+Battery opens	Натискання піктограми акумулятора відкриває елементи керування PixelPerch на острівці або швидкі налаштування Windows
 Behaviour	Поведінка
 Black	Чорний
 Bluetooth	Bluetooth
@@ -754,7 +754,7 @@ Which assistants the AI tab shows	Які помічники відображаю
 Which monitor shows the island	На якому моніторі показувати острівець
 Which one?	Який саме?
 Which tabs the open island has, and their keys	Вкладки відкритого острівця та клавіші для них
-While something plays	Поки щось грає
+While something plays	Під час відтворення
 Wi-Fi	Wi-Fi
 Wi-Fi is off	Wi-Fi вимкнено
 Wi-Fi or cable; a click shows how fast it is	Wi-Fi чи кабельне підключення; одним кліком можна перевірити швидкість
