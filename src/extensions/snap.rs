@@ -1,12 +1,17 @@
 //! Native Windows Window Snapping adapted from Switchblade (`src/windows/window_frames.blood`).
-//! Computes target rects from the active monitor's work area (`crate::monitors::work_area`)
-//! and moves the foreground window via `SetWindowPos`.
+//! Finds the topmost real application window in Z-order (skipping PixelPerch's own process,
+//! cloaked/tool/desktop windows) and moves it to the target rect on its monitor's work area.
 
-use windows::Win32::Foundation::{HWND, RECT};
-use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONEAREST, MONITORINFO, GetMonitorInfoW, MonitorFromWindow};
+use windows::Win32::Foundation::{HWND, LPARAM, RECT};
+use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
+use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow};
+use windows::Win32::System::Threading::GetCurrentProcessId;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetForegroundWindow, SW_RESTORE, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos, ShowWindow,
+    EnumWindows, GWL_EXSTYLE, GetClassNameW, GetWindowLongPtrW, GetWindowRect, GetWindowThreadProcessId,
+    IsIconic, IsWindowVisible, SW_RESTORE, SWP_NOZORDER, SWP_SHOWWINDOW, SetForegroundWindow, SetWindowPos,
+    ShowWindow, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
 };
+use windows::core::BOOL;
 
 use crate::layout::RectI;
 use crate::search::score;
@@ -71,13 +76,64 @@ pub fn target_rect(work: RectI, kind: SnapKind) -> RectI {
     }
 }
 
-/// Applies `kind` to the current foreground window (skipping `exclude_hwnd` such as PixelPerch's own overlay).
-pub fn snap_foreground(kind: SnapKind, exclude_hwnd: HWND) -> bool {
-    unsafe {
-        let hwnd = GetForegroundWindow();
-        if hwnd.0.is_null() || hwnd == exclude_hwnd {
-            return false;
+/// Finds the topmost visible, non-cloaked application window in Z-order that does
+/// NOT belong to PixelPerch's own process (since PixelPerch's Search holds focus when Enter is pressed).
+pub fn find_target_window(exclude_hwnd: HWND) -> Option<HWND> {
+    struct FindCtx {
+        own_pid: u32,
+        exclude: HWND,
+        found: Option<HWND>,
+    }
+
+    unsafe extern "system" fn callback(hwnd: HWND, lparam: LPARAM) -> BOOL {
+        let ctx = unsafe { &mut *(lparam.0 as *mut FindCtx) };
+        if hwnd == ctx.exclude || !unsafe { IsWindowVisible(hwnd).as_bool() } || unsafe { IsIconic(hwnd).as_bool() } {
+            return BOOL(1);
         }
+        let mut pid = 0u32;
+        unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
+        if pid == 0 || pid == ctx.own_pid {
+            return BOOL(1);
+        }
+        let ex = unsafe { GetWindowLongPtrW(hwnd, GWL_EXSTYLE) } as u32;
+        if (ex & WS_EX_TOOLWINDOW.0) != 0 || (ex & WS_EX_NOACTIVATE.0) != 0 {
+            return BOOL(1);
+        }
+        let mut cloaked = 0u32;
+        if unsafe { DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, (&raw mut cloaked).cast(), size_of::<u32>() as u32) }.is_ok() && cloaked != 0 {
+            return BOOL(1);
+        }
+        let mut rect = RECT::default();
+        if unsafe { GetWindowRect(hwnd, &mut rect) }.is_err() || (rect.right - rect.left) < 50 || (rect.bottom - rect.top) < 50 {
+            return BOOL(1);
+        }
+        let mut cls = [0u16; 64];
+        let n = unsafe { GetClassNameW(hwnd, &mut cls) } as usize;
+        let class_name = String::from_utf16_lossy(&cls[..n]);
+        if matches!(class_name.as_str(), "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd" | "Windows.UI.Core.CoreWindow") {
+            return BOOL(1);
+        }
+        ctx.found = Some(hwnd);
+        BOOL(0) // Stop at the topmost real app window in Z-order
+    }
+
+    let mut ctx = FindCtx {
+        own_pid: unsafe { GetCurrentProcessId() },
+        exclude: exclude_hwnd,
+        found: None,
+    };
+    unsafe {
+        let _ = EnumWindows(Some(callback), LPARAM((&raw mut ctx) as isize));
+    }
+    ctx.found
+}
+
+/// Applies `kind` to the topmost non-PixelPerch application window in Z-order.
+pub fn snap_foreground(kind: SnapKind, exclude_hwnd: HWND) -> bool {
+    let Some(hwnd) = find_target_window(exclude_hwnd) else {
+        return false;
+    };
+    unsafe {
         let mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
         let mut mi = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
         if !GetMonitorInfoW(mon, &mut mi).as_bool() {
@@ -87,7 +143,11 @@ pub fn snap_foreground(kind: SnapKind, exclude_hwnd: HWND) -> bool {
         let work = RectI { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
         let dst = target_rect(work, kind);
         let _ = ShowWindow(hwnd, SW_RESTORE);
-        SetWindowPos(hwnd, None, dst.left, dst.top, dst.width(), dst.height(), SWP_NOZORDER | SWP_NOACTIVATE).is_ok()
+        let ok = SetWindowPos(hwnd, None, dst.left, dst.top, dst.width(), dst.height(), SWP_NOZORDER | SWP_SHOWWINDOW).is_ok();
+        if ok {
+            let _ = SetForegroundWindow(hwnd);
+        }
+        ok
     }
 }
 
@@ -138,5 +198,16 @@ mod tests {
         let hits = search("snap left");
         assert!(!hits.is_empty());
         assert_eq!(hits[0].1.kind, SnapKind::LeftHalf);
+    }
+
+    #[test]
+    fn finds_a_real_non_self_window_on_desktop() {
+        // On a live Windows desktop with at least one open window, find_target_window must
+        // never return a window owned by the test process itself.
+        if let Some(hwnd) = find_target_window(HWND::default()) {
+            let mut pid = 0u32;
+            unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
+            assert_ne!(pid, unsafe { GetCurrentProcessId() });
+        }
     }
 }
