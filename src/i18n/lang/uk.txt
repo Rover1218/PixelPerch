@@ -23,8 +23,8 @@ Accessibility	Доступність
 Account settings	Налаштування облікового запису
 Activation	Активація
 Add a reminder, e.g. Meeting 15:30	Додати нагадування, наприклад: «Зустріч о 15:30»
-Add a task, e.g. Pay rent friday	Додати завдання, наприклад: «Сплатити орендну плату в п’ятницю»
-Add a time, like 6pm or tomorrow	Вкажіть час, наприклад, 18:00 або «завтра»
+Add a task, e.g. Pay rent friday	Додати завдання, наприклад: «Оплатити оренду friday»
+Add a time, like 6pm or tomorrow	Вкажіть час, наприклад, 6pm або tomorrow
 Add your own	Додайте своє
 Airplane mode	Режим «У літаку»
 All	Усі
@@ -52,10 +52,10 @@ Auto	Авто
 Auto-hide	Автоматичне приховування
 Automatic	Автоматичний
 Back	Назад
-Background	Історія питання
+Background	Фон
 Backup	Резервне копіювання
 Battery on the dock	Індикатор акумулятора на доку
-Battery opens	Відкривається відсік для батареї
+Battery opens	Відкриває елементи керування PixelPerch на острівці або швидкі налаштування Windows
 Behaviour	Поведінка
 Black	Чорний
 Bluetooth	Bluetooth
@@ -75,7 +75,7 @@ Camera	Камера
 Can't be read	Неможливо прочитати
 Cancel	Скасувати
 Caps Lock	Caps Lock
-Cast	Акторський склад
+Cast	Трансляція
 Centred	По центру
 Change	Змінити
 Changing…	Змінюється…
@@ -85,10 +85,10 @@ Choose files	Виберіть файли
 City	Місто
 Clear	Очистити
 Clear all	Очистити все
-Clear all?	Все зрозуміло?
+Clear all?	Відхилити всі сповіщення?
 Clear sky	Ясне небо
-Clear unpinned?	Зняти фіксацію?
-Clear?	Зрозуміло?
+Clear unpinned?	Видалити всі незакріплені елементи?
+Clear?	Очистити історію?
 Click	Натисніть
 Click here to give it a star on GitHub	Натисніть тут, щоб поставити оцінку на GitHub
 Click here to rate it in the Microsoft Store	Натисніть тут, щоб поставити оцінку в Microsoft Store
@@ -101,7 +101,7 @@ Clipboard history, screenshots and wallpapers	Історія буфера обм
 Clipboard settings	Налаштування буфера обміну
 Clock	Годинник
 Clock on the dock	Годинник на доку
-Clock size	Розмір тактового генератора
+Clock size	Розмір годинника
 Clock while music plays	Годинник під час відтворення музики
 Close	Закрити
 Close after leaving	Закрити після виходу
@@ -240,7 +240,7 @@ Hover	Навести курсор
 How fast the dock moves	Швидкість руху дока
 How large the app icons are	Який розмір мають іконки застосунків
 How long the pointer rests before it opens	Як довго покажчик залишається на місці, перш ніж відкритися
-How long volume, caps lock… popups stay	Як довго залишаються активними клавіші Volume, Caps Lock… та спливаючі вікна
+How long volume, caps lock… popups stay	Як довго відображаються спливаючі вікна гучності, Caps Lock тощо
 How quickly the island opens and closes	Швидкість відкриття та закриття острівця
 How thick the dock is	Товщина дока
 How thick the line is over maximised windows	Якою є товщина лінії над вікнами, що розгорнуті на весь екран
@@ -390,7 +390,7 @@ None. Use the bell-off button on a notification to mute its app.	Немає. Н�
 None. Use the button on a clipboard item to skip its app.	Немає. Щоб пропустити застосунок, скористайтеся кнопкою на елементі буфера обміну.
 Normal	Звичайний
 Not adjustable on this screen	На цьому екрані не можна налаштувати
-Not all converted	Не всі навернулися
+Not all converted	Не всі файли перетворено
 Not available	Недоступно
 Not connected	Не підключено
 Not converted	Не перетворено
@@ -426,9 +426,9 @@ Off: nothing is counted. It never leaves your PC.	Вимкнено: нічого
 Off: the Windows key still opens Start	Вимкнено: клавіша Windows як і раніше відкриває меню «Пуск»
 Office couldn't be started	Не вдалося запустити Office
 Office couldn't convert that file	Office не зміг перетворити цей файл
-Office took too long	У офісі це зайняло занадто багато часу
+Office took too long	Office не вклався у відведений час
 Older days go at the next start or the next day	Минулі дні зникають під час наступного старту або наступного дня
-On	Про
+On	Увімкнено
 On GitHub, every hour; they are installed when you say so	На GitHub — щогодини; вони встановлюються, коли ви цього забажаєте
 On the closed island, between the cover and the bars	На закритому острівці, між обкладинкою та смужками
 On the island, 10 minutes before each one starts	На острівці — за 10 хвилин до початку кожного з них
@@ -490,8 +490,8 @@ PixelPerch's own dock	Власний док PixelPerch
 PixelPerch's own has live windows gliding past, the chosen one large	У грі PixelPerch повз ковзають «живі» вікна, а одне з них — велике
 PixelPerch's own has your pins, all apps, your account and power	У власному застосунку PixelPerch зберігаються ваші позначки, усі застосунки, ваш обліковий запис та налаштування живлення
 PixelPerch's own keeps its history apart from the island's	Історія компанії PixelPerch не перетинається з історією острівця
-Player doesn't report progress	Гравець не повідомляє про прогрес
-Player to follow	Гравець, за яким варто стежити
+Player doesn't report progress	Програвач не повідомляє про перебіг відтворення
+Player to follow	Програвач, за яким слід стежити
 Point at the closed island, or click it	Наведіть вказівник на закритий острівець або клацніть його
 Pop up when Windows' banners are off	Відображати, коли банери Windows вимкнені
 Popup time	Час відображення спливаючого вікна
@@ -503,7 +503,7 @@ Preview files with Space	Перегляд файлів за допомогою �
 Printers and scanners	Принтери та сканери
 Privacy and security	Конфіденційність та безпека
 Programs and Features	Програми та функції
-Project	Проєкт
+Project	Проєктування
 Project page	Сторінка проєкту
 Push the pointer against the edge to bring the dock back	Притисніть вказівник до краю, щоб повернути док на місце
 Quick	Швидко
@@ -528,7 +528,7 @@ Rest the pointer on the island at the top of the screen to open it. It starts wi
 Restart	Перезапустити
 Restore	Відновити
 Restore and restart	Відновити та перезапустити
-Right	Правильно
+Right	Праворуч
 Right-click an app to pin it here	Клацніть правою кнопкою миші на програмі, щоб закріпити її тут
 Rose	Роза
 Run as administrator	Запустити від імені адміністратора
@@ -570,9 +570,9 @@ Show in folder	Показати у папці
 Show it	Показати це
 Show notch	Показати виріз
 Show notifications	Показати сповіщення
-Show the current line on the closed island while playing	Під час гри показувати поточний рядок на закритому острівці
+Show the current line on the closed island while playing	Під час відтворення показувати поточний рядок на закритому острівці
 Show tray icon	Показати значок у треї
-Showers	Душові кабіни
+Showers	Зливи
 Shown beside the time; Windows means your short date	Показано поруч із часом; «Windows» означає, що дата вказана у скороченому форматі
 Shown when you have more than one; a click switches	Відображається, коли їх більше одного; клацанням можна перемикатися
 Shows when it's muted or in use; a click opens its settings	Показує, чи пристрій вимкнено чи використовується; клацанням відкриваються його налаштування
@@ -593,15 +593,15 @@ Sound on the dock	Звук на доку
 Sound output	Вихід звуку
 Space	Космос
 Space between an island dock and the screen edge	Відстань між доком острівця та краєм екрана
-Speakers	Доповідачі
-Start	Почати
+Speakers	Динаміки
+Start	Пуск
 Start at the top and add below, or centred along the side	Почніть зверху і додайте текст нижче або вирівняйте по центру вздовж сторони
 Start button	Кнопка «Пуск»
 Start on the dock	Кнопка «Пуск» на доку
-Start opens	Початок відкриття
+Start opens	Кнопка «Пуск» відкриває
 Start settings	Налаштування меню «Пуск»
 Start with Windows	Почніть з Windows
-Startup apps	Застосунки для стартапів
+Startup apps	Застосунки автозавантаження
 Startup, updates and where the island shows	Запуск, оновлення та розташування острівця
 Stay visible on notifications	Залишайтеся на виду у сповіщеннях
 Sticky keys	Функція «Застряглі клавіші»
@@ -633,7 +633,7 @@ That folder can't be written to	У цю папку неможливо запис
 That isn't a calendar link: copy the link first, then press Paste link.	Це не посилання на календар: спочатку скопіюйте посилання, а потім натисніть «Вставити посилання».
 That kind of file can't be converted	Такий файл неможливо конвертувати
 That link gives a web page, not a calendar: copy the secret (iCal) address.	Це посилання веде на веб-сторінку, а не на календар: скопіюйте приховану (iCal) адресу.
-That picture couldn't be written	Цю картину неможливо було б описати
+That picture couldn't be written	Не вдалося зберегти зображення
 That time is over	Ці часи минули
 The AI apps on this PC are all in the AI tab.	Усі застосунки ШІ на цьому ПК відображаються на вкладці «ШІ».
 The AI tab is full: hide one to add another.	Вкладка «ШІ» заповнена: приховайте один застосунок, щоб додати інший.
@@ -659,7 +659,7 @@ Their copies stay out of the history	Їхні копії не входять д�
 Theme	Тема
 Theme, shape and size of the island	Тема, форма та розмір острівця
 Themes	Теми
-Themes without an accent of their own use it, and follow when it changes	Теми, які не мають власного наголосу, використовують його та змінюють його відповідно до змін наголосу
+Themes without an accent of their own use it, and follow when it changes	Теми без власного акцентного кольору використовують системний і змінюються разом із ним
 Then go to another folder or app and drag them out again	Потім перейдіть до іншої папки або програми та знову перетягніть їх звідти
 There is no room for the pictures	Для цих зображень немає місця
 There is no room to work in	Тут немає місця для роботи
@@ -727,10 +727,10 @@ View account	Переглянути обліковий запис
 View my benefits	Переглянути мої пільги
 Violet	Фіолетовий
 Voice access	Голосовий доступ
-Volume	Обсяг
+Volume	Гучність
 Volume mixer	Регулятор гучності
-Volume per app	Обсяг на застосунок
-Volume with the wheel	Об'єм за допомогою коліщатка
+Volume per app	Гучність окремих застосунків
+Volume with the wheel	Гучність коліщатком
 Volume, Wi-Fi and more in one click	Гучність, Wi-Fi та інші функції — одним клацанням
 Wait for this one first	Спочатку дочекайтеся цього
 Wallpaper	Шпалери
@@ -806,7 +806,7 @@ You're all caught up	Ви вже все наздогнали
 Your calendars	Ваші календарі
 Your info	Ваші дані
 Your {} minute timer	Ваш таймер на {} хвилин
-Yours	З повагою
+Yours	Власні
 admin	адміністратор
 min	хв
 not on this PC yet	на цьому ПК ще немає
@@ -822,7 +822,7 @@ under 1 min	менше 1 хвилини
 {} done	{} готово
 {} events	{} події
 {} files saved	{} файлів збережено
-{} free	{} безкоштовно
+{} free	Вільно: {}
 {} h	{} h
 {} h {} min	{} год {} хв
 {} is out of range	{} виходить за межі діапазону
@@ -838,7 +838,7 @@ under 1 min	менше 1 хвилини
 {} videos	{} відео
 {} — {} windows	{} — {} вікна
 {}% less	{}% менше
-{}% more	{}% далі
+{}% more	{}% більше
 {}, feels like {}	{}, здається, що {}
 {}: open the island and click Update	{}: відкрийте «Острів» і натисніть «Оновити»
 {}d	{}d
