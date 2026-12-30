@@ -19,6 +19,7 @@ Accessibility	Специальные возможности
 Activation	Активация
 Add a time, like 6pm or tomorrow	Добавьте время, например 18:00 или tomorrow
 Airplane mode	Режим «в самолете»
+Alarm	Будильник
 All	Все
 All apps	Все приложения
 All day	Весь день

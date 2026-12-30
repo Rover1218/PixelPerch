@@ -19,6 +19,7 @@ Accessibility	Barrierefreiheit
 Activation	Aktivierung
 Add a time, like 6pm or tomorrow	Uhrzeit angeben, z. B. 18:00 oder „tomorrow“
 Airplane mode	Flugzeugmodus
+Alarm	Wecker
 All	Alle
 All apps	Alle Apps
 All day	Ganztägig

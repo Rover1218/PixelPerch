@@ -19,6 +19,7 @@ Accessibility	접근성
 Activation	정품 인증
 Add a time, like 6pm or tomorrow	시간을 추가하세요(예: 내일 오후 3시)
 Airplane mode	비행기 모드
+Alarm	알람
 All	전체
 All apps	모든 앱
 All day	종일

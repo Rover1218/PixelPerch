@@ -18,6 +18,7 @@ Accessibility	Hỗ trợ tiếp cận
 Activation	Kích hoạt
 Add a time, like 6pm or tomorrow	Thêm giờ, ví dụ 6pm hoặc “tomorrow”
 Airplane mode	Chế độ máy bay
+Alarm	Báo thức
 All	Tất cả
 All apps	Tất cả ứng dụng
 All day	Cả ngày

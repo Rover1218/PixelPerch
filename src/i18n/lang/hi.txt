@@ -19,6 +19,7 @@ Accessibility	पहुँच-योग्यता
 Activation	सक्रियण
 Add a time, like 6pm or tomorrow	समय जोड़ें, जैसे 6pm या tomorrow
 Airplane mode	हवाई जहाज़ मोड
+Alarm	अलार्म
 All	सभी
 All apps	सभी ऐप्स
 All day	पूरे दिन

@@ -63,6 +63,15 @@ enum Access {
     Allowed,
 }
 
+// Windows Clock sometimes sends the alarm resource key as the title.
+fn notification_title(item: &NotifItem) -> &str {
+    if item.title == "ms-resource:AlarmButton/Content" && item.aumid.eq_ignore_ascii_case("Microsoft.WindowsAlarms_8wekyb3d8bbwe!App") {
+        tr("Alarm")
+    } else {
+        &item.title
+    }
+}
+
 /// Items that should pop up: new since the last list, not muted, and only
 /// after the first list (what was already there at start isn't news).
 /// `banner`: whether Windows lets the item's app show banners.
@@ -266,7 +275,7 @@ impl NotifPanel {
         if allow_popups(popups_enabled, suppressed) {
             self.popups.extend(fresh.iter().map(|i| PopupKind::Notification {
                 app: i.app.clone(),
-                title: i.title.clone(),
+                title: notification_title(i).into(),
                 body: i.body.clone(),
                 aumid: i.aumid.clone(),
             }));
@@ -383,7 +392,7 @@ impl NotifPanel {
         let x = pic.x + pic.w + 10.0;
         let w = r.x + r.w - 94.0 - x;
         let title = TextStyle { size: 12.5, weight: 700, color: theme.text, ..TextStyle::default() };
-        p.text(&it.title, RectF { x, y: r.y + 8.0, w, h: 18.0 }, &title);
+        p.text(notification_title(it), RectF { x, y: r.y + 8.0, w, h: 18.0 }, &title);
         let body = TextStyle { size: 12.0, color: theme.subtext, ..TextStyle::default() };
         let line = it.body.lines().next().unwrap_or("");
         p.text(line, RectF { x, y: r.y + 28.0, w, h: 18.0 }, &body);
@@ -710,6 +719,22 @@ mod tests {
         assert_eq!(unread_badge(3).as_deref(), Some("3"));
         assert_eq!(unread_badge(9).as_deref(), Some("9"));
         assert_eq!(unread_badge(12).as_deref(), Some("9+"));
+    }
+
+    #[test]
+    fn only_the_clock_apps_alarm_key_is_shown_as_an_alarm() {
+        let popup = |aumid: &str, title: &str| {
+            let mut panel = panel_for_test();
+            let item = NotifItem { aumid: aumid.into(), title: title.into(), body: "Morning run".into(), ..n(1, "Clock") };
+            panel.apply_snapshot(&[item], 1_000, &[], false, true, false, &mut |_| Allowed::Banner);
+            crate::popups::popup_content(&panel.popups[0])
+        };
+        let clock = "Microsoft.WindowsAlarms_8wekyb3d8bbwe!App";
+        let key = "ms-resource:AlarmButton/Content";
+        let alarm = popup(clock, key);
+        assert_eq!((alarm.title.as_str(), alarm.detail.as_str()), ("Clock · Alarm", "Morning run"));
+        assert_eq!(popup(clock, "Timer").title, "Clock · Timer");
+        assert_eq!(popup("Other.App", key).title, "Clock · ms-resource:AlarmButton/Content");
     }
 
     #[test]

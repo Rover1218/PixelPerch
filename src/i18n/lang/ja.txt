@@ -19,6 +19,7 @@ Accessibility	アクセシビリティ
 Activation	ライセンス認証
 Add a time, like 6pm or tomorrow	「明日15時」のように時刻を追加してください
 Airplane mode	機内モード
+Alarm	アラーム
 All	すべて
 All apps	すべてのアプリ
 All day	終日

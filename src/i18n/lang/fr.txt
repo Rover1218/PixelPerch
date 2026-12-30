@@ -19,6 +19,7 @@ Accessibility	Accessibilité
 Activation	Activation
 Add a time, like 6pm or tomorrow	Ajoutez une heure, comme 18:00 ou « tomorrow »
 Airplane mode	Mode Avion
+Alarm	Alarme
 All	Tout
 All apps	Toutes les applications
 All day	Toute la journée

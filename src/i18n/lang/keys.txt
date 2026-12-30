@@ -21,6 +21,7 @@ Add a task, e.g. Pay rent friday
 Add a time, like 6pm or tomorrow
 Add your own
 Airplane mode
+Alarm
 All
 All apps
 All day

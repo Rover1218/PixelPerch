@@ -24,6 +24,7 @@ Add a task, e.g. Pay rent friday	הוסף משימה, לדוגמה Pay rent frid
 Add a time, like 6pm or tomorrow	הוסף שעה, כמו 6pm או tomorrow
 Add your own	הוסף משלך
 Airplane mode	מצב טיסה
+Alarm	שעון מעורר
 All	הכול
 All apps	כל היישומים
 All day	כל היום

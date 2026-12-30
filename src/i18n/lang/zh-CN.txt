@@ -19,6 +19,7 @@ Accessibility	辅助功能
 Activation	激活
 Add a time, like 6pm or tomorrow	请加上时间，例如“明天下午3点”
 Airplane mode	飞行模式
+Alarm	闹钟
 All	全部
 All apps	所有应用
 All day	全天

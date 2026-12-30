@@ -20,6 +20,7 @@ Activation	Etkinleştirme
 Add a reminder, e.g. Meeting 15:30	Anımsatıcı ekleyin, ör. Toplantı 15:30
 Add a time, like 6pm or tomorrow	Zaman ekleyin, ör. 18:00 veya yarın
 Airplane mode	Uçak modu
+Alarm	Alarm
 All	Tümü
 All apps	Tüm uygulamalar
 All day	Tüm gün
