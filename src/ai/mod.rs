@@ -3,6 +3,7 @@
 //! the app; PixelPerch itself sends them nothing.
 
 pub mod panel;
+mod tabs;
 
 use crate::config::{AiApp, AiCfg};
 use crate::settings::edit::toml_string;
@@ -223,11 +224,14 @@ const ASSISTANTS: [&str; 22] = [
 ];
 
 pub fn looks_like_assistant(name: &str) -> bool {
-    let n = name.to_lowercase();
+    ASSISTANTS.iter().any(|w| has_word(name, w))
+}
+
+/// Whether `text` has `word` in it as a whole word, in any case.
+fn has_word(text: &str, word: &str) -> bool {
+    let (n, w) = (text.to_lowercase(), word.trim().to_lowercase());
     let edge = |c: Option<char>| c.is_none_or(|c| !c.is_alphanumeric());
-    ASSISTANTS.iter().any(|w| {
-        n.match_indices(w).any(|(i, _)| edge(n[..i].chars().next_back()) && edge(n[i + w.len()..].chars().next()))
-    })
+    !w.is_empty() && n.match_indices(&w).any(|(i, _)| edge(n[..i].chars().next_back()) && edge(n[i + w.len()..].chars().next()))
 }
 
 /// The assistants among the apps (name, AppUserModelID) Windows lists that

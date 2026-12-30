@@ -5,7 +5,6 @@ use std::time::Instant;
 
 use super::{Face, Tile, reordered, tiles};
 use crate::config::{Rgba, Theme};
-use crate::controls::system;
 use crate::events::AppEvent;
 use crate::layout::RectF;
 use crate::panels::{Ctx, Panel, PanelId};
@@ -174,7 +173,7 @@ impl AiPanel {
     fn open_tile(&self, index: usize, ctx: &mut Ctx) {
         if let Some(item) = self.tiles.get(index) {
             if super::is_site(&item.target) {
-                system::open(&item.target);
+                super::tabs::open(&item.name, &item.target);
             } else if super::opens(&item.target) && !crate::taskbar::pins::invoke_item(&item.target) {
                 crate::log::debug("ai: the app did not start");
             }

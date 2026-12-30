@@ -14,6 +14,7 @@ PC.
 | What you copy | the clipboard history | at most 200 items unless you choose another number, until you delete them |
 | Your notifications, if Windows gives it access | to show them in the island | not saved |
 | Which app is in front and which run behind it | screen time: names of apps and minutes | 14 days, or up to 2 years if you choose so in Settings, Tabs (on a PC used on less than three days in four weeks: as many days of use), until you delete it |
+| The titles of your open browser tabs and the address of the one in front, when you click a website in the AI tab | to go to its tab instead of opening another | not saved |
 | Wi-Fi networks nearby, when you open their list | to show and join them. Windows counts this as your location and asks you first | not saved |
 | What plays on your PC | the music tab, and the dock's own Start if you use it | not saved |
 | Your Windows account's name and picture, and the address of a Microsoft account | to show them in the dock's own Start, if you use it | not saved |
