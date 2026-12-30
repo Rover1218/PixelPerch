@@ -845,3 +845,10 @@ Pin lyrics over maximised windows	Şarkı sözlerini ekranı kaplayan pencereler
 Keep closed-island lyrics visible instead of shrinking to a thin line	Kapalı ada ince bir çizgiye dönüşmek yerine şarkı sözlerini göstermeye devam eder
 Stay visible on notifications	Bildirimlerde görünür kal
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	Otomatik gizleme açıkken: bir uygulamanın okunmamış bildirimi varken veya yanıp sönerken görev çubuğunu görünür tutar
+Already in the list.	Zaten listede.
+Ignore in fullscreen	Tam ekranda yoksay
+None. Pick an open app below, or paste its name.	Yok. Aşağıdan açık bir uygulama seçin veya adını yapıştırın.
+Open apps	Açık uygulamalar
+Paste name	Adı yapıştır
+The clipboard has no app name.	Panoda uygulama adı yok.
+These apps never hide the island	Bu uygulamalar adayı hiçbir zaman gizlemez

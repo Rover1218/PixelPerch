@@ -846,3 +846,10 @@ Pin lyrics over maximised windows	הצמדת מילות השיר מעל חלונ
 Keep closed-island lyrics visible instead of shrinking to a thin line	כשהאי סגור, הוא ממשיך להציג את מילות השיר במקום להצטמצם לקו דק
 Stay visible on notifications	השאר גלוי בעת התראות
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	כאשר הסתרה אוטומטית פעילה: משאיר את הסרגל גלוי כל עוד לאפליקציה יש התראה שלא נקראה או שהיא מהבהבת
+Already in the list.	כבר נמצא ברשימה.
+Ignore in fullscreen	התעלם במסך מלא
+None. Pick an open app below, or paste its name.	אין. בחר אפליקציה פתוחה למטה, או הדבק את שמה.
+Open apps	אפליקציות פתוחות
+Paste name	הדבק שם
+The clipboard has no app name.	אין שם אפליקציה בלוח.
+These apps never hide the island	אפליקציות אלו לעולם לא מסתירות את האי

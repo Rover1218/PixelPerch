@@ -845,3 +845,10 @@ Pin lyrics over maximised windows	Ghim lời bài hát trên cửa sổ phóng t
 Keep closed-island lyrics visible instead of shrinking to a thin line	Đảo khi đóng vẫn hiển thị lời bài hát thay vì thu lại thành một đường mảnh
 Stay visible on notifications	Giữ hiển thị khi có thông báo
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	Khi bật Tự động ẩn: giữ thanh dock hiển thị trong khi một ứng dụng có thông báo chưa đọc hoặc nhấp nháy
+Already in the list.	Đã có trong danh sách.
+Ignore in fullscreen	Bỏ qua khi toàn màn hình
+None. Pick an open app below, or paste its name.	Không có. Chọn một ứng dụng đang mở bên dưới hoặc dán tên ứng dụng.
+Open apps	Ứng dụng đang mở
+Paste name	Dán tên
+The clipboard has no app name.	Bộ nhớ tạm không có tên ứng dụng.
+These apps never hide the island	Các ứng dụng này không bao giờ ẩn đảo

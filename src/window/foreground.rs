@@ -18,8 +18,8 @@ use windows::Win32::System::SystemInformation::GetTickCount64;
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::WindowsAndMessaging::{
     EVENT_OBJECT_LOCATIONCHANGE, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZESTART, EnumWindows, GWL_EXSTYLE, GWL_STYLE, GetForegroundWindow, GetWindowLongW, GetWindowRect,
-    GetWindowThreadProcessId, IsIconic, IsWindowArranged, IsWindowVisible, IsZoomed, OBJID_WINDOW, PostMessageW, WINEVENT_OUTOFCONTEXT,
-    WINEVENT_SKIPOWNPROCESS, WS_CAPTION, WS_EX_TOPMOST, WS_THICKFRAME,
+    GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowArranged, IsWindowVisible, IsZoomed, OBJID_WINDOW, PostMessageW, WINEVENT_OUTOFCONTEXT,
+    WINEVENT_SKIPOWNPROCESS, WS_CAPTION, WS_EX_LAYERED, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_THICKFRAME,
 };
 use windows::core::BOOL;
 
@@ -90,18 +90,129 @@ pub fn screen_state(windows: &[AppWindow], screen: RectI) -> (bool, bool) {
     (front.is_some_and(fills), windows.iter().any(|w| w.zoomed || fills(w) || snapped_under_island(w, screen)))
 }
 
+/// Whether `ex_style` marks a layered, click-through overlay (such as a
+/// desktop pet or HUD) that cannot be a real fullscreen game or video.
+pub fn is_click_through_overlay(ex_style: u32) -> bool {
+    ex_style & WS_EX_LAYERED.0 != 0 && ex_style & WS_EX_TRANSPARENT.0 != 0
+}
+
+fn exe_file_name(path: &str) -> &str {
+    path.rsplit(['\\', '/']).next().unwrap_or(path)
+}
+
+fn strip_exe(name: &str) -> &str {
+    name.strip_suffix(".exe").or_else(|| name.strip_suffix(".EXE")).unwrap_or(name)
+}
+
+/// Whether a window whose program is `exe` and title is `title` matches any
+/// entry in `ignore` (case-insensitive exe name, stem, full path, or title).
+pub fn is_ignored(exe: &str, title: &str, ignore: &[String]) -> bool {
+    if ignore.is_empty() {
+        return false;
+    }
+    let file = exe_file_name(exe.trim());
+    let stem = strip_exe(file);
+    let title = title.trim();
+    ignore.iter().any(|raw| {
+        let pat = raw.trim();
+        if pat.is_empty() {
+            return false;
+        }
+        let pat_stem = strip_exe(pat);
+        (!file.is_empty() && (file.eq_ignore_ascii_case(pat) || (!pat_stem.is_empty() && stem.eq_ignore_ascii_case(pat_stem))))
+            || (!exe.is_empty() && exe.trim().eq_ignore_ascii_case(pat))
+            || (!title.is_empty() && title.eq_ignore_ascii_case(pat))
+    })
+}
+
+fn window_title(hwnd: HWND) -> String {
+    unsafe {
+        let n = GetWindowTextLengthW(hwnd);
+        if n <= 0 {
+            return String::new();
+        }
+        let mut buf = vec![0u16; n as usize + 1];
+        let got = GetWindowTextW(hwnd, &mut buf);
+        String::from_utf16_lossy(&buf[..got.max(0) as usize])
+    }
+}
+
+/// Whether `hwnd` should be excluded from fullscreen and maximised-window
+/// detection (either a click-through transparent overlay, or listed in
+/// `ignore`).
+pub fn ignored_hwnd(hwnd: HWND, ignore: &[String]) -> bool {
+    let ex = unsafe { GetWindowLongW(hwnd, GWL_EXSTYLE) } as u32;
+    if is_click_through_overlay(ex) {
+        return true;
+    }
+    if ignore.is_empty() {
+        return false;
+    }
+    let (_, exe) = crate::taskbar::winwatch::process_of(hwnd);
+    let title = window_title(hwnd);
+    is_ignored(&exe, &title, ignore)
+}
+
+/// Sorted, unique executable names of currently visible application windows
+/// (including visible desktop overlays), for Settings to offer one-click
+/// fullscreen exclusions.
+pub fn running_app_names() -> Vec<String> {
+    struct Walk(Vec<String>);
+    unsafe extern "system" fn each(hwnd: HWND, lp: LPARAM) -> BOOL {
+        // SAFETY: lp is the &mut Walk passed below, alive for the call.
+        let walk = unsafe { &mut *(lp.0 as *mut Walk) };
+        unsafe {
+            if !IsWindowVisible(hwnd).as_bool() || crate::taskbar::winwatch::is_this_program(hwnd.0 as isize) {
+                return BOOL(1);
+            }
+            let f = facts(hwnd);
+            if is_desktop(&f.class) {
+                return BOOL(1);
+            }
+            let ex = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
+            let overlay = is_click_through_overlay(ex) && {
+                let mut r = RECT::default();
+                GetWindowRect(hwnd, &mut r).is_ok() && r.right - r.left >= 100 && r.bottom - r.top >= 100
+            };
+            if !counts_as_task(&f) && !overlay {
+                return BOOL(1);
+            }
+            let (_, exe) = crate::taskbar::winwatch::process_of(hwnd);
+            let name = exe_file_name(&exe);
+            if name.is_empty()
+                || name.eq_ignore_ascii_case("explorer.exe")
+                || name.eq_ignore_ascii_case("TextInputHost.exe")
+                || name.eq_ignore_ascii_case("ApplicationFrameHost.exe")
+            {
+                return BOOL(1);
+            }
+            if !walk.0.iter().any(|existing| existing.eq_ignore_ascii_case(name)) {
+                walk.0.push(name.to_string());
+            }
+        }
+        BOOL(1)
+    }
+    let mut walk = Walk(Vec::new());
+    unsafe {
+        let _ = EnumWindows(Some(each), LPARAM(&mut walk as *mut Walk as isize));
+    }
+    walk.0.sort_by_cached_key(|s| s.to_lowercase());
+    walk.0
+}
+
 /// The app windows on the screen at `screen` that can matter to
 /// `screen_state`: the front one, every one covering the screen, and the
 /// desktop.
-pub fn app_windows(screen: RectI) -> Vec<AppWindow> {
-    struct Walk {
+pub fn app_windows(screen: RectI, ignore: &[String]) -> Vec<AppWindow> {
+    struct Walk<'a> {
         monitor: HMONITOR,
         screen: RectI,
+        ignore: &'a [String],
         found: Vec<AppWindow>,
     }
     unsafe extern "system" fn each(hwnd: HWND, lp: LPARAM) -> BOOL {
         // SAFETY: lp is the &mut Walk passed below, alive for the call.
-        let walk = unsafe { &mut *(lp.0 as *mut Walk) };
+        let walk = unsafe { &mut *(lp.0 as *mut Walk<'_>) };
         unsafe {
             if !IsWindowVisible(hwnd).as_bool() || IsIconic(hwnd).as_bool() {
                 return BOOL(1);
@@ -122,7 +233,7 @@ pub fn app_windows(screen: RectI) -> Vec<AppWindow> {
             }
             let f = facts(hwnd);
             let desktop = is_desktop(&f.class) && is_fullscreen(rect, walk.screen, "");
-            if desktop || counts_as_task(&f) {
+            if desktop || (counts_as_task(&f) && !ignored_hwnd(hwnd, walk.ignore)) {
                 let framed = GetWindowLongW(hwnd, GWL_STYLE) as u32 & (WS_THICKFRAME.0 | WS_CAPTION.0) != 0;
                 let topmost = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST.0 != 0;
                 walk.found.push(AppWindow { rect, class: f.class, zoomed, framed, topmost, snapped });
@@ -131,9 +242,9 @@ pub fn app_windows(screen: RectI) -> Vec<AppWindow> {
         BOOL(1)
     }
     let r = RECT { left: screen.left, top: screen.top, right: screen.right, bottom: screen.bottom };
-    let mut walk = Walk { monitor: unsafe { MonitorFromRect(&r, MONITOR_DEFAULTTONEAREST) }, screen, found: Vec::new() };
+    let mut walk = Walk { monitor: unsafe { MonitorFromRect(&r, MONITOR_DEFAULTTONEAREST) }, screen, ignore, found: Vec::new() };
     unsafe {
-        let _ = EnumWindows(Some(each), LPARAM(&mut walk as *mut Walk as isize));
+        let _ = EnumWindows(Some(each), LPARAM(&mut walk as *mut Walk<'_> as isize));
     }
     walk.found
 }
@@ -344,5 +455,26 @@ mod tests {
         assert_eq!(screen_state(&[desktop.clone(), full.clone(), max.clone()], SCREEN), (false, false));
         assert_eq!(screen_state(&[full, desktop.clone()], SCREEN), (true, true));
         assert_eq!(screen_state(&[max, desktop], SCREEN), (false, true));
+    }
+
+    #[test]
+    fn click_through_layered_overlays_are_ignored() {
+        assert!(is_click_through_overlay(WS_EX_LAYERED.0 | WS_EX_TRANSPARENT.0 | WS_EX_TOPMOST.0));
+        assert!(!is_click_through_overlay(WS_EX_LAYERED.0));
+        assert!(!is_click_through_overlay(WS_EX_TRANSPARENT.0));
+        assert!(!is_click_through_overlay(WS_EX_TOPMOST.0));
+    }
+
+    #[test]
+    fn fullscreen_ignore_matches_exe_stem_path_or_title() {
+        let exe = r"C:\Apps\DesktopPet\DesktopPet.exe";
+        let title = "Desktop Pet";
+        assert!(!is_ignored(exe, title, &[]));
+        assert!(!is_ignored(exe, title, &["".into(), "   ".into(), ".exe".into()]));
+        assert!(is_ignored(exe, title, &["desktoppet.exe".into()]));
+        assert!(is_ignored(exe, title, &["DesktopPet".into()]));
+        assert!(is_ignored(exe, title, &["desktop pet".into()]));
+        assert!(is_ignored(exe, title, &[r"c:\apps\desktoppet\desktoppet.exe".into()]));
+        assert!(!is_ignored(exe, title, &["browser.exe".into()]));
     }
 }

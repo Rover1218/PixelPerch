@@ -845,3 +845,10 @@ Pin lyrics over maximised windows	अधिकतम आकार की वि�
 Keep closed-island lyrics visible instead of shrinking to a thin line	बंद आइलैंड को पतली लाइन में समेटने के बजाय उस पर गाने के बोल दिखाते रहें
 Stay visible on notifications	सूचनाओं पर दृश्यमान रहें
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	ऑटो-हाइड चालू होने पर: जब तक किसी ऐप में अपठित सूचना हो या वह फ़्लैश कर रहा हो, डॉक को बाहर रखें
+Already in the list.	पहले से सूची में है।
+Ignore in fullscreen	फ़ुलस्क्रीन में अनदेखा करें
+None. Pick an open app below, or paste its name.	कोई नहीं। नीचे कोई खुला ऐप चुनें, या उसका नाम पेस्ट करें।
+Open apps	खुले ऐप्स
+Paste name	नाम पेस्ट करें
+The clipboard has no app name.	क्लिपबोर्ड में कोई ऐप नाम नहीं है।
+These apps never hide the island	ये ऐप्स कभी आइलैंड को नहीं छिपाते

@@ -25,6 +25,7 @@ All
 All apps
 All day
 Allow it in Windows Settings › Privacy & security › Notifications
+Already in the list.
 Alt+Space
 Alt+Tab shows
 Alt+`
@@ -244,6 +245,7 @@ Icon zoom
 Icons by the clock
 Icons grow under the pointer
 Icons on a side dock
+Ignore in fullscreen
 Images
 In Explorer and on the desktop; arrow keys go on, Space or Esc closes
 In {} days
@@ -380,6 +382,7 @@ No place by that name
 No screenshot
 No sound device
 No wireless displays found
+None. Pick an open app below, or paste its name.
 None. Use the bell-off button on a notification to mute its app.
 None. Use the button on a clipboard item to skip its app.
 Normal
@@ -439,6 +442,7 @@ Open Outlook's shared calendar settings with the button below.
 Open PixelPerch when you sign in
 Open Todoist's integration settings with the button below.
 Open after hovering
+Open apps
 Open config file
 Open corners
 Open data folder
@@ -459,6 +463,7 @@ Paired
 Partly cloudy
 Paste
 Paste link
+Paste name
 Paste on click
 Pause notch
 Paused
@@ -635,6 +640,7 @@ The Windows logo in your accent colour, or in Windows' blue
 The backup couldn't be restored. Nothing was changed.
 The backup couldn't be saved.
 The button beside Start
+The clipboard has no app name.
 The clipboard has no link or program path.
 The closed island stays a thin line; hover it to see the music
 The dock sits in the middle of this edge
@@ -659,6 +665,7 @@ There is no room for the pictures
 There is no room to work in
 There is no update
 There is no wallpaper of your own to go back to
+These apps never hide the island
 These never pop up
 Thin line
 Thin line thickness

@@ -845,3 +845,10 @@ Pin lyrics over maximised windows	Songtext über maximierten Fenstern anheften
 Keep closed-island lyrics visible instead of shrinking to a thin line	Die geschlossene Insel zeigt den Songtext weiter an, statt zu einer dünnen Linie zu schrumpfen
 Stay visible on notifications	Bei Benachrichtigungen sichtbar bleiben
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	Bei aktivem automatischem Ausblenden: Dock sichtbar lassen, solange eine App ungelesene Benachrichtigungen hat oder blinkt
+Already in the list.	Bereits in der Liste.
+Ignore in fullscreen	Im Vollbild ignorieren
+None. Pick an open app below, or paste its name.	Keine. Wähle unten eine geöffnete App aus oder füge ihren Namen ein.
+Open apps	Geöffnete Apps
+Paste name	Namen einfügen
+The clipboard has no app name.	Die Zwischenablage enthält keinen App-Namen.
+These apps never hide the island	Diese Apps blenden die Insel nie aus

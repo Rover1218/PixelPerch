@@ -38,6 +38,8 @@ pub enum Control {
     Skipped,
     /// Muted apps as chips; × unmutes.
     Muted,
+    /// Apps excluded from fullscreen hiding, with running apps to pick from.
+    FullscreenIgnore,
     /// Data folder path and buttons.
     DataFolder,
     /// Settings, notes, tasks and reminders into a file and back (#154).
@@ -86,6 +88,7 @@ impl Control {
             Control::Themes
                 | Control::Muted
                 | Control::Skipped
+                | Control::FullscreenIgnore
                 | Control::DataFolder
                 | Control::Backup
                 | Control::Updates
@@ -186,6 +189,7 @@ pub fn pages() -> Vec<Page> {
                 ).apart(),
                 row(k!("Hide in fullscreen"), k!("Games and videos get the whole screen"), toggle("island", "hide_in_fullscreen", |c| c.island.hide_in_fullscreen)),
                 row(k!("Always show clock in fullscreen"), k!("Keeps the clock pill visible even when a fullscreen app is open"), toggle("island", "fullscreen_clock", |c| c.island.fullscreen_clock)),
+                row(k!("Ignore in fullscreen"), k!("These apps never hide the island"), Control::FullscreenIgnore),
                 row(
                     k!("Over maximised windows"),
                     k!("Shrink to a thin line so it never covers tabs"),
@@ -829,7 +833,7 @@ mod tests {
 
     #[test]
     fn rows_are_grouped_into_cards() {
-        assert_eq!(cards_of("General"), [0..3, 3..4, 4..10, 10..14, 14..15]);
+        assert_eq!(cards_of("General"), [0..3, 3..4, 4..7, 7..8, 8..11, 11..15, 15..16]);
         // The theme cards stand alone; sizes and corners each have their own card.
         assert_eq!(cards_of("Appearance"), [0..1, 1..5, 5..10, 10..13]);
         let behaviour = cards_of("Behaviour");

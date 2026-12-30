@@ -145,7 +145,17 @@ impl Host {
     /// The windows changed: docks go or come back as `hide` says.
     pub(super) fn refresh_hiding(&mut self) {
         let wanted: HashSet<isize> = self.tasks.handles().collect();
-        let seen: Vec<(isize, String, Seen)> = in_front_order(&wanted).into_iter().filter_map(|h| see(h).map(|(id, s)| (h.0 as isize, id, s))).collect();
+        let ignore = &self.whole.island.fullscreen_ignore;
+        let seen: Vec<(isize, String, Seen)> = in_front_order(&wanted)
+            .into_iter()
+            .filter_map(|h| {
+                let (id, s) = see(h)?;
+                if !monitors::is_desktop(&s.class) && crate::window::foreground::ignored_hwnd(h, ignore) {
+                    return None;
+                }
+                Some((h.0 as isize, id, s))
+            })
+            .collect();
         self.note_screens(seen.iter().filter(|(_, _, s)| !monitors::is_desktop(&s.class)).map(|(h, id, _)| (*h, id.clone())).collect());
         let windows: Vec<(String, Seen)> = seen.into_iter().map(|(_, id, s)| (id, s)).collect();
         let game = monitors::game_holds_screen();

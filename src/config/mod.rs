@@ -182,6 +182,9 @@ pub struct IslandCfg {
     pub hide_in_fullscreen: bool,
     /// Keeps the clock pill visible even when a fullscreen app is open.
     pub fullscreen_clock: bool,
+    /// Apps excluded from fullscreen and maximised-window detection
+    /// (exe name such as `DesktopPet.exe`, process name, or window title).
+    pub fullscreen_ignore: Vec<String>,
     pub dodge: Dodge,
     pub idle: Idle,
     pub clock_date: ClockDate,
@@ -237,6 +240,7 @@ impl Default for IslandCfg {
             hover_delay_ms: 250,
             hide_in_fullscreen: true,
             fullscreen_clock: false,
+            fullscreen_ignore: Vec::new(),
             dodge: Dodge::Slim,
             idle: Idle::Clock,
             clock_date: ClockDate::Day,
@@ -1539,5 +1543,14 @@ dodge = \"off\"").unwrap().island.dodge, Dodge::Off);
     fn show_on_notification_defaults_off_and_parses() {
         assert!(!parse("").unwrap().taskbar.show_on_notification);
         assert!(parse("[taskbar]\nshow_on_notification = true\n").unwrap().taskbar.show_on_notification);
+    }
+
+    #[test]
+    fn fullscreen_ignore_defaults_empty_and_parses() {
+        assert!(parse("").unwrap().island.fullscreen_ignore.is_empty());
+        assert_eq!(
+            parse("[island]\nfullscreen_ignore = [\"DesktopPet.exe\", \"Overlay\"]\n").unwrap().island.fullscreen_ignore,
+            vec!["DesktopPet.exe".to_string(), "Overlay".to_string()]
+        );
     }
 }

@@ -845,3 +845,10 @@ Pin lyrics over maximised windows	最大化したウィンドウの上に歌詞�
 Keep closed-island lyrics visible instead of shrinking to a thin line	閉じたアイランドを細い線に縮めず、歌詞を表示し続けます
 Stay visible on notifications	通知がある間は表示を維持
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	自動非表示がオンのとき、未読通知または点滅中のアプリがある間はドックを表示したままにします
+Already in the list.	すでにリストにあります。
+Ignore in fullscreen	全画面で除外するアプリ
+None. Pick an open app below, or paste its name.	なし。下の開いているアプリを選ぶか、名前を貼り付けてください。
+Open apps	開いているアプリ
+Paste name	名前を貼り付け
+The clipboard has no app name.	クリップボードにアプリ名がありません。
+These apps never hide the island	これらのアプリではアイランドを隠しません
