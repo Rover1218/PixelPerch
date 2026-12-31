@@ -81,7 +81,11 @@ pub fn open(target: &str) {
         // Another program shows the page: it may come to the front for this
         // click, or it would open behind the window in use.
         let _ = AllowSetForegroundWindow(ASFW_ANY);
-        ShellExecuteW(None, w!("open"), &HSTRING::from(target), None, None, SW_SHOWNORMAL);
+        // Above 32 Windows has taken it; what opens is not known.
+        let answer = ShellExecuteW(None, w!("open"), &HSTRING::from(target), None, None, SW_SHOWNORMAL).0 as isize;
+        if answer <= 32 {
+            crate::log::debug(&format!("a page or link did not open: {answer}"));
+        }
     }
 }
 

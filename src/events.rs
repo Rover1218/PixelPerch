@@ -129,6 +129,8 @@ pub enum AppEvent {
     Screenshot { whole: bool },
     /// The open tab is done (something was opened from it).
     CloseIsland,
+    /// What looking for a website's open tab has come to.
+    AiTab(crate::ai::tabs::Step),
     /// What looking for an update has found.
     Update(crate::update::Status),
     /// Notifications were set up from their tab, or not.

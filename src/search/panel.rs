@@ -294,10 +294,13 @@ pub fn open_app(id: &str, name: &str, new: bool, many: &[String]) -> bool {
         return false;
     }
     let (id, name, many) = (id.to_string(), name.to_string(), many.to_vec());
+    let turn = winwatch::next_turn();
     launch_in_background(move || {
         let running = if new { Vec::new() } else { winwatch::enum_tasks() };
         match opening(&windows_of(&running, &app_keys(&id), &name), new, &many) {
-            Opening::Activate(hwnd) => winwatch::activate(hwnd),
+            Opening::Activate(hwnd) => {
+                winwatch::activate_for(hwnd, turn);
+            }
             Opening::Launch if !pins::launch_app(&id) => log::debug(&format!("search app launch failed: {id}")),
             Opening::Launch => {}
         }
@@ -306,6 +309,7 @@ pub fn open_app(id: &str, name: &str, new: bool, many: &[String]) -> bool {
 
 /// False when it couldn't be opened.
 fn open(t: &Target, name: &str, new: bool, many: &[String]) -> bool {
+    winwatch::next_turn();
     unsafe {
         // What opens may come to the front.
         let _ = AllowSetForegroundWindow(ASFW_ANY);

@@ -3,7 +3,7 @@
 //! the app; PixelPerch itself sends them nothing.
 
 pub mod panel;
-mod tabs;
+pub mod tabs;
 
 use crate::config::{AiApp, AiCfg};
 use crate::settings::edit::toml_string;

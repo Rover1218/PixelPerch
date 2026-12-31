@@ -141,6 +141,7 @@ impl Preview {
                 let path = self.window.as_ref().map(|w| w.file().path.clone());
                 self.close();
                 if let Some(p) = path {
+                    crate::taskbar::winwatch::next_turn();
                     crate::taskbar::pins::launch(&p);
                 }
             }
@@ -154,6 +155,7 @@ impl Preview {
                 // The first click already went there; this opens it.
                 if let Some(p) = self.clicked.take() {
                     self.close();
+                    crate::taskbar::winwatch::next_turn();
                     crate::taskbar::pins::launch(&p);
                 }
             }

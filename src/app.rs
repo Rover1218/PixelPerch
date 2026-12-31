@@ -1889,6 +1889,7 @@ impl App {
             AppEvent::Run(cmd) => self.run_tray(cmd),
             AppEvent::OpenControls => self.open_controls(),
             AppEvent::CloseIsland => self.collapse(),
+            AppEvent::AiTab(step) => crate::ai::tabs::on_step(step),
             AppEvent::Tool(n) => {
                 self.on_tool(&n);
                 self.route_to_panels(&AppEvent::Tool(n));

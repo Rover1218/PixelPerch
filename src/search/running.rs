@@ -179,13 +179,16 @@ pub fn go_to(id: &str, name: &str) {
     }
     let (id, name) = (id.to_string(), name.to_string());
     let icons = crate::taskbar::tray_apps();
+    // From the click: what is chosen while this looks comes in front.
+    let turn = winwatch::next_turn();
     launch_in_background(move || {
         let mut keys = app_keys(&id);
         let by_file = keys.exe.is_none().then(|| named_by_file(&id, &crate::tools::office::processes(), crate::taskmgr::sys::exe_path)).flatten();
         keys.exe = keys.exe.or_else(|| by_file.clone());
         let open = || windows_of(&winwatch::enum_tasks(), &keys, &name).first().map(|w| w.hwnd);
         if let Some(h) = open() {
-            return winwatch::activate(h);
+            winwatch::activate_for(h, turn);
+            return;
         }
         if let Some(exe) = tray_program(&id, &keys) {
             // Some open on one click, some on two. Anything of the app's in
@@ -204,7 +207,8 @@ pub fn go_to(id: &str, name: &str) {
                 while since.elapsed() < TRAY_WAIT {
                     std::thread::sleep(TRAY_STEP);
                     if let Some(h) = open() {
-                        return winwatch::activate(h);
+                        winwatch::activate_for(h, turn);
+                        return;
                     }
                     if answered() {
                         return;

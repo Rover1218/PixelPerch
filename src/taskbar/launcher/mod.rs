@@ -1435,6 +1435,7 @@ impl Launcher {
 
 /// What opens now may come to the front.
 fn let_come_forward() {
+    crate::taskbar::winwatch::next_turn();
     unsafe {
         let _ = AllowSetForegroundWindow(ASFW_ANY);
     }

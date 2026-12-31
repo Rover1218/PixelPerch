@@ -631,6 +631,7 @@ impl Host {
     /// when the button belongs to PixelPerch itself (#223).
     pub(super) fn launch_group(&self, g: &Group) {
         let (own_exe, own_aumid) = own_identity();
+        winwatch::next_turn();
         let pin_keys = self.pin_entry(g).map(|e| pins::keys_for(&e));
         if is_own_group(pin_keys.as_ref(), self.first_window(g), own_exe, own_aumid.as_deref()) {
             self.tx.send(AppEvent::Run(TrayCommand::OpenSettings));

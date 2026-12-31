@@ -217,6 +217,8 @@ struct Past {
     pid: u32,
     /// When it was chosen, or its window came.
     at: u64,
+    /// Its place among the windows chosen (see `TURN`).
+    turn: u64,
 }
 
 fn pid_of(h: isize) -> u32 {
@@ -228,23 +230,40 @@ fn pid_of(h: isize) -> u32 {
 /// The tray icon of `h`'s app is about to be clicked: the window it opens is
 /// kept in front like one chosen on the dock (#304).
 pub fn expect_app(h: isize) {
+    let turn = next_turn();
     let past = shell_panel_in_front().is_some();
-    PAST_PANEL.set(past.then(|| Past { window: None, pid: pid_of(h), at: crate::clipboard::panel::tick_ms() }).filter(|p| p.pid != 0));
+    PAST_PANEL.set(past.then(|| Past { window: None, pid: pid_of(h), at: crate::clipboard::panel::tick_ms(), turn }).filter(|p| p.pid != 0));
 }
 
 /// Brings a window forward, restoring it if minimised or left off-screen. The dock just took
 /// the user's click, so Windows lets us set the foreground.
 pub fn activate(h: isize) {
+    activate_for(h, next_turn());
+}
+
+/// The same for a click whose window had to be looked for: `turn` is from the
+/// click. False when another window was chosen since. Off the UI thread,
+/// `on_front` doesn't hear of it.
+pub fn activate_for(h: isize, turn: u64) -> bool {
+    if !is_turn(turn) {
+        return false;
+    }
     let past = shell_panel_in_front().is_some();
-    bring_forward(h, next_turn());
-    PAST_PANEL.set(past.then(|| Past { window: Some(h), pid: pid_of(h), at: crate::clipboard::panel::tick_ms() }));
+    bring_forward(h, turn);
+    PAST_PANEL.set(past.then(|| Past { window: Some(h), pid: pid_of(h), at: crate::clipboard::panel::tick_ms(), turn }));
+    is_turn(turn)
 }
 
 /// Counts the windows that were chosen: only the last one comes in front.
 static TURN: AtomicU64 = AtomicU64::new(0);
 
-fn next_turn() -> u64 {
+pub fn next_turn() -> u64 {
     TURN.fetch_add(1, Ordering::Relaxed) + 1
+}
+
+/// Whether nothing was chosen since `turn`.
+pub fn is_turn(turn: u64) -> bool {
+    TURN.load(Ordering::Relaxed) == turn
 }
 
 /// The same without waiting for it: a slow program holds up nothing here.
@@ -320,7 +339,7 @@ pub fn on_front(front: isize) {
             PAST_PANEL.set(None);
             crate::log::debug("taskbar: the fullscreen app was given the front back; again");
             if let Some(wanted) = past.window {
-                bring_forward(wanted, next_turn());
+                bring_forward(wanted, past.turn);
             }
         }
     }
@@ -375,7 +394,7 @@ pub fn comes_back_fullscreen(hwnd: HWND) -> bool {
 /// Each step can wait for the program: once another window was chosen
 /// meanwhile (`turn` is over), this one no longer comes in front of it.
 fn bring_forward(h: isize, turn: u64) {
-    let over = || TURN.load(Ordering::Relaxed) != turn;
+    let over = || !is_turn(turn);
     let hwnd = HWND(h as *mut _);
     // A fullscreen game comes back as with Alt+Tab: in front first, and then
     // it opens itself. Opened from here, one was told it is active before it

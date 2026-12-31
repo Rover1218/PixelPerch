@@ -118,6 +118,14 @@ the pointer the same way (`island_px`, `Flyout::to_dip`, the Settings and setup
 windows). What is put on screen by other means, such as composition visuals,
 uses `painter::mirror_x`. The dock itself is not mirrored.
 
+**A website's open tab** (`ai/tabs.rs`): a tile goes to it instead of opening a
+second one. Titles and the address bar are only hints; what counts is the address
+the page itself gives (`RootWebArea`, Chromium only), asked again once its window
+is in front. Anything unclear opens the link. Browsers are read on a thread; the
+UI thread brings the window forward or opens the link, and only if nothing was
+chosen since the click (`winwatch::next_turn`). What else opens an app on a
+click should take a turn too.
+
 **Config.** `data\config.toml` next to the exe. Every key is optional, unknown
 keys are reported, and edits take effect at once (`config/watch.rs`). The
 Settings window only changes single keys in the text (`settings/edit.rs`), so

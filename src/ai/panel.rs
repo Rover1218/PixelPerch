@@ -173,9 +173,13 @@ impl AiPanel {
     fn open_tile(&self, index: usize, ctx: &mut Ctx) {
         if let Some(item) = self.tiles.get(index) {
             if super::is_site(&item.target) {
-                super::tabs::open(&item.name, &item.target);
-            } else if super::opens(&item.target) && !crate::taskbar::pins::invoke_item(&item.target) {
-                crate::log::debug("ai: the app did not start");
+                super::tabs::open(&item.name, &item.target, ctx.tx);
+            } else if super::opens(&item.target) {
+                // A website still looked for no longer comes in front of it.
+                crate::taskbar::winwatch::next_turn();
+                if !crate::taskbar::pins::invoke_item(&item.target) {
+                    crate::log::debug("ai: the app did not start");
+                }
             }
             ctx.tx.send(AppEvent::CloseIsland);
         }
