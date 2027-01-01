@@ -346,7 +346,7 @@ fn is_program_path(p: &str) -> bool {
     !p.is_empty() && !p.starts_with('{') && lower.ends_with(".exe") && !lower.contains("\\windowsapps\\")
 }
 
-/// The target `.exe` file for a Start menu entry, if it has one.
+/// The target `.exe` file for a taskbar/Start entry, if it has one.
 /// For `.lnk` shortcuts, resolves the program it opens (never the `.lnk` itself).
 /// Desktop apps with a custom AUMID (without `!`) are resolved via `program_of_app`.
 /// Returns `None` for packaged/Store apps, virtual `shell:` folders, and `ms-settings:` pages.

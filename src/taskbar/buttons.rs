@@ -72,6 +72,7 @@ const MIN_BAR_MS: u64 = 1500;
 enum TaskLine {
     Pin,
     Unpin,
+    ShowInFolder,
     CloseOne,
     CloseAll,
     /// Ends the app's programs, as Windows' taskbar can.
@@ -83,6 +84,7 @@ impl TaskLine {
         match self {
             TaskLine::Pin => k!("Pin to taskbar"),
             TaskLine::Unpin => k!("Unpin from taskbar"),
+            TaskLine::ShowInFolder => k!("Show in folder"),
             TaskLine::CloseOne => k!("Close window"),
             TaskLine::CloseAll => k!("Close all windows"),
             TaskLine::EndTask => k!("End task"),
@@ -93,21 +95,27 @@ impl TaskLine {
         match self {
             TaskLine::Pin => GLYPH_PIN,
             TaskLine::Unpin => GLYPH_UNPIN,
+            TaskLine::ShowInFolder => '\u{E838}',
             TaskLine::CloseOne | TaskLine::CloseAll => GLYPH_CLOSE,
             TaskLine::EndTask => GLYPH_END,
         }
     }
 }
 
-/// An app's menu: pin or unpin, and close its `windows` that can be closed;
-/// with `end_task` (Windows' own switch for it), end it too.
-fn task_lines(pinned: bool, windows: usize, end_task: bool) -> Vec<TaskLine> {
+/// An app's menu: pin or unpin, optionally show its executable in its folder
+/// (when Shift is held), and close its `windows` that can be closed; with
+/// `end_task` (Windows' own switch for it), end it too.
+fn task_lines(pinned: bool, windows: usize, end_task: bool, show_in_folder: bool) -> Vec<TaskLine> {
     let pin = if pinned { TaskLine::Unpin } else { TaskLine::Pin };
-    let mut v = match windows {
-        0 => vec![pin],
-        1 => vec![pin, TaskLine::CloseOne],
-        _ => vec![pin, TaskLine::CloseAll],
-    };
+    let mut v = vec![pin];
+    if show_in_folder {
+        v.push(TaskLine::ShowInFolder);
+    }
+    match windows {
+        0 => {}
+        1 => v.push(TaskLine::CloseOne),
+        _ => v.push(TaskLine::CloseAll),
+    }
     if windows > 0 && end_task {
         v.push(TaskLine::EndTask);
     }
@@ -281,6 +289,7 @@ fn window_launch(w: &TaskWindow) -> Option<String> {
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum MenuCmd {
     TogglePin(String),
+    ShowInFolder(String),
     CloseAll(String),
     EndTask(String),
     Launch(String),
@@ -729,7 +738,19 @@ impl Host {
         // Windows lets nobody but an administrator close or end those of a
         // program run as one: not offered, rather than doing nothing (#281).
         let closable = group.windows.iter().filter(|w| !winwatch::is_administrators(**w)).count();
-        let base_lines = task_lines(group.pin.is_some(), closable, windows_offers_end_task());
+        let folder_target = self
+            .pin_entry(&group)
+            .as_deref()
+            .and_then(pins::program_file)
+            .or_else(|| {
+                self.first_window(&group)
+                    .filter(|w| !w.aumid.as_deref().is_some_and(|id| id.contains('!')) && !w.exe.to_ascii_lowercase().contains("\\windowsapps\\"))
+                    .and_then(|w| pins::program_file(&w.exe))
+            });
+        let shift = unsafe {
+            windows::Win32::UI::Input::KeyboardAndMouse::GetKeyState(i32::from(windows::Win32::UI::Input::KeyboardAndMouse::VK_SHIFT.0)) < 0
+        };
+        let base_lines = task_lines(group.pin.is_some(), closable, windows_offers_end_task(), shift && folder_target.is_some());
         let fixed_items = 1 + base_lines.len();
         let section_meta: Vec<(usize, JumpKind, bool)> = jl
             .sections
@@ -789,6 +810,7 @@ impl Host {
         for l in base_lines {
             let cmd = match l {
                 TaskLine::Pin | TaskLine::Unpin => MenuCmd::TogglePin(key.clone()),
+                TaskLine::ShowInFolder => MenuCmd::ShowInFolder(folder_target.clone().unwrap_or_default()),
                 TaskLine::CloseOne | TaskLine::CloseAll => MenuCmd::CloseAll(key.clone()),
                 TaskLine::EndTask => MenuCmd::EndTask(key.clone()),
             };
@@ -941,6 +963,11 @@ impl Host {
             MenuCmd::CloseAll(key) => {
                 if let Some(g) = find(&key) {
                     groups[g].windows.iter().for_each(|w| winwatch::close(*w));
+                }
+            }
+            MenuCmd::ShowInFolder(path) => {
+                if !path.is_empty() {
+                    crate::search::shell::show_in_folder(&path);
                 }
             }
             MenuCmd::EndTask(key) => {
@@ -1546,16 +1573,17 @@ mod tests {
 
     #[test]
     fn an_apps_menu_offers_pinning_and_closing_what_is_open() {
-        assert_eq!(task_lines(false, 0, false), [TaskLine::Pin]);
-        assert_eq!(task_lines(true, 1, false), [TaskLine::Unpin, TaskLine::CloseOne]);
-        assert_eq!(task_lines(false, 3, false), [TaskLine::Pin, TaskLine::CloseAll]);
+        assert_eq!(task_lines(false, 0, false, false), [TaskLine::Pin]);
+        assert_eq!(task_lines(true, 1, false, false), [TaskLine::Unpin, TaskLine::CloseOne]);
+        assert_eq!(task_lines(false, 3, false, false), [TaskLine::Pin, TaskLine::CloseAll]);
+        assert_eq!(task_lines(true, 1, false, true), [TaskLine::Unpin, TaskLine::ShowInFolder, TaskLine::CloseOne]);
         assert_eq!((TaskLine::Unpin.label(), TaskLine::CloseAll.label()), ("Unpin from taskbar", "Close all windows"));
     }
 
     #[test]
     fn end_task_is_offered_only_when_windows_offers_it_and_something_runs() {
-        assert_eq!(task_lines(false, 1, true), [TaskLine::Pin, TaskLine::CloseOne, TaskLine::EndTask]);
-        assert_eq!(task_lines(true, 0, true), [TaskLine::Unpin], "nothing running to end");
+        assert_eq!(task_lines(false, 1, true, false), [TaskLine::Pin, TaskLine::CloseOne, TaskLine::EndTask]);
+        assert_eq!(task_lines(true, 0, true, false), [TaskLine::Unpin], "nothing running to end");
         assert_eq!(TaskLine::EndTask.label(), "End task");
     }
 
