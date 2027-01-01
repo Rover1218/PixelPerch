@@ -673,6 +673,7 @@ pub fn pages() -> Vec<Page> {
                 ),
                 row(k!("Island in the music's colour"), k!("While something plays"), toggle("music", "tint", |c| c.music.tint)),
                 row(k!("Clock while music plays"), k!("On the closed island, between the cover and the bars"), toggle("music", "clock", |c| c.music.clock)),
+                row(k!("Keep a paused song"), k!("It stays on the closed island for 10 minutes, its bars standing still"), toggle("music", "keep_paused", |c| c.music.keep_paused)),
                 row(k!("Only icons on the buttons"), k!("Under the record: the apps' icons, without their names"), toggle("music", "icons_only", |c| c.music.icons_only)),
                 row(k!("Player to follow"), k!("When several apps have music, the island shows this one"), Control::Player),
             ],

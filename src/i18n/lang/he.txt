@@ -853,3 +853,5 @@ Tabs that Alt+1, Alt+2… open; 0 is off	כרטיסיות שנפתחות עם Al
 Search key opens	מקש החיפוש פותח
 The Search tab, or the dock's own Search while the dock is on	את כרטיסיית החיפוש, או את החיפוש של תחנת העגינה כשהיא פועלת
 Dock	תחנת עגינה
+Keep a paused song	השארת שיר מושהה
+It stays on the closed island for 10 minutes, its bars standing still	הוא נשאר על האי הסגור 10 דקות, והפסים עומדים במקום

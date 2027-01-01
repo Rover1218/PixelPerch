@@ -70,6 +70,8 @@ const LYRIC_H: f32 = 44.0;
 /// volume row sits under them.
 const CONTROLS_CY: f32 = 34.0;
 const NO_LYRICS: &str = k!("No lyrics for this track");
+/// How long the closed island keeps a paused song (#550).
+const KEEP_PAUSED_MS: u64 = 10 * 60_000;
 /// Shortest one-shot wait before the closed island redraws for the next lyric line.
 const MIN_LYRIC_DELAY_MS: u32 = 150;
 
@@ -178,6 +180,23 @@ fn local_update(s: &mut MediaSnapshot, a: MusicAction, now: u64) {
         }
         MusicAction::Switch => {}
     }
+}
+
+/// Since when the song shown is paused (`since`: as known before): only one
+/// that was playing here, not what a browser still had open at the start. When
+/// its player closes, another paused one may take its place: that one doesn't count.
+fn paused_since(before: Option<&MediaSnapshot>, now: Option<&MediaSnapshot>, since: Option<u64>, at: u64) -> Option<u64> {
+    let (b, n) = (before?, now?);
+    let same_player = b.app_id == n.app_id && (b.title == n.title || n.players >= b.players);
+    if n.playing || !same_player {
+        return None;
+    }
+    if b.playing { Some(at) } else { since }
+}
+
+/// How much longer a song paused at `paused` stays on the closed island (ms).
+fn stays_for(paused: u64, now: u64) -> Option<u32> {
+    KEEP_PAUSED_MS.checked_sub(now.saturating_sub(paused)).filter(|left| *left > 0).map(|left| left as u32)
 }
 
 /// Where the art, the titles and the buttons go in a row at `top`: the
@@ -479,6 +498,9 @@ pub struct MusicPanel {
     lyrics_on: bool,
     closed_lyrics_on: bool,
     pin_closed_lyrics: bool,
+    /// A paused song stays on the closed island, and since when it is paused.
+    keep_paused: bool,
+    paused_at: Option<u64>,
     /// Recent tracks' lyrics (empty = looked up, none found).
     lyrics: VecDeque<(TrackKey, Vec<LyricLine>)>,
     lyrics_pending: Option<TrackKey>,
@@ -516,6 +538,8 @@ impl MusicPanel {
             lyrics_on: false,
             closed_lyrics_on: false,
             pin_closed_lyrics: false,
+            keep_paused: false,
+            paused_at: None,
             lyrics: VecDeque::new(),
             lyrics_pending: None,
             pressed: None,
@@ -617,6 +641,8 @@ impl MusicPanel {
         self.lyrics_on = ctx.cfg.music.lyrics;
         self.closed_lyrics_on = ctx.cfg.music.closed_lyrics;
         self.pin_closed_lyrics = ctx.cfg.music.pin_closed_lyrics;
+        // The thin line has no room for a song.
+        self.keep_paused = ctx.cfg.music.keep_paused && !ctx.cfg.island.music_line;
         let Some(s) = &self.snap else { return };
         if !self.lyrics_on || s.title.is_empty() {
             return;
@@ -676,7 +702,9 @@ impl MusicPanel {
             self.pressed = Some((a, now));
         }
         if let Some(s) = &mut self.snap {
+            let before = s.clone();
             local_update(s, a, now);
+            self.paused_at = paused_since(Some(&before), Some(s), self.paused_at, now);
         }
         // A seek or track change is a real jump: don't hold the old time.
         self.shown_pos = None;
@@ -866,6 +894,7 @@ impl Panel for MusicPanel {
         match e {
             AppEvent::Media(snap) => {
                 let before = std::mem::replace(&mut self.snap, snap.clone());
+                self.paused_at = paused_since(before.as_ref(), self.snap.as_ref(), self.paused_at, now_ms());
                 if let (Some(s), None) = (before, snap) {
                     self.last = Some(empty::Last { title: s.title, artist: s.artist, art: self.art.clone() });
                     self.places = empty::places(ctx.dev, &ctx.cfg.music.player, ctx.cfg.taskbar.pinned.as_deref().unwrap_or_default(), ctx.cfg.music.icons_only);
@@ -925,10 +954,8 @@ impl Panel for MusicPanel {
 
     fn live(&self) -> Option<Live> {
         let s = self.snap.as_ref()?;
-        if !s.playing {
-            return None;
-        }
-        let lines = if self.lyrics_on && self.closed_lyrics_on {
+        let stays_ms = if s.playing { None } else { Some(self.paused_at.filter(|_| self.keep_paused).and_then(|at| stays_for(at, now_ms()))?) };
+        let lines = if s.playing && self.lyrics_on && self.closed_lyrics_on {
             self.lines_for(&(s.title.clone(), s.artist.clone()))
         } else {
             None
@@ -937,12 +964,13 @@ impl Panel for MusicPanel {
         Some(Live {
             art: self.art.clone(),
             color: self.art_accent.unwrap_or(Rgba(0xFF, 0xFF, 0xFF, 0xFF)),
-            playing: true,
+            playing: s.playing,
             title: s.title.clone(),
             artist: s.artist.clone(),
             lyric,
             has_lyrics: lines.is_some_and(|l| !l.is_empty()),
             next_lyric_ms,
+            stays_ms,
         })
     }
 }
@@ -1016,6 +1044,41 @@ mod tests {
         m.lyrics_on = true;
         m.snap.as_mut().unwrap().playing = false;
         assert!(m.live().is_none());
+    }
+
+    #[test]
+    fn only_a_song_paused_here_counts_as_paused() {
+        let s = |app: &str, title: &str, playing: bool, players: usize| MediaSnapshot { app_id: app.into(), title: title.into(), playing, players, ..MediaSnapshot::default() };
+        let (on, off) = (s("a", "Song", true, 2), s("a", "Song", false, 2));
+        assert_eq!(paused_since(Some(&on), Some(&off), None, 50), Some(50));
+        // It stays paused since then, also when another song is chosen meanwhile.
+        assert_eq!(paused_since(Some(&off), Some(&off), Some(50), 90), Some(50));
+        assert_eq!(paused_since(Some(&off), Some(&s("a", "Next", false, 2)), Some(50), 90), Some(50));
+        assert_eq!(paused_since(Some(&off), Some(&on), Some(50), 90), None, "it plays again");
+        // Found paused at the start, closed, or another player's.
+        assert_eq!(paused_since(None, Some(&off), None, 50), None);
+        assert_eq!(paused_since(Some(&off), None, Some(50), 90), None);
+        assert_eq!(paused_since(Some(&on), Some(&s("b", "Song", false, 2)), None, 50), None);
+        // A browser's playing tab is closed: its other, paused one is left.
+        assert_eq!(paused_since(Some(&on), Some(&s("a", "Other tab", false, 1)), None, 50), None);
+        // Another player closes: the paused song stays.
+        assert_eq!(paused_since(Some(&off), Some(&s("a", "Song", false, 1)), Some(50), 90), Some(50));
+    }
+
+    #[test]
+    fn a_paused_song_stays_ten_minutes_without_lyrics_when_chosen() {
+        let mut m = playing();
+        m.closed_lyrics_on = true;
+        m.apply_local(MusicAction::PlayPause);
+        assert!(m.live().is_none(), "off at first");
+        m.keep_paused = true;
+        let live = m.live().expect("kept");
+        assert!(!live.playing && live.lyric.is_none() && live.next_lyric_ms.is_none() && !live.has_lyrics);
+        assert!(live.stays_ms.is_some_and(|ms| ms > 9 * 60_000));
+        m.apply_local(MusicAction::PlayPause);
+        assert!(m.live().is_some_and(|l| l.playing && l.stays_ms.is_none()));
+        assert_eq!(stays_for(1_000, 1_000), Some(600_000));
+        assert_eq!((stays_for(1_000, 600_999), stays_for(1_000, 601_000)), (Some(1), None));
     }
 
     #[test]

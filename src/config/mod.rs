@@ -419,6 +419,8 @@ pub struct MusicCfg {
     pub icons_only: bool,
     /// The time between the cover and the bars on the closed island (#57).
     pub clock: bool,
+    /// A paused song stays on the closed island for a while (#550).
+    pub keep_paused: bool,
 }
 
 /// The AI tab (#27): which of the well-known assistants it shows, and the
@@ -1570,6 +1572,12 @@ dodge = \"off\"").unwrap().island.dodge, Dodge::Off);
     fn the_tab_keys_are_off_until_chosen() {
         assert_eq!(parse("").unwrap().island.tab_keys, 0);
         assert_eq!(parse("[island]\ntab_keys = 2\n").unwrap().island.tab_keys, 2);
+    }
+
+    #[test]
+    fn a_paused_song_is_kept_only_when_chosen() {
+        assert!(!parse("").unwrap().music.keep_paused);
+        assert!(parse("[music]\nkeep_paused = true\n").unwrap().music.keep_paused);
     }
 
     #[test]

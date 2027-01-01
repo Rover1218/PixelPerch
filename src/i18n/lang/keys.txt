@@ -265,12 +265,14 @@ It is in the AI tab already.
 It is in {}
 It opens PixelPerch's Start, and Win+S its Search, where chosen above
 It starts with Windows, for this account only.
+It stays on the closed island for 10 minutes, its bars standing still
 It stays on your PC. Off in Settings, Tabs.
 Items to keep
 Its icon and percentage
 Its level; a click opens the volume, the wheel over it turns it
 Its settings and history are gone too.
 Its settings are kept for the next time.
+Keep a paused song
 Keep closed-island lyrics visible instead of shrinking to a thin line
 Keep on the shelf
 Keep password copies

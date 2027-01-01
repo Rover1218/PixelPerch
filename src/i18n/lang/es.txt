@@ -852,3 +852,5 @@ Tabs that Alt+1, Alt+2… open; 0 is off	Pestañas que abren Alt+1, Alt+2…; 0 
 Search key opens	La tecla de búsqueda abre
 The Search tab, or the dock's own Search while the dock is on	La pestaña Buscar o, con el dock activado, la búsqueda propia del dock
 Dock	Dock
+Keep a paused song	Mantener la canción en pausa
+It stays on the closed island for 10 minutes, its bars standing still	Se queda 10 minutos en la isla cerrada, con las barras quietas

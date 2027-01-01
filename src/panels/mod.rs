@@ -234,7 +234,8 @@ pub trait Panel {
     fn countdown(&self) -> Option<String> {
         None
     }
-    /// Something live to show on the closed island (music playing).
+    /// Something live to show on the closed island: music playing, or a song
+    /// that was paused a short while ago, when those are kept.
     fn live(&self) -> Option<Live> {
         None
     }
@@ -254,6 +255,8 @@ pub struct Live {
     pub has_lyrics: bool,
     /// Delay until the next lyric timestamp (ms), for a one-shot redraw.
     pub next_lyric_ms: Option<u32>,
+    /// How long a paused song still stays (ms), for a one-shot look (#550).
+    pub stays_ms: Option<u32>,
 }
 
 #[cfg(test)]

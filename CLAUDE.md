@@ -742,6 +742,12 @@ Planned for 1.4.3 (the owner's list; not built yet unless it says so):
   was NOT reproduced: with a graphics chip at 100 % Windows still shows 140 frames
   a second, and with all processors busy Start is there in 3 to 17 ms.
 
+- Built already: **a paused song stays on the closed island** (`[music] keep_paused`,
+  off at first, #550): for 10 minutes, if it was paused while PixelPerch ran
+  (`paused_since` in `music/panel.rs`). Nothing moves: its bars are drawn once
+  (`still_bars` in `app.rs`), and one timer ends it. Ask `live_of` in `app.rs` what
+  the closed island shows, not `Panel::live`: a running timer comes before a paused song.
+
 New in 1.4.2 (2026-12-28), besides its own Start, Search and Alt+Tab:
 
 - **Typing with a composing keyboard** (#417): `ui/ime.rs` tells Windows where the

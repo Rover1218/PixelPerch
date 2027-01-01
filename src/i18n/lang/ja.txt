@@ -852,3 +852,5 @@ Tabs that Alt+1, Alt+2… open; 0 is off	Alt+1、Alt+2… で開くタブの数�
 Search key opens	検索のキーで開くもの
 The Search tab, or the dock's own Search while the dock is on	検索タブ、またはドックがオンの間はドックの検索
 Dock	ドック
+Keep a paused song	一時停止した曲を残す
+It stays on the closed island for 10 minutes, its bars standing still	閉じたアイランドに10分間残り、バーは止まったままになります

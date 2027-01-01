@@ -852,3 +852,5 @@ Tabs that Alt+1, Alt+2… open; 0 is off	用 Alt+1、Alt+2… 開啟的索引標
 Search key opens	搜尋快速鍵開啟
 The Search tab, or the dock's own Search while the dock is on	「搜尋」索引標籤，或在工作列開啟時開啟工作列自己的搜尋
 Dock	工作列
+Keep a paused song	保留已暫停的歌曲
+It stays on the closed island for 10 minutes, its bars standing still	在收起的靈動島上停留 10 分鐘，音柱靜止不動

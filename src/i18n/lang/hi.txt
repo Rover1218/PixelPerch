@@ -852,3 +852,5 @@ Tabs that Alt+1, Alt+2… open; 0 is off	Alt+1, Alt+2… से खुलने 
 Search key opens	खोज कुंजी से खुलता है
 The Search tab, or the dock's own Search while the dock is on	खोज टैब, या डॉक चालू होने पर डॉक की अपनी खोज
 Dock	डॉक
+Keep a paused song	रुका हुआ गाना दिखाते रहें
+It stays on the closed island for 10 minutes, its bars standing still	यह 10 मिनट तक बंद आइलैंड पर रहता है, बार रुके रहते हैं

@@ -112,6 +112,8 @@ const TIMER_REVEAL: usize = 19;
 /// config.toml couldn't be read: another look soon, as Windows says nothing
 /// when it can be.
 const TIMER_CONFIG: usize = 20;
+/// A paused song has stayed on the closed island long enough (#550).
+const TIMER_PAUSED: usize = 21;
 const CONFIG_AGAIN_MS: u32 = 2000;
 /// The pointer moving over a scrolling tab wakes its bar this often at most (ms).
 const BAR_WAKE_MS: u64 = 500;
@@ -139,6 +141,11 @@ const DRAG_START_DIP: f32 = 6.0;
 const LIVE_ART: f32 = 22.0;
 const LIVE_BARS_W: f32 = 19.5;
 const LIVE_BARS_H: f32 = 14.0;
+/// The bars of a paused song: as wide and as far apart as the moving ones
+/// (`set_bars`), and lower.
+const STILL_BAR_W: f32 = 3.0;
+const STILL_BAR_GAP: f32 = 2.5;
+const STILL_BAR_H: f32 = 6.0;
 const LIVE_PAD: f32 = 7.0;
 /// Between the text and the art or the bars, and the same beside a lyric.
 const LIVE_GAP: f32 = 9.0;
@@ -295,6 +302,26 @@ fn shape_of(island: &crate::config::IslandCfg, size: SizeClass, scale: f32) -> (
 /// out, Windows' taskbar) would cover it, but never over a game (#37).
 fn comes_to_front(size: SizeClass, game_holds_screen: bool) -> bool {
     !game_holds_screen && (size == SizeClass::Expanded || size.is_popup())
+}
+
+/// What the closed island shows as going on: music that plays, or the song
+/// kept while it is paused. A running timer comes before a paused song, as
+/// only the clock has a place for it.
+fn live_of(panels: &[Box<dyn Panel>]) -> Option<crate::panels::Live> {
+    let live = panels.iter().find_map(|p| p.live())?;
+    (live.playing || panels.iter().all(|p| p.countdown().is_none())).then_some(live)
+}
+
+/// The colour of what plays now; a song that is only kept gives the thin line none.
+fn playing_colour(panels: &[Box<dyn Panel>]) -> Option<crate::config::Rgba> {
+    panels.iter().find_map(|p| p.live()).filter(|l| l.playing).map(|l| l.color)
+}
+
+/// Where a paused song's bars stand: where the moving ones are on `full`.
+fn still_bars(full: RectF) -> [RectF; 4] {
+    let x = full.x + full.w - LIVE_PAD - 4.0 - LIVE_BARS_W;
+    let y = full.y + (full.h - STILL_BAR_H) / 2.0;
+    [0.0, 1.0, 2.0, 3.0].map(|i| RectF { x: x + i * (STILL_BAR_W + STILL_BAR_GAP), y, w: STILL_BAR_W, h: STILL_BAR_H })
 }
 
 /// What fills the closed island between the cover and the bars while
@@ -1140,16 +1167,16 @@ impl App {
         self.tx.hwnd()
     }
 
-    /// Whether something (music) is going on.
-    fn is_live(&self) -> bool {
-        self.panels.iter().any(|p| p.live().is_some())
+    /// Whether something (music) plays.
+    fn is_playing(&self) -> bool {
+        playing_colour(&self.panels).is_some()
     }
 
     /// The size the island takes while closed.
     fn rest_size(&self) -> SizeClass {
         let island = &self.cfg.current.island;
         let music = &self.cfg.current.music;
-        let live = self.panels.iter().find_map(|p| p.live());
+        let live = live_of(&self.panels);
         let closed_lyrics = music.lyrics && music.closed_lyrics;
         let pin_lyrics = should_pin_lyrics(
             self.presence,
@@ -1166,7 +1193,7 @@ impl App {
     fn rest_changed(&self) -> bool {
         let closed = self.size != SizeClass::Expanded && !self.size.is_popup();
         let rest = self.rest_size();
-        let seen = !unseen(rest, self.is_live(), self.cfg.current.island.idle);
+        let seen = !unseen(rest, self.is_playing(), self.cfg.current.island.idle);
         closed && !self.paused && self.presence != Presence::Hidden && (self.size != rest || self.visual.is_seen() != seen)
     }
 
@@ -1180,6 +1207,16 @@ impl App {
         if let Err(e) = self.place(self.rest_size(), true) {
             log::debug(&format!("rest size failed: {e}"));
         }
+    }
+
+    /// What the closed island shows has changed by itself: drawn again, at
+    /// its new size if it has one.
+    fn show_rest(&mut self) {
+        if self.size != SizeClass::Expanded && !self.size.is_popup() && !self.rest_changed() {
+            self.redraw();
+            self.update_bars();
+        }
+        self.refresh_rest();
     }
 
     /// The content surface is always expanded-size; the island clip reveals part of it.
@@ -1200,7 +1237,7 @@ impl App {
         let area = self.island_area();
         let target = island_rect(area, scale, island, size);
         let (radius, hang, shoulder) = shape_of(island, size, scale);
-        let seen = !unseen(size, self.is_live(), island.idle);
+        let seen = !unseen(size, self.is_playing(), island.idle);
         let tsize = Vector2 { x: target.width() as f32, y: target.height() as f32 };
         let frame = frame_rect(area, scale, island);
         let moved = self.window_rect != frame;
@@ -1282,7 +1319,7 @@ impl App {
     }
 
     fn idle_hidden(&self) -> bool {
-        !allows_island_action(self.paused, self.presence) || unseen(self.size, self.is_live(), self.cfg.current.island.idle)
+        !allows_island_action(self.paused, self.presence) || unseen(self.size, self.is_playing(), self.cfg.current.island.idle)
     }
 
     /// Whether a click on the closed island or the popup does something.
@@ -1347,8 +1384,8 @@ impl App {
         let active = self.active;
         let order: Vec<PanelId> = self.panels.iter().map(|p| p.id()).collect();
         let popup_kind = self.current_popup(Self::now_ms()).cloned();
-        let live = self.panels.iter().find_map(|p| p.live());
-        let glow = slim_glow(live.as_ref().map(|l| l.color), self.cfg.current.music.tint);
+        let live = live_of(&self.panels);
+        let glow = slim_glow(playing_colour(&self.panels), self.cfg.current.music.tint);
         // Without a picture there is no colour of its own to take.
         self.follow_music_colour(live.as_ref().filter(|l| l.art.is_some()).map(|l| l.color));
         let clock_on = self.cfg.current.music.clock;
@@ -1394,6 +1431,10 @@ impl App {
                         match &l.art {
                             Some(bmp) => p.image(bmp, r, 7.0),
                             None => p.icon('\u{E8D6}', r, 13.0, l.color),
+                        }
+                        // The compositor has only moving ones (`update_bars`).
+                        if !l.playing {
+                            still_bars(full).iter().for_each(|b| p.round_rect(*b, 1.0, l.color));
                         }
                         match live_middle(size, clock_on) {
                             LiveMiddle::Title => draw_live_title(p, full, l, &theme),
@@ -1559,7 +1600,7 @@ impl App {
     /// Whether the closed island shows the time, which then moves on each
     /// minute: when idle, or beside the music (#57).
     fn shows_clock(&self) -> bool {
-        let live = self.panels.iter().any(|p| p.live().is_some());
+        let live = live_of(&self.panels).is_some();
         self.size == SizeClass::Idle
             || (matches!(self.size, SizeClass::Collapsed | SizeClass::Music) && live && matches!(live_middle(self.size, self.cfg.current.music.clock), LiveMiddle::Clock | LiveMiddle::TitleAndClock))
     }
@@ -1591,12 +1632,17 @@ impl App {
             } else {
                 let _ = KillTimer(Some(self.hwnd()), TIMER_LYRIC);
             }
+            if let Some(ms) = live_of(&self.panels).and_then(|l| l.stays_ms) {
+                SetTimer(Some(self.hwnd()), TIMER_PAUSED, ms, None);
+            } else {
+                let _ = KillTimer(Some(self.hwnd()), TIMER_PAUSED);
+            }
         }
     }
 
     /// Equaliser bars on the closed pill while something plays.
     fn update_bars(&mut self) {
-        let live = self.panels.iter().find_map(|p| p.live());
+        let live = live_of(&self.panels).filter(|l| l.playing);
         let show = matches!(self.size, SizeClass::Collapsed | SizeClass::Music) && allows_island_action(self.paused, self.presence);
         let place = match (show, live) {
             (true, Some(l)) => {
@@ -1617,13 +1663,13 @@ impl App {
     /// Gives an event to every panel; redraws if any of them changed.
     fn route_to_panels(&mut self, e: &AppEvent) {
         let hwnd = self.tx.hwnd();
-        let before = self.panels.iter().find_map(|p| p.live()).map(|l| l.color);
+        let before = playing_colour(&self.panels);
         let mut changed = false;
         for p in self.panels.iter_mut() {
             let mut ctx = Ctx { cfg: &self.cfg.current, tx: &self.tx, hwnd, dev: &self.dev };
             changed |= p.on_event(e, &mut ctx);
         }
-        let after = self.panels.iter().find_map(|p| p.live()).map(|l| l.color);
+        let after = playing_colour(&self.panels);
         // About to change size: drawn again once it has.
         if !self.rest_changed() {
             if needs_redraw(self.size, changed, before, after) {
@@ -2693,6 +2739,14 @@ impl App {
                 }
                 Some(LRESULT(0))
             }
+            WM_TIMER if wparam.0 == TIMER_PAUSED => {
+                // One-shot; drawing sets it again should a moment be left.
+                unsafe {
+                    let _ = KillTimer(Some(self.hwnd()), TIMER_PAUSED);
+                }
+                self.show_rest();
+                Some(LRESULT(0))
+            }
             WM_TIMER if wparam.0 == TIMER_RECHECK => {
                 self.recheck_looks = self.recheck_looks.saturating_sub(1);
                 if self.recheck_looks == 0 {
@@ -3576,6 +3630,7 @@ mod tests {
             has_lyrics: true,
             lyric: Some("and a line of its lyrics that is longer than the island".into()),
             next_lyric_ms: None,
+            stays_ms: None,
         };
         let cfg = crate::config::IslandCfg::default();
         let theme = Config::default().active_theme().clone();
@@ -3597,7 +3652,62 @@ mod tests {
             has_lyrics: lyric.is_some(),
             lyric: lyric.map(String::from),
             next_lyric_ms: None,
+            stays_ms: None,
         }
+    }
+
+    /// A tab of which only what the closed island asks matters.
+    struct Shows(Option<bool>, Option<&'static str>);
+
+    impl Panel for Shows {
+        fn id(&self) -> PanelId {
+            PanelId::Music
+        }
+        fn on_open(&mut self, _: &mut Ctx) {}
+        fn on_close(&mut self, _: &mut Ctx) {}
+        fn draw(&mut self, _: &mut Painter, _: RectF, _: &mut Vec<HitRegion>) {}
+        fn on_action(&mut self, _: &Action, _: &mut Ctx) -> bool {
+            false
+        }
+        fn on_event(&mut self, _: &AppEvent, _: &mut Ctx) -> bool {
+            false
+        }
+        fn live(&self) -> Option<crate::panels::Live> {
+            self.0.map(|playing| crate::panels::Live { playing, ..song(None) })
+        }
+        fn countdown(&self) -> Option<String> {
+            self.1.map(String::from)
+        }
+    }
+
+    #[test]
+    fn a_running_timer_comes_before_a_paused_song_but_not_before_music() {
+        let shown = |music, timer| {
+            let panels: Vec<Box<dyn Panel>> = vec![Box::new(Shows(music, None)), Box::new(Shows(None, timer))];
+            (live_of(&panels).map(|l| l.playing), playing_colour(&panels).is_some())
+        };
+        assert_eq!(shown(Some(false), None), (Some(false), false), "kept, but the thin line doesn't glow");
+        assert_eq!(shown(Some(false), Some("24:59")), (None, false));
+        assert_eq!(shown(Some(true), Some("24:59")), (Some(true), true));
+        assert_eq!(shown(None, Some("24:59")), (None, false));
+    }
+
+    #[test]
+    fn a_paused_songs_bars_stand_where_the_moving_ones_are() {
+        let full = RectF { x: 12.0, y: 0.0, w: 326.0, h: 34.0 };
+        let bars = still_bars(full);
+        assert_eq!(bars[0].x, full.x + full.w - LIVE_PAD - 4.0 - LIVE_BARS_W);
+        assert_eq!(bars[3].x + bars[3].w, bars[0].x + LIVE_BARS_W);
+        assert!(bars.iter().all(|b| b.y == (full.h - b.h) / 2.0 && b.h < LIVE_BARS_H));
+        let title = live_title_area(full);
+        assert!(title.x + title.w < bars[0].x);
+        let theme = Config::default().active_theme().clone();
+        let live = crate::panels::Live { playing: false, title: "A paused song".into(), ..song(None) };
+        crate::ui::painter::shot::take("closed-paused", 350, 34, |p| {
+            p.round_rect(RectF { x: full.x + LIVE_PAD, y: (full.h - LIVE_ART) / 2.0, w: LIVE_ART, h: LIVE_ART }, 7.0, theme.accent);
+            draw_live_title(p, full, &live, &theme);
+            still_bars(full).iter().for_each(|b| p.round_rect(*b, 1.0, theme.accent));
+        });
     }
 
     const SONG_AREA: RectF = RectF { x: 40.0, y: 0.0, w: 240.0, h: 34.0 };
@@ -3681,6 +3791,7 @@ mod tests {
             has_lyrics: true,
             lyric: Some("Line".into()),
             next_lyric_ms: Some(1_800),
+            stays_ms: None,
         };
         assert_eq!(closed_lyric_delay(SizeClass::Music, false, Presence::Slim, Some(&live)), Some(1_800));
         assert_eq!(closed_lyric_delay(SizeClass::Music, false, Presence::FullscreenClock, Some(&live)), None);

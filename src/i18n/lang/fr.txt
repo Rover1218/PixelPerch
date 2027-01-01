@@ -852,3 +852,5 @@ Tabs that Alt+1, Alt+2… open; 0 is off	Onglets ouverts par Alt+1, Alt+2… ; 0
 Search key opens	La touche de recherche ouvre
 The Search tab, or the dock's own Search while the dock is on	L'onglet Recherche ou, quand le dock est activé, la recherche du dock
 Dock	Dock
+Keep a paused song	Garder le titre en pause
+It stays on the closed island for 10 minutes, its bars standing still	Il reste 10 minutes sur l'île fermée, avec les barres immobiles
