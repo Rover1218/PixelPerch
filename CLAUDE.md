@@ -705,6 +705,16 @@ Planned for 1.4.3 (the owner's list; not built yet unless it says so):
   dock, Start, Search and Alt+Tab. It has to stay as light as the others: no
   pictures of the screen taken again and again, and memory measured in the real
   app. On Windows 10 and without transparency it falls back like Glass.
+- **The dock over Win+Tab takes no clicks yet** (`taskbar/above.rs`, tried by the
+  owner on 2027-01-02: it shows, but no app opens). Known: the app that was in front
+  counts as active, so a click minimises it; previews for several windows come up
+  under Win+Tab. Whether the click arrives is not measured yet.
+- **Memory after use**: 57 MB at the start, 105 MB half an hour later with everything
+  closed (private, 2027-01-02, with the pull requests of 1.4.3 in it); 77 MB the day
+  before. Find what stays.
+- **Weather for Taiwanese names** (#498): in Chinese the place index knows `台北市`, not
+  `台北`, and for `高雄` only a place in Sichuan, which is then taken without asking.
+  Ask for the name with `市` too, and show both.
 - **A search in Settings** (#500; the owner asked for it on 2027-01-02): a box that
   finds a setting on any page by its name, its line of explanation or its page,
   in the language shown; a click goes to that row and lights it up for a moment.
