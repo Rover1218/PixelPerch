@@ -174,4 +174,99 @@ mod tests {
         assert_eq!((stands_in(dock), dock_of(above), dock_of(dock)), (above, Some(dock), None));
         NOW.with_borrow_mut(Vec::clear);
     }
+
+    thread_local! {
+        static HEARD: RefCell<Vec<u32>> = const { RefCell::new(Vec::new()) };
+    }
+
+    unsafe extern "system" fn listens(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+        if is_mouse(msg) {
+            HEARD.with_borrow_mut(|h| h.push(msg));
+        }
+        unsafe { DefWindowProcW(hwnd, msg, wp, lp) }
+    }
+
+    /// Live check, when nobody uses the PC: opens Win+Tab, clicks on a window
+    /// of this kind and tries each way to another window.
+    /// `cargo test live_click_over_task_view -- --ignored --nocapture`
+    #[test]
+    #[ignore = "opens Win+Tab and moves the mouse"]
+    fn live_click_over_task_view() {
+        use crate::controls::system::send_keys;
+        use crate::taskbar::winwatch;
+        use std::time::{Duration, Instant};
+        use windows::Win32::UI::Input::KeyboardAndMouse::{INPUT, INPUT_0, INPUT_MOUSE, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MOVE, MOUSEINPUT, SendInput};
+        use windows::Win32::UI::WindowsAndMessaging::{DispatchMessageW, GetCursorPos, GetForegroundWindow, MSG, PM_REMOVE, PeekMessageW, SetCursorPos, SetForegroundWindow, SwitchToThisWindow};
+        let pump = |ms: u64| {
+            let end = Instant::now() + Duration::from_millis(ms);
+            while Instant::now() < end {
+                let mut m = MSG::default();
+                while unsafe { PeekMessageW(&mut m, None, 0, 0, PM_REMOVE) }.as_bool() {
+                    unsafe { DispatchMessageW(&m) };
+                }
+                std::thread::sleep(Duration::from_millis(4));
+            }
+        };
+        let mouse = |flags| {
+            let i = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: flags, dx: 1, ..Default::default() } } };
+            unsafe { SendInput(&[i], size_of::<INPUT>() as i32) };
+        };
+        let front = || unsafe { GetForegroundWindow() };
+        let named = |h: HWND| format!("{} ({})", winwatch::class_of(h), winwatch::program_of(h.0 as isize).unwrap_or_default().rsplit('\\').next().unwrap_or_default());
+        unsafe {
+            let wc = WNDCLASSEXW { cbSize: size_of::<WNDCLASSEXW>() as u32, lpfnWndProc: Some(listens), hInstance: GetModuleHandleW(None).unwrap().into(), lpszClassName: w!("PixelPerchTestDock"), ..Default::default() };
+            RegisterClassExW(&wc);
+        }
+        let at = RectI { left: 300, top: 500, right: 420, bottom: 560 };
+        let was = front();
+        let mut pointer = POINT::default();
+        unsafe { GetCursorPos(&mut pointer).unwrap() };
+        for way in ["nothing", "SetForegroundWindow", "SwitchToThisWindow", "Win+Tab, then in front", "in front with activate"] {
+            let other = winwatch::task_handles().into_iter().map(|h| HWND(h as *mut _)).find(|h| *h != front() && !winwatch::is_minimised(h.0 as isize)).expect("a second window that isn't minimised");
+            let dock = unsafe { CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, w!("PixelPerchTestDock"), w!(""), WS_POPUP, at.left, at.top, at.width(), at.height(), None, None, None, None) }.unwrap();
+            send_keys(&[0x5B, 0x09]);
+            pump(1000);
+            let view = front();
+            let above = Above::new(dock, at, None).expect("a window over it");
+            above.follow(at);
+            pump(150);
+            HEARD.with_borrow_mut(Vec::clear);
+            unsafe { SetCursorPos(360, 530).unwrap() };
+            mouse(MOUSEEVENTF_MOVE);
+            pump(120);
+            mouse(MOUSEEVENTF_LEFTDOWN);
+            pump(60);
+            mouse(MOUSEEVENTF_LEFTUP);
+            pump(120);
+            let heard = HEARD.with_borrow(Clone::clone);
+            println!("[{way}] view {} | on top {} | heard {:x?} | to {}", named(view), above.is_on_top((360, 530)), heard, named(other));
+            let t = Instant::now();
+            match way {
+                "SetForegroundWindow" => println!("   said {}", unsafe { SetForegroundWindow(other) }.as_bool()),
+                "SwitchToThisWindow" => unsafe { SwitchToThisWindow(other, true) },
+                "Win+Tab, then in front" => {
+                    send_keys(&[0x5B, 0x09]);
+                    while front() == view && t.elapsed() < Duration::from_millis(1500) {
+                        pump(5);
+                    }
+                    println!("   Win+Tab went after {} ms, then {}", t.elapsed().as_millis(), named(front()));
+                    println!("   said {}", unsafe { SetForegroundWindow(other) }.as_bool());
+                }
+                "in front with activate" => winwatch::activate(other.0 as isize),
+                _ => {}
+            }
+            pump(700);
+            println!("   after {} ms in front: {} | the one meant: {}", t.elapsed().as_millis(), named(front()), front() == other);
+            drop(above);
+            if front() == view {
+                send_keys(&[0x5B, 0x09]);
+                pump(900);
+            }
+            unsafe { DestroyWindow(dock).unwrap() };
+        }
+        unsafe {
+            let _ = SetForegroundWindow(was);
+            let _ = SetCursorPos(pointer.x, pointer.y);
+        }
+    }
 }
