@@ -72,6 +72,10 @@ Power plans	Güç planları
 Programs and Features	Programlar ve Özellikler
 Recycle Bin	Geri Dönüşüm Kutusu
 Screen {}	Ekran {}
+Contrast	Karşıtlık
+Contrast can't be changed on this screen	Bu ekranda karşıtlık değiştirilemez
+Link brightness and contrast	Parlaklık ve karşıtlığı bağla
+In Quick Controls, on monitors that allow it: the contrast follows the brightness	Hızlı Denetimler'de, izin veren monitörlerde: karşıtlık parlaklığı izler
 Brightness can't be changed on this screen	Bu ekranda parlaklık değiştirilemez
 Busy	Meşgul
 CPU	CPU

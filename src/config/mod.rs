@@ -945,6 +945,13 @@ impl KeepTime {
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
+pub struct ControlsCfg {
+    /// A monitor's contrast follows its brightness.
+    pub link_contrast: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
 pub struct ScreenTimeCfg {
     pub keep: KeepTime,
 }
@@ -1057,6 +1064,7 @@ pub struct Config {
     pub notifications: NotificationsCfg,
     pub taskmgr: TaskMgrCfg,
     pub screentime: ScreenTimeCfg,
+    pub controls: ControlsCfg,
     pub taskbar: TaskbarCfg,
     pub widgets: WidgetsCfg,
     pub wallpapers: WallpapersCfg,
@@ -1082,6 +1090,7 @@ impl Default for Config {
             notifications: NotificationsCfg::default(),
             taskmgr: TaskMgrCfg::default(),
             screentime: ScreenTimeCfg::default(),
+            controls: ControlsCfg::default(),
             taskbar: TaskbarCfg::default(),
             widgets: WidgetsCfg::default(),
             wallpapers: WallpapersCfg::default(),
@@ -1564,6 +1573,12 @@ dodge = \"off\"").unwrap().island.dodge, Dodge::Off);
     fn pin_closed_lyrics_defaults_off_and_parses() {
         assert!(!parse("").unwrap().music.pin_closed_lyrics);
         assert!(parse("[music]\npin_closed_lyrics = true\n").unwrap().music.pin_closed_lyrics);
+    }
+
+    #[test]
+    fn the_contrast_follows_the_brightness_only_when_asked_to() {
+        assert!(!parse("").unwrap().controls.link_contrast);
+        assert!(parse("[controls]\nlink_contrast = true").unwrap().controls.link_contrast);
     }
 
     #[test]

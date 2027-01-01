@@ -641,7 +641,9 @@ their lists are further down. The one before was 1.3.0
   at every start. A monitor that gave no answer at all is asked once more a minute
   later (`SECOND_CHANCE_MS` in `controls/display.rs`, #413): it may only have been
   busy. One that answered but can't be used, or was silent twice, is left alone,
-  because asking makes some screens go black (#85).
+  because asking makes some screens go black (#85). Contrast keeps the same rule
+  with a list of its own (`NO_CONTRAST`), and a monitor is first asked for it when
+  the card shows it or `[controls] link_contrast` has to move it.
 
 New in 1.4.0 (2026-12-22):
 

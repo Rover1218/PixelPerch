@@ -71,6 +71,10 @@ Power plans	电源计划
 Programs and Features	程序和功能
 Recycle Bin	回收站
 Screen {}	屏幕 {}
+Contrast	对比度
+Contrast can't be changed on this screen	无法更改此屏幕的对比度
+Link brightness and contrast	关联亮度和对比度
+In Quick Controls, on monitors that allow it: the contrast follows the brightness	在快捷控制中，对支持的显示器：对比度跟随亮度变化
 Brightness can't be changed on this screen	无法更改此屏幕的亮度
 Busy	忙碌
 CPU	CPU

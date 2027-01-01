@@ -70,6 +70,10 @@ Power plans	Gói nguồn điện
 Programs and Features	Chương trình và tính năng
 Recycle Bin	Thùng rác
 Screen {}	Màn hình {}
+Contrast	Tương phản
+Contrast can't be changed on this screen	Không thể đổi độ tương phản trên màn hình này
+Link brightness and contrast	Liên kết độ sáng và độ tương phản
+In Quick Controls, on monitors that allow it: the contrast follows the brightness	Trong Điều khiển nhanh, trên màn hình cho phép: độ tương phản thay đổi theo độ sáng
 Brightness can't be changed on this screen	Không thể đổi độ sáng trên màn hình này
 Busy	Bận
 CPU	CPU

@@ -71,6 +71,10 @@ Power plans	Planos de energia
 Programs and Features	Programas e Recursos
 Recycle Bin	Lixeira
 Screen {}	Tela {}
+Contrast	Contraste
+Contrast can't be changed on this screen	Não é possível mudar o contraste desta tela
+Link brightness and contrast	Vincular brilho e contraste
+In Quick Controls, on monitors that allow it: the contrast follows the brightness	Nos controles rápidos, em monitores que permitem: o contraste acompanha o brilho
 Brightness can't be changed on this screen	Não é possível mudar o brilho desta tela
 Busy	Ocupado
 CPU	CPU

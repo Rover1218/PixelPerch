@@ -1,5 +1,7 @@
 //! Screen brightness: the built-in panel through WMI, external monitors
 //! through DDC/CI. Both are best-effort; a PC with neither gets Unsupported.
+//! Contrast is for external monitors only, and they are first asked about it
+//! when someone wants to see or change it.
 
 use std::cell::Cell;
 use std::collections::{BTreeMap, HashSet};
@@ -33,6 +35,18 @@ pub enum Screen {
     External(usize),
 }
 
+/// The contrast of the chosen screen.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Contrast {
+    /// Nobody wanted to know yet.
+    #[default]
+    Unasked,
+    /// This screen has none that can be changed.
+    Missing,
+    /// 0..=1 of what the monitor allows.
+    At(f32),
+}
+
 /// The screens in the order the brightness card goes through them: the
 /// built-in panel first.
 pub fn screens(built_in: bool, externals: usize) -> Vec<Screen> {
@@ -63,12 +77,14 @@ pub struct Display {
     monitors: Vec<MonitorKey>,
     /// When the chosen screen last failed to answer and was looked for again.
     looked: Option<std::time::Instant>,
+    /// Someone looks at the contrast: each screen chosen is asked for its own.
+    contrast_shown: bool,
 }
 
 impl Display {
     pub fn new() -> Display {
         let wmi = connect().ok();
-        let mut d = Display { wmi, built_in: false, ddc: Vec::new(), chosen: None, chosen_key: None, monitors: Vec::new(), looked: None };
+        let mut d = Display { wmi, built_in: false, ddc: Vec::new(), chosen: None, chosen_key: None, monitors: Vec::new(), looked: None, contrast_shown: false };
         d.find_screens();
         d
     }
@@ -81,6 +97,7 @@ impl Display {
         let list = connected_monitors();
         self.ddc = ddc_screens(&list);
         self.monitors = list.into_iter().map(|(_, k)| k).collect();
+        no_contrast().retain(|f| self.monitors.contains(&f.key.key));
         let all = self.screens();
         if let Some(target) = &self.chosen_key {
             if let Some(i) = self.ddc.iter().position(|m| &m.target == target) {
@@ -170,6 +187,33 @@ impl Display {
             Some(Screen::External(i)) => self.ddc.get(i).is_some_and(|m| m.set(v)),
             None => false,
         }
+    }
+
+    fn chosen_monitor(&self) -> Option<&Ddc> {
+        match self.chosen? {
+            Screen::BuiltIn => None,
+            Screen::External(i) => self.ddc.get(i),
+        }
+    }
+
+    /// Whether the contrast is looked at: then it is read anew.
+    pub fn show_contrast(&mut self, on: bool) {
+        self.contrast_shown = on;
+        if on && let Some(m) = self.chosen_monitor() && m.contrast.get() != Contrast::Missing {
+            m.contrast.set(Contrast::Unasked);
+        }
+    }
+
+    /// The chosen screen's contrast. Only one that is looked at is asked for.
+    pub fn contrast(&self) -> Contrast {
+        let Some(m) = self.chosen_monitor() else { return Contrast::Missing };
+        if self.contrast_shown { m.ask_contrast() } else { m.contrast.get() }
+    }
+
+    /// Changes the chosen screen's contrast only. A monitor without one is
+    /// never sent a change.
+    pub fn set_contrast(&self, v: f32) -> bool {
+        self.chosen_monitor().is_some_and(|m| m.set_contrast(v))
     }
 }
 
@@ -275,10 +319,15 @@ struct Ddc {
     max: Cell<u32>,
     /// What it said when it was looked for, until that is read.
     said: Cell<Option<f32>>,
+    contrast: Cell<Contrast>,
+    /// The highest contrast it takes, once known; the lowest is 0.
+    contrast_max: Cell<u32>,
 }
 
 /// MCCS VCP code for display luminance (brightness).
 const VCP_LUMINANCE: u8 = 0x10;
+/// The same for contrast.
+const VCP_CONTRAST: u8 = 0x12;
 
 /// How long a monitor that was just asked gets before it is asked again: the
 /// DDC/CI standard gives it 50 ms.
@@ -325,9 +374,9 @@ fn read_high_level(monitor: &PHYSICAL_MONITOR) -> ProbeReply {
     }
 }
 
-fn read_vcp(monitor: &PHYSICAL_MONITOR) -> ProbeReply {
+fn read_vcp(monitor: &PHYSICAL_MONITOR, code: u8) -> ProbeReply {
     let (mut cur, mut max) = (0u32, 0u32);
-    let ok = unsafe { GetVCPFeatureAndVCPFeatureReply(monitor.hPhysicalMonitor, VCP_LUMINANCE, None, &mut cur, Some(&mut max)) } != 0;
+    let ok = unsafe { GetVCPFeatureAndVCPFeatureReply(monitor.hPhysicalMonitor, code, None, &mut cur, Some(&mut max)) } != 0;
     if !ok {
         ProbeReply::NoReply
     } else if level(0, cur, max).is_some() {
@@ -344,7 +393,7 @@ impl Ddc {
         self.said.take().or_else(|| {
             let (min, cur, max) = match self.way.get() {
                 DdcWay::HighLevel => read_high_level(&self.monitor).usable()?,
-                DdcWay::Vcp => read_vcp(&self.monitor).usable()?,
+                DdcWay::Vcp => read_vcp(&self.monitor, VCP_LUMINANCE).usable()?,
             };
             self.min.set(min);
             self.max.set(max);
@@ -370,7 +419,7 @@ impl Ddc {
                 }
                 // Read and validate the VCP range before sending a fallback write,
                 // so a different range never applies the wrong brightness level.
-                let Some((min, _, max)) = retry_ddc(|| read_vcp(&self.monitor).usable(), pause) else {
+                let Some((min, _, max)) = retry_ddc(|| read_vcp(&self.monitor, VCP_LUMINANCE).usable(), pause) else {
                     return false;
                 };
                 if retry_ddc(|| set_vcp_with_range(min, max), pause).is_some() {
@@ -384,6 +433,49 @@ impl Ddc {
             }
             DdcWay::Vcp => retry_ddc(|| set_vcp_with_range(self.min.get(), self.max.get()), pause).is_some(),
         }
+    }
+
+    /// The contrast, asked for unless it is known.
+    fn ask_contrast(&self) -> Contrast {
+        if self.contrast.get() == Contrast::Unasked {
+            self.contrast.set(self.read_contrast());
+        }
+        self.contrast.get()
+    }
+
+    fn read_contrast(&self) -> Contrast {
+        let now = tick_ms();
+        let mut failed = no_contrast();
+        if !may_ask(&failed, &self.target, now) {
+            return Contrast::Missing;
+        }
+        let ask = || Some(read_vcp(&self.monitor, VCP_CONTRAST)).filter(|r| r.answered());
+        let reply = retry_ddc(ask, || std::thread::sleep(DDC_PAUSE)).unwrap_or(ProbeReply::NoReply);
+        note_answer(&mut failed, &self.target, now, reply);
+        match reply.usable().and_then(|(min, cur, max)| Some((max, level(min, cur, max)?))) {
+            Some((max, v)) => {
+                self.contrast_max.set(max);
+                Contrast::At(v)
+            }
+            None => Contrast::Missing,
+        }
+    }
+
+    fn set_contrast(&self, v: f32) -> bool {
+        // Its range has to be known first.
+        if !matches!(self.ask_contrast(), Contrast::At(_)) {
+            return false;
+        }
+        let pause = || std::thread::sleep(DDC_PAUSE);
+        let target = target_level(0, self.contrast_max.get(), v);
+        let set = || unsafe { SetVCPFeature(self.monitor.hPhysicalMonitor, VCP_CONTRAST, target) != 0 }.then_some(());
+        let done = retry_ddc(set, pause).is_some();
+        if done {
+            self.contrast.set(Contrast::At(v.clamp(0.0, 1.0)));
+        }
+        // A monitor may lose the next change while it takes this one in.
+        pause();
+        done
     }
 }
 
@@ -456,6 +548,32 @@ struct Failed<K> {
     key: K,
     at: u64,
     done: bool,
+}
+
+/// The monitors that have brightness but gave no contrast. Like those without
+/// brightness they are left alone while they stay connected, after a second
+/// chance for one that gave no answer at all.
+static NO_CONTRAST: Mutex<Vec<Failed<DdcTarget>>> = Mutex::new(Vec::new());
+
+fn no_contrast() -> std::sync::MutexGuard<'static, Vec<Failed<DdcTarget>>> {
+    NO_CONTRAST.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn may_ask<K: PartialEq>(failed: &[Failed<K>], key: &K, now_ms: u64) -> bool {
+    failed.iter().find(|f| f.key == *key).is_none_or(|f| !f.done && now_ms.saturating_sub(f.at) >= SECOND_CHANCE_MS)
+}
+
+fn note_answer<K: Clone + PartialEq>(failed: &mut Vec<Failed<K>>, key: &K, now_ms: u64, reply: ProbeReply) {
+    let before = failed.len();
+    failed.retain(|f| f.key != *key);
+    let again = failed.len() < before;
+    if reply.usable().is_none() {
+        failed.push(Failed { key: key.clone(), at: now_ms, done: reply.answered() || again });
+    }
+}
+
+fn tick_ms() -> u64 {
+    unsafe { windows::Win32::System::SystemInformation::GetTickCount64() }
 }
 
 /// Remembers which monitors answered DDC/CI and which failed, across
@@ -602,7 +720,7 @@ fn probe_ddc_monitor(h: HMONITOR, key: &MonitorKey) -> (Vec<Ddc>, Option<bool>) 
                 pause();
                 retry_ddc(
                     || {
-                        let reply = read_vcp(&monitor);
+                        let reply = read_vcp(&monitor, VCP_LUMINANCE);
                         answered |= reply.usable().is_some();
                         reply.usable()
                     },
@@ -620,6 +738,8 @@ fn probe_ddc_monitor(h: HMONITOR, key: &MonitorKey) -> (Vec<Ddc>, Option<bool>) 
                 min: Cell::new(min),
                 max: Cell::new(max),
                 said: Cell::new(Some(v)),
+                contrast: Cell::default(),
+                contrast_max: Cell::new(0),
             });
         } else {
             unsafe {
@@ -638,7 +758,7 @@ fn ddc_screens(connected: &[(HMONITOR, MonitorKey)]) -> Vec<Ddc> {
     let mut state = DDC_MEMORY.lock().unwrap_or_else(|e| e.into_inner());
     let (mem, failures) = state.get_or_insert_with(|| (DdcMemory::new(), read_ddc_failures()));
     let mut changed = false;
-    let now = unsafe { windows::Win32::System::SystemInformation::GetTickCount64() };
+    let now = tick_ms();
     let found = mem.probe(&keys, now, |key| {
         if should_skip_ddc(failures, &key.device) {
             return (Vec::new(), true);
@@ -836,6 +956,8 @@ mod screen_tests {
             min: Cell::new(0),
             max: Cell::new(100),
             said: Cell::new(Some(v)),
+            contrast: Cell::default(),
+            contrast_max: Cell::new(0),
         };
         let d = Display {
             wmi: None,
@@ -845,10 +967,102 @@ mod screen_tests {
             chosen_key: Some(DdcTarget { key: MonitorKey { handle: 1, device: "B".into() }, physical_index: 0 }),
             monitors: Vec::new(),
             looked: None,
+            contrast_shown: false,
         };
         assert_eq!(d.brightness(), Some(0.7));
         // From then on it is asked.
         assert_eq!(d.brightness(), None);
+    }
+
+    /// External monitors `A`, `B`... with these contrasts, the first chosen.
+    /// Their handles are no monitors: any question or change fails.
+    fn with_contrasts(all: &[Contrast]) -> Display {
+        let target = |i: usize| DdcTarget { key: MonitorKey { handle: 0xC0 + i as isize, device: format!("TEST\\{i}") }, physical_index: 0 };
+        let ddc = all.iter().enumerate().map(|(i, c)| Ddc {
+            target: target(i),
+            monitor: PHYSICAL_MONITOR { hPhysicalMonitor: HANDLE(0xFFFF as *mut _), ..Default::default() },
+            way: Cell::new(DdcWay::HighLevel),
+            min: Cell::new(0),
+            max: Cell::new(100),
+            said: Cell::new(Some(0.5)),
+            contrast: Cell::new(*c),
+            contrast_max: Cell::new(100),
+        });
+        Display {
+            wmi: None,
+            built_in: true,
+            ddc: ddc.collect(),
+            chosen: Some(Screen::External(0)),
+            chosen_key: Some(target(0)),
+            monitors: Vec::new(),
+            looked: None,
+            contrast_shown: true,
+        }
+    }
+
+    #[test]
+    fn each_screen_has_a_contrast_of_its_own_and_the_built_in_one_has_none() {
+        let mut d = with_contrasts(&[Contrast::At(0.2), Contrast::Missing, Contrast::At(0.9)]);
+        let mut seen = Vec::new();
+        for s in d.screens() {
+            d.chosen = Some(s);
+            seen.push(d.contrast());
+        }
+        assert_eq!(seen, [Contrast::Missing, Contrast::At(0.2), Contrast::Missing, Contrast::At(0.9)]);
+        // Without one, nothing is sent, and the brightness is as before.
+        d.chosen = Some(Screen::External(1));
+        assert!(!d.set_contrast(0.5));
+        assert_eq!((d.contrast(), d.brightness()), (Contrast::Missing, Some(0.5)));
+    }
+
+    #[test]
+    fn a_contrast_that_could_not_be_set_stays_what_it_was() {
+        let d = with_contrasts(&[Contrast::At(0.4), Contrast::At(0.9)]);
+        assert!(!d.set_contrast(0.8));
+        assert_eq!(d.contrast(), Contrast::At(0.4));
+        assert_eq!(d.ddc[1].contrast.get(), Contrast::At(0.9), "the other screen isn't touched");
+    }
+
+    #[test]
+    fn nobody_is_asked_for_a_contrast_that_is_not_looked_at() {
+        let mut d = with_contrasts(&[Contrast::Unasked]);
+        d.contrast_shown = false;
+        assert_eq!(d.contrast(), Contrast::Unasked);
+        d.show_contrast(true);
+        assert_eq!(d.contrast(), Contrast::Missing, "asked, this one gives no answer");
+        // Looked at again, it isn't asked at once.
+        d.show_contrast(true);
+        assert_eq!(d.contrast(), Contrast::Missing);
+        assert!(!may_ask(&no_contrast(), &d.ddc[0].target, tick_ms()));
+    }
+
+    #[test]
+    fn a_monitor_without_contrast_is_asked_twice_at_most() {
+        let (none, useless, fine) = (ProbeReply::NoReply, ProbeReply::Unusable, ProbeReply::Usable(0, 50, 100));
+        let mut failed = Vec::new();
+        assert!(may_ask(&failed, &1, 0));
+        note_answer(&mut failed, &1, 0, none);
+        assert!(!may_ask(&failed, &1, SECOND_CHANCE_MS - 1) && may_ask(&failed, &1, SECOND_CHANCE_MS));
+        assert!(may_ask(&failed, &2, 0), "another monitor is its own matter");
+        note_answer(&mut failed, &1, SECOND_CHANCE_MS, none);
+        assert!(!may_ask(&failed, &1, u64::MAX));
+        // It answered without one: once is enough.
+        note_answer(&mut failed, &2, 0, useless);
+        assert!(!may_ask(&failed, &2, u64::MAX));
+        // Awake at the second try: forgotten.
+        note_answer(&mut failed, &3, 0, none);
+        note_answer(&mut failed, &3, SECOND_CHANCE_MS, fine);
+        assert!(may_ask(&failed, &3, SECOND_CHANCE_MS));
+    }
+
+    #[test]
+    fn the_same_percentage_means_the_same_part_of_each_range() {
+        for (max, want) in [(100, 75), (255, 191), (50, 38)] {
+            let raw = target_level(0, max, 0.75);
+            assert_eq!(raw, want);
+            assert!((level(0, raw, max).unwrap() - 0.75).abs() < 0.011, "{max}");
+        }
+        assert_eq!((target_level(0, 80, -1.0), target_level(0, 80, 2.0)), (0, 80), "never past what it allows");
     }
 
     #[test]

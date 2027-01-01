@@ -71,6 +71,10 @@ Power plans	Modes de gestion de l’alimentation
 Programs and Features	Programmes et fonctionnalités
 Recycle Bin	Corbeille
 Screen {}	Écran {}
+Contrast	Contraste
+Contrast can't be changed on this screen	Impossible de modifier le contraste de cet écran
+Link brightness and contrast	Lier luminosité et contraste
+In Quick Controls, on monitors that allow it: the contrast follows the brightness	Dans les contrôles rapides, sur les écrans qui le permettent : le contraste suit la luminosité
 Brightness can't be changed on this screen	Impossible de modifier la luminosité de cet écran
 Busy	Occupé
 CPU	CPU

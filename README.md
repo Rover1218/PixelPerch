@@ -279,6 +279,12 @@ the tiles for the second page, and over volume or brightness to change it. What 
 desktop with a cable, is grey and comes last. On the sound page, each app has a
 volume and a mute button of its own.
 
+On an external monitor, the round button on the brightness card switches to its
+**contrast** and back, if the monitor lets PCs change it. The small **chain**
+beside it links the two (off at first, also in **Settings, Tabs**): one slider
+then changes both, and the contrast goes to the same percentage as the
+brightness.
+
 ## The dock
 
 ![The dock](docs/pictures/dock.png)

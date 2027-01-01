@@ -71,6 +71,10 @@ Power plans	Схемы электропитания
 Programs and Features	Программы и компоненты
 Recycle Bin	Корзина
 Screen {}	Экран {}
+Contrast	Контраст
+Contrast can't be changed on this screen	Контрастность этого экрана нельзя изменить
+Link brightness and contrast	Связать яркость и контрастность
+In Quick Controls, on monitors that allow it: the contrast follows the brightness	В быстром управлении, на мониторах с такой возможностью: контрастность следует за яркостью
 Brightness can't be changed on this screen	Яркость этого экрана нельзя изменить
 Busy	Занят
 CPU	ЦП

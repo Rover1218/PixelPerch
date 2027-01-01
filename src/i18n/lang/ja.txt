@@ -71,6 +71,10 @@ Power plans	電源プラン
 Programs and Features	プログラムと機能
 Recycle Bin	ごみ箱
 Screen {}	ディスプレイ {}
+Contrast	コントラスト
+Contrast can't be changed on this screen	この画面ではコントラストを変更できません
+Link brightness and contrast	明るさとコントラストを連動
+In Quick Controls, on monitors that allow it: the contrast follows the brightness	クイック コントロールで、対応するモニターのコントラストが明るさに合わせて変わります
 Brightness can't be changed on this screen	この画面では明るさを変更できません
 Busy	予定あり
 CPU	CPU

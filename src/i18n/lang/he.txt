@@ -56,6 +56,10 @@ Bluetooth devices disconnecting	ניתוק התקני Bluetooth
 Bluetooth is off	Bluetooth כבוי
 Bottom	למטה
 Brightness	בהירות
+Contrast	ניגודיות
+Contrast can't be changed on this screen	לא ניתן לשנות את הניגודיות במסך זה
+Link brightness and contrast	קישור בין בהירות לניגודיות
+In Quick Controls, on monitors that allow it: the contrast follows the brightness	בפקדים המהירים, בצגים שמאפשרים זאת: הניגודיות עוקבת אחר הבהירות
 Brightness can't be changed on this screen	לא ניתן לשנות את הבהירות במסך זה
 Built-in screen	מסך מובנה
 Busy	תפוס

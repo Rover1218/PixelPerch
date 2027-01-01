@@ -7,6 +7,7 @@ use windows::Win32::System::SystemInformation::GetTickCount64;
 
 use super::access::AccessItem;
 use super::bluetooth;
+use super::display::{Contrast, Screen};
 use super::project::{self, ProjectMode};
 use super::service::{ControlAction, ControlsState, DetailKind, Service};
 use super::system::KEYS_CAST;
@@ -24,6 +25,8 @@ use crate::ui::touch;
 pub enum Slider {
     Volume,
     Brightness,
+    /// In the brightness slider's place.
+    Contrast,
     /// The level of the app in that row of the apps list.
     App(usize),
 }
@@ -53,6 +56,10 @@ pub enum CtlAction {
     SpeakerMute,
     /// The brightness card's screen chip: the next screen.
     SwitchScreen,
+    /// The brightness card's round button: brightness or contrast.
+    SwitchLight,
+    /// Its chain: the slider changes the brightness and the contrast at once.
+    LinkLight,
     ShowOutputs,
     PickOutput(usize),
     /// Opens or closes the list of apps with their own levels.
@@ -348,12 +355,15 @@ const ON_ICON: Rgba = Rgba(0x10, 0x10, 0x12, 0xFF);
 const GLYPH_MUTE: char = '\u{E74F}';
 const GLYPH_VOLUME: [char; 4] = ['\u{E992}', '\u{E993}', '\u{E994}', '\u{E995}'];
 const GLYPH_SUN: char = '\u{E706}';
+const GLYPH_CONTRAST: char = '\u{E7A1}';
+const GLYPH_LINK: char = '\u{E71B}';
 const GLYPH_SWITCH: char = '\u{E8AB}';
 /// The brightness card's screen chip.
 const SCREEN_CHIP_W: f32 = 96.0;
 const SCREEN_CHIP_H: f32 = 22.0;
 /// Room for "100%" after the brightness slider.
 const PERCENT_W: f32 = 42.0;
+const LINK_BTN: f32 = 22.0;
 const GLYPH_SPEAKERS: char = '\u{E7F5}';
 const GLYPH_CHEVRON: char = '\u{E76C}';
 const GLYPH_BACK: char = '\u{E72B}';
@@ -399,6 +409,11 @@ pub fn merged(mut incoming: ControlsState, dragging: Option<(Slider, f32)>) -> C
     match dragging {
         Some((Slider::Volume, v)) => incoming.volume = incoming.volume.map(|(_, m)| (v, m)),
         Some((Slider::Brightness, v)) => incoming.brightness = incoming.brightness.map(|_| v),
+        Some((Slider::Contrast, v)) => {
+            if let Contrast::At(c) = &mut incoming.contrast {
+                *c = v;
+            }
+        }
         Some((Slider::App(i), v)) => {
             if let Some(a) = incoming.apps.get_mut(i) {
                 a.level = v;
@@ -541,6 +556,10 @@ pub struct ControlsPanel {
     asked_light: Option<(f32, u64)>,
     /// The volumes asked for here lately, and when.
     asked_volume: Vec<(f32, u64)>,
+    /// The brightness card has the contrast's slider, where there can be one.
+    contrast_shown: bool,
+    /// What the service was told: the contrast follows the brightness.
+    linked: bool,
     /// On the way to another screen or output, or just opened: the levels not
     /// known yet.
     switching: Vec<Slider>,
@@ -572,6 +591,8 @@ impl ControlsPanel {
             wheel_rest: 0,
             asked_light: None,
             asked_volume: Vec::new(),
+            contrast_shown: false,
+            linked: false,
             switching: Vec::new(),
             page: 0,
             page_scroll: None,
@@ -601,6 +622,11 @@ impl ControlsPanel {
             Slider::Brightness => {
                 st.brightness = Some(f);
                 ControlAction::Brightness(f)
+            }
+            Slider::Contrast => {
+                let Contrast::At(c) = &mut st.contrast else { return false };
+                *c = f;
+                ControlAction::Contrast(f)
             }
             Slider::App(i) => {
                 let Some(a) = st.apps.get_mut(i) else { return false };
@@ -633,6 +659,10 @@ impl ControlsPanel {
         let level = self.state.as_ref().and_then(|st| match s {
             Slider::Volume => st.volume.map(|(v, _)| v),
             Slider::Brightness => st.brightness,
+            Slider::Contrast => match st.contrast {
+                Contrast::At(v) => Some(v),
+                Contrast::Unasked | Contrast::Missing => None,
+            },
             Slider::App(_) => None,
         });
         let Some(level) = level else { return false };
@@ -725,38 +755,67 @@ impl ControlsPanel {
         }
     }
 
+    /// Which slider the brightness card has: only monitors have a contrast.
+    fn light_slider(&self, st: &ControlsState) -> Slider {
+        if self.contrast_shown && !self.linked && has_contrast_button(st) { Slider::Contrast } else { Slider::Brightness }
+    }
+
     fn draw_brightness(&self, p: &mut Painter, r: RectF, st: &ControlsState, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
         card(p, r);
-        let has = st.brightness.is_some();
-        let level = st.brightness.unwrap_or(0.0);
+        let which = self.light_slider(st);
+        let (name, glyph, value) = match (which, st.contrast) {
+            (Slider::Contrast, Contrast::At(v)) => (tr("Contrast"), GLYPH_CONTRAST, Some(v)),
+            (Slider::Contrast, _) => (tr("Contrast"), GLYPH_CONTRAST, None),
+            _ => (tr("Brightness"), GLYPH_SUN, st.brightness),
+        };
+        let has = value.is_some();
+        let level = value.unwrap_or(0.0);
         let (pad, gap) = spread(r.h);
         let ico = RectF { x: r.x + CARD_PAD, y: r.y + pad, w: CARD_ICON, h: CARD_ICON };
         p.round_rect(ico, CARD_ICON / 2.0, fade(theme.text, 0x18));
-        p.icon(GLYPH_SUN, ico, CARD_GLYPH, if has { theme.text } else { theme.subtext });
+        p.icon(glyph, ico, CARD_GLYPH, if has { theme.text } else { theme.subtext });
+        // Linked, one slider is for both: there is nothing to switch to.
+        if has_contrast_button(st) && !self.linked {
+            hits.push(HitRegion { rect: ico, action: Action::Ctl(CtlAction::SwitchLight), drag: false });
+        }
         // With more than one screen, a chip in the percentage's place names
         // the one the slider changes; a click goes on to the next (#36).
-        match st.screen.filter(|_| st.screens > 1) {
+        let chip = screen_chip(r, ico);
+        let several = st.screens > 1 && st.screen.is_some();
+        let row = RectF { x: r.x + 14.0, y: ico.y + ico.h + gap, w: r.w - 28.0, h: BAR_H };
+        let linkable = has && has_contrast_button(st) && st.contrast != Contrast::Missing;
+        if linkable {
+            let link = link_button(row, if several { row } else { ico });
+            if self.linked {
+                p.round_rect(link, link.h / 2.0, fade(theme.accent, 0x38));
+            }
+            p.icon(GLYPH_LINK, link, 12.0, if self.linked { theme.accent } else { theme.subtext });
+            hits.push(HitRegion { rect: link, action: Action::Ctl(CtlAction::LinkLight), drag: false });
+        }
+        match st.screen.filter(|_| several) {
             Some(screen) => {
-                heading(p, r, ico, tr("Brightness"), None);
-                let chip = screen_chip(r, ico);
+                // A long name ends before the chip.
+                heading(p, RectF { w: chip.x + 10.0 - r.x, ..r }, ico, name, None);
                 p.round_rect(chip, SCREEN_CHIP_H / 2.0, fade(theme.text, 0x10));
                 let t = TextStyle { size: 11.0, color: theme.subtext, ..TextStyle::default() };
                 p.text(&screen_name(screen), RectF { x: chip.x + 9.0, w: chip.w - 30.0, ..chip }, &t);
                 p.icon(GLYPH_SWITCH, RectF { x: chip.x + chip.w - 22.0, w: 16.0, ..chip }, 10.0, theme.subtext);
                 hits.push(HitRegion { rect: chip, action: Action::Ctl(CtlAction::SwitchScreen), drag: false });
             }
-            None => heading(p, r, ico, tr("Brightness"), has.then(|| percent(level)).as_deref()),
+            None => heading(p, r, ico, name, has.then(|| percent(level)).as_deref()),
         }
-        let row = RectF { x: r.x + 14.0, y: ico.y + ico.h + gap, w: r.w - 28.0, h: BAR_H };
-        let bar = brightness_bar(row, st.screens > 1 && st.screen.is_some());
+        let mut bar = brightness_bar(row, several);
+        if several && linkable {
+            bar.w -= LINK_BTN + 4.0;
+        }
         if has {
-            draw_slider(p, bar, level, true, Slider::Brightness, true, hits);
+            draw_slider(p, bar, level, true, which, true, hits);
             if bar.w < row.w {
                 let t = TextStyle { size: 12.0, color: theme.subtext, align: Align::Right, mono: true, ..TextStyle::default() };
                 p.text(&percent(level), RectF { y: row.y - 6.0, h: row.h + 12.0, ..row }, &t);
             }
-        } else {
+        } else if which == Slider::Brightness || st.contrast == Contrast::Missing {
             let t = TextStyle { size: 11.5, color: theme.subtext, ..TextStyle::default() };
             p.text(tr("Not adjustable on this screen"), row, &t);
         }
@@ -1133,15 +1192,26 @@ fn screen_chip(card: RectF, icon: RectF) -> RectF {
     RectF { x: card.x + card.w - CARD_PAD - SCREEN_CHIP_W, y: icon.y + (icon.h - SCREEN_CHIP_H) / 2.0, w: SCREEN_CHIP_W, h: SCREEN_CHIP_H }
 }
 
+/// The chain that links brightness and contrast: just before the percentage,
+/// which ends with the slider's `row` and is level with `beside`.
+fn link_button(row: RectF, beside: RectF) -> RectF {
+    RectF { x: row.x + row.w - PERCENT_W - LINK_BTN + 6.0, y: beside.y + (beside.h - LINK_BTN) / 2.0, w: LINK_BTN, h: LINK_BTN }
+}
+
 /// The brightness slider in its `row`: shorter when the percentage stands at
 /// its end, as the screen's chip has its place in the heading (#191).
 fn brightness_bar(row: RectF, chip: bool) -> RectF {
     RectF { w: if chip { row.w - PERCENT_W } else { row.w }, ..row }
 }
 
+/// The card's round button switches to the contrast on a monitor that says its
+/// brightness; only those are ever asked for one.
+fn has_contrast_button(st: &ControlsState) -> bool {
+    matches!(st.screen, Some(Screen::External(_)))
+}
+
 /// "Built-in screen", "Screen 1", "Screen 2"...
-fn screen_name(s: crate::controls::display::Screen) -> String {
-    use crate::controls::display::Screen;
+fn screen_name(s: Screen) -> String {
     match s {
         Screen::BuiltIn => tr("Built-in screen").into(),
         Screen::External(i) => trf("Screen {}", &[&(i + 1)]),
@@ -1284,7 +1354,8 @@ impl Panel for ControlsPanel {
 
     fn on_open(&mut self, ctx: &mut Ctx) {
         if self.service.is_none() {
-            self.service = Some(Service::start(ctx.tx.clone()));
+            self.linked = ctx.cfg.controls.link_contrast;
+            self.service = Some(Service::start(ctx.tx.clone(), self.linked));
         }
     }
 
@@ -1295,6 +1366,7 @@ impl Panel for ControlsPanel {
         // What was asked for is the old service's: the next one reads anew.
         self.asked_light = None;
         self.asked_volume.clear();
+        self.contrast_shown = false;
         self.switching = vec![Slider::Volume, Slider::Brightness];
         self.last_send = None;
         self.outputs_open = false;
@@ -1324,7 +1396,7 @@ impl Panel for ControlsPanel {
             self.draw_outputs(p, left, &st, hits);
         } else {
             let (volume, brightness) = left_cards(left);
-            self.cards = vec![(Slider::Volume, volume), (Slider::Brightness, brightness)];
+            self.cards = vec![(Slider::Volume, volume), (self.light_slider(&st), brightness)];
             self.draw_volume(p, volume, &st, hits);
             self.draw_brightness(p, brightness, &st, hits);
         }
@@ -1357,8 +1429,30 @@ impl Panel for ControlsPanel {
             CtlAction::PickOutput(i) => self.pick_output(*i),
             CtlAction::SwitchScreen => {
                 self.act(ControlAction::SwitchScreen);
-                self.switching.push(Slider::Brightness);
+                self.switching.extend([Slider::Brightness, Slider::Contrast]);
                 false
+            }
+            CtlAction::SwitchLight => {
+                self.contrast_shown = !self.contrast_shown;
+                // The pointer is still over the card, which has another slider now.
+                self.over_card = None;
+                self.wheel_rest = 0;
+                self.act(ControlAction::ShowContrast(self.contrast_shown));
+                true
+            }
+            CtlAction::LinkLight => {
+                self.linked = !self.linked;
+                self.over_card = None;
+                self.wheel_rest = 0;
+                if std::mem::take(&mut self.contrast_shown) {
+                    self.act(ControlAction::ShowContrast(false));
+                }
+                self.act(ControlAction::LinkContrast(self.linked));
+                // A test leaves the settings alone.
+                if !cfg!(test) && let Err(e) = crate::settings::edit::save_key("controls", "link_contrast", &self.linked.to_string()) {
+                    crate::log::debug(&format!("linking brightness and contrast: {e}"));
+                }
+                true
             }
             CtlAction::SpeakerMute => {
                 let Some(st) = &mut self.state else { return false };
@@ -1470,7 +1564,7 @@ impl Panel for ControlsPanel {
         changed
     }
 
-    fn on_event(&mut self, e: &AppEvent, _ctx: &mut Ctx) -> bool {
+    fn on_event(&mut self, e: &AppEvent, ctx: &mut Ctx) -> bool {
         match e {
             AppEvent::Controls(s) => {
                 // Also one a closed tab's service still sent.
@@ -1498,10 +1592,18 @@ impl Panel for ControlsPanel {
                 let held = self.dragging.filter(|(s, _)| *s == Slider::Brightness).or(self.held_light(tick_ms()));
                 let Some(st) = &mut self.state else { return false };
                 // Windows tells of the built-in screen only.
-                if held.is_none() && !matches!(st.screen, Some(super::display::Screen::External(_))) {
+                if held.is_none() && !matches!(st.screen, Some(Screen::External(_))) {
                     st.brightness = Some(f32::from(*b) / 100.0);
                 }
                 true
+            }
+            AppEvent::ConfigChanged => {
+                let link = ctx.cfg.controls.link_contrast;
+                if link != self.linked {
+                    self.linked = link;
+                    self.act(ControlAction::LinkContrast(link));
+                }
+                false
             }
             _ => false,
         }
@@ -1670,7 +1772,6 @@ mod tests {
 
     #[test]
     fn the_brightness_kept_is_the_last_one_and_only_this_screens() {
-        use crate::controls::display::Screen;
         let on = |screen, level| ControlsState { brightness: Some(level), screen: Some(screen), screens: 2, ..state() };
         let mut c = ControlsPanel::new();
         c.state = Some(on(Screen::BuiltIn, 0.5));
@@ -1916,7 +2017,6 @@ mod tests {
 
     #[test]
     fn a_low_island_draws_both_sliders_above_the_footer() {
-        use crate::controls::display::Screen;
         let mut c = ControlsPanel::new();
         c.state = Some(ControlsState { volume: Some((0.0, true)), brightness: Some(1.0), battery: Some((100, true)), screen: Some(Screen::BuiltIn), screens: 2, ..state() });
         for h in [142u32, 162, 182, 202] {
@@ -1940,7 +2040,6 @@ mod tests {
 
     #[test]
     fn the_screen_chip_shows_only_with_two_screens_and_switches_them() {
-        use crate::controls::display::Screen;
         let mut c = ControlsPanel::new();
         let mut hits = Vec::new();
         let area = RectF { x: 0.0, y: 0.0, w: 528.0, h: 202.0 };
@@ -1953,6 +2052,70 @@ mod tests {
         crate::ui::painter::shot::take("controls-two-screens", 528, 202, |p| c.draw(p, area, &mut hits));
         assert!(switch(&hits));
         assert_eq!(screen_name(Screen::External(1)), "Screen 2");
+    }
+
+    #[test]
+    fn the_round_button_switches_to_a_monitors_contrast() {
+        let area = RectF { x: 0.0, y: 0.0, w: 528.0, h: 202.0 };
+        let on = |screen, contrast| ControlsState { brightness: Some(0.5), contrast, screen: Some(screen), screens: 2, ..state() };
+        let mut c = ControlsPanel::new();
+        let draw = |c: &mut ControlsPanel, name: &str| {
+            let mut hits = Vec::new();
+            crate::ui::painter::shot::take(name, 528, 202, |p| c.draw(p, area, &mut hits));
+            let has = |a: CtlAction| hits.iter().any(|h| matches!(&h.action, Action::Ctl(b) if *b == a));
+            (has(CtlAction::SwitchLight), has(CtlAction::Slider(Slider::Brightness)), has(CtlAction::Slider(Slider::Contrast)))
+        };
+        c.state = Some(on(Screen::External(0), Contrast::At(0.7)));
+        assert_eq!(draw(&mut c, "controls-light"), (true, true, false), "brightness first");
+        c.contrast_shown = true;
+        assert_eq!(draw(&mut c, "controls-contrast"), (true, false, true));
+        // The wheel over the card turns the slider that is there.
+        let card = c.cards[1].1;
+        c.on_hover(card.x + 30.0, card.y + 20.0);
+        assert!(c.on_wheel(120));
+        let st = c.state.as_ref().unwrap();
+        assert_eq!((st.contrast, st.brightness), (Contrast::At(0.75), Some(0.5)));
+        // None on this one: no slider, and the way back stays.
+        c.state = Some(on(Screen::External(1), Contrast::Missing));
+        assert_eq!(draw(&mut c, "controls-no-contrast"), (true, false, false));
+        assert!(!c.slide(Slider::Contrast, 0.2, true));
+        // The built-in screen has none at all.
+        c.state = Some(on(Screen::BuiltIn, Contrast::Missing));
+        assert_eq!(draw(&mut c, "controls-built-in"), (false, true, false));
+    }
+
+    #[test]
+    fn the_chain_makes_one_slider_change_both() {
+        let area = RectF { x: 0.0, y: 0.0, w: 528.0, h: 202.0 };
+        let on = |contrast, screens| ControlsState { brightness: Some(0.5), contrast, screen: Some(Screen::External(0)), screens, ..state() };
+        let mut c = ControlsPanel::new();
+        let draw = |c: &mut ControlsPanel, name: &str| {
+            let mut hits = Vec::new();
+            crate::ui::painter::shot::take(name, 528, 202, |p| c.draw(p, area, &mut hits));
+            let at = |a: CtlAction| hits.iter().find(|h| matches!(&h.action, Action::Ctl(b) if *b == a)).map(|h| h.rect);
+            (at(CtlAction::LinkLight), at(CtlAction::SwitchLight), at(CtlAction::SwitchScreen), at(CtlAction::Slider(Slider::Brightness)))
+        };
+        for (screens, name) in [(1, "controls-link-one"), (2, "controls-link-off")] {
+            c.state = Some(on(Contrast::At(0.7), screens));
+            let (link, switch, chip, _) = draw(&mut c, name);
+            let link = link.expect("the chain");
+            assert!(switch.is_some() && chip.is_none_or(|r| r.y + r.h <= link.y), "{link:?} {chip:?}");
+        }
+        // Linked from the contrast's slider, the brightness has the card again.
+        (c.contrast_shown, c.linked) = (true, true);
+        let (link, switch, _, slider) = draw(&mut c, "controls-link-on");
+        assert!(link.is_some() && switch.is_none() && slider.is_some());
+        // A monitor without a contrast has nothing to link.
+        c.state = Some(on(Contrast::Missing, 2));
+        assert_eq!(draw(&mut c, "controls-link-none").0, None);
+    }
+
+    #[test]
+    fn a_contrast_being_dragged_keeps_its_place() {
+        let incoming = ControlsState { contrast: Contrast::At(0.1), ..state() };
+        let got = merged(incoming, Some((Slider::Contrast, 0.7)));
+        assert_eq!((got.contrast, got.brightness), (Contrast::At(0.7), Some(0.5)));
+        assert_eq!(merged(state(), Some((Slider::Contrast, 0.7))).contrast, Contrast::Unasked);
     }
 
     #[test]

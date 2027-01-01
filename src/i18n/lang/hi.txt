@@ -71,6 +71,10 @@ Power plans	पावर प्लान
 Programs and Features	प्रोग्राम और सुविधाएँ
 Recycle Bin	रीसायकल बिन
 Screen {}	स्क्रीन {}
+Contrast	कंट्रास्ट
+Contrast can't be changed on this screen	इस स्क्रीन पर कंट्रास्ट नहीं बदला जा सकता
+Link brightness and contrast	चमक और कंट्रास्ट को जोड़ें
+In Quick Controls, on monitors that allow it: the contrast follows the brightness	त्वरित नियंत्रण में, जिन मॉनिटर पर संभव हो: कंट्रास्ट चमक के साथ बदलता है
 Brightness can't be changed on this screen	इस स्क्रीन पर चमक नहीं बदली जा सकती
 Busy	व्यस्त
 CPU	CPU

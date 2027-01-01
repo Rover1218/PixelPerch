@@ -71,6 +71,10 @@ Power plans	Energiesparpläne
 Programs and Features	Programme und Features
 Recycle Bin	Papierkorb
 Screen {}	Bildschirm {}
+Contrast	Kontrast
+Contrast can't be changed on this screen	Kontrast ist auf diesem Bildschirm nicht änderbar
+Link brightness and contrast	Helligkeit und Kontrast koppeln
+In Quick Controls, on monitors that allow it: the contrast follows the brightness	In der Schnellsteuerung, bei Monitoren, die es erlauben: Der Kontrast folgt der Helligkeit
 Brightness can't be changed on this screen	Helligkeit ist auf diesem Bildschirm nicht änderbar
 Busy	Gebucht
 CPU	CPU

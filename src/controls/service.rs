@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 
 use super::audio::{AppVolume, Audio, Output, set_default_output};
-use super::display::{Display, Screen};
+use super::display::{Contrast, Display, Screen};
 use super::radios::{Kind, Radios};
 use super::access::{self, AccessItem, AccessState};
 use super::bluetooth::{self, BtDevice};
@@ -36,6 +36,11 @@ pub enum ControlAction {
     OutputDevice(String),
     MicMute(bool),
     Brightness(f32),
+    Contrast(f32),
+    /// The brightness card shows the contrast, or no longer does.
+    ShowContrast(bool),
+    /// The contrast follows the brightness, or no longer does.
+    LinkContrast(bool),
     /// The brightness slider goes on to the next screen (#36).
     SwitchScreen,
     Wifi(bool),
@@ -80,6 +85,8 @@ pub struct ControlsState {
     pub mic_muted: Option<bool>,
     /// The chosen screen's brightness.
     pub brightness: Option<f32>,
+    /// Its contrast.
+    pub contrast: Contrast,
     /// The screen the brightness slider changes, and how many can change.
     pub screen: Option<Screen>,
     pub screens: usize,
@@ -129,7 +136,7 @@ pub fn coalesce(actions: Vec<ControlAction>) -> Vec<ControlAction> {
             out.retain(|b| !matches!(b, A::AppVolume(k, _) if k == key));
         } else if let A::AppMute(key, _) = &a {
             out.retain(|b| !matches!(b, A::AppMute(k, _) if k == key));
-        } else if matches!(a, A::Volume(_) | A::Brightness(_)) {
+        } else if matches!(a, A::Volume(_) | A::Brightness(_) | A::Contrast(_)) {
             out.retain(|b| !same(b));
         } else if switch && out.last().is_some_and(same) {
             // Only neighbours: Wi-Fi before airplane mode isn't Wi-Fi after it.
@@ -149,7 +156,8 @@ const WIFI_RETRY_MS: u64 = 1000;
 /// The built-in screen glides to a new brightness: a step this often (ms).
 const GLIDE_MS: u64 = 8;
 /// Everything is read again only once the brightness has rested this long:
-/// reading takes long enough to make the glide stutter.
+/// reading takes long enough to make the glide stutter. A contrast that follows
+/// it waits as long, or each step would take twice the time.
 const SETTLE_MS: u64 = 150;
 /// Longer than the panel holds on to a brightness it asked for.
 const AGAIN: Duration = Duration::from_millis(super::panel::LIGHT_ECHO_MS + 200);
@@ -177,7 +185,8 @@ pub struct Service {
 }
 
 impl Service {
-    pub fn start(tx: EventSender) -> Service {
+    /// `link`: the contrast follows the brightness.
+    pub fn start(tx: EventSender, link: bool) -> Service {
         let (cmd, rx) = channel();
         let service = Service::new(cmd);
         let from = service.sent.get();
@@ -185,7 +194,7 @@ impl Service {
             unsafe {
                 let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
             }
-            run(&tx, &rx, from);
+            run(&tx, &rx, from, link);
         });
         if let Err(e) = spawned {
             log::debug(&format!("controls thread failed to start: {e}"));
@@ -210,9 +219,33 @@ impl Service {
     }
 }
 
+/// The contrast that follows the brightness once that rests.
+#[derive(Default)]
+struct Follow {
+    on: bool,
+    due: Option<f32>,
+}
+
+impl Follow {
+    fn link(&mut self, on: bool) {
+        self.on = on;
+        if !on {
+            self.due = None;
+        }
+    }
+
+    /// The brightness went to `v`, or couldn't.
+    fn brightness(&mut self, v: f32, done: bool) {
+        if self.on && done {
+            self.due = Some(v);
+        }
+    }
+}
+
 struct Devices {
     audio: Option<Audio>,
     display: Display,
+    follow: Follow,
     radios: Radios,
     procs: ProcReader,
     brightness: Option<f32>,
@@ -255,6 +288,14 @@ fn battery_after(last: Option<(String, Option<u8>)>, address: String, found: Opt
 const BT_BATTERY_SECS: u64 = 60;
 
 impl Devices {
+    /// Lets the contrast follow now, if it is to. One that can't takes nothing
+    /// away from the brightness.
+    fn catch_up(&mut self) {
+        if let Some(v) = self.follow.due.take() && !self.display.set_contrast(v) {
+            log::debug("the contrast didn't follow the brightness");
+        }
+    }
+
     /// The connected Bluetooth device and its battery when known. The
     /// battery is asked on another thread when the device changes, and
     /// again each minute.
@@ -437,10 +478,11 @@ fn finish(d: &mut Devices, g: Glide) -> Result<(), String> {
 }
 
 /// Runs until the panel drops its `Service` (the channel disconnects).
-fn run(tx: &EventSender, rx: &Receiver<ControlAction>, from: u64) {
+fn run(tx: &EventSender, rx: &Receiver<ControlAction>, from: u64, link: bool) {
     let mut d = Devices {
         audio: Audio::new().ok(),
         display: Display::new(),
+        follow: Follow { on: link, due: None },
         radios: Radios::new(),
         procs: ProcReader::default(),
         brightness: None,
@@ -478,7 +520,7 @@ fn run(tx: &EventSender, rx: &Receiver<ControlAction>, from: u64) {
     loop {
         let wait = if glide.is_some() {
             GLIDE_MS
-        } else if owed {
+        } else if owed || d.follow.due.is_some() {
             SETTLE_MS
         } else if d.asked.is_some() {
             WAITING_MS
@@ -492,10 +534,16 @@ fn run(tx: &EventSender, rx: &Receiver<ControlAction>, from: u64) {
                 if let Some(g) = glide {
                     let _ = finish(&mut d, g);
                 }
+                d.catch_up();
                 return;
             }
             Err(RecvTimeoutError::Timeout) if glide.is_some() => {
                 glide = glide.and_then(|g| glide_on(&mut d, g, &mut stuck));
+                continue;
+            }
+            Err(RecvTimeoutError::Timeout) if d.follow.due.is_some() => {
+                d.catch_up();
+                owed = true;
                 continue;
             }
             Err(RecvTimeoutError::Timeout) if owed => {
@@ -589,6 +637,8 @@ fn apply(d: &mut Devices, a: &ControlAction) -> Result<(), String> {
             Support::Unsupported(m) => Err(m),
         },
         ControlAction::SwitchScreen => {
+            // It belongs to the screen that is left.
+            d.catch_up();
             d.display.switch_screen();
             d.brightness = d.display.brightness();
             Ok(())
@@ -598,16 +648,42 @@ fn apply(d: &mut Devices, a: &ControlAction) -> Result<(), String> {
             // but only replay the write if the same physical monitor came back.
             if d.display.set_brightness(*v) {
                 d.brightness = Some(*v);
+                d.follow.brightness(*v, true);
                 return Ok(());
             }
             if let Some((fresh, same)) = d.display.look_again_same_target() {
                 if same && d.display.set_brightness(*v) {
                     d.brightness = Some(*v);
+                    d.follow.brightness(*v, true);
                     return Ok(());
                 }
                 d.brightness = fresh;
             }
+            d.follow.brightness(*v, false);
             Err(k!("Brightness can't be changed on this screen").into())
+        }
+        ControlAction::Contrast(v) => {
+            // Chosen by hand: nothing it would follow counts any more.
+            d.follow.due = None;
+            if d.display.set_contrast(*v) {
+                return Ok(());
+            }
+            if let Some((fresh, same)) = d.display.look_again_same_target() {
+                d.brightness = fresh;
+                if same && d.display.set_contrast(*v) {
+                    return Ok(());
+                }
+            }
+            Err(k!("Contrast can't be changed on this screen").into())
+        }
+        ControlAction::ShowContrast(on) => {
+            d.catch_up();
+            d.display.show_contrast(*on);
+            Ok(())
+        }
+        ControlAction::LinkContrast(on) => {
+            d.follow.link(*on);
+            Ok(())
         }
         ControlAction::Wifi(on) => set_radio(&d.radios, Kind::Wifi, *on),
         ControlAction::Bluetooth(on) => set_radio(&d.radios, Kind::Bluetooth, *on),
@@ -720,6 +796,7 @@ fn read(d: &mut Devices, answered: u64, error: Option<String>) -> ControlsState 
         apps: d.audio.as_ref().map(|a| a.apps()).unwrap_or_default(),
         mic_muted: d.audio.as_ref().and_then(|a| a.mic_muted()),
         brightness: d.brightness,
+        contrast: d.display.contrast(),
         screen: d.display.chosen(),
         screens: d.display.screens().len(),
         wifi,
@@ -810,7 +887,7 @@ mod tests {
     #[ignore = "reads this PC's devices and switches"]
     fn live_the_bluetooth_page_fills() {
         let (tx, rx) = EventSender::new(windows::Win32::Foundation::HWND::default());
-        let s = Service::start(tx);
+        let s = Service::start(tx, false);
         let t = Instant::now();
         s.act(ControlAction::Detail(Some(DetailKind::Bluetooth)));
         while t.elapsed() < Duration::from_secs(12) {
@@ -834,7 +911,7 @@ mod tests {
     fn live_the_bluetooth_page_opened_again_shows_its_list_at_once() {
         SLOW_LIST_MS.store(1500, std::sync::atomic::Ordering::Relaxed);
         let (tx, rx) = EventSender::new(windows::Win32::Foundation::HWND::default());
-        let s = Service::start(tx);
+        let s = Service::start(tx, false);
         let next = || loop {
             if let Ok(AppEvent::Controls(c)) = rx.recv_timeout(Duration::from_secs(5)) {
                 return c;
@@ -873,6 +950,33 @@ mod tests {
             }
             assert!(steps <= 14, "{from} to {to}: {steps} steps");
         }
+    }
+
+    #[test]
+    fn a_linked_contrast_follows_where_the_brightness_got_to() {
+        let mut f = Follow::default();
+        f.brightness(0.3, true);
+        assert_eq!(f.due, None, "not linked: the contrast stays");
+        f.link(true);
+        f.brightness(0.4, true);
+        f.brightness(0.6, true);
+        assert_eq!(f.due, Some(0.6));
+        // A change the screen didn't take is none to follow.
+        f.brightness(0.9, false);
+        assert_eq!(f.due.take(), Some(0.6));
+        f.brightness(0.9, false);
+        assert_eq!(f.due, None);
+        // Unlinked on the way, it stays where it is.
+        f.brightness(0.2, true);
+        f.link(false);
+        assert_eq!(f.due, None);
+    }
+
+    #[test]
+    fn brightness_and_contrast_are_two_sliders() {
+        use ControlAction as A;
+        let got = coalesce(vec![A::Contrast(0.1), A::Brightness(0.2), A::Contrast(0.3), A::Brightness(0.4)]);
+        assert_eq!(got, [A::Contrast(0.3), A::Brightness(0.4)]);
     }
 
     #[test]

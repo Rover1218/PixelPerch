@@ -71,6 +71,10 @@ Power plans	전원 관리 옵션
 Programs and Features	프로그램 및 기능
 Recycle Bin	휴지통
 Screen {}	화면 {}
+Contrast	대비
+Contrast can't be changed on this screen	이 화면에서는 대비를 변경할 수 없습니다
+Link brightness and contrast	밝기와 대비 연동
+In Quick Controls, on monitors that allow it: the contrast follows the brightness	빠른 컨트롤에서, 지원하는 모니터의 대비가 밝기를 따라갑니다
 Brightness can't be changed on this screen	이 화면에서는 밝기를 변경할 수 없습니다
 Busy	바쁨
 CPU	CPU

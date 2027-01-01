@@ -71,6 +71,10 @@ Power plans	Planes de energía
 Programs and Features	Programas y características
 Recycle Bin	Papelera de reciclaje
 Screen {}	Pantalla {}
+Contrast	Contraste
+Contrast can't be changed on this screen	No se puede cambiar el contraste de esta pantalla
+Link brightness and contrast	Vincular brillo y contraste
+In Quick Controls, on monitors that allow it: the contrast follows the brightness	En los controles rápidos, en monitores que lo permiten: el contraste sigue al brillo
 Brightness can't be changed on this screen	No se puede cambiar el brillo de esta pantalla
 Busy	Ocupado
 CPU	CPU

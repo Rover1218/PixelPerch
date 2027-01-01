@@ -114,6 +114,8 @@ Compact status icons
 Connect
 Connected
 Connected, secured
+Contrast
+Contrast can't be changed on this screen
 Convert
 Convert files
 Converted
@@ -247,6 +249,7 @@ Icons grow under the pointer
 Icons on a side dock
 Images
 In Explorer and on the desktop; arrow keys go on, Space or Esc closes
+In Quick Controls, on monitors that allow it: the contrast follows the brightness
 In {} days
 Install
 Install and restart
@@ -294,6 +297,7 @@ LibreOffice took too long
 Light
 Light under the pointer
 Line on Show desktop
+Link brightness and contrast
 Links
 Live captions
 Live window preview

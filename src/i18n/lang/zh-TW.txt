@@ -71,6 +71,10 @@ Power plans	電源計畫
 Programs and Features	程式和功能
 Recycle Bin	資源回收筒
 Screen {}	螢幕 {}
+Contrast	對比
+Contrast can't be changed on this screen	無法更改此螢幕的對比
+Link brightness and contrast	連結亮度與對比
+In Quick Controls, on monitors that allow it: the contrast follows the brightness	在快速控制中，對支援的螢幕：對比會跟著亮度變化
 Brightness can't be changed on this screen	無法更改此螢幕的亮度
 Busy	忙碌
 CPU	CPU

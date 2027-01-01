@@ -626,6 +626,7 @@ pub fn pages() -> Vec<Page> {
                             get: |c| c.screentime.keep.name(),
                         },
                     ),
+                    row(k!("Link brightness and contrast"), k!("In Quick Controls, on monitors that allow it: the contrast follows the brightness"), toggle("controls", "link_contrast", |c| c.controls.link_contrast)),
                     row(k!("Task Manager rows"), k!("Apps listed in the Task Manager tab"), slider("taskmgr", "rows", 4.0, 12.0, 1.0, "", |c| c.taskmgr.rows as f32)).apart(),
                     row(
                         k!("Task Manager order"),
