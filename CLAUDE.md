@@ -864,6 +864,13 @@ New in 1.4.1 (2026-12-27):
   every build and of `has_font`, and `render::blur_behind` (transparency on and
   Windows 11) beside `transparency_enabled` (the switch alone).
 
+Since 1.4.2:
+
+- **Timers of one's own** (`[widgets] timer_minutes`): the + in the
+  Widgets tab adds typed minutes on top of its list; it doesn't start them.
+  Typed again they come up; past `OWN_MOST` the oldest goes. The list scrolls
+  past four; only one's own have a ×. Still one countdown at a time.
+
 Waiting: #195 and #196 (a folder of your own pictures, and several wallpaper
 sections) are asked to be rebased on `main`. They were tested here on top of
 1.4.0 (branch `try-195-196`). When they come back, keep 1.4.0's `open` flag in

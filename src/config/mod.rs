@@ -965,6 +965,8 @@ pub struct WidgetsCfg {
     pub place_country: String,
     pub place_at: Vec<f64>,
     pub units: TempUnit,
+    /// Timers of one's own (minutes), listed with the usual ones.
+    pub timer_minutes: Vec<u32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Default)]
