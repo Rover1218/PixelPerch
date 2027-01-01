@@ -144,6 +144,16 @@ pub fn windows_own_in_front() -> bool {
     is_windows_own(unsafe { GetForegroundWindow() })
 }
 
+/// Whether Win+Tab is open: in the same kind of window as Windows' own
+/// Alt+Tab, which goes as Alt is let go.
+pub fn task_view_in_front() -> bool {
+    is_task_view(windows_own_in_front(), is_down(VK_MENU))
+}
+
+fn is_task_view(windows_own: bool, alt: bool) -> bool {
+    windows_own && !alt
+}
+
 /// Another window has come to the front.
 unsafe extern "system" fn on_front(_hook: HWINEVENTHOOK, _event: u32, hwnd: HWND, object: i32, _child: i32, _thread: u32, _time: u32) {
     if object == OBJID_WINDOW.0 && is_windows_own(hwnd) && is_down(VK_MENU) && !STATE.with_borrow(|s| s.open) {
@@ -313,6 +323,13 @@ mod tests {
         assert_eq!(s.on_key(vk(VK_ESCAPE), false, ALT), Does::Take(Some(Says::Cancel)));
         assert_eq!(s.on_key(vk(VK_ESCAPE), true, ALT), Does::Take(None));
         assert_eq!(s.on_key(vk(VK_LMENU), true, ALT), Does::Pass, "Alt chooses nothing any more");
+    }
+
+    #[test]
+    fn win_tab_is_told_from_windows_own_alt_tab() {
+        assert!(is_task_view(true, false));
+        assert!(!is_task_view(true, true), "Alt is held: Alt+Tab");
+        assert!(!is_task_view(false, false), "any other window");
     }
 
     #[test]

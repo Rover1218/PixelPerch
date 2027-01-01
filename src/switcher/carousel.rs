@@ -80,6 +80,28 @@ pub fn picture(card: Spot) -> RectF {
     RectF { x: r.x + PAD * s, y: r.y + HEAD * s, w: r.w - 2.0 * PAD * s, h: r.h - (HEAD + PAD) * s }
 }
 
+/// How large the × at the end of a card's title is.
+pub const CROSS: f32 = 30.0;
+
+/// The room for the × in a card.
+pub fn cross(card: Spot) -> RectF {
+    let (r, s) = (card.rect, card.scale);
+    let aside = (HEAD - CROSS) / 2.0;
+    RectF { x: r.x + r.w - (CROSS + aside) * s, y: r.y + aside * s, w: CROSS * s, h: CROSS * s }
+}
+
+/// The window whose card is at `x`, `y`, and whether that is its ×. The cards
+/// are given as they lie, those at the back first.
+pub fn hit(cards: &[(usize, f32, Spot)], x: f32, y: f32) -> Option<(usize, bool)> {
+    cards.iter().rev().find(|(.., c)| c.rect.contains(x, y)).map(|(i, _, c)| (*i, cross(*c).contains(x, y)))
+}
+
+/// Which window is chosen once window `i` is closed, of `left` that stay: the
+/// same one, or the next where that was the one closed.
+pub fn chosen_after(chosen: usize, i: usize, left: usize) -> usize {
+    (if i < chosen { chosen - 1 } else { chosen }).min(left.saturating_sub(1))
+}
+
 /// The row on its way to the chosen window.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Row {
@@ -159,6 +181,43 @@ mod tests {
         // Its picture is inside.
         let p = picture(at(1.0));
         assert!(p.x > b.x && p.x + p.w < b.x + b.w && p.y > b.y && p.y + p.h < b.y + b.h);
+    }
+
+    #[test]
+    fn a_card_has_its_cross_beside_the_title_and_over_no_picture() {
+        for d in [0.0, 1.0, -1.0, 2.0] {
+            let c = spot(d, SIZE, MIDDLE, 1.0);
+            let (x, p) = (cross(c), picture(c));
+            assert!(x.x > c.rect.x + c.rect.w * 0.8 && x.x + x.w < c.rect.x + c.rect.w, "{d}: {x:?}");
+            assert!(x.y > c.rect.y && x.y + x.h < p.y, "{d}: above the picture");
+            assert!(x.w >= 16.0, "{d}: large enough to click");
+        }
+    }
+
+    #[test]
+    fn a_click_finds_the_card_in_front_and_its_cross() {
+        let at = |i: usize, d: f32| (i, d, spot(d, SIZE, MIDDLE, 1.0));
+        let cards = [at(2, 1.0), at(0, -1.0), at(1, 0.0)];
+        let middle = |r: RectF| (r.x + r.w / 2.0, r.y + r.h / 2.0);
+        for (i, _, c) in cards {
+            let ((x, y), (px, py)) = (middle(cross(c)), middle(picture(c)));
+            assert_eq!(hit(&cards, x, y), Some((i, true)));
+            assert_eq!(hit(&cards, px, py), Some((i, false)));
+        }
+        assert_eq!(hit(&cards, 5.0, 5.0), None);
+        // Of two that lie over each other, the one in front.
+        let both = [(4, 0.3, cards[2].2), (5, 0.0, cards[2].2)];
+        assert_eq!(hit(&both, MIDDLE.0, MIDDLE.1), Some((5, false)));
+    }
+
+    #[test]
+    fn closing_another_window_leaves_the_chosen_one_chosen() {
+        // Five windows, the third chosen; four are left.
+        assert_eq!(chosen_after(2, 4, 4), 2, "one after it");
+        assert_eq!(chosen_after(2, 0, 4), 1, "one before it: the same window, one place on");
+        assert_eq!(chosen_after(2, 2, 4), 2, "itself: the next one");
+        assert_eq!(chosen_after(4, 4, 4), 3, "the last: the one before");
+        assert_eq!(chosen_after(0, 0, 0), 0);
     }
 
     #[test]

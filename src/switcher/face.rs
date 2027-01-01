@@ -6,7 +6,7 @@
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 use windows::core::Result;
 
-use super::carousel::{ASIDE, HEAD, PAD, Spot, picture};
+use super::carousel::{ASIDE, CROSS, HEAD, PAD, Spot, cross, picture};
 use crate::config::{Rgba, Theme};
 use crate::i18n::tr;
 use crate::layout::RectF;
@@ -15,6 +15,9 @@ use crate::render::device::RenderDevice;
 use crate::ui::painter::{Painter, TextCache, TextStyle, draw_on};
 
 const APP_GLYPH: char = '\u{ECAA}';
+const CROSS_GLYPH: char = '\u{E8BB}';
+/// The × under the pointer, as on Windows' own title bars.
+const CROSS_RED: Rgba = Rgba(0xE8, 0x3A, 0x3A, 0xFF);
 const RADIUS: f32 = 22.0;
 /// How far the chosen card's light reaches.
 const GLOW: f32 = 40.0;
@@ -38,6 +41,8 @@ enum When {
     /// The title as it is on the chosen card, and on the others.
     TitleChosen,
     TitleBeside,
+    /// While the pointer is on the ×.
+    Pointed,
 }
 
 impl When {
@@ -50,6 +55,7 @@ impl When {
             When::Chosen => near,
             When::TitleChosen => swapped,
             When::TitleBeside => 1.0 - swapped,
+            When::Pointed => 0.0,
         }
     }
 }
@@ -57,6 +63,8 @@ impl When {
 pub struct Face {
     card: Card,
     when: Vec<When>,
+    /// The pointer is on its ×.
+    pointed: bool,
 }
 
 /// What a face is drawn with.
@@ -77,16 +85,16 @@ pub fn near(d: f32) -> f32 {
     (1.0 - d.abs()).clamp(0.0, 1.0)
 }
 
-/// The room for the picture in a card of `size`.
-fn room((w, h): (f32, f32)) -> RectF {
-    picture(Spot { rect: RectF { x: 0.0, y: 0.0, w, h }, scale: 1.0, shows: 1.0 })
+/// A card of `size` by itself, as it is made.
+fn alone((w, h): (f32, f32)) -> Spot {
+    Spot { rect: RectF { x: 0.0, y: 0.0, w, h }, scale: 1.0, shows: 1.0 }
 }
 
 impl Face {
     /// `pictured`: Windows has a live picture of the window.
     pub fn new(cards: &Cards, t: &Tools, size: (f32, f32), title: &str, pictured: bool, (icon, shade): &Look) -> Result<Face> {
         let own = shade.unwrap_or(t.theme.accent);
-        let mut face = Face { card: cards.card()?, when: Vec::new() };
+        let mut face = Face { card: cards.card()?, when: Vec::new(), pointed: false };
         // A piece at `r` (DIP), drawn `fine` as finely as the screen shows.
         let mut drawn = |r: RectF, fine: f32, edge: Option<f32>, when: When, f: &dyn Fn(&mut Painter)| -> Result<()> {
             let k = t.scale * fine;
@@ -110,8 +118,12 @@ impl Face {
         drawn(head, 1.0, None, When::TitleChosen, &|p| paint_title(p, size.0, title, true))?;
         let at = icon_place();
         drawn(at, 1.0, None, When::Always, &|p| paint_icon(p, RectF { x: 0.0, y: 0.0, ..at }, icon.as_ref()))?;
+        let at = cross(alone(size));
+        for (when, pointed) in [(When::Always, false), (When::Pointed, true)] {
+            drawn(at, 1.0, None, when, &|p| paint_cross(p, RectF { x: 0.0, y: 0.0, ..at }, pointed))?;
+        }
         if !pictured {
-            let r = room(size);
+            let r = picture(alone(size));
             let at = RectF { x: r.x + (r.w - BIG_ICON) / 2.0, y: r.y + (r.h - BIG_ICON) / 2.0, w: BIG_ICON, h: BIG_ICON };
             drawn(at, 1.0, None, When::Always, &|p| paint_icon(p, RectF { x: 0.0, y: 0.0, ..at }, icon.as_ref()))?;
             cards.piece(&mut face.card, scaled(r, t.scale), Piece::Plain(faint(own, 0.10)))?;
@@ -129,9 +141,18 @@ impl Face {
     pub fn place(&self, at: (f32, f32), scale: f32, shows: f32, near: f32) -> Result<()> {
         self.card.place(at, scale, shows)?;
         for (i, when) in self.when.iter().enumerate().filter(|(_, w)| **w != When::Always) {
-            self.card.light(i, when.shows(near))?;
+            self.card.light(i, if *when == When::Pointed { f32::from(u8::from(self.pointed)) } else { when.shows(near) })?;
         }
         Ok(())
+    }
+
+    /// The pointer came onto its × or left it.
+    pub fn point(&mut self, on: bool) -> Result<()> {
+        if std::mem::replace(&mut self.pointed, on) == on {
+            return Ok(());
+        }
+        let at = self.when.iter().position(|w| *w == When::Pointed);
+        at.map_or(Ok(()), |i| self.card.light(i, f32::from(u8::from(on))))
     }
 }
 
@@ -170,7 +191,17 @@ fn paint_title(p: &mut Painter, w: f32, title: &str, lit: bool) {
     let size = if lit { TITLE } else { TITLE.max(LEAST_TITLE / ASIDE) };
     let st = TextStyle { size, weight: if lit { 600 } else { 400 }, color: p.theme.text, ..TextStyle::default() };
     let title = if title.is_empty() { tr("Untitled window") } else { title };
-    p.text(title, RectF { x, y: 0.0, w: w - x - 16.0, h: HEAD }, &st);
+    p.text(title, RectF { x, y: 0.0, w: cross(alone((w, HEAD))).x - x - 6.0, h: HEAD }, &st);
+}
+
+fn paint_cross(p: &mut Painter, r: RectF, pointed: bool) {
+    let c = if pointed {
+        p.round_rect(r, 9.0, CROSS_RED);
+        Rgba(0xFF, 0xFF, 0xFF, 0xFF)
+    } else {
+        faint(p.theme.text, 0.72)
+    };
+    p.icon(CROSS_GLYPH, r, CROSS * 0.40, c);
 }
 
 fn paint_icon(p: &mut Painter, at: RectF, icon: Option<&ID2D1Bitmap1>) {
@@ -201,6 +232,7 @@ pub fn paint_card(p: &mut Painter, size: (f32, f32), title: &str, d: f32, c: Spo
         p.moved(When::TitleBeside.shows(near), (0.0, 0.0), |p| paint_title(p, size.0, title, false));
         p.moved(When::TitleChosen.shows(near), (0.0, 0.0), |p| paint_title(p, size.0, title, true));
         paint_icon(p, icon_place(), icon.as_ref());
+        paint_cross(p, cross(alone(size)), false);
     });
     unsafe { p.ctx.SetTransform(&was) };
 }

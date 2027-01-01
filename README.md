@@ -202,7 +202,7 @@ one, or follow the mouse.
 | Space on a file in Explorer | Preview |
 | Win+1 to Win+9 | The dock's apps, while the dock is on |
 | Windows key, Win+S | The dock's own Start and Search, once you choose them |
-| Alt+Tab | PixelPerch's own, once you choose it: arrows move, Delete closes the window, Esc leaves everything as it was |
+| Alt+Tab | PixelPerch's own, once you choose it: arrows move, Delete or the × closes a window, Esc leaves everything as it was |
 
 Search and screenshots can have other keys, or none, in Settings. Alt+Space
 normally opens a window's menu; that comes back when you pick another key.

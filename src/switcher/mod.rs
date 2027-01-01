@@ -12,6 +12,8 @@ mod carousel;
 mod face;
 mod keys;
 
+pub use keys::task_view_in_front;
+
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -26,7 +28,7 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Input::KeyboardAndMouse::VK_MENU;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, HWND_MESSAGE, HWND_TOPMOST, IDC_ARROW, KillTimer, LoadCursorW, MA_NOACTIVATE, PostMessageW, RegisterClassExW, SWP_NOACTIVATE, SWP_NOMOVE,
-    SWP_NOSIZE, SWP_SHOWWINDOW, SetTimer, SetWindowPos, WINDOW_EX_STYLE, WM_LBUTTONUP, WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEWHEEL, WM_TIMER, WNDCLASSEXW, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP,
+    SWP_NOSIZE, SWP_SHOWWINDOW, SetTimer, SetWindowPos, WINDOW_EX_STYLE, WM_LBUTTONUP, WM_MBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_TIMER, WNDCLASSEXW, WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP,
     LWA_ALPHA, SetLayeredWindowAttributes, WM_SYSCHAR, WM_SYSKEYDOWN, WM_SYSKEYUP, WS_EX_LAYERED, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 use windows::core::{PCWSTR, Result, w};
@@ -112,6 +114,8 @@ struct Show {
     home: Option<Home>,
     /// The window whose card is in front of the others.
     nearest: Option<usize>,
+    /// Where the pointer was last (DIP), once it has moved here.
+    pointer: Option<(f32, f32)>,
 }
 
 impl Drop for Show {
@@ -219,7 +223,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
     if matches!(msg, WM_SYSKEYDOWN | WM_SYSKEYUP | WM_SYSCHAR) {
         return LRESULT(0);
     }
-    let ours = matches!(msg, WM_APP_SWITCH | WM_APP_FRAME | WM_TIMER | WM_LBUTTONUP | WM_MBUTTONUP | WM_MOUSEWHEEL);
+    let ours = matches!(msg, WM_APP_SWITCH | WM_APP_FRAME | WM_TIMER | WM_LBUTTONUP | WM_MBUTTONUP | WM_MOUSEMOVE | WM_MOUSEWHEEL);
     if ours {
         let done = SWITCHER.with(|s| match s.try_borrow_mut() {
             Ok(mut s) => {
@@ -307,9 +311,13 @@ impl Switcher {
                     winwatch::come_to_front(s.hwnd);
                 }
             }
-            WM_LBUTTONUP | WM_MBUTTONUP => {
+            WM_LBUTTONUP | WM_MBUTTONUP | WM_MOUSEMOVE => {
                 let at = (f32::from(lp.0 as u16 as i16), f32::from((lp.0 >> 16) as u16 as i16));
-                self.on_click(at, msg == WM_MBUTTONUP);
+                if msg == WM_MOUSEMOVE {
+                    self.on_pointer(at);
+                } else {
+                    self.on_click(at, msg == WM_MBUTTONUP);
+                }
             }
             // Already chosen: the wheel may still be turning.
             WM_MOUSEWHEEL if self.list.is_empty() => {}
@@ -533,7 +541,8 @@ impl Switcher {
         }
         let dev = s.dev.clone();
         let tools = Tools { dev: &dev, text: &self.text, theme: &self.theme, scale: s.monitor.scale };
-        if let Err(e) = s.place_cards(&tools, &spots, &self.icons, still) {
+        let pointed = s.pointed(&spots);
+        if let Err(e) = s.place_cards(&tools, &spots, &self.icons, still).and_then(|_| s.point(pointed)) {
             log::debug(&format!("alt+tab draw failed: {e}"));
         }
     }
@@ -601,10 +610,9 @@ impl Switcher {
     fn on_click(&mut self, at: (f32, f32), middle: bool) {
         let Some(s) = self.show.as_ref().filter(|s| s.home.is_none()) else { return };
         let k = s.monitor.scale;
-        let hit = self.spots().into_iter().rev().find(|(.., c)| c.rect.contains(at.0 / k, at.1 / k)).map(|(i, ..)| i);
-        match hit {
-            Some(i) if middle => self.close_chosen(i),
-            Some(i) => {
+        match carousel::hit(&self.spots(), at.0 / k, at.1 / k) {
+            Some((i, cross)) if middle || cross => self.close_chosen(i),
+            Some((i, _)) => {
                 self.row.go_to(i, self.list.len());
                 self.finish();
             }
@@ -614,11 +622,23 @@ impl Switcher {
         }
     }
 
+    /// The pointer moved: a × under it lights up.
+    fn on_pointer(&mut self, at: (f32, f32)) {
+        let spots = self.spots();
+        let Some(s) = self.show.as_mut().filter(|s| s.home.is_none()) else { return };
+        s.pointer = Some((at.0 / s.monitor.scale, at.1 / s.monitor.scale));
+        let pointed = s.pointed(&spots);
+        if let Err(e) = s.point(pointed) {
+            log::debug(&format!("alt+tab: {e}"));
+        }
+    }
+
     /// Asks window `i` to close, and takes it out of the row.
     fn close_chosen(&mut self, i: usize) {
         if i >= self.list.len() {
             return;
         }
+        let chosen = self.row.chosen(self.list.len());
         winwatch::close(self.list.remove(i).0);
         if let Some(s) = &mut self.show {
             s.items.remove(i);
@@ -627,7 +647,7 @@ impl Switcher {
         if n == 0 {
             return self.leave();
         }
-        let now = i.min(n - 1);
+        let now = carousel::chosen_after(chosen, i, n);
         self.row = Row::default();
         self.row.go_to(now, n);
         self.row.arrive();
@@ -665,7 +685,7 @@ impl Show {
             })
             .collect();
         let now = Instant::now();
-        Ok(Show { hwnd, items, cards, dev, monitor, frames: None, last_frame: now, since: now, home: None, nearest: None })
+        Ok(Show { hwnd, items, cards, dev, monitor, frames: None, last_frame: now, since: now, home: None, nearest: None, pointer: None })
     }
 
     fn screen(&self) -> (f32, f32) {
@@ -680,6 +700,16 @@ impl Show {
     fn middle(&self) -> (f32, f32) {
         let s = self.screen();
         (s.0 / 2.0, s.1 / 2.0)
+    }
+
+    /// The window whose × is under the pointer.
+    fn pointed(&self, spots: &[(usize, f32, Spot)]) -> Option<usize> {
+        let (x, y) = self.pointer?;
+        carousel::hit(spots, x, y).filter(|(_, cross)| *cross).map(|(i, _)| i)
+    }
+
+    fn point(&mut self, pointed: Option<usize>) -> Result<()> {
+        self.items.iter_mut().enumerate().filter_map(|(i, item)| Some((i, item.face.as_mut()?))).try_for_each(|(i, f)| f.point(pointed == Some(i)))
     }
 
     /// Puts the cards where they are now: those that come into sight are
