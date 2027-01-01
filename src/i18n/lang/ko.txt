@@ -853,3 +853,4 @@ Search key opens	검색 키가 여는 것
 The Search tab, or the dock's own Search while the dock is on	검색 탭 또는 독이 켜져 있을 때 독의 자체 검색
 Dock	독
 Liquid Glass	리퀴드 글래스
+Shut down or sign out	종료 또는 로그아웃

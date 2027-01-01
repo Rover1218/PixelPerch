@@ -722,6 +722,10 @@ Planned for 1.4.3 (the owner's list; not built yet unless it says so):
   tells little about are shown with what there is (#521); programs in folders such as
   `Discord\\phoenix-2.0.1` are found again (#484); the clock, language, speed and battery
   grow less than the icons (`text_scale`, #459).
+- Built already: **a right-click on Start** (`taskbar/winx.rs`, #463) shows what Win+X
+  has above the button, read each time from the shortcuts in `%LocalAppData%\Microsoft\
+  Windows\WinX`; Windows' own menu can't be moved from its corner. "Shut down or sign
+  out" opens a second menu. Too little room, or an odd folder: Windows' own opens.
 - Built already: **Chinese place names in every spelling** (#498,
   `chinese_spellings` in `widgets/weather.rs`): the place index knows each city under
   one only (`台北市`, `高雄市`, `臺中市`, `澳门`), so it is asked for all of them, and

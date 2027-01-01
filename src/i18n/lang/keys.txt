@@ -577,6 +577,7 @@ Shown when you have more than one; a click switches
 Shows when it's muted or in use; a click opens its settings
 Shrink to a thin line so it never covers tabs
 Shut down
+Shut down or sign out
 Side
 Sign out
 Sign-in options

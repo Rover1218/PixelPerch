@@ -84,6 +84,9 @@ pub enum MenuOf {
     Lang,
     /// The Wi-Fi networks (`netmenu.rs`).
     Network,
+    /// Right click on Start: what Win+X has, and how to shut down (`winx.rs`).
+    Start,
+    Power,
 }
 
 /// Whether a click should open `kind`, given when a flyout last closed.

@@ -853,3 +853,4 @@ Search key opens	Клавиши поиска открывают
 The Search tab, or the dock's own Search while the dock is on	Вкладку «Поиск» или, пока док включён, собственный поиск дока
 Dock	Док
 Liquid Glass	Жидкое стекло
+Shut down or sign out	Завершение работы или выход из системы

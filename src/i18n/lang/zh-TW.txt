@@ -853,3 +853,4 @@ Search key opens	搜尋快速鍵開啟
 The Search tab, or the dock's own Search while the dock is on	「搜尋」索引標籤，或在工作列開啟時開啟工作列自己的搜尋
 Dock	工作列
 Liquid Glass	液態玻璃
+Shut down or sign out	關機或登出

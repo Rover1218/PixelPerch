@@ -49,6 +49,7 @@ pub mod tray;
 mod traybar;
 mod tuck;
 pub mod watchdog;
+mod winx;
 pub mod winwatch;
 pub mod workarea;
 
@@ -1729,7 +1730,11 @@ impl Host {
                 self.tip.hide();
                 let (x, y) = point(lp);
                 match right_menu(self.bars[i].hit(x, y)) {
-                    RightMenu::WinX => self.open_windows_ui(i, shortcuts::ShellUi::QuickLinks),
+                    RightMenu::WinX => {
+                        if !self.start_menu(i) {
+                            self.open_windows_ui(i, shortcuts::ShellUi::QuickLinks);
+                        }
+                    }
                     RightMenu::Task(g) => self.task_menu(i, g),
                     RightMenu::Tray(k) => self.click_tray(i, k, msg),
                     RightMenu::Bin => self.bin_menu(i),

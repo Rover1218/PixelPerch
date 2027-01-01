@@ -306,6 +306,11 @@ pub(super) enum MenuCmd {
     JoinWifi(WifiNet),
     /// A page of Windows' Settings.
     Page(&'static str),
+    /// Open this as administrator; Windows asks first.
+    Admin(String),
+    /// The menu with what ends the session.
+    PowerMenu,
+    Power(super::launcher::power::Power),
 }
 
 pub(super) struct MenuItem {
@@ -996,6 +1001,9 @@ impl Host {
             MenuCmd::EmptyBin => bin::empty(),
             MenuCmd::JoinWifi(net) => self.join_wifi(net),
             MenuCmd::Page(page) => crate::controls::system::open(page),
+            MenuCmd::Admin(what) => pins::launch_as_admin(&what),
+            MenuCmd::PowerMenu => self.power_menu(i),
+            MenuCmd::Power(p) => super::launcher::power::run(p, self.bars[i].hwnd),
             MenuCmd::SetAutohide(on) => self.save("autohide", if on { "true" } else { "false" }),
             MenuCmd::Language(hkl) => {
                 lang::switch_to(self.lang_target, hkl);

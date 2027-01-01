@@ -853,3 +853,4 @@ Search key opens	A tecla de pesquisa abre
 The Search tab, or the dock's own Search while the dock is on	A guia Pesquisar ou, com o dock ativado, a pesquisa própria do dock
 Dock	Dock
 Liquid Glass	Vidro líquido
+Shut down or sign out	Desligar ou sair

@@ -853,3 +853,4 @@ Search key opens	खोज कुंजी से खुलता है
 The Search tab, or the dock's own Search while the dock is on	खोज टैब, या डॉक चालू होने पर डॉक की अपनी खोज
 Dock	डॉक
 Liquid Glass	लिक्विड ग्लास
+Shut down or sign out	शट डाउन या साइन आउट करें

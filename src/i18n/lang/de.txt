@@ -853,3 +853,4 @@ Search key opens	Suchtaste öffnet
 The Search tab, or the dock's own Search while the dock is on	Den Tab „Suche“ oder, solange das Dock an ist, die eigene Suche des Docks
 Dock	Dock
 Liquid Glass	Flüssiges Glas
+Shut down or sign out	Herunterfahren oder abmelden

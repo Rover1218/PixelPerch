@@ -854,3 +854,4 @@ Search key opens	מקש החיפוש פותח
 The Search tab, or the dock's own Search while the dock is on	את כרטיסיית החיפוש, או את החיפוש של תחנת העגינה כשהיא פועלת
 Dock	תחנת עגינה
 Liquid Glass	זכוכית נוזלית
+Shut down or sign out	כיבוי או יציאה

@@ -853,3 +853,4 @@ Search key opens	La touche de recherche ouvre
 The Search tab, or the dock's own Search while the dock is on	L'onglet Recherche ou, quand le dock est activé, la recherche du dock
 Dock	Dock
 Liquid Glass	Verre liquide
+Shut down or sign out	Arrêter ou se déconnecter
