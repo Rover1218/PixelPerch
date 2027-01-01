@@ -727,6 +727,11 @@ Planned for 1.4.3 (the owner's list; not built yet unless it says so):
   (`week_from_january` in `calendar/dates.rs`, the same as Excel's WEEKNUM). A year
   can still have a week 53 then, though rarely: 2022, 2028 and 2033 from Sunday; 2023,
   2028 and 2034 from Monday.
+- Built already: **patterns in Search** (#477, `search/wild.rs`): with * or ? in it, what
+  is typed is a pattern for the whole file name; anything else is asked for exactly as
+  before. "*.pdf" asks for `System.FileExtension`, the rest with `LIKE`, whose own signs
+  go in brackets and quotes are doubled (a test tries every mix of them). A sum such as
+  2*3 stays one. Without an ending, "rep?rt" means "report.pdf" too.
 - **Starting while the graphics driver isn't ready** (#462): wait and try again,
   where `App::new` gives up now.
 - Built already: **Chinese place names in every spelling** (#498,
