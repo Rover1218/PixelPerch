@@ -63,6 +63,29 @@ pub fn facts(hwnd: HWND) -> WinFacts {
     }
 }
 
+/// Whether the dock lists a window: those of other virtual desktops too when
+/// Windows' own taskbar would (Settings, Multitasking: "On the taskbar, show
+/// all the open windows": "On all desktops", #497).
+fn is_listed(hwnd: HWND) -> bool {
+    let f = facts(hwnd);
+    counts_as_task(&f) || (f.cloaked && counts_as_task(&WinFacts { cloaked: false, ..f }) && shows_all_desktops() && is_on_another_desktop(hwnd))
+}
+
+fn shows_all_desktops() -> bool {
+    use crate::controls::registry::read_number;
+    read_number(w!(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"), w!("VirtualDesktopTaskbarFilter")) == Some(0)
+}
+
+/// A suspended app is hidden in the same way, but is on this desktop.
+fn is_on_another_desktop(hwnd: HWND) -> bool {
+    use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
+    use windows::Win32::UI::Shell::{IVirtualDesktopManager, VirtualDesktopManager};
+    thread_local! {
+        static DESKTOPS: Option<IVirtualDesktopManager> = unsafe { CoCreateInstance(&VirtualDesktopManager, None, CLSCTX_INPROC_SERVER) }.ok();
+    }
+    DESKTOPS.with(|d| d.as_ref().is_some_and(|d| unsafe { d.IsWindowOnCurrentVirtualDesktop(hwnd) }.is_ok_and(|here| !here.as_bool())))
+}
+
 fn title_of(hwnd: HWND) -> String {
     unsafe {
         let n = GetWindowTextLengthW(hwnd);
@@ -141,7 +164,7 @@ pub fn describe(hwnd: HWND) -> Option<TaskWindow> {
 
 /// The window as a task, or `None` when it shouldn't have a button.
 pub fn task(hwnd: HWND) -> Option<TaskWindow> {
-    counts_as_task(&facts(hwnd)).then(|| describe(hwnd)).flatten()
+    is_listed(hwnd).then(|| describe(hwnd)).flatten()
 }
 
 /// Every window that has a button right now, in Z order.
@@ -164,7 +187,7 @@ pub fn task_handles() -> Vec<isize> {
     unsafe extern "system" fn each(hwnd: HWND, lp: LPARAM) -> BOOL {
         // SAFETY: lp is the &mut Vec passed below, alive for the call.
         let out = unsafe { &mut *(lp.0 as *mut Vec<isize>) };
-        if counts_as_task(&facts(hwnd)) {
+        if is_listed(hwnd) {
             out.push(hwnd.0 as isize);
         }
         BOOL(1)
@@ -594,6 +617,16 @@ pub fn move_search(spot: impl FnOnce(RectI) -> Option<(i32, i32)>) {
         if let Err(e) = SetWindowPos(front, None, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE) {
             crate::log::debug(&format!("taskbar: search stays where it is: {e}"));
         }
+    }
+}
+
+/// Closes Win+Tab and waits until another window is in front: as long as it is
+/// open, Windows lets no window come forward, whoever asks (#542).
+pub fn close_task_view() {
+    let view = foreground();
+    crate::controls::system::send_keys(&[VK_LWIN.0, VK_TAB.0]);
+    if !wait_until(|| foreground() != view) {
+        crate::log::debug("taskbar: Win+Tab didn't close for a click");
     }
 }
 

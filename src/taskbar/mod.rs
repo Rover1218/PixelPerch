@@ -357,6 +357,9 @@ struct Host {
     front: Option<isize>,
     /// Win+Tab is open.
     task_view: bool,
+    /// The click being handled closed it: the window behind it only seemed to
+    /// be in use, and comes forward instead of being minimised.
+    past_view: bool,
     /// Windows that Show desktop leaves on top by mistake.
     ontop: ontop::OnTop,
     /// The app a language picked on the dock goes to.
@@ -757,6 +760,7 @@ impl Host {
             tasks: TaskList::new(),
             front: None,
             task_view: false,
+            past_view: false,
             ontop: ontop::OnTop::default(),
             lang_target: 0,
             watching: None,
@@ -1211,6 +1215,21 @@ impl Host {
         }
     }
 
+    /// Something on the dock was clicked while Win+Tab is open: that closes
+    /// first. Whether it was open.
+    fn leave_task_view(&mut self) -> bool {
+        if !std::mem::take(&mut self.task_view) {
+            return false;
+        }
+        // Gone already, the keys would open it again.
+        if crate::switcher::task_view_in_front() {
+            winwatch::close_task_view();
+        }
+        self.bars.iter_mut().for_each(Bar::sink);
+        explorer::while_task_view(false);
+        true
+    }
+
     /// Win+Tab is open: the docks come over it, or Windows' own taskbar does.
     fn rise_over_task_view(&mut self) {
         let all = self.bars.iter_mut().fold(true, |all, b| b.rise() && all);
@@ -1569,6 +1588,10 @@ impl Host {
             self.check_explorer();
             return Some(LRESULT(0));
         }
+        if matches!(msg, WM_LBUTTONUP | WM_MBUTTONUP | WM_RBUTTONUP | WM_APP_NUMBER) {
+            let hit = self.bars[i].hit(point(lp).0, point(lp).1);
+            self.past_view = (msg == WM_APP_NUMBER || hit.is_some()) && self.leave_task_view();
+        }
         // A click leaves the previews to what it opens.
         let clicked = matches!(msg, WM_LBUTTONUP | WM_MBUTTONUP | WM_RBUTTONUP);
         if clicked {
@@ -1702,8 +1725,6 @@ impl Host {
             }
             // Over the speaker the wheel always turns the volume, as on Windows' bar.
             WM_MOUSEWHEEL if self.cfg.wheel_volume || self.hover.is_some_and(|(_, p)| p == BarHit::Sound) => turn_volume((wp.0 >> 16) as u16 as i16),
-            // Nor could menus.
-            WM_RBUTTONUP if self.task_view => {}
             WM_RBUTTONUP => {
                 self.tip.hide();
                 let (x, y) = point(lp);

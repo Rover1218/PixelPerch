@@ -550,7 +550,7 @@ impl Host {
         let Some(i) = self.main_bar() else { return };
         let Some(g) = self.bar_groups(i).get(n).cloned() else { return };
         self.close_peek();
-        match tasks::number_action(&g, self.tasks.active()) {
+        match tasks::number_action(&g, self.tasks.active().filter(|_| !self.past_view)) {
             _ if new_window => self.launch_group(&g),
             TaskClick::Launch | TaskClick::Choose => self.launch_group(&g),
             TaskClick::Activate(h) => self.bring(h, i),
@@ -660,7 +660,7 @@ impl Host {
     /// windows flyout).
     pub(super) fn click_task(&mut self, i: usize, g: usize, anchor: Option<RectI>) {
         let Some(group) = self.bar_groups(i).get(g).cloned() else { return };
-        match click_action(&group, self.tasks.active(), winwatch::is_minimised) {
+        match click_action(&group, self.tasks.active().filter(|_| !self.past_view), winwatch::is_minimised) {
             TaskClick::Launch => self.launch_group(&group),
             TaskClick::Activate(h) => self.bring(h, i),
             TaskClick::Minimize(h) => self.tuck_away(h, i),
