@@ -2,8 +2,9 @@
 //! setup/identity.rs). Runs on its own thread; the UI gets the
 //! full list as `AppEvent::Notifications` whenever it changes.
 
-use std::collections::HashSet;
+use std::cell::RefCell;
 use std::collections::hash_map::DefaultHasher;
+use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
@@ -20,6 +21,7 @@ use super::store::{DismissTracker, NotifItem};
 use super::windows_settings;
 use crate::events::{AppEvent, EventSender};
 use crate::log;
+use crate::taskbar::jumplist::{package_full_name, resolve_indirect_string};
 
 /// Fallback poll period when Windows won't send change events to this app.
 const POLL_MS: u64 = 3000;
@@ -44,6 +46,67 @@ pub fn has_package_identity() -> bool {
 /// A WinRT `DateTime` (100 ns since 1601) as Unix milliseconds.
 pub fn winrt_time_to_unix_ms(universal: i64) -> i64 {
     (universal - EPOCH_DIFF_TICKS) / 10_000
+}
+
+/// The start of a text that only names one in the app's own files, as the
+/// alarms of Windows' Clock do (#471): "ms-resource:AlarmButton/Content".
+const RESOURCE: &str = "ms-resource:";
+
+fn names_resource(line: &str) -> bool {
+    line.trim_start().get(..RESOURCE.len()).is_some_and(|s| s.eq_ignore_ascii_case(RESOURCE))
+}
+
+/// Where Windows finds the text a `line` names in the package `full`. A bare
+/// name is one of the package's Resources.
+fn resource_place(line: &str, full: &str) -> Option<String> {
+    let name = line.trim().get(RESOURCE.len()..).filter(|n| !n.is_empty() && !n.contains(['{', '}', '?']))?;
+    let whole = if name.starts_with("//") {
+        name.to_string()
+    } else if name.starts_with('/') {
+        format!("//{name}")
+    } else {
+        format!("///Resources/{name}")
+    };
+    Some(format!("@{{{full}?{RESOURCE}{whole}}}"))
+}
+
+/// The text a `line` names, in the user's language; none when the app
+/// `aumid` has no such text.
+fn resource_text(line: &str, aumid: &str) -> Option<String> {
+    let full = package_full_name(aumid.split_once('!')?.0)?;
+    let place = resource_place(line, &full)?;
+    Some(resolve_indirect_string(&place)).filter(|t| !t.is_empty() && *t != place && !names_resource(t))
+}
+
+thread_local! {
+    /// The texts looked up, by app and name: the list is read again and again.
+    static TEXTS: RefCell<HashMap<(String, String), Option<String>>> = RefCell::new(HashMap::new());
+}
+const MAX_TEXTS: usize = 50;
+
+fn known_resource_text(line: &str, aumid: &str) -> Option<String> {
+    let key = (aumid.to_string(), line.to_string());
+    if let Some(known) = TEXTS.with_borrow(|t| t.get(&key).cloned()) {
+        return known;
+    }
+    let text = resource_text(line, aumid);
+    TEXTS.with_borrow_mut(|t| {
+        if t.len() >= MAX_TEXTS {
+            t.clear();
+        }
+        t.insert(key, text.clone());
+    });
+    text
+}
+
+/// A toast's words as (title, body). A line that only names a text gives way
+/// to that text (`text_of`), or is left out; the app's name stands in for a
+/// title that is gone with it.
+fn in_words(lines: Vec<String>, app: &str, text_of: impl Fn(&str) -> Option<String>) -> (String, String) {
+    let named = lines.iter().any(|l| names_resource(l));
+    let lines: Vec<String> = lines.into_iter().filter_map(|l| if names_resource(&l) { text_of(&l) } else { Some(l) }).collect();
+    let (title, body) = split_text(&lines);
+    (if named && title.is_empty() { app.to_string() } else { title }, body)
 }
 
 /// A toast's text lines as (title, body): the first line, then the rest.
@@ -301,7 +364,7 @@ fn to_item(n: &UserNotification) -> windows::core::Result<NotifItem> {
         .and_then(|b| b.GetTextElements())
         .map(|els| els.into_iter().filter_map(|t| t.Text().ok()).map(|s| s.to_string_lossy()).collect())
         .unwrap_or_default();
-    let (title, body) = split_text(&lines);
+    let (title, body) = in_words(lines, &app, |l| known_resource_text(l, &aumid));
     let at_ms = winrt_time_to_unix_ms(n.CreationTime()?.universal_time);
     Ok(NotifItem { id: n.Id()?, aumid, app, title, body, at_ms })
 }
@@ -350,6 +413,34 @@ mod tests {
         let l = ["  Anna ".to_string(), "".into(), "Lunch?".into(), "At 1".into()];
         assert_eq!(split_text(&l), ("Anna".into(), "Lunch?\nAt 1".into()));
         assert_eq!(split_text(&[]), (String::new(), String::new()));
+    }
+
+    #[test]
+    fn a_resources_name_is_never_shown() {
+        // #471: the alarms of Windows' Clock.
+        let alarm = || vec!["ms-resource:AlarmButton/Content".to_string(), "Morning run".into()];
+        let words = |t: &str, b: &str| (t.to_string(), b.to_string());
+        assert_eq!(in_words(alarm(), "Clock", |_| Some("Alarm".into())), words("Alarm", "Morning run"));
+        assert_eq!(in_words(alarm(), "Clock", |_| None), words("Morning run", ""), "the next line");
+        assert_eq!(in_words(alarm()[..1].to_vec(), "Clock", |_| None), words("Clock", ""), "the app's name");
+        // Every line, in any case; other texts stay as they are.
+        let body = vec!["Clock".to_string(), " MS-Resource:Snooze".into(), "About ms-resource: links".into()];
+        assert_eq!(in_words(body, "Clock", |_| None), words("Clock", "About ms-resource: links"));
+        assert_eq!(in_words(vec![], "Photos", |_| None), words("", ""));
+    }
+
+    #[test]
+    fn a_resource_is_looked_for_in_its_own_package() {
+        let place = |line: &str| resource_place(line, "Maker.App_1.0_x64__abc");
+        let of = |rest: &str| Some(format!("@{{Maker.App_1.0_x64__abc?ms-resource:{rest}}}"));
+        assert_eq!(place("ms-resource:AlarmButton/Content"), of("///Resources/AlarmButton/Content"));
+        assert_eq!(place(" ms-resource:/Words/Alarm "), of("///Words/Alarm"));
+        assert_eq!(place("ms-resource:///Words/Alarm"), of("///Words/Alarm"));
+        assert_eq!(place("ms-resource://Maker.App/Words/Alarm"), of("//Maker.App/Words/Alarm"));
+        assert_eq!((place("ms-resource:"), place("ms-resource:a}@{b?c")), (None, None));
+        // A desktop app has no package, so no such texts.
+        assert_eq!(resource_text("ms-resource:Alarm", "Some.Desktop.App"), None);
+        assert_eq!(resource_text("ms-resource:Alarm", "No.Such.Package_0000000000000!App"), None);
     }
 
     #[test]

@@ -764,6 +764,11 @@ Planned for 1.4.3 (the owner's list; not built yet unless it says so):
   moves, so passing over opens nothing. A tab the pointer was on already (the island opened
   under it, the wheel went on) waits until it has been off it. Nothing typed is left.
 
+- Built already: **a notification's text that only names one** (`ms-resource:…`, the
+  alarms of Windows' Clock, #471) is read from the app's package in the user's language
+  (`in_words` in `notifications/listener.rs`), once for each; else the next line or the
+  app's name stands there.
+
 New in 1.4.2 (2026-12-28), besides its own Start, Search and Alt+Tab:
 
 - **Typing with a composing keyboard** (#417): `ui/ime.rs` tells Windows where the
