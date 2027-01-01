@@ -863,3 +863,5 @@ Buttons in the Music tab that open them while nothing plays	Botões na guia Mús
 No room for more: take one away first.	Não há espaço para mais: remova um primeiro.
 No more music apps found on this PC.	Nenhum outro app de música encontrado neste PC.
 It is there already.	Já está lá.
+Switch tabs by pointing	Trocar de guia ao apontar
+How long the pointer rests on a tab before it opens; 0 is off	Quanto tempo o ponteiro fica na guia antes de abri-la; 0 desativa

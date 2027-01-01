@@ -863,3 +863,5 @@ Buttons in the Music tab that open them while nothing plays	何も再生して�
 No room for more: take one away first.	これ以上追加できません。先に1つ外してください。
 No more music apps found on this PC.	このPCにはほかの音楽アプリが見つかりません。
 It is there already.	すでに追加されています。
+Switch tabs by pointing	ポインターを置いてタブを切り替え
+How long the pointer rests on a tab before it opens; 0 is off	タブが開くまでポインターを置いておく時間。0 でオフ

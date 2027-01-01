@@ -863,3 +863,5 @@ Buttons in the Music tab that open them while nothing plays	Hiçbir şey çalmaz
 No room for more: take one away first.	Daha fazlasına yer yok: önce birini kaldır.
 No more music apps found on this PC.	Bu PC'de başka müzik uygulaması bulunamadı.
 It is there already.	Zaten var.
+Switch tabs by pointing	Sekmeleri üzerine gelerek değiştir
+How long the pointer rests on a tab before it opens; 0 is off	Açılmadan önce işaretçinin sekmede ne kadar bekleyeceği; 0 kapalı

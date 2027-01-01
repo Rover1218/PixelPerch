@@ -179,6 +179,8 @@ pub struct IslandCfg {
     pub key: Hotkey,
     /// How long the pointer must rest on the closed island before it opens.
     pub hover_delay_ms: u32,
+    /// How long the pointer rests on a tab until it opens (#439); 0 = a click opens it.
+    pub tab_hover_ms: u32,
     pub hide_in_fullscreen: bool,
     /// Keeps the clock pill visible even when a fullscreen app is open.
     pub fullscreen_clock: bool,
@@ -238,6 +240,7 @@ impl Default for IslandCfg {
             open_on: OpenOn::Hover,
             key: Hotkey::default(),
             hover_delay_ms: 250,
+            tab_hover_ms: 0,
             hide_in_fullscreen: true,
             fullscreen_clock: false,
             dodge: Dodge::Slim,
@@ -1542,6 +1545,7 @@ speed = \"quick\"
     fn island_defaults_include_hover_dwell_and_slim_dodge() {
         let i = parse("").unwrap().island;
         assert_eq!(i.hover_delay_ms, 250);
+        assert_eq!(i.tab_hover_ms, 0, "tabs open with a click");
         assert_eq!(i.dodge, Dodge::Slim);
         assert_eq!((i.slim_w, i.slim_h), (120.0, 6.0));
         assert_eq!(parse("[island]

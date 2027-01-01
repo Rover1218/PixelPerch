@@ -863,3 +863,5 @@ Buttons in the Music tab that open them while nothing plays	沒有播放內容�
 No room for more: take one away first.	沒有空位了：請先移除一個。
 No more music apps found on this PC.	在這台電腦上找不到更多音樂應用程式。
 It is there already.	已經有了。
+Switch tabs by pointing	指向即切換索引標籤
+How long the pointer rests on a tab before it opens; 0 is off	指標在索引標籤上停留多久後開啟；0 為關閉

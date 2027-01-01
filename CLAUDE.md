@@ -759,6 +759,11 @@ Planned for 1.4.3 (the owner's list; not built yet unless it says so):
   offers the players it knows by name, All apps, and Paste link as in AI. When not all
   fit, names give way to icons from the last one (`named` in `music/empty.rs`).
 
+- Built already: **tabs that open when the pointer rests on them** (`[island] tab_hover_ms`,
+  0 = off at first, #439; `TabRest` in `ui/tabs.rs`). The time begins anew while the pointer
+  moves, so passing over opens nothing. A tab the pointer was on already (the island opened
+  under it, the wheel went on) waits until it has been off it. Nothing typed is left.
+
 New in 1.4.2 (2026-12-28), besides its own Start, Search and Alt+Tab:
 
 - **Typing with a composing keyboard** (#417): `ui/ime.rs` tells Windows where the

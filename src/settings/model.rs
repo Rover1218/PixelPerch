@@ -22,6 +22,9 @@ const SHOT_KEYS: &[(&str, &str)] = &[("ctrl+printscreen", k!("Ctrl+Print Screen"
 const TIMER_KEYS: &[(&str, &str)] = &[("ctrl+alt+t", k!("Ctrl+Alt+T")), ("ctrl+alt+space", k!("Ctrl+Alt+Space")), ("off", k!("Off"))];
 const ISLAND_KEYS: &[(&str, &str)] = &[("alt+`", k!("Alt+`")), ("ctrl+shift+space", k!("Ctrl+Shift+Space")), ("off", k!("Off"))];
 
+/// The longest rest on a tab that Settings offers (ms).
+const TAB_HOVER_MAX: f32 = 600.0;
+
 /// Which of `options` is in use; none when config.toml has other keys.
 fn chosen_key(options: &'static [(&'static str, &'static str)], key: Hotkey) -> &'static str {
     options.iter().find(|(v, _)| key.is(v)).map_or("", |(v, _)| v)
@@ -325,6 +328,7 @@ pub fn pages() -> Vec<Page> {
                     slider("island", "tab_keys", 0.0, 9.0, 1.0, "", |c| f32::from(c.island.tab_keys.min(9))),
                 ),
                 row(k!("Open after hovering"), k!("How long the pointer rests before it opens"), slider("island", "hover_delay_ms", 0.0, 1000.0, 50.0, " ms", |c| c.island.hover_delay_ms as f32)),
+                row(k!("Switch tabs by pointing"), k!("How long the pointer rests on a tab before it opens; 0 is off"), slider("island", "tab_hover_ms", 0.0, TAB_HOVER_MAX, 50.0, " ms", |c| (c.island.tab_hover_ms as f32).min(TAB_HOVER_MAX))),
                 row(k!("Close after leaving"), "", slider("island", "collapse_delay_ms", 100.0, 1500.0, 50.0, " ms", |c| c.island.collapse_delay_ms as f32)),
                 row(k!("Popup time"), k!("How long volume, caps lock… popups stay"), slider("popups", "duration_ms", 800.0, 5000.0, 100.0, " ms", |c| c.popups.duration_ms as f32)),
             ],
@@ -872,7 +876,7 @@ mod tests {
         // The theme cards stand alone; sizes and corners each have their own card.
         assert_eq!(cards_of("Appearance"), [0..1, 1..5, 5..10, 10..13]);
         let behaviour = cards_of("Behaviour");
-        assert_eq!((behaviour.len(), behaviour[0].clone()), (1, 0..6));
+        assert_eq!((behaviour.len(), behaviour[0].clone()), (1, 0..7));
         assert_eq!(cards_of("Data & about"), [0..1, 1..2, 2..3]);
         let tabs = cards_of("Tabs");
         assert_eq!(tabs[0], 0..PANELS.len(), "tabs on and off share the first card");

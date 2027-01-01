@@ -111,6 +111,74 @@ impl TabWheel {
     }
 }
 
+/// How far a resting pointer may move (DIP): a hand is never quite still.
+const STILL: f32 = 3.0;
+
+/// What a move of the pointer means for the timer that opens a tab.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Rest {
+    /// The pointer may have come to rest: the time runs from now on.
+    Begins,
+    /// As before.
+    Goes,
+    Ends,
+}
+
+/// Opens the tab the pointer rests on (#439): which one it waits for. A tab
+/// that was under the pointer when another was opened by a click, a key or
+/// the wheel doesn't count until the pointer has been off it, nor does the
+/// one the island opened under.
+#[derive(Default)]
+pub struct TabRest {
+    waits: Option<(PanelId, f32, f32)>,
+    /// What is under the pointer, if it is a tab.
+    under: Option<PanelId>,
+    skip: Option<PanelId>,
+    /// The first place the pointer is seen at is where it was all along.
+    fresh: bool,
+}
+
+impl TabRest {
+    /// The pointer is at (`x`, `y`), on `tab`.
+    pub fn moved(&mut self, tab: Option<PanelId>, open: PanelId, x: f32, y: f32) -> Rest {
+        self.under = tab;
+        if std::mem::take(&mut self.fresh) {
+            self.skip = tab;
+        } else if tab != self.skip {
+            self.skip = None;
+        }
+        let Some(id) = tab.filter(|t| *t != open && Some(*t) != self.skip) else {
+            return if self.waits.take().is_some() { Rest::Ends } else { Rest::Goes };
+        };
+        if self.waits.is_some_and(|(was, wx, wy)| was == id && (x - wx).hypot(y - wy) <= STILL) {
+            return Rest::Goes;
+        }
+        self.waits = Some((id, x, y));
+        Rest::Begins
+    }
+
+    /// The time is up: the tab to open.
+    pub fn done(&mut self) -> Option<PanelId> {
+        self.waits.take().map(|(id, ..)| id)
+    }
+
+    /// Another tab was opened, by whatever.
+    pub fn opened(&mut self) {
+        self.waits = None;
+        self.skip = self.under;
+    }
+
+    /// The island has opened, or a tab was dragged elsewhere.
+    pub fn anew(&mut self) {
+        *self = TabRest { fresh: true, ..TabRest::default() };
+    }
+
+    /// The pointer is off the island.
+    pub fn left(&mut self) {
+        *self = TabRest::default();
+    }
+}
+
 /// The tab `step` away from `active` among `count`, wrapping around at the ends.
 pub fn step_tab(active: usize, count: usize, step: i32) -> usize {
     if count == 0 {
@@ -182,6 +250,48 @@ mod tests {
         let mut w = TabWheel::default();
         let _: i32 = (0..8).map(|_| w.turn(25)).sum();
         assert_eq!(w.turn(120), 1);
+    }
+
+    const A: PanelId = PanelId::Music;
+    const B: PanelId = PanelId::Notes;
+    const C: PanelId = PanelId::Tools;
+
+    #[test]
+    fn a_tab_opens_when_the_pointer_rests_on_it_not_when_it_passes() {
+        let mut r = TabRest::default();
+        assert_eq!(r.moved(None, A, 10.0, 90.0), Rest::Goes);
+        // Passing over B on the way to C: the time begins anew with each step.
+        assert_eq!(r.moved(Some(B), A, 40.0, 20.0), Rest::Begins);
+        assert_eq!(r.moved(Some(B), A, 60.0, 20.0), Rest::Begins);
+        assert_eq!(r.moved(Some(C), A, 80.0, 20.0), Rest::Begins);
+        // At rest there, but for a hand that isn't quite still.
+        assert_eq!(r.moved(Some(C), A, 81.0, 21.0), Rest::Goes);
+        assert_eq!(r.moved(Some(C), A, 79.0, 19.0), Rest::Goes);
+        assert_eq!(r.done(), Some(C));
+        r.opened();
+        assert_eq!(r.moved(Some(C), C, 80.0, 20.0), Rest::Goes, "it is open now");
+        // Off the tabs before the time is up.
+        assert_eq!(r.moved(Some(B), C, 50.0, 20.0), Rest::Begins);
+        assert_eq!(r.moved(None, C, 50.0, 60.0), Rest::Ends);
+        assert_eq!(r.done(), None);
+    }
+
+    #[test]
+    fn a_pointer_that_was_there_already_opens_no_tab() {
+        let mut r = TabRest::default();
+        // The island opened under it.
+        r.anew();
+        assert_eq!(r.moved(Some(B), A, 40.0, 20.0), Rest::Goes);
+        assert_eq!(r.moved(Some(B), A, 50.0, 20.0), Rest::Goes);
+        assert_eq!(r.moved(Some(C), A, 80.0, 20.0), Rest::Begins, "on to another one");
+        assert_eq!(r.moved(Some(B), A, 50.0, 20.0), Rest::Begins, "and back");
+        // The wheel over the tabs went on to A while the pointer stays on B.
+        r.opened();
+        assert_eq!(r.done(), None);
+        assert_eq!(r.moved(Some(B), A, 51.0, 20.0), Rest::Goes, "it doesn't go back to B");
+        // Gone and come back, it counts again.
+        r.left();
+        assert_eq!(r.moved(Some(B), A, 51.0, 20.0), Rest::Begins);
     }
 
     #[test]

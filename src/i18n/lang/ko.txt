@@ -863,3 +863,5 @@ Buttons in the Music tab that open them while nothing plays	아무것도 재생�
 No room for more: take one away first.	더 추가할 자리가 없습니다. 먼저 하나를 빼세요.
 No more music apps found on this PC.	이 PC에서 다른 음악 앱을 찾지 못했습니다.
 It is there already.	이미 있습니다.
+Switch tabs by pointing	가리켜서 탭 전환
+How long the pointer rests on a tab before it opens; 0 is off	탭이 열리기 전 포인터를 올려 둘 시간, 0은 끔

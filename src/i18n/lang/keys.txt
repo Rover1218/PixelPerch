@@ -238,6 +238,7 @@ Hover
 How fast the dock moves
 How large the app icons are
 How long the pointer rests before it opens
+How long the pointer rests on a tab before it opens; 0 is off
 How long volume, caps lock… popups stay
 How quickly the island opens and closes
 How thick the dock is
@@ -617,6 +618,7 @@ Stopped; the rest wasn't converted
 Storage
 Sunset
 Support PixelPerch
+Switch tabs by pointing
 Synced lyrics
 System properties
 Tab keys

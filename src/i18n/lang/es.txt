@@ -863,3 +863,5 @@ Buttons in the Music tab that open them while nothing plays	Botones en la pesta�
 No room for more: take one away first.	No hay sitio para más: quita uno primero.
 No more music apps found on this PC.	No se encontraron más apps de música en este PC.
 It is there already.	Ya está ahí.
+Switch tabs by pointing	Cambiar de pestaña al señalar
+How long the pointer rests on a tab before it opens; 0 is off	Cuánto descansa el puntero en una pestaña antes de abrirla; 0 = no

@@ -863,3 +863,5 @@ Buttons in the Music tab that open them while nothing plays	Boutons dans l'ongle
 No room for more: take one away first.	Plus de place : retirez-en un d'abord.
 No more music apps found on this PC.	Aucune autre appli de musique trouvée sur ce PC.
 It is there already.	Il y est déjà.
+Switch tabs by pointing	Changer d'onglet au survol
+How long the pointer rests on a tab before it opens; 0 is off	Durée de survol d'un onglet avant qu'il s'ouvre ; 0 = non

@@ -864,3 +864,5 @@ Buttons in the Music tab that open them while nothing plays	כפתורים בכ�
 No room for more: take one away first.	אין מקום לעוד: קודם הסר אחד.
 No more music apps found on this PC.	לא נמצאו עוד אפליקציות מוזיקה במחשב הזה.
 It is there already.	זה כבר שם.
+Switch tabs by pointing	מעבר בין כרטיסיות בהצבעה
+How long the pointer rests on a tab before it opens; 0 is off	כמה זמן המצביע נח על כרטיסייה לפני שהיא נפתחת; 0 = כבוי

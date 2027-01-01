@@ -185,7 +185,8 @@ while an app is in fullscreen.
 
 **Opening it**: point at the island, or click it if you prefer; a key can open
 it from any app too. With two screens it can stay on the main one, on the other
-one, or follow the mouse.
+one, or follow the mouse. Tabs open with a click, or when the pointer rests on them
+(**Settings, Behaviour**, "Switch tabs by pointing").
 
 **Drives** in Widgets open in File Explorer with a click.
 

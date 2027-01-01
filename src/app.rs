@@ -51,7 +51,7 @@ use crate::taskbar::{self, clock};
 use crate::tools::{self, News, capture, picker::{self, Picked, Picker}};
 use crate::ui::hit::{Action, HitRegion, drag_action, drag_out, hit_test, is_typing_box};
 use crate::ui::painter::{Align, Painter, TextCache, TextStyle, draw_on};
-use crate::ui::tabs::{TAB_ROW_HEIGHT, TabWheel, draw_tabs, draw_update, step_tab, tab_dot_rect};
+use crate::ui::tabs::{Rest, TAB_ROW_HEIGHT, TabRest, TabWheel, draw_tabs, draw_update, step_tab, tab_dot_rect};
 use crate::ui::touch::{self, Lift, TouchDrag};
 use crate::update::{self, Finished, Status};
 use crate::widgets::panel::WidgetAction;
@@ -113,6 +113,8 @@ const TIMER_REVEAL: usize = 19;
 /// config.toml couldn't be read: another look soon, as Windows says nothing
 /// when it can be.
 const TIMER_CONFIG: usize = 20;
+/// The pointer has rested on a tab: it opens (#439).
+const TIMER_TAB: usize = 22;
 /// A paused song has stayed on the closed island long enough (#550).
 const TIMER_PAUSED: usize = 21;
 const CONFIG_AGAIN_MS: u32 = 2000;
@@ -238,6 +240,8 @@ pub struct App {
     press: Option<(f32, f32, Action)>,
     /// The wheel over the tabs (or sideways) going from tab to tab.
     tab_wheel: TabWheel,
+    /// The tab the pointer rests on, when that opens it.
+    tab_rest: TabRest,
     /// Another tab was opened: its dot slides there with the next redraw.
     slide_tab_dot: bool,
     /// A finger on the open island, from touch-down to lift.
@@ -345,6 +349,12 @@ fn live_middle(size: SizeClass, clock: bool) -> LiveMiddle {
         (_, true) => LiveMiddle::Clock,
         (_, false) => LiveMiddle::Empty,
     }
+}
+
+/// Whether pointing at another tab would take the open one away from someone
+/// who types: it holds the keyboard, and its box (`text`) isn't just empty.
+fn is_typed_in(holds: bool, text: Option<&str>) -> bool {
+    holds && text.is_none_or(|t| !t.is_empty())
 }
 
 /// Whether the closed island of this size has the clock a timer counts down on.
@@ -756,6 +766,7 @@ impl App {
             tab_drag: None,
             press: None,
             tab_wheel: TabWheel::default(),
+            tab_rest: TabRest::default(),
             slide_tab_dot: false,
             touch: None,
             pressed_in: false,
@@ -1732,6 +1743,7 @@ impl App {
             log::debug(&format!("expand failed: {e}"));
             return;
         }
+        self.tab_rest.anew();
         self.with_active(|p, ctx| p.on_open(ctx));
         self.redraw();
         self.look_at_wallpaper(false);
@@ -1826,8 +1838,46 @@ impl App {
         }
     }
 
+    /// The pointer moved over the open island: the time for the tab it rests
+    /// on begins or ends, if tabs open like that.
+    fn rest_on_tab(&mut self, x: f32, y: f32) {
+        let ms = self.cfg.current.island.tab_hover_ms;
+        if ms == 0 {
+            return;
+        }
+        let tab = (y < TAB_ROW_HEIGHT).then(|| hit_test(&self.hits, x, y)).flatten().and_then(|h| match h.action {
+            Action::SelectTab(id) => Some(id),
+            _ => None,
+        });
+        unsafe {
+            match self.tab_rest.moved(tab, self.panels[self.active].id(), x, y) {
+                Rest::Begins => {
+                    SetTimer(Some(self.hwnd()), TIMER_TAB, ms, None);
+                }
+                Rest::Ends => {
+                    let _ = KillTimer(Some(self.hwnd()), TIMER_TAB);
+                }
+                Rest::Goes => {}
+            }
+        }
+    }
+
+    /// The pointer has rested on a tab long enough. Nothing is taken away
+    /// from someone who drags or types.
+    fn open_rested_tab(&mut self) {
+        let busy = self.size != SizeClass::Expanded || self.tab_drag.is_some() || self.dragging.is_some() || self.bar_drag.is_some()
+            || self.pressed_in || self.press.is_some() || self.touch.is_some() || self.picker.is_some();
+        let Some(id) = self.tab_rest.done().filter(|_| !busy) else { return };
+        let p = &mut self.panels[self.active];
+        let typing = is_typed_in(p.holds_open(), p.field().map(|f| f.text.as_str()));
+        if !typing {
+            self.select_tab(id);
+        }
+    }
+
     fn select_tab(&mut self, id: PanelId) {
         self.stood_in = false;
+        self.tab_rest.opened();
         let Some(idx) = self.panels.iter().position(|p| p.id() == id) else { return };
         if idx == self.active {
             return;
@@ -1883,6 +1933,7 @@ impl App {
     fn end_tab_drag(&mut self) -> bool {
         let Some((_, _, moved)) = self.tab_drag.take() else { return false };
         if moved {
+            self.tab_rest.anew();
             let shown: Vec<PanelId> = self.panels.iter().map(|p| p.id()).collect();
             let list = crate::panels::reordered(&self.cfg.current.panels, &shown);
             let toml = crate::settings::edit::toml_array(&list);
@@ -2764,6 +2815,13 @@ impl App {
                 }
                 Some(LRESULT(0))
             }
+            WM_TIMER if wparam.0 == TIMER_TAB => {
+                unsafe {
+                    let _ = KillTimer(Some(self.hwnd()), TIMER_TAB);
+                }
+                self.open_rested_tab();
+                Some(LRESULT(0))
+            }
             WM_TIMER if wparam.0 == TIMER_PAUSED => {
                 // One-shot; drawing sets it again should a moment be left.
                 unsafe {
@@ -3007,6 +3065,7 @@ impl App {
                     let (x, y) = self.dip_from_lparam(lparam);
                     self.hover.set_pointer(Some((x, y)));
                     self.apply_hover();
+                    self.rest_on_tab(x, y);
                     // The pointer over a scrolling tab shows its bar.
                     if self.scroll.is_some_and(|i| i.over(x, y)) && Self::now_ms().saturating_sub(self.bar_woke) > BAR_WAKE_MS {
                         self.sync_scrollbar(self.scroll, true);
@@ -3016,6 +3075,7 @@ impl App {
             }
             WM_MOUSELEAVE => {
                 self.tracking_leave = false;
+                self.tab_rest.left();
                 self.hover.set_pointer(None);
                 self.apply_hover();
                 self.schedule_collapse();
@@ -3616,6 +3676,14 @@ mod tests {
         assert_eq!(live_middle(SizeClass::Music, false), LiveMiddle::Title);
         assert_eq!(live_middle(SizeClass::Collapsed, true), LiveMiddle::Clock);
         assert_eq!(live_middle(SizeClass::Collapsed, false), LiveMiddle::Empty);
+    }
+
+    #[test]
+    fn pointing_at_a_tab_leaves_nothing_typed_behind() {
+        assert!(is_typed_in(true, Some("milk")));
+        assert!(is_typed_in(true, None), "a note, or a tile being dragged");
+        assert!(!is_typed_in(true, Some("")), "Search is open, but nothing was typed");
+        assert!(!is_typed_in(false, Some("milk")), "typed earlier: it stays in its box");
     }
 
     #[test]

@@ -863,3 +863,5 @@ Buttons in the Music tab that open them while nothing plays	Knöpfe im Musik-Tab
 No room for more: take one away first.	Kein Platz für mehr: Entferne zuerst einen.
 No more music apps found on this PC.	Keine weiteren Musik-Apps auf diesem PC gefunden.
 It is there already.	Das ist schon da.
+Switch tabs by pointing	Tabs durch Zeigen wechseln
+How long the pointer rests on a tab before it opens; 0 is off	Verweildauer des Zeigers auf einem Tab, bevor er sich öffnet; 0 = aus
