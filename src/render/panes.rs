@@ -34,6 +34,8 @@ const SHAPE_PERIOD_MS: f32 = 52.0;
 const COME_DAMPING: f32 = 0.7;
 const COME_PERIOD_MS: f32 = 60.0;
 const COME_SMALL: f32 = 0.9;
+/// How much sooner everything is there over a game.
+const CALM_PACE: f32 = 0.15;
 const FADE_IN_MS: f32 = 170.0;
 const FADE_OUT_MS: f32 = 110.0;
 const CONTENT_MS: f32 = 190.0;
@@ -64,6 +66,8 @@ pub struct Panes {
     compositor: Compositor,
     list: Vec<Pane>,
     pace: f32,
+    /// Over a game (see `new`).
+    calm: bool,
 }
 
 pub(super) fn span(ms: f32) -> TimeSpan {
@@ -84,8 +88,10 @@ fn glass(t: &Theme, blur: bool) -> Rgba {
 }
 
 impl Panes {
-    /// `n` panes, the last in front; none of them shows yet.
-    pub fn new(dev: &RenderDevice, hwnd: HWND, n: usize, theme: &Theme, pace: f32) -> Result<Panes> {
+    /// `n` panes, the last in front; none of them shows yet. `calm`: over a
+    /// game, which needs the PC for itself. They are there at once then, and
+    /// without a blur, which Windows would do again with each of its frames.
+    pub fn new(dev: &RenderDevice, hwnd: HWND, n: usize, theme: &Theme, pace: f32, calm: bool) -> Result<Panes> {
         let c = dev.compositor.clone();
         let interop: ICompositorDesktopInterop = c.cast()?;
         let target = unsafe { interop.CreateDesktopWindowTarget(hwnd, true)? };
@@ -99,14 +105,14 @@ impl Panes {
                 Ok(p)
             })
             .collect::<Result<Vec<_>>>()?;
-        let panes = Panes { _target: target, compositor: c, list, pace };
+        let panes = Panes { _target: target, compositor: c, list, pace: if calm { pace * CALM_PACE } else { pace }, calm };
         panes.set_theme(theme)?;
         Ok(panes)
     }
 
     pub fn set_theme(&self, t: &Theme) -> Result<()> {
         let c = &self.compositor;
-        let blur = t.backdrop == Backdrop::Glass && super::blur_behind();
+        let blur = t.backdrop == Backdrop::Glass && !self.calm && super::blur_behind();
         let back: Option<CompositionBrush> = if blur { Some(c.CreateHostBackdropBrush()?.cast()?) } else { None };
         let tint = c.CreateColorBrushWithColor(color(glass(t, blur)))?;
         for p in &self.list {

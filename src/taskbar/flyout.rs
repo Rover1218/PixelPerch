@@ -365,10 +365,10 @@ impl Flyout {
     /// A hidden window at `rect` (screen px) for `n` pieces of glass, none of
     /// which shows yet; they leave towards `anchor`.
     #[allow(clippy::too_many_arguments)]
-    pub fn pieces(dev: &RenderDevice, theme: &Theme, kind: FlyoutKind, rect: RectI, anchor: RectI, scale: f32, size: (f32, f32), n: usize) -> Result<Flyout> {
+    pub fn pieces(dev: &RenderDevice, theme: &Theme, kind: FlyoutKind, rect: RectI, anchor: RectI, scale: f32, size: (f32, f32), n: usize, calm: bool) -> Result<Flyout> {
         register_class();
         let hwnd = window(rect)?;
-        match Panes::new(dev, hwnd, n, theme, super::pace()) {
+        match Panes::new(dev, hwnd, n, theme, super::pace(), calm) {
             Ok(panes) => {
                 let origin = Vector2 { x: (anchor.left + anchor.right) as f32 / 2.0 - rect.left as f32, y: (anchor.top + anchor.bottom) as f32 / 2.0 - rect.top as f32 };
                 Ok(Flyout { hwnd, kind, visual: Glass::Pieces(panes), scale, size, origin })

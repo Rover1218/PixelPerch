@@ -908,7 +908,7 @@ fn live_start_gives_its_memory_back() {
         let px: Vec<u8> = [90, 60, 30, 255].repeat(1280 * 400);
         l.wall = crate::render::image::upload_pbgra(&dev, 1280, 400, &px).ok();
         let r = crate::layout::RectI { left: 0, top: 0, right: (l.size.0 * scale) as i32, bottom: (l.size.1 * scale) as i32 };
-        let mut f = Flyout::pieces(&dev, &theme, FlyoutKind::Start, r, r, scale, l.size, PARTS).unwrap();
+        let mut f = Flyout::pieces(&dev, &theme, FlyoutKind::Start, r, r, scale, l.size, PARTS, false).unwrap();
         let draw = |l: &mut Launcher, f: &mut Flyout| {
             for (part, (r, radius)) in l.arrange() {
                 let px = RectF { x: (r.x * scale).round(), y: (r.y * scale).round(), w: (r.w * scale).round(), h: (r.h * scale).round() };

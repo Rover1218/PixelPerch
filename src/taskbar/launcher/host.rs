@@ -111,6 +111,8 @@ impl Host {
         // Whoever has the keyboard gets it back when nothing is opened.
         let front = unsafe { GetForegroundWindow() };
         self.before_launcher = (!front.is_invalid() && !self.is_ours(front.0 as isize)).then_some(front.0 as isize);
+        // A game or a video over the whole screen needs the PC for itself.
+        let calm = winwatch::is_fullscreen_window(front) && !crate::monitors::is_desktop(&winwatch::class_of(front));
         self.close_flyout();
         let anchor = self.launcher_anchor(i, what);
         let (monitor, side) = (self.bars[i].monitor.clone(), self.bars[i].side);
@@ -127,7 +129,7 @@ impl Host {
             What::Search => spot_rect(size, monitor.rect, s),
         };
         let dev = self.launcher_dev.get_or_insert_with(|| self.dev.apart());
-        match Flyout::pieces(dev, &self.theme, kind_of(what), rect, anchor, s, size, PARTS) {
+        match Flyout::pieces(dev, &self.theme, kind_of(what), rect, anchor, s, size, PARTS, calm) {
             Ok(f) => {
                 let hwnd = f.hwnd;
                 l.opened(size, s, side == Side::Top);
