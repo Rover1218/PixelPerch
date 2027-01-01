@@ -715,6 +715,10 @@ Planned for 1.4.3 (the owner's list; not built yet unless it says so):
 - **Weather for Taiwanese names** (#498): in Chinese the place index knows `台北市`, not
   `台北`, and for `高雄` only a place in Sichuan, which is then taken without asking.
   Ask for the name with `市` too, and show both.
+- **Windows' Start needs two clicks with two screens** (#454, DPhngNam): the dock with
+  Auto-hide on one screen, the app in front on the other. Not what #455 fixed (only the
+  desktop in front); there the front is `FrontKind::Other`, so `HandoffThenSend`.
+  With the Windows key, or the app on the dock's screen, it works.
 - **A search in Settings** (#500; the owner asked for it on 2027-01-02): a box that
   finds a setting on any page by its name, its line of explanation or its page,
   in the language shown; a click goes to that row and lights it up for a moment.
