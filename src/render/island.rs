@@ -32,6 +32,7 @@ use std::cell::Cell;
 use crate::config::{Backdrop, Rgba, Theme};
 use crate::events::WM_APP_ANIM_DONE;
 use crate::render::device::RenderDevice;
+use crate::render::liquid::Rim;
 use crate::render::shoulder::{Edge, Shoulders, body_clip};
 
 /// Spring feel: slightly under-damped, quick.
@@ -88,6 +89,10 @@ pub struct IslandVisual {
     shape_size: Vector2,
     /// How long its animations take next to the usual ones.
     pace: f32,
+    /// The light on its edge, with the Liquid Glass theme only.
+    rim: Option<Rim>,
+    /// The edge of the screen it hangs from.
+    hung: Option<Edge>,
 }
 
 fn color(c: Rgba) -> Color {
@@ -106,6 +111,9 @@ const POP_IN_MS: i64 = 140;
 const POP_OUT_MS: i64 = 120;
 /// The shortest an animation can be.
 const AT_ONCE: TimeSpan = TimeSpan { duration: 10_000 };
+/// From this much larger or smaller on, the light runs along the edge of Liquid
+/// Glass: as the island opens, not with each app on the dock.
+const LIGHT_TURNS: f32 = 1.5;
 /// A sliding dock's fade.
 const SLIDE_FADE_MS: i64 = 200;
 
@@ -304,6 +312,8 @@ impl IslandVisual {
             snap_content: false,
             shape_size: Vector2 { x: 0.0, y: 0.0 },
             pace: 1.0,
+            rim: None,
+            hung: None,
         })
     }
 
@@ -340,13 +350,13 @@ impl IslandVisual {
         match t.backdrop {
             // No blur behind (transparency effects off, or Windows 10): show
             // the desktop through a denser tint instead.
-            Backdrop::Glass if !super::blur_behind() => {
+            Backdrop::Glass | Backdrop::Liquid if !super::blur_behind() => {
                 let tint: CompositionBrush = c.CreateColorBrushWithColor(color(super::glass_tint(t.tint, t.chosen)))?.cast()?;
                 self.backdrop.SetBrush(None::<&CompositionBrush>)?;
                 self.tint.SetBrush(&tint)?;
                 self.shoulders.set_brushes(&tint, None)?;
             }
-            Backdrop::Glass => {
+            Backdrop::Glass | Backdrop::Liquid => {
                 let back: CompositionBrush = c.CreateHostBackdropBrush()?.cast()?;
                 let tint: CompositionBrush = c.CreateColorBrushWithColor(color(t.tint))?.cast()?;
                 self.backdrop.SetBrush(&back)?;
@@ -359,6 +369,14 @@ impl IslandVisual {
                 self.tint.SetBrush(None::<&CompositionBrush>)?;
                 self.shoulders.set_brushes(&back, None)?;
             }
+        }
+        if t.backdrop != Backdrop::Liquid {
+            self.rim = None;
+        } else if self.rim.is_none() {
+            let scale = unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(HWND(self.hwnd as *mut _)) }.max(96) as f32 / 96.0;
+            let mut rim = Rim::new(&self.dev_compositor, &self.geometry, &self.island, &self.tint, scale)?;
+            rim.hang(self.hung)?;
+            self.rim = Some(rim);
         }
         Ok(())
     }
@@ -404,6 +422,15 @@ impl IslandVisual {
             } else {
                 self.content_after = None;
                 self.anchor.InsertVector3(&HSTRING::from("at"), off3)?;
+            }
+        }
+        let area = |v: Vector2| v.x * v.y;
+        let other = area(size) > area(self.shape_size) * LIGHT_TURNS || area(size) * LIGHT_TURNS < area(self.shape_size);
+        self.hung = hang;
+        if let Some(rim) = &mut self.rim {
+            rim.hang(hang)?;
+            if animate && other {
+                rim.turn(self.pace)?;
             }
         }
         self.shape_size = size;

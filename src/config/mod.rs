@@ -122,7 +122,16 @@ pub enum Dodge {
 pub enum Backdrop {
     #[default]
     Glass,
+    /// Clearer glass with light on its edge (`render/liquid.rs`).
+    Liquid,
     Solid,
+}
+
+impl Backdrop {
+    /// Something behind it is seen through it.
+    pub fn is_glass(self) -> bool {
+        self != Backdrop::Solid
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
@@ -302,7 +311,11 @@ impl Theme {
     /// is glass, also for a theme that was plain.
     fn with_opacity(&self, percent: f32) -> Theme {
         let a = (percent.clamp(OPACITY_MIN, 100.0) * 2.55).round() as u8;
-        let backdrop = if a == 0xFF { Backdrop::Solid } else { Backdrop::Glass };
+        let backdrop = match self.backdrop {
+            _ if a == 0xFF => Backdrop::Solid,
+            Backdrop::Liquid => Backdrop::Liquid,
+            _ => Backdrop::Glass,
+        };
         Theme { backdrop, tint: Rgba(self.tint.0, self.tint.1, self.tint.2, a), chosen: true, ..self.clone() }
     }
 }
@@ -347,12 +360,13 @@ fn wallpaper_theme() -> Theme {
 }
 
 /// In the order Settings shows them.
-fn builtin_themes() -> [(&'static str, Theme); 11] {
+fn builtin_themes() -> [(&'static str, Theme); 12] {
     let solid = |tint| Theme { backdrop: Backdrop::Solid, tint, ..Theme::default() };
     let glass = |(r, g, b), accent| Theme { tint: Rgba(r, g, b, 0xB8), accent, ..Theme::default() };
     [
         (WALLPAPER_THEME, wallpaper_theme()),
         ("glass", Theme::default()),
+        ("liquid", Theme { backdrop: Backdrop::Liquid, tint: Rgba(0x16, 0x17, 0x1C, 0x62), ..Theme::default() }),
         // Glass in greys only: no colour at all.
         ("mono", Theme { tint: Rgba(0x1C, 0x1C, 0x1E, 0xB8), accent: Rgba(0xE5, 0xE5, 0xEA, 0xFF), ..Theme::default() }),
         ("black", solid(Rgba(0x00, 0x00, 0x00, 0xFF))),

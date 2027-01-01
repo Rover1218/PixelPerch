@@ -2,6 +2,7 @@ pub mod cards;
 pub mod device;
 pub mod image;
 pub mod island;
+pub mod liquid;
 pub mod lost;
 pub mod panes;
 pub mod sheet;

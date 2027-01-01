@@ -295,6 +295,7 @@ Light
 Light under the pointer
 Line on Show desktop
 Links
+Liquid Glass
 Live captions
 Live window preview
 Loading controls…

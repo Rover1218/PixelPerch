@@ -23,7 +23,7 @@ use windows::core::{BOOL, HSTRING, Interface, Result};
 
 use super::device::RenderDevice;
 use super::panes::{color, fade};
-use crate::config::{Backdrop, Rgba, Theme};
+use crate::config::{Rgba, Theme};
 use crate::layout::RectF;
 
 /// Everything behind the cards is blurred (where Windows can) and darkened.
@@ -69,7 +69,7 @@ impl Cards {
             s.SetBrush(&brush)?;
             root.Children()?.InsertAtTop(&s)
         };
-        let blur = theme.backdrop == Backdrop::Glass && super::blur_behind();
+        let blur = theme.backdrop.is_glass() && super::blur_behind();
         if blur {
             let on = BOOL(1);
             unsafe {

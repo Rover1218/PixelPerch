@@ -755,7 +755,7 @@ pub fn needs(table: &str, key: &str, on: bool) -> Option<&'static str> {
 
 /// Is this theme a glass (see-through) one, for its preview card.
 pub fn is_glass(b: Backdrop) -> bool {
-    b == Backdrop::Glass
+    b.is_glass()
 }
 
 #[cfg(test)]

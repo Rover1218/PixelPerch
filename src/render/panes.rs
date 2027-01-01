@@ -24,6 +24,7 @@ use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
 use windows::core::{HSTRING, Interface, Result};
 
 use super::device::RenderDevice;
+use super::liquid::Rim;
 use crate::config::{Backdrop, Rgba, Theme};
 use crate::layout::RectF;
 
@@ -48,6 +49,9 @@ const TICKS_PER_MS: f32 = 10_000.0;
 
 struct Pane {
     whole: ContainerVisual,
+    glass: ContainerVisual,
+    /// The light on its edge, with the Liquid Glass theme only.
+    rim: Option<Rim>,
     geometry: CompositionRoundedRectangleGeometry,
     backdrop: SpriteVisual,
     tint: SpriteVisual,
@@ -64,6 +68,7 @@ struct Pane {
 pub struct Panes {
     _target: DesktopWindowTarget,
     compositor: Compositor,
+    hwnd: HWND,
     list: Vec<Pane>,
     pace: f32,
     /// Over a game (see `new`).
@@ -82,8 +87,8 @@ pub(super) fn color(c: Rgba) -> windows::UI::Color {
 fn glass(t: &Theme, blur: bool) -> Rgba {
     match t.backdrop {
         Backdrop::Solid => t.tint,
-        Backdrop::Glass if blur => t.tint,
-        Backdrop::Glass => Rgba(t.tint.0, t.tint.1, t.tint.2, t.tint.3.max(SOLID_ALPHA)),
+        _ if blur => t.tint,
+        _ => Rgba(t.tint.0, t.tint.1, t.tint.2, t.tint.3.max(SOLID_ALPHA)),
     }
 }
 
@@ -105,19 +110,26 @@ impl Panes {
                 Ok(p)
             })
             .collect::<Result<Vec<_>>>()?;
-        let panes = Panes { _target: target, compositor: c, list, pace: if calm { pace * CALM_PACE } else { pace }, calm };
+        let mut panes = Panes { _target: target, compositor: c, hwnd, list, pace: if calm { pace * CALM_PACE } else { pace }, calm };
         panes.set_theme(theme)?;
         Ok(panes)
     }
 
-    pub fn set_theme(&self, t: &Theme) -> Result<()> {
+    pub fn set_theme(&mut self, t: &Theme) -> Result<()> {
         let c = &self.compositor;
-        let blur = t.backdrop == Backdrop::Glass && !self.calm && super::blur_behind();
+        let blur = t.backdrop.is_glass() && !self.calm && super::blur_behind();
         let back: Option<CompositionBrush> = if blur { Some(c.CreateHostBackdropBrush()?.cast()?) } else { None };
         let tint = c.CreateColorBrushWithColor(color(glass(t, blur)))?;
-        for p in &self.list {
+        let liquid = t.backdrop == Backdrop::Liquid && !self.calm;
+        let scale = unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(self.hwnd) }.max(96) as f32 / 96.0;
+        for p in &mut self.list {
             p.backdrop.SetBrush(back.as_ref())?;
             p.tint.SetBrush(&tint)?;
+            p.rim = match p.rim.take() {
+                _ if !liquid => None,
+                Some(r) => Some(r),
+                None => Some(Rim::new(c, &p.geometry, &p.glass, &p.tint, scale)?),
+            };
         }
         Ok(())
     }
@@ -245,7 +257,7 @@ impl Pane {
         }
         whole.Children()?.InsertAtTop(&glass)?;
         let surface = dev.create_surface(1.0, 1.0)?;
-        Ok(Pane { whole, geometry, backdrop, tint, content, veil, surface, at: RectF { x: 0.0, y: 0.0, w: 0.0, h: 0.0 }, radius: 0.0, surface_size: (0.0, 0.0), here: false })
+        Ok(Pane { whole, glass, rim: None, geometry, backdrop, tint, content, veil, surface, at: RectF { x: 0.0, y: 0.0, w: 0.0, h: 0.0 }, radius: 0.0, surface_size: (0.0, 0.0), here: false })
     }
 
     fn set_surface(&mut self, c: &Compositor, dev: &RenderDevice, size: (f32, f32)) -> Result<()> {

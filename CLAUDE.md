@@ -700,28 +700,28 @@ New in 1.4.0 (2026-12-22):
 
 Planned for 1.4.3 (the owner's list; not built yet unless it says so):
 
-- **A Liquid Glass theme**, beside "Glass" (asked for on 2026-12-29): clearer than
-  Glass, with a bright rim and light that follows the edge, for the island, the
-  dock, Start, Search and Alt+Tab. It has to stay as light as the others: no
-  pictures of the screen taken again and again, and memory measured in the real
-  app. On Windows 10 and without transparency it falls back like Glass.
-- **The dock over Win+Tab takes no clicks yet** (`taskbar/above.rs`, tried by the
-  owner on 2027-01-02: it shows, but no app opens). Known: the app that was in front
-  counts as active, so a click minimises it; previews for several windows come up
-  under Win+Tab. Whether the click arrives is not measured yet.
-- **Memory after use**: 57 MB at the start, 105 MB half an hour later with everything
-  closed (private, 2027-01-02, with the pull requests of 1.4.3 in it); 77 MB the day
-  before. Find what stays.
-- **Windows' Start needs two clicks with two screens** (#454, DPhngNam): the dock with
-  Auto-hide on one screen, the app in front on the other. Not what #455 fixed (only the
-  desktop in front); there the front is `FrontKind::Other`, so `HandoffThenSend`.
-  With the Windows key, or the app on the dock's screen, it works.
-- **A search in Settings** (#500; the owner asked for it on 2027-01-02): a box that
-  finds a setting on any page by its name, its line of explanation or its page,
-  in the language shown; a click goes to that row and lights it up for a moment.
-  The rows are all in `settings/model.rs` (`pages()`), so nothing has to be listed twice.
-- **Starting while the graphics driver isn't ready** (#462): wait and try again,
-  where `App::new` gives up now.
+- Built already: **the Liquid Glass theme** (`Backdrop::Liquid`, `render/liquid.rs`):
+  a line of light on the edge, a soft glow inside it and a sheen, all of it the
+  compositor's own shapes and gradients that follow the piece's clip by expression.
+  Nothing is drawn or kept for it, and with other themes it doesn't exist. A piece that
+  hangs from the screen's edge has its light on the far side, as a line would cross its
+  shoulders. `cargo test live_liquid_glass -- --ignored` with `NP_SHOTS` takes a picture.
+- Built already: **the dock over Win+Tab** (`taskbar/above.rs`, #542): a window owned by
+  Explorer's `ForegroundStaging` lies above that view and shows the dock's own picture
+  (`IslandVisual::show_on`). Windows lets no window come forward while the view is open,
+  whoever asks, so a click closes it first (`leave_task_view`, 16 ms).
+- Built already: **graphics** (`render/device.rs`, `lost.rs`, `launch.rs`): drawn on the
+  first GPU that a screen hangs on, the low-power one first (#506); when the screens go
+  over to another one (Win+P), the app starts again there (`is_elsewhere`, #517); at
+  sign-in it waits for the driver, and after the first lost device it is back after 5
+  seconds, later ones after 60 (#462); the wait at sign-in on energy saver is only for
+  PCs with chips of two makers (#469). `rest` no longer trims surfaces or changes the
+  device's state: some of it is on the screen (#519).
+- Built already: **windows of other virtual desktops** are on the dock when Windows is
+  set so (Multitasking, `VirtualDesktopTaskbarFilter`, #497); **notifications** Windows
+  tells little about are shown with what there is (#521); programs in folders such as
+  `Discord\\phoenix-2.0.1` are found again (#484); the clock, language, speed and battery
+  grow less than the icons (`text_scale`, #459).
 - Built already: **Chinese place names in every spelling** (#498,
   `chinese_spellings` in `widgets/weather.rs`): the place index knows each city under
   one only (`台北市`, `高雄市`, `臺中市`, `澳门`), so it is asked for all of them, and

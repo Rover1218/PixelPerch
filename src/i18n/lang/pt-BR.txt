@@ -852,3 +852,4 @@ Tabs that Alt+1, Alt+2… open; 0 is off	Guias que Alt+1, Alt+2… abrem; 0 desa
 Search key opens	A tecla de pesquisa abre
 The Search tab, or the dock's own Search while the dock is on	A guia Pesquisar ou, com o dock ativado, a pesquisa própria do dock
 Dock	Dock
+Liquid Glass	Vidro líquido

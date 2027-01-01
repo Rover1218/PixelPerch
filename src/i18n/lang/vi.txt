@@ -852,3 +852,4 @@ Tabs that Alt+1, Alt+2… open; 0 is off	Số tab mở bằng Alt+1, Alt+2…; 0
 Search key opens	Phím tìm kiếm mở
 The Search tab, or the dock's own Search while the dock is on	Tab Tìm kiếm, hoặc tìm kiếm riêng của dock khi dock đang bật
 Dock	Dock
+Liquid Glass	Kính lỏng
