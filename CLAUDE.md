@@ -705,6 +705,10 @@ Planned for 1.4.3 (the owner's list; not built yet unless it says so):
   dock, Start, Search and Alt+Tab. It has to stay as light as the others: no
   pictures of the screen taken again and again, and memory measured in the real
   app. On Windows 10 and without transparency it falls back like Glass.
+- **A search in Settings** (#500; the owner asked for it on 2027-01-02): a box that
+  finds a setting on any page by its name, its line of explanation or its page,
+  in the language shown; a click goes to that row and lights it up for a moment.
+  The rows are all in `settings/model.rs` (`pages()`), so nothing has to be listed twice.
 - **Starting while the graphics driver isn't ready** (#462): wait and try again,
   where `App::new` gives up now.
 - Built already: the picture of a window that was minimised no longer flies to
