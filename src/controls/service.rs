@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 
 use super::audio::{AppVolume, Audio, Output, set_default_output};
-use super::display::{Contrast, Display, Screen};
+use super::display::{Contrast, DdcTarget, Display, Screen};
 use super::radios::{Kind, Radios};
 use super::access::{self, AccessItem, AccessState};
 use super::bluetooth::{self, BtDevice};
@@ -221,12 +221,13 @@ impl Service {
 
 /// The contrast that follows the brightness once that rests.
 #[derive(Default)]
-struct Follow {
+struct Follow<T> {
     on: bool,
-    due: Option<f32>,
+    /// Where it is to go, and the monitor whose brightness went there.
+    due: Option<(f32, T)>,
 }
 
-impl Follow {
+impl<T: PartialEq> Follow<T> {
     fn link(&mut self, on: bool) {
         self.on = on;
         if !on {
@@ -234,18 +235,24 @@ impl Follow {
         }
     }
 
-    /// The brightness went to `v`, or couldn't.
-    fn brightness(&mut self, v: f32, done: bool) {
-        if self.on && done {
-            self.due = Some(v);
+    /// The brightness of `monitor` went to `v`. The built-in screen is none.
+    fn brightness(&mut self, v: f32, monitor: Option<T>) {
+        if let Some(m) = monitor.filter(|_| self.on) {
+            self.due = Some((v, m));
         }
+    }
+
+    /// What is due, once. Another monitor may have taken the place of the one
+    /// it was for: that one's contrast is left alone.
+    fn take(&mut self, chosen: Option<&T>) -> Option<f32> {
+        self.due.take().filter(|(_, m)| Some(m) == chosen).map(|(v, _)| v)
     }
 }
 
 struct Devices {
     audio: Option<Audio>,
     display: Display,
-    follow: Follow,
+    follow: Follow<DdcTarget>,
     radios: Radios,
     procs: ProcReader,
     brightness: Option<f32>,
@@ -291,7 +298,7 @@ impl Devices {
     /// Lets the contrast follow now, if it is to. One that can't takes nothing
     /// away from the brightness.
     fn catch_up(&mut self) {
-        if let Some(v) = self.follow.due.take() && !self.display.set_contrast(v) {
+        if let Some(v) = self.follow.take(self.display.target()) && !self.display.set_contrast(v) {
             log::debug("the contrast didn't follow the brightness");
         }
     }
@@ -648,18 +655,17 @@ fn apply(d: &mut Devices, a: &ControlAction) -> Result<(), String> {
             // but only replay the write if the same physical monitor came back.
             if d.display.set_brightness(*v) {
                 d.brightness = Some(*v);
-                d.follow.brightness(*v, true);
+                d.follow.brightness(*v, d.display.target().cloned());
                 return Ok(());
             }
             if let Some((fresh, same)) = d.display.look_again_same_target() {
                 if same && d.display.set_brightness(*v) {
                     d.brightness = Some(*v);
-                    d.follow.brightness(*v, true);
+                    d.follow.brightness(*v, d.display.target().cloned());
                     return Ok(());
                 }
                 d.brightness = fresh;
             }
-            d.follow.brightness(*v, false);
             Err(k!("Brightness can't be changed on this screen").into())
         }
         ControlAction::Contrast(v) => {
@@ -955,21 +961,28 @@ mod tests {
     #[test]
     fn a_linked_contrast_follows_where_the_brightness_got_to() {
         let mut f = Follow::default();
-        f.brightness(0.3, true);
+        f.brightness(0.3, Some('A'));
         assert_eq!(f.due, None, "not linked: the contrast stays");
         f.link(true);
-        f.brightness(0.4, true);
-        f.brightness(0.6, true);
-        assert_eq!(f.due, Some(0.6));
-        // A change the screen didn't take is none to follow.
-        f.brightness(0.9, false);
-        assert_eq!(f.due.take(), Some(0.6));
-        f.brightness(0.9, false);
-        assert_eq!(f.due, None);
+        f.brightness(0.4, Some('A'));
+        f.brightness(0.6, Some('A'));
+        assert_eq!((f.take(Some(&'A')), f.take(Some(&'A'))), (Some(0.6), None), "the last one, once");
+        f.brightness(0.9, None);
+        assert_eq!(f.due, None, "the built-in screen has none");
         // Unlinked on the way, it stays where it is.
-        f.brightness(0.2, true);
+        f.brightness(0.2, Some('A'));
         f.link(false);
         assert_eq!(f.due, None);
+    }
+
+    #[test]
+    fn a_contrast_never_goes_to_a_monitor_that_took_the_place_of_its_own() {
+        let mut f = Follow { on: true, due: None };
+        f.brightness(0.6, Some('A'));
+        assert_eq!(f.take(Some(&'B')), None);
+        assert_eq!(f.take(Some(&'A')), None, "nor later, once A is back");
+        f.brightness(0.6, Some('A'));
+        assert_eq!(f.take(None), None, "only the built-in screen is left");
     }
 
     #[test]

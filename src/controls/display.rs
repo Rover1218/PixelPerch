@@ -164,6 +164,11 @@ impl Display {
         self.chosen
     }
 
+    /// Which external monitor is chosen; none for the built-in screen.
+    pub fn target(&self) -> Option<&DdcTarget> {
+        self.chosen_key.as_ref()
+    }
+
     /// The slider goes on to the next screen.
     pub fn switch_screen(&mut self) {
         self.find_screens();
@@ -305,7 +310,7 @@ impl ProbeReply {
 /// Physical monitor identity, including its index within `HMONITOR` so
 /// monitors grouped under the same `HMONITOR` stay distinguishable.
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct DdcTarget {
+pub struct DdcTarget {
     key: MonitorKey,
     physical_index: usize,
 }
