@@ -101,6 +101,7 @@ fn run() -> Result<()> {
     }
     // Before it counts as running: opened by hand meanwhile, that one starts.
     launch::let_screens_settle(args);
+    launch::wait_for_graphics(args);
     unsafe {
         let mutex = CreateMutexW(None, true, w!("Local\\PixelPerch.Personal.SingleInstance"))?;
         if GetLastError() == ERROR_ALREADY_EXISTS {

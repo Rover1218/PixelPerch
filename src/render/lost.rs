@@ -18,6 +18,11 @@ static TARGET: AtomicIsize = AtomicIsize::new(0);
 /// A start is never followed by another within this time, so a device that
 /// keeps failing can't make the app start over and over.
 const MIN_RUN: Duration = Duration::from_secs(60);
+/// The first time it may come soon: some drivers restart while Windows starts
+/// (#462).
+const FIRST_RUN: Duration = Duration::from_secs(5);
+/// Set for the copy that follows a lost device.
+pub const AGAIN: &str = "PIXELPERCH_GPU_AGAIN";
 
 /// Tells `hwnd` from now on.
 pub fn tell(hwnd: HWND) {
@@ -38,9 +43,9 @@ fn is_loss(code: HRESULT) -> bool {
 }
 
 /// Whether to start again now: there is a device that works (`works`), and
-/// this run is old enough.
-pub fn may_restart(ran: Duration, works: bool) -> bool {
-    works && ran >= MIN_RUN
+/// this run is old enough. `again`: it began that way already.
+pub fn may_restart(ran: Duration, works: bool, again: bool) -> bool {
+    works && ran >= if again { MIN_RUN } else { FIRST_RUN }
 }
 
 #[cfg(test)]
@@ -59,8 +64,10 @@ mod tests {
 
     #[test]
     fn it_waits_for_a_device_and_never_starts_over_and_over() {
-        assert!(may_restart(Duration::from_secs(3600), true));
-        assert!(!may_restart(Duration::from_secs(3600), false), "the driver isn't back yet");
-        assert!(!may_restart(Duration::from_secs(5), true), "it only just started");
+        let s = Duration::from_secs;
+        assert!(may_restart(s(3600), true, true));
+        assert!(!may_restart(s(3600), false, false), "the driver isn't back yet");
+        assert!(may_restart(s(10), true, false), "the driver restarted just after Windows did");
+        assert!(!may_restart(s(10), true, true), "and then once more: not over and over");
     }
 }

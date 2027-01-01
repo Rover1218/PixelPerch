@@ -100,6 +100,9 @@ const TIMER_ACCENT: usize = 15;
 /// The graphics device is gone: starts again once there is one (#189).
 const TIMER_GPU: usize = 17;
 const GPU_CHECK_MS: u32 = 2000;
+/// The screens changed: a look at which GPU they hang on, once it is quiet.
+const TIMER_SCREENS: usize = 30;
+const SCREENS_MS: u32 = 4000;
 /// The island has been closed for a while: spare memory goes back.
 const TIMER_REST: usize = 16;
 /// How long after it closes (and after the start).
@@ -2358,27 +2361,45 @@ impl App {
     }
 
     fn restart(&mut self) {
+        self.restart_with(None);
+    }
+
+    /// The new copy finds `mark` in its environment.
+    fn restart_with(&mut self, mark: Option<&str>) {
         // Release the single-instance mutex so the new copy can start.
         unsafe {
             let _ = CloseHandle(self.mutex);
         }
         self.mutex = HANDLE::default();
         if let Ok(exe) = std::env::current_exe() {
-            let _ = std::process::Command::new(exe).spawn();
+            let _ = std::process::Command::new(exe).envs(mark.map(|m| (m, "1"))).spawn();
         }
         self.quit();
     }
 
     /// Nothing can be drawn any more: starts again as soon as that helps.
     fn on_gpu_timer(&mut self) {
-        if !crate::render::lost::may_restart(self.started.elapsed(), crate::render::device::works()) {
+        let again = std::env::var_os(crate::render::lost::AGAIN).is_some();
+        if !crate::render::lost::may_restart(self.started.elapsed(), crate::render::device::works(), again) {
             return;
         }
         unsafe {
             let _ = KillTimer(Some(self.hwnd()), TIMER_GPU);
         }
         log::debug("the graphics device is back: starting again");
-        self.restart();
+        self.restart_with(Some(crate::render::lost::AGAIN));
+    }
+
+    /// The screens changed a moment ago: when they hang on another GPU now,
+    /// the app starts again on that one.
+    fn on_screens_timer(&mut self) {
+        unsafe {
+            let _ = KillTimer(Some(self.hwnd()), TIMER_SCREENS);
+        }
+        if !self.gpu_lost && self.dev.is_elsewhere() {
+            log::debug("the screens are on another graphics chip: starting again there");
+            self.restart();
+        }
     }
 
     /// The setup takes over, and starts the new version.
@@ -2641,6 +2662,10 @@ impl App {
             }
             WM_TIMER if wparam.0 == TIMER_GPU => {
                 self.on_gpu_timer();
+                Some(LRESULT(0))
+            }
+            WM_TIMER if wparam.0 == TIMER_SCREENS => {
+                self.on_screens_timer();
                 Some(LRESULT(0))
             }
             WM_APP_FRAME => {
@@ -3093,6 +3118,9 @@ impl App {
                 self.refresh_monitor();
                 self.on_foreground();
                 taskbar::on_displays_changed();
+                unsafe {
+                    SetTimer(Some(self.hwnd()), TIMER_SCREENS, SCREENS_MS, None);
+                }
                 Some(LRESULT(0))
             }
             m if m == self.taskbar_created && m != 0 => {

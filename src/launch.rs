@@ -13,7 +13,8 @@ pub const SIGN_IN: &str = "--startup";
 /// graphics chip off and lowering the screen's rate, and one froze when the
 /// glass and the dock came up in the middle of it (#319). So the start waits
 /// until nothing has changed for `STILL`, but at least `LEAST` and never
-/// longer than `MOST`. Windows' own taskbar is there meanwhile.
+/// longer than `MOST`. Windows' own taskbar is there meanwhile. With one chip
+/// there is nothing to wait for (#469).
 const LEAST: Duration = Duration::from_secs(15);
 const STILL: Duration = Duration::from_secs(6);
 const MOST: Duration = Duration::from_secs(45);
@@ -31,6 +32,9 @@ pub fn let_screens_settle(args: &[String]) {
     }
     let start = Instant::now();
     let (mut seen, mut changed) = (screens(), start);
+    if !has_two_chips(&seen) {
+        return;
+    }
     while !may_start(start.elapsed(), changed.elapsed()) {
         std::thread::sleep(LOOK_EVERY);
         let now = screens();
@@ -39,6 +43,39 @@ pub fn let_screens_settle(args: &[String]) {
         }
     }
     crate::log::debug(&format!("start: on energy saver, waited {} s for the screens", start.elapsed().as_secs()));
+}
+
+/// How long the start waits for a graphics driver that isn't ready.
+const GRAPHICS_MOST: Duration = Duration::from_secs(90);
+
+/// At sign-in the graphics driver may still be starting, or start once more:
+/// the app waits for it where it used to end without a word (#462).
+pub fn wait_for_graphics(args: &[String]) {
+    if !args.iter().any(|a| a == SIGN_IN) {
+        return;
+    }
+    let start = Instant::now();
+    while !crate::render::device::works() && start.elapsed() < GRAPHICS_MOST {
+        std::thread::sleep(LOOK_EVERY);
+    }
+    if start.elapsed() > LOOK_EVERY {
+        crate::log::debug(&format!("start: waited {} s for the graphics driver", start.elapsed().as_secs()));
+    }
+}
+
+/// The start of a PCI device's name, which says who made it.
+fn maker(id: &[u16]) -> String {
+    let text = String::from_utf16_lossy(id.split(|c| *c == 0).next().unwrap_or_default()).to_ascii_uppercase();
+    text.split_once("VEN_").map(|(_, v)| v.chars().take(4).collect()).unwrap_or_default()
+}
+
+/// Whether the outputs belong to graphics chips of two makers: an integrated
+/// one and another that Windows turns off to save energy.
+fn has_two_chips(all: &[(Vec<u16>, u32, [u32; 3])]) -> bool {
+    let mut makers: Vec<String> = all.iter().map(|(id, ..)| maker(id)).filter(|m| !m.is_empty()).collect();
+    makers.sort_unstable();
+    makers.dedup();
+    makers.len() > 1
 }
 
 fn on_energy_saver() -> bool {
@@ -82,6 +119,15 @@ mod tests {
         assert!(!may_start(s(20), s(2)), "the screen has just changed");
         assert!(may_start(s(26), s(6)));
         assert!(may_start(s(45), s(0)), "one that keeps changing doesn't keep the app away");
+    }
+
+    #[test]
+    fn only_a_pc_with_two_graphics_chips_waits() {
+        let output = |id: &str| (id.encode_utf16().chain([0, 7]).collect::<Vec<u16>>(), 0, [0; 3]);
+        let (intel, nvidia) = ("PCI\\VEN_8086&DEV_A7A0&SUBSYS_1", "PCI\\VEN_10DE&DEV_2882&SUBSYS_2");
+        assert!(has_two_chips(&[output(intel), output(intel), output(nvidia)]));
+        assert!(!has_two_chips(&[output(nvidia), output(nvidia)]));
+        assert!(!has_two_chips(&[output(intel), output("ROOT\\BasicDisplay")]), "what isn't a chip doesn't count");
     }
 
     #[test]

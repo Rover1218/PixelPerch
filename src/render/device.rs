@@ -1,4 +1,5 @@
-//! Graphics devices: D3D11 on the low-power (integrated) GPU, Direct2D,
+//! Graphics devices: D3D11 on the GPU that a screen hangs on (the low-power one
+//! where both have one), Direct2D,
 //! DirectWrite, and the Windows compositor with its D2D interop device.
 
 use windows::Graphics::DirectX::{DirectXAlphaMode, DirectXPixelFormat};
@@ -29,11 +30,45 @@ pub fn works() -> bool {
     create_d3d().is_ok()
 }
 
+/// The GPUs, the integrated one first, so the NVIDIA one can stay asleep. The
+/// next one is only looked at when it is asked for.
+fn adapters() -> Result<impl Iterator<Item = IDXGIAdapter1>> {
+    let factory: IDXGIFactory6 = unsafe { CreateDXGIFactory2(DXGI_CREATE_FACTORY_FLAGS(0)) }?;
+    Ok((0..).map_while(move |i| unsafe { factory.EnumAdapterByGpuPreference(i, DXGI_GPU_PREFERENCE_MINIMUM_POWER) }.ok()))
+}
+
+/// Whether a screen hangs on it now.
+fn has_screen(a: &IDXGIAdapter1) -> bool {
+    unsafe { a.EnumOutputs(0) }.is_ok()
+}
+
+/// The first that `shows` something: what is drawn on another GPU than the
+/// screen's is copied over with every frame, and with "second screen only" on a
+/// laptop it flickered until the driver gave up (#506, #517).
+fn first_with_screen<T>(all: impl Iterator<Item = T>, shows: impl Fn(&T) -> bool) -> Option<T> {
+    let mut first = None;
+    for a in all {
+        if shows(&a) {
+            return Some(a);
+        }
+        first = first.or(Some(a));
+    }
+    first
+}
+
+fn id_of(a: &IDXGIAdapter1) -> Option<(u32, i32)> {
+    unsafe { a.GetDesc1() }.ok().map(|d| (d.AdapterLuid.LowPart, d.AdapterLuid.HighPart))
+}
+
+/// Whether to go over to another GPU: no screen hangs on ours any more, and one
+/// does on another. With all screens asleep there is none anywhere.
+fn goes_over(ours: (u32, i32), all: &[((u32, i32), bool)]) -> bool {
+    !all.iter().any(|(id, shows)| *id == ours && *shows) && all.iter().any(|(_, shows)| *shows)
+}
+
 fn create_d3d() -> Result<ID3D11Device> {
     unsafe {
-        // Integrated GPU first, so the NVIDIA GPU can stay asleep.
-        let factory: IDXGIFactory6 = CreateDXGIFactory2(DXGI_CREATE_FACTORY_FLAGS(0))?;
-        let adapter: IDXGIAdapter1 = factory.EnumAdapterByGpuPreference(0, DXGI_GPU_PREFERENCE_MINIMUM_POWER)?;
+        let adapter = first_with_screen(adapters()?, has_screen).ok_or_else(|| windows::core::Error::from_hresult(windows::Win32::Graphics::Dxgi::DXGI_ERROR_NOT_FOUND))?;
 
         let levels = [D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_0];
         let mut d3d = None;
@@ -93,18 +128,25 @@ impl RenderDevice {
         }
     }
 
+    /// Whether the screens now hang on another GPU than this one.
+    pub fn is_elsewhere(&self) -> bool {
+        let ours = self.d3d.cast::<IDXGIDevice>().and_then(|d| unsafe { d.GetAdapter() }).and_then(|a| a.cast::<IDXGIAdapter1>());
+        let Some(ours) = ours.ok().as_ref().and_then(id_of) else { return false };
+        let Ok(all) = adapters() else { return false };
+        goes_over(ours, &all.filter_map(|a| Some((id_of(&a)?, has_screen(&a)))).collect::<Vec<_>>())
+    }
+
     /// Nothing will be drawn for a while: hands back the memory that Direct2D,
     /// the graphics driver and the heaps keep for the next time. Drawing
-    /// simply takes it again.
+    /// simply takes it again. The surfaces' pictures and the state Direct2D draws
+    /// with stay as they are, as some of them are on the screen: with those
+    /// handed back too, the island and the dock showed each other's on an AMD
+    /// chip (#519). What comes and goes takes its own along (see `apart`).
     pub fn rest(&self) {
         unsafe {
             self.d2d.ClearResources(0);
-            // The surfaces of windows that are gone.
-            let _ = self.graphics.Trim();
             // What was let go of only goes once the driver has been told.
             if let Ok(c) = self.d3d.GetImmediateContext() {
-                // Windows asks for it first, or what was drawn with last stays.
-                c.ClearState();
                 c.Flush();
             }
             if let Ok(d) = self.d3d.cast::<IDXGIDevice3>() {
@@ -129,6 +171,26 @@ impl RenderDevice {
 
 #[cfg(test)]
 pub mod tests {
+    use super::*;
+
+    #[test]
+    fn it_draws_on_the_gpu_that_a_screen_hangs_on() {
+        let pick = |all: &[(&'static str, bool)]| first_with_screen(all.iter().copied(), |(_, shows)| *shows).map(|(n, _)| n);
+        assert_eq!(pick(&[("integrated", true), ("NVIDIA", true)]), Some("integrated"), "the other can sleep");
+        assert_eq!(pick(&[("integrated", false), ("NVIDIA", true)]), Some("NVIDIA"));
+        assert_eq!(pick(&[("integrated", false), ("NVIDIA", false)]), Some("integrated"), "all asleep");
+        assert_eq!(pick(&[]), None);
+    }
+
+    #[test]
+    fn it_goes_over_only_when_its_own_gpu_shows_nothing_and_another_does() {
+        let (a, b) = ((1, 0), (2, 0));
+        assert!(goes_over(a, &[(a, false), (b, true)]));
+        assert!(!goes_over(b, &[(a, true), (b, true)]), "ours still shows something");
+        assert!(!goes_over(b, &[(a, false), (b, false)]), "the screens only sleep");
+        assert!(goes_over(a, &[(b, true)]), "ours was unplugged");
+    }
+
     /// What this process holds: private bytes (MB), and how much of that its
     /// heaps have in use and reserved from Windows (MB).
     pub fn memory() -> String {
