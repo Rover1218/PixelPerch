@@ -854,3 +854,7 @@ The Search tab, or the dock's own Search while the dock is on	検索タブ、ま
 Dock	ドック
 Keep a paused song	一時停止した曲を残す
 It stays on the closed island for 10 minutes, its bars standing still	閉じたアイランドに10分間残り、バーは止まったままになります
+Timer key	タイマーのキー
+Starts the timer with the minutes used last; then pauses it and goes on	前回の分数でタイマーを開始し、その後は一時停止と再開
+Ctrl+Alt+T	Ctrl+Alt+T
+Ctrl+Alt+Space	Ctrl+Alt+Space

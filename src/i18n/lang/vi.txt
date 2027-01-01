@@ -854,3 +854,7 @@ The Search tab, or the dock's own Search while the dock is on	Tab Tìm kiếm, h
 Dock	Dock
 Keep a paused song	Giữ bài hát đang tạm dừng
 It stays on the closed island for 10 minutes, its bars standing still	Bài hát ở lại trên đảo khi đóng trong 10 phút, các thanh nhạc đứng yên
+Timer key	Phím hẹn giờ
+Starts the timer with the minutes used last; then pauses it and goes on	Bắt đầu hẹn giờ với số phút dùng gần nhất; sau đó tạm dừng và chạy tiếp
+Ctrl+Alt+T	Ctrl+Alt+T
+Ctrl+Alt+Space	Ctrl+Alt+Space

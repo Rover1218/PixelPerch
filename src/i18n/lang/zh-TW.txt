@@ -854,3 +854,7 @@ The Search tab, or the dock's own Search while the dock is on	「搜尋」索引
 Dock	工作列
 Keep a paused song	保留已暫停的歌曲
 It stays on the closed island for 10 minutes, its bars standing still	在收起的靈動島上停留 10 分鐘，音柱靜止不動
+Timer key	計時器快速鍵
+Starts the timer with the minutes used last; then pauses it and goes on	用上次的分鐘數開始計時；再按暫停或繼續
+Ctrl+Alt+T	Ctrl+Alt+T
+Ctrl+Alt+Space	Ctrl+Alt+Space

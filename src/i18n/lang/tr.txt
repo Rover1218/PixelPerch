@@ -854,3 +854,7 @@ The Search tab, or the dock's own Search while the dock is on	Arama sekmesini ve
 Dock	Dock
 Keep a paused song	Duraklatılan şarkıyı tut
 It stays on the closed island for 10 minutes, its bars standing still	Kapalı adada 10 dakika kalır, çubukları hareketsiz durur
+Timer key	Zamanlayıcı tuşu
+Starts the timer with the minutes used last; then pauses it and goes on	Zamanlayıcıyı son kullanılan dakikayla başlatır; sonra duraklatır ve sürdürür
+Ctrl+Alt+T	Ctrl+Alt+T
+Ctrl+Alt+Space	Ctrl+Alt+Space

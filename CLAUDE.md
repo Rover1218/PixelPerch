@@ -748,6 +748,12 @@ Planned for 1.4.3 (the owner's list; not built yet unless it says so):
   (`still_bars` in `app.rs`), and one timer ends it. Ask `live_of` in `app.rs` what
   the closed island shows, not `Panel::live`: a running timer comes before a paused song.
 
+- Built already: **a key for the timer** (`[widgets] timer_key`, off at first, #549;
+  `Job::Timer`, `Timer::pressed` in `widgets/timer.rs`): starts it with the minutes used
+  last, pauses, goes on. `timer_minutes` keeps them over a restart, and is written only
+  while there is such a key. Without a clock to count down on (music, a thin line) a
+  popup says what it did.
+
 New in 1.4.2 (2026-12-28), besides its own Start, Search and Alt+Tab:
 
 - **Typing with a composing keyboard** (#417): `ui/ime.rs` tells Windows where the

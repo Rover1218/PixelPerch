@@ -81,6 +81,8 @@ pub enum WidgetAction {
     CustomTime,
     PauseOrGoOn,
     Stop,
+    /// The timer key: start, pause or go on.
+    TimerKey,
     /// Show this drive in File Explorer.
     OpenDrive(char),
 }
@@ -248,6 +250,14 @@ impl WidgetsPanel {
         self.stop_typing_minutes();
         self.timer = self.timer.start(minutes, now_ms());
         timer::wait(self.timer, ctx.tx.clone());
+        // For the key, after a restart too; nobody else needs it written.
+        let w = &ctx.cfg.widgets;
+        if !w.timer_key.is("off")
+            && w.timer_minutes != minutes
+            && let Err(e) = save_key("widgets", "timer_minutes", &minutes.to_string())
+        {
+            log::debug(&format!("timer minutes: {e}"));
+        }
     }
 
     fn draw_weather(&self, p: &mut Painter, r: RectF, hits: &mut Vec<HitRegion>) {
@@ -531,6 +541,11 @@ impl Panel for WidgetsPanel {
                 timer::wait(self.timer, ctx.tx.clone());
             }
             WidgetAction::Stop => self.timer = self.timer.stop(),
+            WidgetAction::TimerKey => {
+                self.stop_typing_minutes();
+                self.timer = self.timer.pressed(ctx.cfg.widgets.timer_minutes.min(CUSTOM_MOST), now_ms());
+                timer::wait(self.timer, ctx.tx.clone());
+            }
             WidgetAction::OpenDrive(letter) => {
                 crate::controls::system::open(&drives::root(*letter));
                 ctx.tx.send(AppEvent::CloseIsland);

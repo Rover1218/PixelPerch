@@ -854,3 +854,7 @@ The Search tab, or the dock's own Search while the dock is on	Вкладку «�
 Dock	Док
 Keep a paused song	Оставлять песню на паузе
 It stays on the closed island for 10 minutes, its bars standing still	Она остаётся на закрытом острове 10 минут, полоски стоят неподвижно
+Timer key	Клавиши таймера
+Starts the timer with the minutes used last; then pauses it and goes on	Запускает таймер с последним временем; затем пауза и продолжение
+Ctrl+Alt+T	Ctrl+Alt+T
+Ctrl+Alt+Space	Ctrl+Alt+Пробел

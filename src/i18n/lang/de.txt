@@ -854,3 +854,7 @@ The Search tab, or the dock's own Search while the dock is on	Den Tab â€žSucheâ€
 Dock	Dock
 Keep a paused song	Pausierten Song behalten
 It stays on the closed island for 10 minutes, its bars standing still	Er bleibt 10 Minuten auf der geschlossenen Insel, mit stillstehenden Balken
+Timer key	Timer-Taste
+Starts the timer with the minutes used last; then pauses it and goes on	Startet den Timer mit den zuletzt genutzten Minuten; danach Pause und weiter
+Ctrl+Alt+T	Strg+Alt+T
+Ctrl+Alt+Space	Strg+Alt+Leertaste

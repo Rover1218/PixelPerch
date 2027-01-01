@@ -854,3 +854,7 @@ The Search tab, or the dock's own Search while the dock is on	A guia Pesquisar o
 Dock	Dock
 Keep a paused song	Manter a música pausada
 It stays on the closed island for 10 minutes, its bars standing still	Ela fica 10 minutos na ilha fechada, com as barras paradas
+Timer key	Tecla do temporizador
+Starts the timer with the minutes used last; then pauses it and goes on	Inicia o temporizador com os últimos minutos usados; depois pausa e continua
+Ctrl+Alt+T	Ctrl+Alt+T
+Ctrl+Alt+Space	Ctrl+Alt+Espaço

@@ -54,6 +54,7 @@ use crate::ui::painter::{Align, Painter, TextCache, TextStyle, draw_on};
 use crate::ui::tabs::{TAB_ROW_HEIGHT, TabWheel, draw_tabs, draw_update, step_tab, tab_dot_rect};
 use crate::ui::touch::{self, Lift, TouchDrag};
 use crate::update::{self, Finished, Status};
+use crate::widgets::panel::WidgetAction;
 use crate::window::tray::{Tray, TrayCommand};
 use crate::window::hotkeys::{Hotkey, Hotkeys, JOBS, Job, Refused};
 use crate::window::{foreground, overlay};
@@ -344,6 +345,11 @@ fn live_middle(size: SizeClass, clock: bool) -> LiveMiddle {
         (_, true) => LiveMiddle::Clock,
         (_, false) => LiveMiddle::Empty,
     }
+}
+
+/// Whether the closed island of this size has the clock a timer counts down on.
+fn counts_down(size: SizeClass, live: bool, clock: bool) -> bool {
+    size == SizeClass::Idle || (live && size == SizeClass::Collapsed && live_middle(size, clock) == LiveMiddle::Clock)
 }
 
 /// Between the cover and the moving bars, which stay where they are: a lyric
@@ -891,6 +897,7 @@ impl App {
                 Job::Screenshot if has(PanelId::Tools) => self.cfg.current.screenshots.key,
                 Job::ToggleIsland => self.cfg.current.island.key,
                 Job::Tab(n) => Hotkey::for_tab(n, self.cfg.current.island.tab_keys, self.panels.len()),
+                Job::Timer if has(PanelId::Widgets) => self.cfg.current.widgets.timer_key,
                 _ => Default::default(),
             };
             if !self.hotkeys.set(hwnd, job, key) {
@@ -949,6 +956,24 @@ impl App {
         }
         if self.show_tab(PanelId::Search) {
             self.panel_action(&Action::Search(SearchAction::Focus));
+        }
+    }
+
+    /// The timer key: starts the timer of Widgets, pauses it or goes on. The
+    /// closed clock counts down by itself; where there is none, a popup says it.
+    fn press_timer(&mut self) {
+        let hwnd = self.tx.hwnd();
+        let Some(p) = self.panels.iter_mut().find(|p| p.id() == PanelId::Widgets) else { return };
+        let mut ctx = Ctx { cfg: &self.cfg.current, tx: &self.tx, hwnd, dev: &self.dev };
+        p.on_action(&Action::Widget(WidgetAction::TimerKey), &mut ctx);
+        let left = p.countdown();
+        if self.size == SizeClass::Expanded {
+            self.redraw();
+            return;
+        }
+        self.show_rest();
+        if !counts_down(self.rest_size(), live_of(&self.panels).is_some(), self.cfg.current.music.clock) {
+            self.note('\u{E916}', tr("Timer"), left.as_deref().unwrap_or(tr("Paused")));
         }
     }
 
@@ -2864,6 +2889,7 @@ impl App {
                     Some(Job::Screenshot) => self.take_shot(false),
                     Some(Job::ToggleIsland) if self.picker.is_none() => self.toggle_island(),
                     Some(Job::Tab(n)) if self.picker.is_none() => self.toggle_tab(usize::from(n)),
+                    Some(Job::Timer) => self.press_timer(),
                     _ => {}
                 }
                 Some(LRESULT(0))
@@ -3590,6 +3616,15 @@ mod tests {
         assert_eq!(live_middle(SizeClass::Music, false), LiveMiddle::Title);
         assert_eq!(live_middle(SizeClass::Collapsed, true), LiveMiddle::Clock);
         assert_eq!(live_middle(SizeClass::Collapsed, false), LiveMiddle::Empty);
+    }
+
+    #[test]
+    fn the_timer_key_needs_a_popup_where_no_clock_counts_down() {
+        assert!(counts_down(SizeClass::Idle, false, false));
+        assert!(counts_down(SizeClass::Collapsed, true, true), "the clock between the cover and the bars");
+        for (size, live, clock) in [(SizeClass::Collapsed, true, false), (SizeClass::Collapsed, false, true), (SizeClass::Music, true, true), (SizeClass::Slim, false, false)] {
+            assert!(!counts_down(size, live, clock), "{size:?}");
+        }
     }
 
     #[test]

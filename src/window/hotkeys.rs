@@ -18,11 +18,14 @@ pub enum Job {
     ToggleIsland,
     /// Opens the tab at this place in the row, from 0.
     Tab(u8),
+    /// Starts the timer, pauses it or goes on (#549).
+    Timer,
 }
 
-pub const JOBS: [Job; 12] = [
+pub const JOBS: [Job; 13] = [
     Job::Search, Job::Screenshot, Job::ToggleIsland,
     Job::Tab(0), Job::Tab(1), Job::Tab(2), Job::Tab(3), Job::Tab(4), Job::Tab(5), Job::Tab(6), Job::Tab(7), Job::Tab(8),
+    Job::Timer,
 ];
 
 impl Job {
@@ -32,6 +35,7 @@ impl Job {
             Job::Screenshot => 2,
             Job::ToggleIsland => 3,
             Job::Tab(n) => 4 + usize::from(n),
+            Job::Timer => 13,
         }
     }
 
@@ -218,7 +222,8 @@ mod tests {
         }
         assert_eq!(Job::from_id(3), Some(Job::ToggleIsland));
         assert_eq!(Job::from_id(5), Some(Job::Tab(1)));
-        assert_eq!(Job::from_id(13), None);
+        assert_eq!(Job::from_id(13), Some(Job::Timer));
+        assert_eq!(Job::from_id(14), None);
         assert_eq!(Job::from_id(0), None);
     }
 }

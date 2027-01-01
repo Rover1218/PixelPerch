@@ -8,6 +8,8 @@ use windows::Win32::System::SystemInformation::GetTickCount64;
 use crate::events::{AppEvent, EventSender};
 
 const MINUTE_MS: u64 = 60_000;
+/// What the timer key starts when no timer was used yet.
+const FIRST_MINUTES: u32 = 25;
 /// The waiting thread looks at the clock at least this often, so a timer
 /// that ran out while the PC slept is noticed soon after it wakes.
 const LOOK_MS: u64 = 20_000;
@@ -40,6 +42,16 @@ impl Timer {
             State::Running { end } => Timer { state: State::Paused { left: end.saturating_sub(now) }, ..self },
             State::Paused { left } => Timer { state: State::Running { end: now + left }, run: self.run + 1, ..self },
             _ => self,
+        }
+    }
+
+    /// The timer key was pressed: starts with the minutes used last (`kept`:
+    /// those from before the app was closed), pauses, or goes on.
+    pub fn pressed(self, kept: u32, now: u64) -> Timer {
+        let minutes = [self.minutes, kept].into_iter().find(|m| *m > 0).unwrap_or(FIRST_MINUTES);
+        match self.state {
+            State::Idle | State::Done => self.start(minutes, now),
+            State::Running { .. } | State::Paused { .. } => self.pause_or_go_on(now),
         }
     }
 
@@ -108,6 +120,22 @@ mod tests {
         let on = p.pause_or_go_on(900_000);
         assert_eq!((on.left(900_000), on.left(1_020_000)), (Some(240_000), Some(120_000)));
         assert!((on.fraction(900_000) - 0.8).abs() < 0.001);
+    }
+
+    #[test]
+    fn the_timer_key_starts_pauses_and_goes_on() {
+        let first = Timer::default().pressed(0, 0);
+        assert_eq!((first.minutes, first.left(0)), (25, Some(25 * MINUTE_MS)));
+        let paused = first.pressed(0, 60_000);
+        assert_eq!(paused.state, State::Paused { left: 24 * MINUTE_MS });
+        let on = paused.pressed(0, 90_000);
+        assert_eq!(on.left(90_000), Some(24 * MINUTE_MS));
+        // Run out or stopped: the same minutes again, whatever was kept.
+        for t in [on.ended(on.run).unwrap(), on.stop()] {
+            let again = t.pressed(5, 200_000);
+            assert_eq!((again.minutes, again.left(200_000)), (25, Some(25 * MINUTE_MS)));
+        }
+        assert_eq!(Timer::default().pressed(50, 0).minutes, 50, "as before the restart");
     }
 
     #[test]

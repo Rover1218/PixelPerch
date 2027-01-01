@@ -19,6 +19,7 @@ fn panel_words(id: PanelId) -> &'static str {
 
 const SEARCH_KEYS: &[(&str, &str)] = &[("alt+space", k!("Alt+Space")), ("ctrl+space", k!("Ctrl+Space")), ("off", k!("Off"))];
 const SHOT_KEYS: &[(&str, &str)] = &[("ctrl+printscreen", k!("Ctrl+Print Screen")), ("ctrl+shift+s", k!("Ctrl+Shift+S")), ("off", k!("Off"))];
+const TIMER_KEYS: &[(&str, &str)] = &[("ctrl+alt+t", k!("Ctrl+Alt+T")), ("ctrl+alt+space", k!("Ctrl+Alt+Space")), ("off", k!("Off"))];
 const ISLAND_KEYS: &[(&str, &str)] = &[("alt+`", k!("Alt+`")), ("ctrl+shift+space", k!("Ctrl+Shift+Space")), ("off", k!("Off"))];
 
 /// Which of `options` is in use; none when config.toml has other keys.
@@ -601,6 +602,16 @@ pub fn pages() -> Vec<Page> {
                             key: "key",
                             options: SHOT_KEYS,
                             get: |c| chosen_key(SHOT_KEYS, c.screenshots.key),
+                        },
+                    ),
+                    row(
+                        k!("Timer key"),
+                        k!("Starts the timer with the minutes used last; then pauses it and goes on"),
+                        Control::Choice {
+                            table: "widgets",
+                            key: "timer_key",
+                            options: TIMER_KEYS,
+                            get: |c| chosen_key(TIMER_KEYS, c.widgets.timer_key),
                         },
                     ),
                     row(k!("Copy screenshots"), k!("Ready to paste; each one is saved in your Screenshots folder too"), toggle("screenshots", "copy", |c| c.screenshots.copy)),

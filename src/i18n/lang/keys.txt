@@ -129,6 +129,8 @@ Couldn't keep a copy of your own wallpaper, so nothing was changed
 Couldn't save the picture
 Couldn't save the picture: {}
 Counts an app's new notifications on its icon
+Ctrl+Alt+Space
+Ctrl+Alt+T
 Ctrl+Print Screen
 Ctrl+Shift+S
 Ctrl+Shift+Space
@@ -601,6 +603,7 @@ Start on the dock
 Start opens
 Start settings
 Start with Windows
+Starts the timer with the minutes used last; then pauses it and goes on
 Startup apps
 Startup, updates and where the island shows
 Stay visible on notifications
@@ -685,6 +688,7 @@ Thunderstorm
 Ticked ones stay on the dock, the others go under ^
 Time's up
 Timer
+Timer key
 To drag out again anywhere
 To {}  ·  {}%
 Today

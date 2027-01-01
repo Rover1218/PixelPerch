@@ -855,3 +855,7 @@ The Search tab, or the dock's own Search while the dock is on	את כרטיסי�
 Dock	תחנת עגינה
 Keep a paused song	השארת שיר מושהה
 It stays on the closed island for 10 minutes, its bars standing still	הוא נשאר על האי הסגור 10 דקות, והפסים עומדים במקום
+Timer key	מקש טיימר
+Starts the timer with the minutes used last; then pauses it and goes on	מפעיל את הטיימר עם הדקות האחרונות שנבחרו; אחר כך משהה וממשיך
+Ctrl+Alt+T	Ctrl+Alt+T
+Ctrl+Alt+Space	Ctrl+Alt+רווח

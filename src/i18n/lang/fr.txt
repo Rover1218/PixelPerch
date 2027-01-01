@@ -854,3 +854,7 @@ The Search tab, or the dock's own Search while the dock is on	L'onglet Recherche
 Dock	Dock
 Keep a paused song	Garder le titre en pause
 It stays on the closed island for 10 minutes, its bars standing still	Il reste 10 minutes sur l'île fermée, avec les barres immobiles
+Timer key	Touche du minuteur
+Starts the timer with the minutes used last; then pauses it and goes on	Lance le minuteur avec les dernières minutes choisies, puis pause et reprise
+Ctrl+Alt+T	Ctrl+Alt+T
+Ctrl+Alt+Space	Ctrl+Alt+Espace

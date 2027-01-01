@@ -854,3 +854,7 @@ The Search tab, or the dock's own Search while the dock is on	खोज टै�
 Dock	डॉक
 Keep a paused song	रुका हुआ गाना दिखाते रहें
 It stays on the closed island for 10 minutes, its bars standing still	यह 10 मिनट तक बंद आइलैंड पर रहता है, बार रुके रहते हैं
+Timer key	टाइमर कुंजी
+Starts the timer with the minutes used last; then pauses it and goes on	पिछली बार के मिनटों से टाइमर शुरू करता है; फिर रोकता और आगे बढ़ाता है
+Ctrl+Alt+T	Ctrl+Alt+T
+Ctrl+Alt+Space	Ctrl+Alt+Space

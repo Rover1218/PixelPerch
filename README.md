@@ -199,6 +199,7 @@ one, or follow the mouse.
 | Ctrl+Print Screen | Screenshot: drag over an area or click a window; Enter takes the whole screen, Esc nothing |
 | Ctrl+Shift+Space, or Alt+` | Opens and closes the island. Off at first: **Settings, Behaviour**, "Open island key" |
 | Alt+1, Alt+2… | Opens the first tabs, and closes the island again. Off at first: **Settings, Behaviour**, "Tab keys" says how many tabs get one, up to 9 |
+| Ctrl+Alt+T, or Ctrl+Alt+Space | Starts the timer with the minutes you used last (25 at first), pauses it, and goes on. Off at first: **Settings, Tabs**, "Timer key" |
 | Space on a file in Explorer | Preview |
 | Win+1 to Win+9 | The dock's apps, while the dock is on |
 | Windows key, Win+S | The dock's own Start and Search, once you choose them |

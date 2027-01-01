@@ -854,3 +854,7 @@ The Search tab, or the dock's own Search while the dock is on	검색 탭 또는 
 Dock	독
 Keep a paused song	일시정지한 곡 유지
 It stays on the closed island for 10 minutes, its bars standing still	닫힌 아일랜드에 10분 동안 남고 막대는 멈춰 있습니다
+Timer key	타이머 키
+Starts the timer with the minutes used last; then pauses it and goes on	마지막에 쓴 시간으로 타이머를 시작하고, 다시 누르면 일시정지와 계속
+Ctrl+Alt+T	Ctrl+Alt+T
+Ctrl+Alt+Space	Ctrl+Alt+Space

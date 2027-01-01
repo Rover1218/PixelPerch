@@ -967,6 +967,10 @@ pub struct WidgetsCfg {
     pub place_country: String,
     pub place_at: Vec<f64>,
     pub units: TempUnit,
+    /// Starts, pauses and goes on with the timer from any app (#549).
+    pub timer_key: Hotkey,
+    /// The minutes that key starts after a restart: those used last; 0 = none yet.
+    pub timer_minutes: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Default)]
@@ -1572,6 +1576,14 @@ dodge = \"off\"").unwrap().island.dodge, Dodge::Off);
     fn the_tab_keys_are_off_until_chosen() {
         assert_eq!(parse("").unwrap().island.tab_keys, 0);
         assert_eq!(parse("[island]\ntab_keys = 2\n").unwrap().island.tab_keys, 2);
+    }
+
+    #[test]
+    fn the_timer_has_no_key_at_first() {
+        let first = parse("").unwrap().widgets;
+        assert!(first.timer_key.is("off") && first.timer_minutes == 0);
+        let chosen = parse("[widgets]\ntimer_key = \"ctrl+alt+t\"\ntimer_minutes = 50\n").unwrap().widgets;
+        assert!(chosen.timer_key.is("ctrl+alt+t") && chosen.timer_minutes == 50);
     }
 
     #[test]
