@@ -858,3 +858,8 @@ Timer key	Клавиши таймера
 Starts the timer with the minutes used last; then pauses it and goes on	Запускает таймер с последним временем; затем пауза и продолжение
 Ctrl+Alt+T	Ctrl+Alt+T
 Ctrl+Alt+Space	Ctrl+Alt+Пробел
+Your own players	Свои плееры
+Buttons in the Music tab that open them while nothing plays	Кнопки на вкладке «Музыка», которые открывают их, когда ничего не играет
+No room for more: take one away first.	Больше нет места: сначала уберите один.
+No more music apps found on this PC.	Других музыкальных приложений на этом ПК не найдено.
+It is there already.	Уже добавлено.

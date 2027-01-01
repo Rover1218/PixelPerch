@@ -53,6 +53,8 @@ pub enum Control {
     AiAdd,
     /// The music player the island follows.
     Player,
+    /// The user's own buttons in the Music tab, and what can be added (#481).
+    OwnPlayers,
     /// The languages as chips (`general.language`).
     Language,
     /// The icons by the clock: on the dock, or under "^" (#399).
@@ -95,6 +97,7 @@ impl Control {
                 | Control::AiAssistants
                 | Control::AiAdd
                 | Control::Player
+                | Control::OwnPlayers
                 | Control::TrayIcons
         )
     }
@@ -687,6 +690,7 @@ pub fn pages() -> Vec<Page> {
                 row(k!("Keep a paused song"), k!("It stays on the closed island for 10 minutes, its bars standing still"), toggle("music", "keep_paused", |c| c.music.keep_paused)),
                 row(k!("Only icons on the buttons"), k!("Under the record: the apps' icons, without their names"), toggle("music", "icons_only", |c| c.music.icons_only)),
                 row(k!("Player to follow"), k!("When several apps have music, the island shows this one"), Control::Player),
+                row(k!("Your own players"), k!("Buttons in the Music tab that open them while nothing plays"), Control::OwnPlayers),
             ],
         },
         Page {

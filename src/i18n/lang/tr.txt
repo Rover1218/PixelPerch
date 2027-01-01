@@ -858,3 +858,8 @@ Timer key	Zamanlayıcı tuşu
 Starts the timer with the minutes used last; then pauses it and goes on	Zamanlayıcıyı son kullanılan dakikayla başlatır; sonra duraklatır ve sürdürür
 Ctrl+Alt+T	Ctrl+Alt+T
 Ctrl+Alt+Space	Ctrl+Alt+Space
+Your own players	Kendi oynatıcıların
+Buttons in the Music tab that open them while nothing plays	Hiçbir şey çalmazken Müzik sekmesinde onları açan düğmeler
+No room for more: take one away first.	Daha fazlasına yer yok: önce birini kaldır.
+No more music apps found on this PC.	Bu PC'de başka müzik uygulaması bulunamadı.
+It is there already.	Zaten var.

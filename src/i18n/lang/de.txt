@@ -858,3 +858,8 @@ Timer key	Timer-Taste
 Starts the timer with the minutes used last; then pauses it and goes on	Startet den Timer mit den zuletzt genutzten Minuten; danach Pause und weiter
 Ctrl+Alt+T	Strg+Alt+T
 Ctrl+Alt+Space	Strg+Alt+Leertaste
+Your own players	Eigene Player
+Buttons in the Music tab that open them while nothing plays	Knöpfe im Musik-Tab, die sie öffnen, solange nichts läuft
+No room for more: take one away first.	Kein Platz für mehr: Entferne zuerst einen.
+No more music apps found on this PC.	Keine weiteren Musik-Apps auf diesem PC gefunden.
+It is there already.	Das ist schon da.

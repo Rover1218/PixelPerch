@@ -859,3 +859,8 @@ Timer key	מקש טיימר
 Starts the timer with the minutes used last; then pauses it and goes on	מפעיל את הטיימר עם הדקות האחרונות שנבחרו; אחר כך משהה וממשיך
 Ctrl+Alt+T	Ctrl+Alt+T
 Ctrl+Alt+Space	Ctrl+Alt+רווח
+Your own players	נגנים משלך
+Buttons in the Music tab that open them while nothing plays	כפתורים בכרטיסיית המוזיקה שפותחים אותם כששום דבר לא מתנגן
+No room for more: take one away first.	אין מקום לעוד: קודם הסר אחד.
+No more music apps found on this PC.	לא נמצאו עוד אפליקציות מוזיקה במחשב הזה.
+It is there already.	זה כבר שם.

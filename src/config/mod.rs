@@ -421,6 +421,8 @@ pub struct MusicCfg {
     pub clock: bool,
     /// A paused song stays on the closed island for a while (#550).
     pub keep_paused: bool,
+    /// The user's own buttons in the Music tab while nothing plays (#481).
+    pub players: Vec<AiApp>,
 }
 
 /// The AI tab (#27): which of the well-known assistants it shows, and the
@@ -438,6 +440,7 @@ pub struct AiCfg {
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
+/// An app or website of the user's own, in the AI tab or the Music tab.
 pub struct AiApp {
     pub name: String,
     /// What opens: `https://…`, a program's path or `shell:AppsFolder\<id>`.

@@ -754,6 +754,11 @@ Planned for 1.4.3 (the owner's list; not built yet unless it says so):
   while there is such a key. Without a clock to count down on (music, a thin line) a
   popup says what it did.
 
+- Built already: **one's own players in the Music tab** (`[music] players`, up to four,
+  #481; `music/own.rs`), before the built-in buttons while nothing plays. Settings, Music
+  offers the players it knows by name, All apps, and Paste link as in AI. When not all
+  fit, names give way to icons from the last one (`named` in `music/empty.rs`).
+
 New in 1.4.2 (2026-12-28), besides its own Start, Search and Alt+Tab:
 
 - **Typing with a composing keyboard** (#417): `ui/ime.rs` tells Windows where the

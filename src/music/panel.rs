@@ -632,6 +632,15 @@ impl MusicPanel {
         }
     }
 
+    /// What the tab offers while nothing plays.
+    fn find_places(&mut self, ctx: &Ctx) {
+        // Before they are drawn: that asks for their icons.
+        if !ctx.cfg.music.players.is_empty() {
+            crate::ui::app_icons::start(ctx.tx.clone());
+        }
+        self.places = empty::places(ctx.dev, &ctx.cfg.music, ctx.cfg.taskbar.pinned.as_deref().unwrap_or_default());
+    }
+
     fn lines_for(&self, key: &TrackKey) -> Option<&Vec<LyricLine>> {
         self.lyrics.iter().find(|(k, _)| k == key).map(|(_, l)| l)
     }
@@ -751,7 +760,7 @@ impl Panel for MusicPanel {
     fn on_open(&mut self, ctx: &mut Ctx) {
         self.maybe_fetch_lyrics(ctx);
         if self.snap.is_none() {
-            self.places = empty::places(ctx.dev, &ctx.cfg.music.player, ctx.cfg.taskbar.pinned.as_deref().unwrap_or_default(), ctx.cfg.music.icons_only);
+            self.find_places(ctx);
         }
     }
 
@@ -897,7 +906,7 @@ impl Panel for MusicPanel {
                 self.paused_at = paused_since(before.as_ref(), self.snap.as_ref(), self.paused_at, now_ms());
                 if let (Some(s), None) = (before, snap) {
                     self.last = Some(empty::Last { title: s.title, artist: s.artist, art: self.art.clone() });
-                    self.places = empty::places(ctx.dev, &ctx.cfg.music.player, ctx.cfg.taskbar.pinned.as_deref().unwrap_or_default(), ctx.cfg.music.icons_only);
+                    self.find_places(ctx);
                 }
                 self.update_art(ctx);
                 self.maybe_fetch_lyrics(ctx);

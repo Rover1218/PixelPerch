@@ -858,3 +858,8 @@ Timer key	Tecla do temporizador
 Starts the timer with the minutes used last; then pauses it and goes on	Inicia o temporizador com os últimos minutos usados; depois pausa e continua
 Ctrl+Alt+T	Ctrl+Alt+T
 Ctrl+Alt+Space	Ctrl+Alt+Espaço
+Your own players	Seus próprios players
+Buttons in the Music tab that open them while nothing plays	Botões na guia Música que os abrem quando nada toca
+No room for more: take one away first.	Não há espaço para mais: remova um primeiro.
+No more music apps found on this PC.	Nenhum outro app de música encontrado neste PC.
+It is there already.	Já está lá.

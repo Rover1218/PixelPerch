@@ -858,3 +858,8 @@ Timer key	Phím hẹn giờ
 Starts the timer with the minutes used last; then pauses it and goes on	Bắt đầu hẹn giờ với số phút dùng gần nhất; sau đó tạm dừng và chạy tiếp
 Ctrl+Alt+T	Ctrl+Alt+T
 Ctrl+Alt+Space	Ctrl+Alt+Space
+Your own players	Trình phát của bạn
+Buttons in the Music tab that open them while nothing plays	Các nút trong tab Nhạc để mở chúng khi không có gì đang phát
+No room for more: take one away first.	Không còn chỗ: hãy bỏ bớt một mục trước.
+No more music apps found on this PC.	Không tìm thấy thêm ứng dụng nhạc nào trên PC này.
+It is there already.	Đã có rồi.

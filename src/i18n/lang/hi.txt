@@ -858,3 +858,8 @@ Timer key	टाइमर कुंजी
 Starts the timer with the minutes used last; then pauses it and goes on	पिछली बार के मिनटों से टाइमर शुरू करता है; फिर रोकता और आगे बढ़ाता है
 Ctrl+Alt+T	Ctrl+Alt+T
 Ctrl+Alt+Space	Ctrl+Alt+Space
+Your own players	आपके अपने प्लेयर
+Buttons in the Music tab that open them while nothing plays	संगीत टैब में बटन, जो कुछ न चलने पर उन्हें खोलते हैं
+No room for more: take one away first.	और जगह नहीं है: पहले एक हटाएं।
+No more music apps found on this PC.	इस PC पर और कोई संगीत ऐप नहीं मिला।
+It is there already.	यह पहले से मौजूद है।

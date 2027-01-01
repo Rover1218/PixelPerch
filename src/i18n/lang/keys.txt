@@ -62,6 +62,7 @@ Brightness
 Brightness can't be changed on this screen
 Built-in screen
 Busy
+Buttons in the Music tab that open them while nothing plays
 CPU
 Calendar
 Calm
@@ -265,6 +266,7 @@ It couldn't be saved
 It couldn't be started: {}
 It is in the AI tab already.
 It is in {}
+It is there already.
 It opens PixelPerch's Start, and Win+S its Search, where chosen above
 It starts with Windows, for this account only.
 It stays on the closed island for 10 minutes, its bars standing still
@@ -379,10 +381,12 @@ No app matches
 No lyrics for this track
 No matches
 No more fit
+No more music apps found on this PC.
 No networks found
 No output device
 No paired devices
 No place by that name
+No room for more: take one away first.
 No screenshot
 No sound device
 No wireless displays found
@@ -812,6 +816,7 @@ Yesterday
 You're all caught up
 Your calendars
 Your info
+Your own players
 Your {} minute timer
 Yours
 admin

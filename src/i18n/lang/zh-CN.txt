@@ -858,3 +858,8 @@ Timer key	计时器快捷键
 Starts the timer with the minutes used last; then pauses it and goes on	用上次的分钟数开始计时；再按暂停或继续
 Ctrl+Alt+T	Ctrl+Alt+T
 Ctrl+Alt+Space	Ctrl+Alt+Space
+Your own players	你自己的播放器
+Buttons in the Music tab that open them while nothing plays	没有播放内容时，音乐标签页中用来打开它们的按钮
+No room for more: take one away first.	没有空位了：请先移除一个。
+No more music apps found on this PC.	在这台电脑上没有找到更多音乐应用。
+It is there already.	已经有了。
