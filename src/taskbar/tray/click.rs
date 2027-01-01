@@ -27,7 +27,7 @@ const NIN_SELECT: usize = 0x400;
 /// From this version on, icons also get `NIN_SELECT` and `WM_CONTEXTMENU`.
 pub(super) const VERSION_3: u32 = 3;
 /// Icons at this version get the pointer and their id with each message.
-const VERSION_4: u32 = 4;
+pub(super) const VERSION_4: u32 = 4;
 
 /// The (wParam, lParam) of each callback message for `click`, in order.
 pub fn callback_messages(version: u32, click: TrayClick, uid: u32, x: i16, y: i16) -> Vec<(usize, isize)> {

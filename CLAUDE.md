@@ -241,6 +241,17 @@ copies ask the newest release for `update-arm64.json`.
   `store.rs`, #162, #170). An adopted icon doesn't say where its clicks go, so
   until its app has
   answered `ask_silent` it is "silent": a click opens its program instead.
+  One in sight without a picture gets the one Windows keeps of it
+  (`fill_blank` in `host.rs`), at the next look for everyone's icons. That
+  picture can be old, so Windows Security gets a plain shield instead
+  (`saved_look` in `held.rs`) until it answers; it does so with a change, never
+  an add, which `take_missed` therefore takes for icons with a GUID too.
+  What an app says about its icon is several messages (add, version, "now
+  visible"), and each goes to whichever taskbar is in front just then. With the
+  add missed the clicks have nowhere to go (WhatsApp); with the version missed
+  some menus never come (NordVPN). So versions are guessed as 3, silent apps are
+  asked a few times more (`still_to_ask`), and a right click waits for the
+  answer (`on_tray_asked`) before our own menu, which has only Open.
 - **Space previews** (`preview/handler.rs`): pictures and text are drawn by
   us; any other file goes to the preview handler Windows has for its kind
   (the one Explorer's Alt+P pane uses), nothing named. Out of process only

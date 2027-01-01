@@ -18,7 +18,7 @@ use super::tray::parse::TrayId;
 use super::tray::settings::{self, IconSetting};
 use super::tray::{choice_key, in_order, is_mic_sign, on_dock, order_key, sign_page, split_icons};
 use super::tuck::{menu_against, rect_of};
-use super::{Host, TIMER_TRAY_MENU, clock, icons};
+use super::{Host, TIMER_TRAY_ASK, TIMER_TRAY_MENU, clock, icons};
 use crate::config::BarMonitors;
 use crate::layout::RectI;
 use crate::log;
@@ -282,20 +282,41 @@ impl Host {
         }
     }
 
-    /// A click whose app hasn't said where clicks go: it is asked once more,
-    /// and meanwhile its program can be opened.
+    /// A click whose app hasn't said where clicks go: it is asked once more. A
+    /// right click waits for the answer, a left one opens its program.
     fn click_silent(&mut self, bar: usize, icon: &Icon, click: TrayClick) {
         if let Some(t) = &self.tray {
             t.ask_silent();
         }
         let Some(i) = (bar < self.bars.len()).then_some(bar).or_else(|| self.main_bar()) else { return };
         if click == TrayClick::Right {
-            let on_dock = self.tray_view.shown.iter().position(|s| s.id == icon.id);
-            let anchor = self.bars[i].part_on_screen(on_dock.map_or(BarHit::Chevron, BarHit::Tray));
-            self.silent_menu(i, icon, anchor);
+            self.tray_asked = Some(icon.id);
+            if unsafe { SetTimer(Some(self.bars[i].hwnd), TIMER_TRAY_ASK, ANSWER_MS, None) } == 0 {
+                self.on_tray_asked(i);
+            }
         } else if click == TrayClick::Left {
             crate::controls::system::open(&icon.exe);
         }
+    }
+
+    /// The app of a right-clicked icon has had time to answer: its own menu,
+    /// or ours when it said nothing.
+    pub(super) fn on_tray_asked(&mut self, i: usize) {
+        unsafe {
+            let _ = KillTimer(Some(self.bars[i].hwnd), TIMER_TRAY_ASK);
+        }
+        let Some(id) = self.tray_asked.take() else { return };
+        // As it is now: the answer may not have reached the view yet.
+        let Some(t) = &self.tray else { return };
+        let Some(icon) = t.snapshot().into_iter().find(|s| s.id == id) else { return };
+        if icon.hwnd != 0 && icon.callback != 0 {
+            self.publish_tray_rects_for(Some(i));
+            post_click(&icon, TrayClick::Right, cursor());
+            return;
+        }
+        let on_dock = self.tray_view.shown.iter().position(|s| s.id == id);
+        let anchor = self.bars[i].part_on_screen(on_dock.map_or(BarHit::Chevron, BarHit::Tray));
+        self.silent_menu(i, &icon, anchor);
     }
 
     /// "^": opens the flyout with the icons kept off the dock, or closes it.
@@ -521,6 +542,8 @@ fn sound_words(volume: Option<(f32, bool)>) -> String {
 
 /// How often an icon's open menu is looked for.
 const TRAY_MENU_MS: u32 = 150;
+/// How long an app gets to say where its clicks go (WhatsApp takes 60 ms).
+const ANSWER_MS: u32 = 250;
 /// How long an app may take to put up its menu.
 const MENU_COMES_MS: u64 = 700;
 
