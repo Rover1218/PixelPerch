@@ -712,9 +712,6 @@ Planned for 1.4.3 (the owner's list; not built yet unless it says so):
 - **Memory after use**: 57 MB at the start, 105 MB half an hour later with everything
   closed (private, 2027-01-02, with the pull requests of 1.4.3 in it); 77 MB the day
   before. Find what stays.
-- **Weather for Taiwanese names** (#498): in Chinese the place index knows `台北市`, not
-  `台北`, and for `高雄` only a place in Sichuan, which is then taken without asking.
-  Ask for the name with `市` too, and show both.
 - **Windows' Start needs two clicks with two screens** (#454, DPhngNam): the dock with
   Auto-hide on one screen, the app in front on the other. Not what #455 fixed (only the
   desktop in front); there the front is `FrontKind::Other`, so `HandoffThenSend`.
@@ -725,6 +722,11 @@ Planned for 1.4.3 (the owner's list; not built yet unless it says so):
   The rows are all in `settings/model.rs` (`pages()`), so nothing has to be listed twice.
 - **Starting while the graphics driver isn't ready** (#462): wait and try again,
   where `App::new` gives up now.
+- Built already: **Chinese place names in every spelling** (#498,
+  `chinese_spellings` in `widgets/weather.rs`): the place index knows each city under
+  one only (`台北市`, `高雄市`, `臺中市`, `澳门`), so it is asked for all of them, and
+  large cities come first. Without that, `高雄` was a place in Sichuan. Some, such as
+  `桃園` and `花蓮`, aren't in it in Chinese at all; their English names work.
 - Built already: the picture of a window that was minimised no longer flies to
   the left with Alt+Tab; and the tip of a tray icon changes with its app's text
   while the pointer rests on it (`update_tray_tip` in `taskbar/traybar.rs`).

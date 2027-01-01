@@ -110,6 +110,8 @@ struct Hit {
     county: String,
     region: String,
     country: String,
+    /// None for most small places.
+    people: Option<u64>,
 }
 
 impl Hit {
@@ -132,9 +134,16 @@ fn parse_hits(v: &Value) -> Vec<Hit> {
     let hits = v.get("results").and_then(Value::as_array).into_iter().flatten();
     hits.filter_map(|h| {
         let text = |key| h.get(key).and_then(Value::as_str).unwrap_or_default().to_string();
-        Some(Hit { place: parse_place(h)?, county: text("admin2"), region: text("admin1"), country: text("country") })
+        let people = h.get("population").and_then(Value::as_u64);
+        Some(Hit { place: parse_place(h)?, county: one_name(&text("admin2")), region: one_name(&text("admin1")), country: text("country"), people })
     })
     .collect()
+}
+
+/// Chinese regions come with two spellings: "臺灣省 or 台灣省".
+fn one_name(s: &str) -> String {
+    let first = if s.is_ascii() { s } else { s.split(" or ").next().unwrap_or(s) };
+    first.to_string()
 }
 
 /// One place to choose from: what to call it so that it can be told from
@@ -270,21 +279,84 @@ fn search_languages(name: &str, lang: Lang) -> Vec<&'static str> {
     out
 }
 
-/// The places called `name`; `None` without an answer. Asked in each of
-/// `search_languages` until one of them finds something.
+/// The places the index has under `name`; `None` without an answer.
 fn search_in(net: &Net, name: &str, most: usize, language: &str) -> windows::core::Result<Option<Vec<Hit>>> {
     let find = format!("https://geocoding-api.open-meteo.com/v1/search?name={}&count={most}&language={language}&format=json", url_encode(name));
     Ok(net.json(&find)?.map(|v| parse_hits(&v)))
 }
 
+/// The same, in each spelling a Chinese name may have there.
+fn search_by(net: &Net, name: &str, most: usize, language: &str) -> windows::core::Result<Option<Vec<Hit>>> {
+    if language == "zh" && script_language(name) == Some("zh") { search_chinese(net, name, most) } else { search_in(net, name, most, language) }
+}
+
+/// Asked in each of `search_languages` until one of them finds something.
 fn search(net: &Net, name: &str, most: usize) -> windows::core::Result<Option<Vec<Hit>>> {
     for language in search_languages(name, current()) {
-        let Some(hits) = search_in(net, name, most, language)? else { return Ok(None) };
+        let Some(hits) = search_by(net, name, most, language)? else { return Ok(None) };
         if !hits.is_empty() {
             return Ok(Some(hits));
         }
     }
     Ok(Some(Vec::new()))
+}
+
+/// The spellings a Chinese `name` is asked for in, and those for when none of
+/// them is known. The index has each city under one only: 台北市 and 高雄市, but
+/// 臺中市, and 澳门 for 澳門. Without the 市, 高雄 is only a place in Sichuan (#498).
+fn chinese_spellings(name: &str) -> [Vec<String>; 2] {
+    let with_city = |names: &[String]| {
+        let mut out: Vec<String> = Vec::new();
+        for n in names {
+            for n in [(!n.ends_with('市')).then(|| format!("{n}市")), Some(n.clone())].into_iter().flatten() {
+                if !out.contains(&n) {
+                    out.push(n);
+                }
+            }
+        }
+        out
+    };
+    let typed = with_city(&[name.to_string(), name.replace('台', "臺")]);
+    let simple = with_city(&[simplified(name)]).into_iter().filter(|n| !typed.contains(n)).collect();
+    [typed, simple]
+}
+
+/// `s` in simplified characters, as Windows writes them.
+fn simplified(s: &str) -> String {
+    use windows::Win32::Globalization::{LCMAP_SIMPLIFIED_CHINESE, LCMapStringEx};
+    let from: Vec<u16> = s.encode_utf16().collect();
+    let mut to = vec![0u16; from.len() * 2 + 1];
+    let n = unsafe { LCMapStringEx(windows::core::w!("zh-CN"), LCMAP_SIMPLIFIED_CHINESE, &from, Some(&mut to), None, None, windows::Win32::Foundation::LPARAM(0)) };
+    if n > 0 { String::from_utf16_lossy(&to[..n as usize]) } else { s.to_string() }
+}
+
+/// The places with a Chinese `name`, in whatever spelling, large cities first.
+fn search_chinese(net: &Net, name: &str, most: usize) -> windows::core::Result<Option<Vec<Hit>>> {
+    for spellings in chinese_spellings(name) {
+        let mut lists = Vec::new();
+        for n in spellings {
+            let Some(hits) = search_in(net, &n, MOST_PLACES, "zh")? else { return Ok(None) };
+            lists.push(hits);
+        }
+        let hits = largest_first(lists, most);
+        if !hits.is_empty() {
+            return Ok(Some(hits));
+        }
+    }
+    Ok(Some(Vec::new()))
+}
+
+/// The `most` largest places of `lists`, each once; the rest keep their order.
+fn largest_first(lists: Vec<Vec<Hit>>, most: usize) -> Vec<Hit> {
+    let mut out: Vec<Hit> = Vec::new();
+    for h in lists.into_iter().flatten() {
+        if !out.iter().any(|o| o.place.at == h.place.at) {
+            out.push(h);
+        }
+    }
+    out.sort_by_key(|h| std::cmp::Reverse(h.people.unwrap_or(0)));
+    out.truncate(most);
+    out
 }
 
 /// The first hit, across one list of hits per language asked, that `rest`
@@ -301,7 +373,7 @@ fn locate(net: &Net, asked: &str) -> windows::core::Result<Result<Place, Trouble
         let name = name.trim();
         let mut lists = Vec::new();
         for language in search_languages(name, current()) {
-            let Some(hits) = search_in(net, name, MOST_PLACES, language)? else { return Ok(Err(Trouble::Offline)) };
+            let Some(hits) = search_by(net, name, MOST_PLACES, language)? else { return Ok(Err(Trouble::Offline)) };
             lists.push(hits);
             if let Some(h) = first_matching(&lists, rest) {
                 return Ok(Ok(Place { name: h.place.name.clone(), country: h.place.country.clone(), at: h.place.at }));
@@ -401,7 +473,7 @@ mod tests {
     }
 
     fn hit(county: &str, region: &str, country: &str, code: &str) -> Hit {
-        Hit { place: Place { country: code.into(), ..london() }, county: county.into(), region: region.into(), country: country.into() }
+        Hit { place: Place { country: code.into(), ..london() }, county: county.into(), region: region.into(), country: country.into(), people: None }
     }
 
     #[test]
@@ -461,12 +533,34 @@ mod tests {
     }
 
     #[test]
+    fn a_chinese_city_is_asked_for_in_every_spelling_the_index_may_have() {
+        let of = |n: &str| chinese_spellings(n);
+        assert_eq!(of("高雄")[0], ["高雄市", "高雄"]);
+        assert_eq!(of("台中")[0], ["台中市", "台中", "臺中市", "臺中"]);
+        assert_eq!(of("台北市")[0], ["台北市", "臺北市"]);
+        assert_eq!(of("澳門"), [vec!["澳門市".to_string(), "澳門".into()], vec!["澳门市".into(), "澳门".into()]]);
+        assert!(of("深圳")[1].is_empty(), "nothing else to try");
+        assert_eq!(of("臺北")[1], ["台北市", "台北"]);
+    }
+
+    #[test]
+    fn a_large_city_comes_before_a_village_of_the_same_name() {
+        let hit = |name: &str, lat: f64, people| Hit { place: Place { name: name.into(), country: "".into(), at: (lat, 0.0) }, county: String::new(), region: String::new(), country: String::new(), people };
+        let lists = || vec![vec![hit("village", 1.0, None), hit("other", 2.0, None)], vec![hit("city", 3.0, Some(2_700_000)), hit("village", 1.0, None)]];
+        let names = |most| largest_first(lists(), most).into_iter().map(|h| h.place.name).collect::<Vec<_>>();
+        assert_eq!(names(9), ["city", "village", "other"]);
+        assert_eq!(names(1), ["city"]);
+        assert_eq!((one_name("臺灣省 or 台灣省"), one_name("Here or There")), ("臺灣省".into(), "Here or There".into()));
+    }
+
+    #[test]
     fn a_saved_english_label_matches_in_the_english_list() {
         let hit = |region: &str, country: &str| Hit {
             place: Place { name: "Paris".into(), country: "FR".into(), at: (48.85, 2.35) },
             county: String::new(),
             region: region.into(),
             country: country.into(),
+            people: None,
         };
         // German first: hits, but none the saved English suffix matches.
         let lists = [vec![hit("Île-de-France", "Frankreich")], vec![hit("Île-de-France Region", "France")]];
@@ -510,11 +604,13 @@ mod tests {
         let r = look_up("London").unwrap().unwrap();
         assert_eq!((r.place.as_str(), r.country.as_str(), r.days.len()), ("London", "GB", DAYS + 1));
         assert_eq!(look_up("Qqzzxxyyvv").unwrap(), Err(Trouble::NoSuchPlace));
-        // A Chinese name, asked for in Chinese even with an English
-        // interface. (The index is in simplified Chinese, so a traditional
-        // name such as 澳門 still finds nothing.)
+        // A Chinese name, asked for in Chinese even with an English interface.
         let shenzhen = look_up("深圳").unwrap().unwrap();
         assert_eq!(shenzhen.country.as_str(), "CN");
+        // Taiwan's cities, each known under one spelling only (#498).
+        for (asked, country) in [("台北", "TW"), ("臺北", "TW"), ("高雄", "TW"), ("台中", "TW"), ("台南", "TW"), ("新北", "TW"), ("澳門", "MO"), ("香港", "HK"), ("上海", "CN"), ("東京", "JP"), ("高雄, 台湾", "TW")] {
+            assert_eq!(look_up(asked).unwrap().unwrap().country, country, "{asked}");
+        }
         let canada = look_up("London, Ontario, Canada").unwrap().unwrap();
         assert_eq!((canada.place.as_str(), canada.country.as_str()), ("London", "CA"));
         // A name that many Chinese towns have.
