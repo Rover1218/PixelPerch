@@ -716,10 +716,12 @@ Planned for 1.4.3 (the owner's list; not built yet unless it says so):
   Auto-hide on one screen, the app in front on the other. Not what #455 fixed (only the
   desktop in front); there the front is `FrontKind::Other`, so `HandoffThenSend`.
   With the Windows key, or the app on the dock's screen, it works.
-- **A search in Settings** (#500; the owner asked for it on 2027-01-02): a box that
-  finds a setting on any page by its name, its line of explanation or its page,
-  in the language shown; a click goes to that row and lights it up for a moment.
-  The rows are all in `settings/model.rs` (`pages()`), so nothing has to be listed twice.
+- Built already: **A search in Settings** (#500, `settings/find.rs`): a box above the
+  pages, also with Ctrl+F. It reads `pages()` anew for each letter, in the language
+  shown and in English, and keeps nothing, so a new row is found by itself; what a
+  block has inside (`also`) has to be named there. Case, accents (`i18n::plain`) and
+  hyphens don't count. `ui::ime::Typing` is the whole keyboard of a window with one
+  box, composing keyboards included; the island and the launcher still have that by hand.
 - **Starting while the graphics driver isn't ready** (#462): wait and try again,
   where `App::new` gives up now.
 - Built already: **Chinese place names in every spelling** (#498,

@@ -2,15 +2,19 @@
 //! Chinese, Japanese and Korean) opens its list of words there. Ours is only
 //! drawn, so without this the list opens at the bottom of the screen (#417).
 
-use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::ClientToScreen;
 use windows::Win32::UI::Input::Ime::{
-    CANDIDATEFORM, CFS_EXCLUDE, CFS_POINT, COMPOSITIONFORM, IMECHARPOSITION, IMR_QUERYCHARPOSITION, ImmGetContext, ImmReleaseContext, ImmSetCandidateWindow,
-    ImmSetCompositionWindow,
+    CANDIDATEFORM, CFS_EXCLUDE, CFS_POINT, COMPOSITIONFORM, GCS_COMPSTR, GCS_RESULTSTR, IMECHARPOSITION, IMR_QUERYCHARPOSITION, ISC_SHOWUICOMPOSITIONWINDOW, ImmGetContext,
+    ImmReleaseContext, ImmSetCandidateWindow, ImmSetCompositionWindow,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::GetFocus;
-use windows::Win32::UI::WindowsAndMessaging::{CreateCaret, DestroyCaret, SetCaretPos};
+use windows::Win32::UI::WindowsAndMessaging::{
+    CreateCaret, DefWindowProcW, DestroyCaret, SetCaretPos, WM_CHAR, WM_IME_COMPOSITION, WM_IME_ENDCOMPOSITION, WM_IME_REQUEST, WM_IME_SETCONTEXT, WM_IME_STARTCOMPOSITION,
+    WM_KILLFOCUS,
+};
 
+use crate::app::{ime_steps, ime_string, joined};
 use crate::layout::{RectF, RectI};
 
 /// The drawn cursor's place in the window, and what Windows was told of it.
@@ -106,6 +110,78 @@ impl Cursor {
     }
 }
 
+/// The keyboard of a window with one box of ours that is typed in: letters, and
+/// what a composing keyboard puts together. Its own box would stand away from
+/// ours, so that is turned off and the text is typed into ours as it changes.
+#[derive(Default)]
+pub struct Typing {
+    cursor: Cursor,
+    /// What is shown of the composition so far.
+    composed: String,
+    half: Option<u16>,
+}
+
+impl Typing {
+    /// The box was drawn, with its cursor there (in pixels), or without one.
+    pub fn drawn(&mut self, hwnd: HWND, at: Option<RectI>) {
+        self.cursor.drawn(hwnd, at);
+    }
+
+    /// A message about typing, whose letters go to `on_char`; `None` when it is
+    /// another one, or Windows should go on with it.
+    pub fn on_message(&mut self, hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM, mut on_char: impl FnMut(char)) -> Option<LRESULT> {
+        match msg {
+            WM_CHAR => {
+                if let Some(c) = joined(&mut self.half, wp.0 as u16) {
+                    on_char(c);
+                }
+            }
+            WM_IME_SETCONTEXT => {
+                let lp = LPARAM(lp.0 & !(ISC_SHOWUICOMPOSITIONWINDOW as isize));
+                return Some(unsafe { DefWindowProcW(hwnd, msg, wp, lp) });
+            }
+            WM_IME_STARTCOMPOSITION => {
+                self.composed.clear();
+                self.cursor.composing(hwnd, true);
+            }
+            WM_IME_COMPOSITION => {
+                let flags = lp.0 as u32;
+                if flags & GCS_RESULTSTR.0 != 0 {
+                    self.retype(&ime_string(hwnd, GCS_RESULTSTR), &mut on_char);
+                    self.composed.clear();
+                    // What is composed next starts here.
+                    self.cursor.composing(hwnd, false);
+                    self.cursor.composing(hwnd, true);
+                }
+                if flags & GCS_COMPSTR.0 != 0 || flags & GCS_RESULTSTR.0 == 0 {
+                    // Nothing named: the composition was taken back.
+                    let now = if flags & GCS_COMPSTR.0 != 0 { ime_string(hwnd, GCS_COMPSTR) } else { String::new() };
+                    self.retype(&now, &mut on_char);
+                }
+            }
+            WM_IME_ENDCOMPOSITION => {
+                self.retype("", &mut on_char);
+                self.cursor.composing(hwnd, false);
+            }
+            WM_IME_REQUEST if self.cursor.answer(hwnd, wp.0, lp) => return Some(LRESULT(1)),
+            WM_KILLFOCUS => {
+                self.cursor.lost_keyboard(hwnd);
+                return None;
+            }
+            _ => return None,
+        }
+        Some(LRESULT(0))
+    }
+
+    /// Only the part that differs is typed again.
+    fn retype(&mut self, want: &str, on_char: &mut impl FnMut(char)) {
+        let (back, then) = ime_steps(&self.composed, want);
+        (0..back).for_each(|_| on_char('\u{8}'));
+        then.chars().for_each(on_char);
+        self.composed = want.to_string();
+    }
+}
+
 /// The drawn cursor `r` (DIPs of the island) in the window's pixels, where the
 /// island's top left corner is at `origin`.
 pub fn in_window(r: RectF, scale: f32, origin: (i32, i32)) -> RectI {
@@ -183,5 +259,30 @@ mod tests {
         assert_eq!(in_window(r, 1.0, (0, 0)), RectI { left: 100, top: 40, right: 102, bottom: 54 });
         assert_eq!(in_window(r, 1.5, (20, 8)), RectI { left: 170, top: 68, right: 172, bottom: 89 });
         assert!(in_window(RectF { w: 0.2, h: 0.2, ..r }, 1.0, (0, 0)).width() == 1, "never without a size");
+    }
+
+    #[test]
+    fn letters_and_what_is_composed_are_typed_into_our_own_box() {
+        with_window(|hwnd| {
+            let (mut t, mut typed) = (Typing::default(), String::new());
+            let mut send = |msg, wp: usize| {
+                let mut got = Vec::new();
+                let answer = t.on_message(hwnd, msg, WPARAM(wp), LPARAM(0), |c| got.push(c));
+                typed.extend(got);
+                answer.is_some()
+            };
+            // An emoji comes as two.
+            for unit in [0x61, 0xD83D, 0xDE00] {
+                assert!(send(WM_CHAR, unit));
+            }
+            assert!(!send(WM_KILLFOCUS, 0), "Windows goes on with that one");
+            assert_eq!(typed, "a\u{1F600}");
+            // From one state of a composition to the next.
+            let mut keys = String::new();
+            for want in ["か", "かn", "かな", "仮名", ""] {
+                t.retype(want, &mut |c| keys.push(c));
+            }
+            assert_eq!(keys, "かn\u{8}な\u{8}\u{8}仮名\u{8}\u{8}");
+        });
     }
 }
