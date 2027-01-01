@@ -7,6 +7,7 @@
 //! back exactly.
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use windows::Win32::Foundation::{HWND, LPARAM, RECT};
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
@@ -168,8 +169,34 @@ pub fn hide() -> Result<Marker, String> {
     Ok(m)
 }
 
+/// Windows' taskbar may show just now (see `while_task_view`).
+static LET_SHOW: AtomicBool = AtomicBool::new(false);
+
+/// Win+Tab lies over every window an ordinary program can have, our dock too.
+/// As long as it is open, Windows' own taskbar waits at its edge and comes as
+/// the pointer touches that (#542). In full view it would need its room on the
+/// screen back: that takes Windows over a second, and every maximised window
+/// jumps. Moved by us it goes back at once.
+pub fn while_task_view(open: bool) {
+    if LET_SHOW.swap(open, Ordering::Relaxed) == open {
+        return;
+    }
+    if open {
+        for h in explorer_trays() {
+            unsafe {
+                let _ = ShowWindow(h, SW_SHOWNA);
+            }
+        }
+    } else {
+        rehide();
+    }
+}
+
 /// Hides Windows' taskbar windows again (Explorer may re-show them).
 pub fn rehide() {
+    if LET_SHOW.load(Ordering::Relaxed) {
+        return;
+    }
     for h in explorer_trays() {
         unsafe {
             let _ = ShowWindow(h, SW_HIDE);
@@ -213,7 +240,7 @@ impl Drop for Keeper {
 }
 
 unsafe extern "system" fn on_show(_hook: HWINEVENTHOOK, _event: u32, hwnd: HWND, object: i32, child: i32, _thread: u32, _time: u32) {
-    if object == OBJID_WINDOW.0 && child == 0 && is_tray_class(&winwatch::class_of(hwnd)) {
+    if object == OBJID_WINDOW.0 && child == 0 && !LET_SHOW.load(Ordering::Relaxed) && is_tray_class(&winwatch::class_of(hwnd)) {
         // Not `ShowWindowAsync`: a hide still on its way could overtake
         // `restore`.
         unsafe {

@@ -1175,6 +1175,10 @@ impl Host {
     fn on_foreground(&mut self) {
         // Explorer can show its bar again (e.g. around the Start menu).
         if self.mode == Mode::Real {
+            // Asked once, as it comes: Alt may be let go later.
+            if winwatch::foreground() != self.front {
+                explorer::while_task_view(crate::switcher::task_view_in_front());
+            }
             explorer::rehide();
         }
         self.keep_ordinary();

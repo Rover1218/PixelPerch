@@ -710,6 +710,17 @@ Planned for 1.4.3 (the owner's list; not built yet unless it says so):
 - Built already: the picture of a window that was minimised no longer flies to
   the left with Alt+Tab; and the tip of a tray icon changes with its app's text
   while the pointer rests on it (`update_tray_tip` in `taskbar/traybar.rs`).
+- Built already: **a × on the cards of Alt+Tab** (`cross` and `hit` in
+  `switcher/carousel.rs`; it is a piece of its own that lights up, `When::Pointed`).
+- Built already: **Windows' taskbar during Win+Tab** (#542,
+  `explorer::while_task_view`). That view is on a layer no ordinary program can
+  reach (window band 5; ours are in 1), so our dock can't be over it. Windows' own
+  waits at the edge. To show it in full its auto-hide would have to go: 1.3 s, and
+  all maximised windows jump.
+- Built already: **over a fullscreen game Start and Search come at once and
+  without a blur** (`calm` in `render/panes.rs`). The lag in games the owner sees
+  was NOT reproduced: with a graphics chip at 100 % Windows still shows 140 frames
+  a second, and with all processors busy Start is there in 3 to 17 ms.
 
 New in 1.4.2 (2026-12-28), besides its own Start, Search and Alt+Tab:
 
