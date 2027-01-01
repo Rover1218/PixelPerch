@@ -169,7 +169,7 @@ impl Host {
             let next = self.bars[i]
                 .hiding
                 .set_cover(cover, busy)
-                .set_panel(panel_open(windows_panel_here(&screen.id), ours, i), busy)
+                .set_panel(self.task_view || panel_open(windows_panel_here(&screen.id), ours, i), busy)
                 .set_alert(alert, busy);
             self.apply_hiding(i, next);
             let full = wants_full(self.cfg.width, here.iter().any(|s| s.maximised));

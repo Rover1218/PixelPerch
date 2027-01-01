@@ -20,7 +20,7 @@ use windows::UI::Color;
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
 use windows::UI::Composition::{
     AnimationIterationBehavior, CompositionBatchTypes, CompositionBrush, CompositionDrawingSurface, CompositionPropertySet, CompositionRoundedRectangleGeometry,
-    CompositionStretch, Compositor, ContainerVisual, SpriteVisual, Vector2KeyFrameAnimation, Vector3KeyFrameAnimation,
+    CompositionStretch, Compositor, ContainerVisual, SpriteVisual, Vector2KeyFrameAnimation, Vector3KeyFrameAnimation, Visual,
 };
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
@@ -39,7 +39,9 @@ const SPRING_DAMPING: f32 = 0.82;
 const SPRING_PERIOD_100NS: i64 = 450_000; // 45 ms
 
 pub struct IslandVisual {
-    _target: DesktopWindowTarget,
+    target: DesktopWindowTarget,
+    /// Another window that shows it for now (see `show_on`).
+    elsewhere: Option<DesktopWindowTarget>,
     root: ContainerVisual,
     island: ContainerVisual,
     geometry: CompositionRoundedRectangleGeometry,
@@ -161,6 +163,30 @@ impl IslandVisual {
         Self::build(dev, hwnd, true)
     }
 
+    /// From now on it is seen on `hwnd`, a window of the same size, and not on
+    /// its own. Everything goes on as before: it is the same picture.
+    pub fn show_on(&mut self, hwnd: HWND) -> Result<()> {
+        let interop: ICompositorDesktopInterop = self.dev_compositor.cast()?;
+        let target = unsafe { interop.CreateDesktopWindowTarget(hwnd, true)? };
+        self.target.SetRoot(None::<&Visual>)?;
+        if let Err(e) = target.SetRoot(&self.root) {
+            self.target.SetRoot(&self.root)?;
+            return Err(e);
+        }
+        self.elsewhere = Some(target);
+        Ok(())
+    }
+
+    /// It is seen on its own window again.
+    pub fn come_back(&mut self) {
+        let Some(other) = self.elsewhere.take() else { return };
+        // The other window may be gone already.
+        let _ = other.SetRoot(None::<&Visual>);
+        if let Err(e) = self.target.SetRoot(&self.root) {
+            crate::log::debug(&format!("a picture didn't come back to its window: {e}"));
+        }
+    }
+
     /// Drawn beneath what Windows itself puts on the window (live previews
     /// of other windows).
     pub fn beneath(dev: &RenderDevice, hwnd: HWND) -> Result<Self> {
@@ -248,7 +274,8 @@ impl IslandVisual {
         bar_layer.StartAnimation(&HSTRING::from("Offset"), &pin)?;
 
         Ok(Self {
-            _target: target,
+            target,
+            elsewhere: None,
             root,
             island,
             geometry,

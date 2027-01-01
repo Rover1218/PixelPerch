@@ -11,6 +11,7 @@
 //! the outer call returns.
 
 
+mod above;
 pub mod appbar;
 mod logos;
 mod net;
@@ -354,6 +355,8 @@ struct Host {
     tasks: TaskList,
     /// The window in front when last looked at.
     front: Option<isize>,
+    /// Win+Tab is open.
+    task_view: bool,
     /// Windows that Show desktop leaves on top by mistake.
     ontop: ontop::OnTop,
     /// The app a language picked on the dock goes to.
@@ -753,6 +756,7 @@ impl Host {
             power: Vec::new(),
             tasks: TaskList::new(),
             front: None,
+            task_view: false,
             ontop: ontop::OnTop::default(),
             lang_target: 0,
             watching: None,
@@ -1177,7 +1181,11 @@ impl Host {
         if self.mode == Mode::Real {
             // Asked once, as it comes: Alt may be let go later.
             if winwatch::foreground() != self.front {
-                explorer::while_task_view(crate::switcher::task_view_in_front());
+                self.task_view = crate::switcher::task_view_in_front();
+                if !self.task_view {
+                    self.bars.iter_mut().for_each(Bar::sink);
+                    explorer::while_task_view(false);
+                }
             }
             explorer::rehide();
         }
@@ -1187,6 +1195,9 @@ impl Host {
         }
         self.check_explorer();
         self.refresh_hiding();
+        if self.task_view {
+            self.rise_over_task_view();
+        }
         self.keep_search_clear();
         // Also called as the front window moves: the rest is only for a new one.
         let front = winwatch::foreground();
@@ -1198,6 +1209,12 @@ impl Host {
             // Each app can keep its own language.
             self.refresh_lang();
         }
+    }
+
+    /// Win+Tab is open: the docks come over it, or Windows' own taskbar does.
+    fn rise_over_task_view(&mut self) {
+        let all = self.bars.iter_mut().fold(true, |all, b| b.rise() && all);
+        explorer::while_task_view(!all);
     }
 
     /// A window that Show desktop brought back on top of all others by
@@ -1685,6 +1702,8 @@ impl Host {
             }
             // Over the speaker the wheel always turns the volume, as on Windows' bar.
             WM_MOUSEWHEEL if self.cfg.wheel_volume || self.hover.is_some_and(|(_, p)| p == BarHit::Sound) => turn_volume((wp.0 >> 16) as u16 as i16),
+            // Nor could menus.
+            WM_RBUTTONUP if self.task_view => {}
             WM_RBUTTONUP => {
                 self.tip.hide();
                 let (x, y) = point(lp);
@@ -1773,14 +1792,17 @@ impl Host {
             track_leave(self.bars[i].hwnd, TME_HOVER | TME_LEAVE);
         }
         self.bars[i].show_hover(part, &self.theme);
-        self.peek_follows(i, part);
+        // Under Win+Tab previews couldn't be seen.
+        if !self.task_view {
+            self.peek_follows(i, part);
+        }
     }
 }
 
 /// Asks Windows for `WM_MOUSELEAVE` (and `WM_MOUSEHOVER` with `TME_HOVER`)
 /// on dock window `hwnd`.
 fn track_leave(hwnd: HWND, flags: TRACKMOUSEEVENT_FLAGS) {
-    let mut t = TRACKMOUSEEVENT { cbSize: size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: flags, hwndTrack: hwnd, dwHoverTime: 0 };
+    let mut t = TRACKMOUSEEVENT { cbSize: size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: flags, hwndTrack: above::stands_in(hwnd), dwHoverTime: 0 };
     unsafe {
         let _ = TrackMouseEvent(&mut t);
     }

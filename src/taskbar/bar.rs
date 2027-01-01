@@ -26,6 +26,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{BOOL, PCWSTR, Result, w};
 
+use super::above::Above;
 use super::geometry::{self, Side};
 use super::hide::{self, Hiding, Place};
 use super::drop;
@@ -286,6 +287,8 @@ fn comes_forward(place: Place, moved: bool) -> bool {
 }
 
 pub struct Bar {
+    /// Stands in for it while Win+Tab is open.
+    above: Option<Above>,
     pub hwnd: HWND,
     pub monitor: MonitorInfo,
     pub visual: IslandVisual,
@@ -452,6 +455,7 @@ impl Bar {
         visual.set_pace(cfg.speed.pace());
         // From here, Drop destroys the window.
         let mut bar = Bar {
+            above: None,
             hwnd,
             monitor: mon.clone(),
             visual,
@@ -550,6 +554,9 @@ impl Bar {
         // of everything (#194). `raise` follows once they have settled.
         let order = if self.is_topmost() { SWP_NOZORDER } else { SET_WINDOW_POS_FLAGS(0) };
         unsafe { SetWindowPos(self.hwnd, Some(HWND_TOPMOST), r.left, r.top, r.width(), r.height(), SWP_NOACTIVATE | show | order)? };
+        if let Some(above) = &self.above {
+            above.follow(r);
+        }
         self.moved = true;
         self.clip(None);
         Ok(())
@@ -561,6 +568,9 @@ impl Bar {
             return;
         }
         self.clipped = dock;
+        if let Some(above) = &self.above {
+            above.clip(dock.map(|d| region_in(d, self.rect)));
+        }
         unsafe {
             // The window owns the region from here on.
             let region = dock.map(|d| region_in(d, self.rect)).map(|r| CreateRectRgn(r.left, r.top, r.right, r.bottom));
@@ -582,6 +592,34 @@ impl Bar {
         self.visual.set_shape(size_of_rect(dock), offset_in(dock, self.rect), r, self.hang, sh, false)?;
         self.clip(Some(dock));
         Ok(())
+    }
+
+    /// Comes over Win+Tab; false where Windows doesn't let it.
+    pub(super) fn rise(&mut self) -> bool {
+        let Some(dock) = self.dock else { return false };
+        if self.above.is_some() {
+            return true;
+        }
+        let Some(above) = Above::new(self.hwnd, self.rect, self.clipped.map(|d| region_in(d, self.rect))) else { return false };
+        if let Err(e) = self.visual.show_on(above.hwnd) {
+            crate::log::debug(&format!("taskbar: no dock over Win+Tab: {e}"));
+            return false;
+        }
+        above.follow(self.rect);
+        let there = above.is_on_top(((dock.left + dock.right) / 2, (dock.top + dock.bottom) / 2));
+        self.above = Some(above);
+        if !there {
+            self.sink();
+        }
+        there
+    }
+
+    /// Back on its own window.
+    pub(super) fn sink(&mut self) {
+        if let Some(above) = self.above.take() {
+            self.visual.come_back();
+            drop(above);
+        }
     }
 
     fn is_topmost(&self) -> bool {
@@ -868,6 +906,7 @@ fn cell_on_screen(window: RectI, cell: RectF, scale: f32) -> RectI {
 
 impl Drop for Bar {
     fn drop(&mut self) {
+        self.sink();
         if self.appbar.take().is_some() {
             super::appbar::remove(self.hwnd);
         }
