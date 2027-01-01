@@ -98,14 +98,21 @@ pub fn is_web_app(aumid: &str) -> bool {
 
 /// `<root>\app-<version>\<name>`, lowercased: an app that updates itself
 /// into version folders, with its updater in `<root>` (Discord, Slack...).
-/// Some name the folders after their program: `Zalo-<version>\Zalo.exe`.
+/// Some name the folders after their program: `Zalo-<version>\Zalo.exe`. In a
+/// folder with the program's own name they may be called anything:
+/// `Discord\phoenix-<version>\Discord.exe` (#484).
 /// Its windows name no app id of their own, so the program is all there is.
 fn versioned(exe: &str) -> Option<(String, String)> {
     let lower = exe.to_lowercase();
     let mut parts = lower.rsplitn(3, '\\');
     let (name, dir, root) = (parts.next()?, parts.next()?, parts.next()?);
-    let own = || dir.strip_prefix(name.strip_suffix(".exe")?)?.strip_prefix('-');
-    let version = dir.strip_prefix("app-").or_else(own)?;
+    let stem = name.strip_suffix(".exe");
+    let own = || dir.strip_prefix(stem?)?.strip_prefix('-');
+    let at_home = || {
+        let (word, version) = dir.split_once('-')?;
+        (root.rsplit('\\').next() == stem && word.chars().all(char::is_alphabetic) && version.contains('.')).then_some(version)
+    };
+    let version = dir.strip_prefix("app-").or_else(own).or_else(at_home)?;
     (version.starts_with(|c: char| c.is_ascii_digit()) && !root.is_empty()).then(|| (root.to_string(), name.to_string()))
 }
 
@@ -608,6 +615,11 @@ mod tests {
         assert!(!matches_pin(&win(discord), &pin_exe(r"C:\Users\u\AppData\Local\Slack\Update.exe")));
         // A folder merely named like that elsewhere doesn't join apps.
         assert!(!matches_pin(&win(r"C:\Tools\app-1\Discord.exe"), &pin_exe(r"C:\Other\app-2\Discord.exe")));
+        // Its new folders, beside the old ones and the updater (#484).
+        let phoenix = r"C:\Users\u\AppData\Local\Discord\phoenix-2.0.102170\Discord.exe";
+        assert!(matches_pin(&win(phoenix), &pin_exe(r"C:\Users\u\AppData\Local\Discord\app-1.0.9100\Discord.exe")));
+        assert!(matches_pin(&win(phoenix), &pin_exe(r"C:\Users\u\AppData\Local\Discord\Update.exe")));
+        assert!(!matches_pin(&win(r"C:\Games\mod-1.2\Discord.exe"), &pin_exe(r"C:\Games\mod-1.3\Discord.exe")), "only in a folder of its own name");
     }
 
     #[test]

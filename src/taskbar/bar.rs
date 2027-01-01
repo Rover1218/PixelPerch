@@ -30,7 +30,7 @@ use super::above::Above;
 use super::geometry::{self, Side};
 use super::hide::{self, Hiding, Place};
 use super::drop;
-use super::layout::{BUTTON_W, Contents, DOCK_PAD, DockParts, SPEED_LEN_V, TRAY_W, layout_dock, stretch};
+use super::layout::{BUTTON_W, Contents, DOCK_PAD, DockParts, SPEED_LEN_V, TRAY_W, layout_dock, stretch, text_scale};
 use super::lens::{GROWTH, Lens};
 use crate::config::{BarShape, Rgba, StartLogo, StatusItem, TaskbarCfg, Theme, VerticalAlign, resolved_status_order};
 use crate::controls::panel::{battery_color, battery_glyph};
@@ -1046,7 +1046,7 @@ fn paint(p: &mut Painter, parts: &DockParts, body: RectF, scene: &BarScene, look
         p.icon(glyph, cell, MIC_ICON * look.icons, color);
     }
     if let (Some(cell), Some(l)) = (parts.lang, &scene.lang) {
-        language(p, cell, theme, l, side.is_vertical(), look.icons);
+        language(p, cell, theme, l, side.is_vertical(), text_scale(look.icons));
     }
     if let Some(cell) = parts.net {
         let icon = scene.net.map(|n| net_look(n, theme));
@@ -1063,10 +1063,10 @@ fn paint(p: &mut Painter, parts: &DockParts, body: RectF, scene: &BarScene, look
         p.icon(GLYPH_QUICK, cell, MIC_ICON * look.icons, theme.text);
     }
     if let (Some(cell), Some(level)) = (parts.battery, scene.battery) {
-        battery(p, cell, level, theme, side.is_vertical(), look.icons);
+        battery(p, cell, level, theme, side.is_vertical(), text_scale(look.icons));
     }
     if let (Some(cell), Some(now)) = (parts.clock, &scene.clock) {
-        clock(p, cell, theme, now, look.icons);
+        clock(p, cell, theme, now, text_scale(look.icons));
     }
     if let Some(cell) = parts.desktop.filter(|_| scene.desktop_line) {
         p.round_rect(desktop_mark(cell, side), 1.0, faint);
@@ -1279,10 +1279,11 @@ fn language(p: &mut Painter, cell: RectF, theme: &Theme, l: &super::lang::LangLa
 /// or alone when the icon is off.
 fn net_speed(p: &mut Painter, cell: RectF, icon: Option<(char, Rgba)>, rates: (f64, f64), theme: &Theme, vertical: bool, zoom: f32) {
     let (down, up) = super::net::speed_lines(rates);
-    let size = SPEED_TEXT * zoom;
+    let grown = text_scale(zoom);
+    let size = SPEED_TEXT * grown;
     let (spot, rest, align) = if vertical {
         // Keep the speed's two lines in their usual space, even with a compact icon slot.
-        let top = if icon.is_some() { cell.h - SPEED_LEN_V * zoom } else { 0.0 };
+        let top = if icon.is_some() { cell.h - SPEED_LEN_V * grown } else { 0.0 };
         (RectF { h: top, ..cell }, RectF { y: cell.y + top, h: cell.h - top, ..cell }, Align::Center)
     } else {
         // Icon and lines centred together, the arrows lined up.
@@ -1295,7 +1296,7 @@ fn net_speed(p: &mut Painter, cell: RectF, icon: Option<(char, Rgba)>, rates: (f
         p.icon(glyph, spot, MIC_ICON * zoom, color);
     }
     let st = TextStyle { size, color: theme.text, align, ..TextStyle::default() };
-    let (mid, line) = (rest.y + rest.h / 2.0, (SPEED_TEXT + 3.0) * zoom);
+    let (mid, line) = (rest.y + rest.h / 2.0, (SPEED_TEXT + 3.0) * grown);
     p.text(&down, RectF { y: mid - line, h: line, ..rest }, &st);
     p.text(&up, RectF { y: mid, h: line, ..rest }, &TextStyle { color: theme.subtext, ..st.clone() });
 }

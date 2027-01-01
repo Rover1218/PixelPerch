@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use windows::Foundation::TypedEventHandler;
 use windows::UI::Notifications::Management::{UserNotificationListener, UserNotificationListenerAccessStatus};
-use windows::UI::Notifications::{KnownNotificationBindings, NotificationKinds, UserNotification};
+use windows::UI::Notifications::{KnownNotificationBindings, NotificationKinds, NotificationVisual, UserNotification};
 use windows::Win32::Foundation::ERROR_INSUFFICIENT_BUFFER;
 use windows::Win32::Storage::Packaging::Appx::GetCurrentPackageFullName;
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
@@ -290,20 +290,39 @@ fn read_all(l: &UserNotificationListener) -> windows::core::Result<Vec<NotifItem
     Ok(out)
 }
 
+/// Of programs that aren't packages (QQ, WeChat) Windows can't tell everything:
+/// what is missing is left out, and the notification is still shown (#521).
+/// Without its number it couldn't be told from the others.
 fn to_item(n: &UserNotification) -> windows::core::Result<NotifItem> {
-    let info = n.AppInfo()?;
-    let app = info.DisplayInfo().and_then(|d| d.DisplayName()).map(|s| s.to_string_lossy()).unwrap_or_default();
-    let aumid = info.AppUserModelId().map(|s| s.to_string_lossy()).unwrap_or_default();
-    let lines: Vec<String> = n
-        .Notification()?
-        .Visual()?
-        .GetBinding(&KnownNotificationBindings::ToastGeneric()?)
-        .and_then(|b| b.GetTextElements())
-        .map(|els| els.into_iter().filter_map(|t| t.Text().ok()).map(|s| s.to_string_lossy()).collect())
-        .unwrap_or_default();
-    let (title, body) = split_text(&lines);
-    let at_ms = winrt_time_to_unix_ms(n.CreationTime()?.universal_time);
-    Ok(NotifItem { id: n.Id()?, aumid, app, title, body, at_ms })
+    let id = n.Id()?;
+    let info = told("its app", n.AppInfo());
+    let aumid = info.as_ref().and_then(|i| told("the app's id", i.AppUserModelId())).map(|s| s.to_string_lossy()).unwrap_or_default();
+    let name = info.as_ref().and_then(|i| told("the app's name", i.DisplayInfo().and_then(|d| d.DisplayName()))).map(|s| s.to_string_lossy());
+    let app = name.filter(|n| !n.trim().is_empty()).unwrap_or_else(|| name_from_id(&aumid));
+    let (title, body) = split_text(&told("its text", n.Notification().and_then(|t| t.Visual()).and_then(|v| text_of(&v))).unwrap_or_default());
+    let at_ms = told("its time", n.CreationTime()).map_or_else(now_ms, |t| winrt_time_to_unix_ms(t.universal_time));
+    Ok(NotifItem { id, aumid, app, title, body, at_ms })
+}
+
+/// What Windows answered; the log says what it wouldn't tell.
+fn told<T>(what: &str, r: windows::core::Result<T>) -> Option<T> {
+    r.inspect_err(|e| log::debug(&format!("notification without {what}: {e}"))).ok()
+}
+
+/// The lines of the kind every toast has now, or else of the first there is.
+fn text_of(v: &NotificationVisual) -> windows::core::Result<Vec<String>> {
+    let binding = KnownNotificationBindings::ToastGeneric().and_then(|kind| v.GetBinding(&kind)).or_else(|_| v.Bindings()?.GetAt(0))?;
+    Ok(binding.GetTextElements()?.into_iter().filter_map(|t| t.Text().ok()).map(|s| s.to_string_lossy()).collect())
+}
+
+/// A name for an app that has none: the last word of its id ("Tencent.WeChat").
+fn name_from_id(aumid: &str) -> String {
+    let id = aumid.split('!').next().unwrap_or_default();
+    id.rsplit(['.', '\\', '/']).find(|p| !p.is_empty() && !p.eq_ignore_ascii_case("exe")).unwrap_or_default().to_string()
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64)
 }
 
 fn digest(items: &[NotifItem]) -> u64 {
@@ -343,6 +362,15 @@ mod tests {
         assert!(matches!(next(&rx, soon), Some(Wake::Cmd(Cmd::Dismiss(7)))));
         assert!(next(&rx, soon).is_none());
         drop(windows);
+    }
+
+    #[test]
+    fn an_app_without_a_name_is_called_after_its_id() {
+        assert_eq!(name_from_id("QQ"), "QQ");
+        assert_eq!(name_from_id("Tencent.WeChat"), "WeChat");
+        assert_eq!(name_from_id(r"{6D80}\\Tools\\notes.exe"), "notes");
+        assert_eq!(name_from_id("Maker.App_1x!Main"), "App_1x");
+        assert_eq!(name_from_id(""), "");
     }
 
     #[test]

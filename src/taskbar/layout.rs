@@ -117,6 +117,12 @@ impl Default for Contents {
     }
 }
 
+/// How much the clock, the language, the speed and the battery grow with icons
+/// `k` times as large: a little, or the text soon shouts beside them (#459).
+pub fn text_scale(k: f32) -> f32 {
+    1.0 + (k - 1.0) * 0.3
+}
+
 /// Lays out a dock `thick` DIPs thick that may be at most `max_len` long,
 /// with Start's and the apps' buttons `button` long.
 pub fn layout_dock(thick: f32, max_len: f32, vertical: bool, contents: Contents, button: f32) -> DockParts {
@@ -124,6 +130,7 @@ pub fn layout_dock(thick: f32, max_len: f32, vertical: bool, contents: Contents,
     // The status area grows with the apps' icons, so the tray and the rest
     // stay in the same proportion to them.
     let k = button / BUTTON_W;
+    let t = text_scale(k);
     let (chevron_w, tray_w) = if compact_status_icons { (COMPACT_CHEVRON_W, COMPACT_TRAY_W) } else { (CHEVRON_W, TRAY_W) };
     let (chevron_w, tray_w) = (chevron_w * k, tray_w * k);
     let cell = |at: f32, size: f32| {
@@ -136,7 +143,7 @@ pub fn layout_dock(thick: f32, max_len: f32, vertical: bool, contents: Contents,
         (false, false) => BATTERY_LEN,
     };
     let clock_len = if vertical { CLOCK_LEN_V } else { CLOCK_LEN };
-    let (battery_len, clock_len) = (battery_len * k, clock_len * k);
+    let (battery_len, clock_len) = (battery_len * t, clock_len * t);
     let battery_len = if battery { battery_len } else { 0.0 };
     let clock_len = if clock { clock_len } else { 0.0 };
     // With nothing after it, there is nothing to divide; the bin has a line
@@ -146,17 +153,17 @@ pub fn layout_dock(thick: f32, max_len: f32, vertical: bool, contents: Contents,
     let mic_len = if mic { tray_w } else { 0.0 };
     let net_len = match (net, net_speed, vertical) {
         (_, false, _) => tray_w,
-        (true, true, false) => tray_w + SPEED_LEN * k,
-        (true, true, true) => tray_w + SPEED_LEN_V * k,
-        (false, true, false) => SPEED_ALONE_LEN * k,
-        (false, true, true) => SPEED_LEN_V * k,
+        (true, true, false) => tray_w + SPEED_LEN * t,
+        (true, true, true) => tray_w + SPEED_LEN_V * t,
+        (false, true, false) => SPEED_ALONE_LEN * t,
+        (false, true, true) => SPEED_LEN_V * t,
     };
     let net = net || net_speed;
     let icons_len = if net { net_len } else { 0.0 } + tray_w * (usize::from(sound) + usize::from(quick)) as f32;
     let lang_len = match (lang, vertical) {
         (false, _) => 0.0,
-        (true, false) => LANG_LEN * k,
-        (true, true) => LANG_LEN_V * k,
+        (true, false) => LANG_LEN * t,
+        (true, true) => LANG_LEN_V * t,
     };
     let tail = divider_len + if chevron { chevron_w } else { 0.0 } + tray_w * tray as f32 + mic_len + lang_len + icons_len + battery_len + clock_len + desktop_len;
     let search_len = if search { button } else { 0.0 };
@@ -357,7 +364,19 @@ mod tests {
                     len(p.quick.unwrap()), len(p.battery.unwrap()), len(p.clock.unwrap()),
                 ]
             };
-            assert_eq!(lengths(&bigger), lengths(&normal).map(|l| l * 1.5), "vertical={vertical}");
+            let (was, now) = (lengths(&normal), lengths(&bigger));
+            for (i, (a, b)) in was.into_iter().zip(now).enumerate() {
+                // The language, the battery and the clock are text; the network is
+                // an icon with its speed.
+                let text = match i {
+                    3 | 7 | 8 => a,
+                    4 if vertical => SPEED_LEN_V,
+                    4 => SPEED_LEN,
+                    _ => 0.0,
+                };
+                let want = (a - text) * 1.5 + text * text_scale(1.5);
+                assert!((b - want).abs() < 0.01, "vertical={vertical}, {i}: {a} to {b}");
+            }
             let len = |r: RectF| if vertical { r.h } else { r.w };
             assert_eq!(len(bigger.desktop.unwrap()), len(normal.desktop.unwrap()));
         }
@@ -381,12 +400,12 @@ mod tests {
                     }
                     near(len(compact.chevron.unwrap()), COMPACT_CHEVRON_W * k);
                     let speed = if net_speed { if vertical { SPEED_LEN_V } else { SPEED_LEN } } else { 0.0 };
-                    near(len(compact.net.unwrap()), (COMPACT_TRAY_W + speed) * k);
-                    near(len(compact.battery.unwrap()), (if vertical { COMPACT_BATTERY_LEN_V } else { COMPACT_BATTERY_LEN }) * k);
+                    near(len(compact.net.unwrap()), COMPACT_TRAY_W * k + speed * text_scale(k));
+                    near(len(compact.battery.unwrap()), (if vertical { COMPACT_BATTERY_LEN_V } else { COMPACT_BATTERY_LEN }) * text_scale(k));
                     for (a, b) in [(normal.clock, compact.clock), (normal.lang, compact.lang), (normal.desktop, compact.desktop)] {
                         near(len(a.unwrap()), len(b.unwrap()));
                     }
-                    near(normal.len - compact.len, 46.0 * k);
+                    near(normal.len - compact.len, 42.0 * k + 4.0 * text_scale(k));
                 }
             }
         }

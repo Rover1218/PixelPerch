@@ -433,12 +433,15 @@ pub fn launch_app(id: &str) -> bool {
     valid_app_id(id) && invoke_item(&format!("{APPS_FOLDER_SHELL}{id}"))
 }
 
-/// The version in a folder named `app-<version>`, to compare.
+/// The version in a folder named `app-<version>`, or with another word in
+/// front (`phoenix-2.0.102170`), to compare.
 fn version_of(dir: &str) -> Option<Vec<u64>> {
-    dir.to_lowercase().strip_prefix("app-")?.split('.').map(|p| p.parse().ok()).collect()
+    let (word, version) = dir.split_once('-')?;
+    let named = word.eq_ignore_ascii_case("app") || (version.contains('.') && !word.is_empty() && word.chars().all(char::is_alphabetic));
+    named.then(|| version.split('.').map(|p| p.parse().ok()).collect())?
 }
 
-/// The newest `app-<version>` among a folder's `dirs`.
+/// The newest version folder among a folder's `dirs`.
 pub fn newest_version(dirs: &[String]) -> Option<&str> {
     dirs.iter().filter_map(|d| version_of(d).map(|v| (v, d))).max_by(|a, b| a.0.cmp(&b.0)).map(|(_, d)| d.as_str())
 }
@@ -577,6 +580,11 @@ mod tests {
         let dirs = ["app-1.0.9100".to_string(), "app-1.0.10".to_string(), "packages".to_string(), "app-1.0.9213".to_string()];
         assert_eq!(newest_version(&dirs), Some("app-1.0.9213"));
         assert_eq!(newest_version(&["packages".to_string()]), None);
+        // Discord went on to folders with another name (#484).
+        let on = ["app-1.0.9213".to_string(), "phoenix-2.0.102170".to_string(), "en-US".to_string()];
+        assert_eq!(newest_version(&on), Some("phoenix-2.0.102170"));
+        assert_eq!(moved_to(r"C:\L\Discord\phoenix-2.0.1\Discord.exe", &on), Some(r"C:\L\Discord\phoenix-2.0.102170\Discord.exe".to_string()));
+        assert_eq!(moved_to(r"C:\L\Tools\my-tool\a.exe", &on), None, "not a version");
         let old = r"C:\L\Discord\app-1.0.9100\Discord.exe";
         assert_eq!(moved_to(old, &dirs), Some(r"C:\L\Discord\app-1.0.9213\Discord.exe".to_string()));
         // Not a version folder: nothing to look for.
