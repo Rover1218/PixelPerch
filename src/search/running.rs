@@ -65,8 +65,8 @@ pub fn windows_of<'a>(windows: &'a [TaskWindow], keys: &PinKeys, app_name: &str)
 
 /// Programs people keep several windows of: opening one from Search while it
 /// runs gives a new window. Any other comes to the front.
-const MANY_WINDOWS: [&str; 19] = [
-    "code", "code - insiders", "vscodium", "cursor", "windsurf",
+const MANY_WINDOWS: [&str; 20] = [
+    "code", "code - insiders", "vscodium", "cursor", "windsurf", "zed",
     "chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "arc", "zen", "chromium", "librewolf",
     "explorer", "windowsterminal", "wezterm-gui", "alacritty",
 ];
@@ -294,6 +294,7 @@ mod tests {
     fn an_editor_gets_a_new_window_and_a_chat_app_comes_forward() {
         let (code, chat) = (win(1, r"C:\Apps\VS Code\Code.exe"), win(2, r"C:\Apps\Chat\Chat.exe"));
         assert_eq!(opening(&[&code], false, &[]), Opening::Launch);
+        assert_eq!(opening(&[&win(3, r"C:\Programs\Zed\Zed.exe")], false, &[]), Opening::Launch);
         assert_eq!(opening(&[&chat], false, &[]), Opening::Activate(2));
         assert_eq!(opening(&[&chat], true, &[]), Opening::Launch, "asked for");
         assert_eq!(opening(&[], false, &[]), Opening::Launch);
