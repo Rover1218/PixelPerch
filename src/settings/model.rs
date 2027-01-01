@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use crate::config::{Backdrop, Rgba, BarApps, BatteryOpens, QuickButton, StartLogo, BarEdge, BarHide, BarMonitors, BarShape, BarSpeed, BarWidth, ClockDate, Config, Dodge, FollowMode, Idle, KeyOpens, OpenOn, Opens, PANELS, Shape, SortBy, VerticalAlign, with_panel};
+use crate::config::{Backdrop, Rgba, BarApps, BatteryOpens, QuickButton, StartLogo, BarEdge, BarHide, BarMonitors, BarShape, BarSpeed, BarWidth, ClockDate, Config, Dodge, FollowMode, HorizontalAlign, Idle, KeyOpens, OpenOn, Opens, PANELS, Shape, SortBy, VerticalAlign, with_panel};
 use crate::i18n::Lang;
 use crate::layout::{OPEN_WIDTH_MIN, SLIM_H_MAX, SLIM_H_MIN};
 use crate::panels::PanelId;
@@ -392,6 +392,19 @@ pub fn pages() -> Vec<Page> {
                             BarEdge::Left => "left",
                             BarEdge::Right => "right",
                             BarEdge::Top => "top",
+                        },
+                    },
+                ),
+                row(
+                    k!("Icon alignment"),
+                    k!("On a dock at the bottom or top: in the middle, or from the left"),
+                    Control::Choice {
+                        table: "taskbar",
+                        key: "horizontal_align",
+                        options: &[("centre", k!("Centred")), ("left", k!("Left"))],
+                        get: |c| match c.taskbar.horizontal_align {
+                            HorizontalAlign::Left => "left",
+                            HorizontalAlign::Centre => "centre",
                         },
                     },
                 ),
@@ -821,7 +834,7 @@ mod tests {
             .collect();
         assert_eq!(
             keys,
-            ["enabled", "shape", "width", "edge", "vertical_align", "autohide", "hide", "show_on_notification", "under", "monitors", "apps", "live_preview", "tray", "badges", "start_logo", "start", "search", "start_opens", "search_opens", "win_keys", "mic", "network", "net_speed", "sound", "show_battery", "language", "ime", "battery", "quick", "clock", "wheel_volume", "middle_close", "recycle_bin", "desktop", "desktop_line", "zoom", "highlight", "speed", "height", "icons", "compact_status_icons", "gap"]
+            ["enabled", "shape", "width", "edge", "horizontal_align", "vertical_align", "autohide", "hide", "show_on_notification", "under", "monitors", "apps", "live_preview", "tray", "badges", "start_logo", "start", "search", "start_opens", "search_opens", "win_keys", "mic", "network", "net_speed", "sound", "show_battery", "language", "ime", "battery", "quick", "clock", "wheel_volume", "middle_close", "recycle_bin", "desktop", "desktop_line", "zoom", "highlight", "speed", "height", "icons", "compact_status_icons", "gap"]
         );
     }
 

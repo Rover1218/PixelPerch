@@ -295,6 +295,7 @@ Windows' taskbar:
 - unread notifications counted on the apps
 - the Recycle Bin, if you want it: click to open, drop files on it to delete them
 - at the bottom, top, left or right, on one screen or all
+- its icons in the middle, or from the left as in older Windows (**Icon alignment**)
 - hanging from the edge like the island, or floating
 - hidden while a window is maximised, always, or never; an app that flashes for
   attention brings it out for a few seconds, or it stays out until you have seen

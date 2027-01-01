@@ -123,7 +123,7 @@ impl Host {
         let room = (screen.0 - beside - 2.0 * AWAY, flyout::menu_max_height(anchor, monitor.rect, s, side) - FROM_DOCK);
         let size = l.wanted_size(room, screen);
         let rect = match what {
-            What::Start => start_rect(anchor, size, monitor.rect, s, side, windows_start_centered()),
+            What::Start => start_rect(anchor, size, monitor.rect, s, side, windows_start_centered() && !self.cfg.from_start(false)),
             What::Search => spot_rect(size, monitor.rect, s),
         };
         let dev = self.launcher_dev.get_or_insert_with(|| self.dev.apart());
@@ -393,8 +393,9 @@ fn windows_start_centered() -> bool {
 }
 
 /// Start's window (px): follows Windows' taskbar alignment on horizontal bars
-/// (centred or left-aligned), or beside its button on vertical bars, with room
-/// around it for the pieces to spring.
+/// (centred or left-aligned; at the left too over a dock that starts there), or
+/// beside its button on vertical bars, with room around it for the pieces to
+/// spring.
 fn start_rect(anchor: RectI, size: (f32, f32), screen: RectI, scale: f32, side: Side, centered: bool) -> RectI {
     let px = |v: f32| (v * scale).round() as i32;
     let m = px(layout::MARGIN);

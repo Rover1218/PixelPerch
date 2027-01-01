@@ -172,6 +172,7 @@ fn same_bars(a: &TaskbarCfg, b: &TaskbarCfg) -> bool {
         && a.shape == b.shape
         && a.edge == b.edge
         && a.vertical_align == b.vertical_align
+        && a.horizontal_align == b.horizontal_align
         && a.width == b.width
         && a.height_dip() == b.height_dip()
         && a.gap_dip() == b.gap_dip()

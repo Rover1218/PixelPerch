@@ -803,6 +803,8 @@ Turn on PixelPerch's taskbar to choose them here.	開啟 PixelPerch 的工作列
 Hidden	隱藏
 Centred	置中
 From the top	頂部
+Icon alignment	圖示對齊方式
+On a dock at the bottom or top: in the middle, or from the left	工作列在底部或頂端時：置中，或從左側開始
 Icons on a side dock	側邊工作列上的圖示
 Start at the top and add below, or centred along the side	從頂部開始並向下新增，或沿側邊置中
 Player doesn't report progress	該播放器未向系統回報進度

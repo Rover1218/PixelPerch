@@ -683,8 +683,9 @@ New in 1.4.0 (2026-12-22):
   notes over it. A new file worth keeping goes into `FILES` there. Calendar links,
   clipboard and screen time stay out on purpose.
 - **Dock:** a button for each browser profile (#179), names for the icons under
-  "^" (#177), icons from the top on a side dock (`vertical_align`, #233), only the
-  clock on docks without the tray (#213), each keyboard language once (#240), a
+  "^" (#177), icons from the top on a side dock (`vertical_align`, #233) or from the left on
+  one at the bottom or top (`horizontal_align`, #485; our Start then opens at the
+  left too), only the clock on docks without the tray (#213), each keyboard language once (#240), a
   click on the dock closes an open menu (#187), an order for the items beside the
   clock (#254), IME mode (#274), a tucked dock that comes out for a flashing app
   (#293), a click on our own button opens Settings (`launch.rs`, #231,

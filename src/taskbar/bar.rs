@@ -31,7 +31,7 @@ use super::hide::{self, Hiding, Place};
 use super::drop;
 use super::layout::{BUTTON_W, Contents, DOCK_PAD, DockParts, SPEED_LEN_V, TRAY_W, layout_dock, stretch};
 use super::lens::{GROWTH, Lens};
-use crate::config::{BarShape, Rgba, StartLogo, StatusItem, TaskbarCfg, Theme, VerticalAlign, resolved_status_order};
+use crate::config::{BarShape, Rgba, StartLogo, StatusItem, TaskbarCfg, Theme, resolved_status_order};
 use crate::controls::panel::{battery_color, battery_glyph};
 use crate::layout::{RectF, RectI};
 use crate::log;
@@ -329,8 +329,8 @@ pub struct Bar {
     hang: Option<Edge>,
     /// Along the screen's whole edge rather than fitted to its contents.
     pub full: bool,
-    /// Down a side: icons start at the top rather than being centred.
-    top: bool,
+    /// The icons start at the top or left end rather than being centred.
+    from_start: bool,
     status_order: [StatusItem; 8],
     compact_status_icons: bool,
 }
@@ -434,10 +434,10 @@ impl Bar {
         let notch = cfg.shape == BarShape::Notch;
         let hang = notch.then(|| edge_of(side));
         let full = cfg.width == crate::config::BarWidth::Full;
-        let top = cfg.vertical_align == VerticalAlign::Top;
+        let from_start = cfg.from_start(side.is_vertical());
         let (edge, _) = flat(full, gap);
         let area = geometry::reserve_rect(mon.rect, mon.scale, thick + ZOOM_ROOM, edge, side);
-        let first = geometry::dock_rect(area, mon.scale, thick, edge, thick, side, top);
+        let first = geometry::dock_rect(area, mon.scale, thick, edge, thick, side, from_start);
         let hwnd = create_window(first)?;
         let visual = match IslandVisual::new(dev, hwnd) {
             Ok(v) => v,
@@ -476,7 +476,7 @@ impl Bar {
             gap,
             hang,
             full,
-            top,
+            from_start,
             status_order: resolved_status_order(&cfg.status_order),
             compact_status_icons: cfg.compact_status_icons,
         };
@@ -501,7 +501,7 @@ impl Bar {
 
     /// Where a dock goes for contents of length `len` (DIP).
     fn dock_for(&self, len: f32) -> RectI {
-        geometry::dock_rect(self.area, self.monitor.scale, self.thick + ZOOM_ROOM, self.edge_gap(), self.dock_len(len), self.side, self.top)
+        geometry::dock_rect(self.area, self.monitor.scale, self.thick + ZOOM_ROOM, self.edge_gap(), self.dock_len(len), self.side, self.from_start)
     }
 
     /// Between the dock and the screen's edge (DIP): none while full width.
@@ -750,7 +750,7 @@ impl Bar {
             compact_status_icons: self.compact_status_icons,
         };
         let parts = layout_dock(self.thick + ZOOM_ROOM, span, vertical, contents, BUTTON_W * self.icons);
-        let parts = if self.full { stretch(&parts, span, vertical, self.top) } else { parts };
+        let parts = if self.full { stretch(&parts, span, vertical, self.from_start) } else { parts };
         let dock = self.dock_for(parts.len);
         if let Err(e) = self.spring_to(dock) {
             log::debug(&format!("taskbar resize failed: {e}"));

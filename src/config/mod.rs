@@ -501,6 +501,16 @@ pub enum VerticalAlign {
     Top,
 }
 
+/// Where a dock along the bottom or top starts its icons.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum HorizontalAlign {
+    #[default]
+    Centre,
+    /// From the left, as Windows' taskbar can: new apps are added after the last one.
+    Left,
+}
+
 /// Which monitors get a taskbar (or its tray icons).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
@@ -719,6 +729,8 @@ pub struct TaskbarCfg {
     pub speed: BarSpeed,
     /// On a dock down a side: start its icons at the top or centre them.
     pub vertical_align: VerticalAlign,
+    /// On a dock along the bottom or top: centre its icons or start them at the left (#485).
+    pub horizontal_align: HorizontalAlign,
     /// The Recycle Bin after the apps (#364).
     pub recycle_bin: bool,
     /// A thin strip at the end that shows the desktop.
@@ -808,6 +820,7 @@ impl Default for TaskbarCfg {
             highlight: true,
             speed: BarSpeed::Normal,
             vertical_align: VerticalAlign::Centre,
+            horizontal_align: HorizontalAlign::Centre,
             recycle_bin: false,
             desktop: false,
             desktop_line: true,
@@ -862,6 +875,12 @@ impl TaskbarCfg {
     /// How much larger than usual the app icons are drawn (1..=1.5).
     pub fn icon_scale(&self) -> f32 {
         self.icons.clamp(100.0, 150.0) / 100.0
+    }
+
+    /// Whether the icons start at the dock's top or left end instead of in the
+    /// middle. Each direction has a choice of its own.
+    pub fn from_start(&self, vertical: bool) -> bool {
+        if vertical { self.vertical_align == VerticalAlign::Top } else { self.horizontal_align == HorizontalAlign::Left }
     }
 
     /// The space between the dock and its edge: none for a notch.
@@ -1419,6 +1438,16 @@ speed = \"quick\"
     fn taskbar_vertical_align_defaults_to_centre_and_parses_top() {
         assert_eq!(parse("").unwrap().taskbar.vertical_align, VerticalAlign::Centre);
         assert_eq!(parse("[taskbar]\nvertical_align = \"top\"\n").unwrap().taskbar.vertical_align, VerticalAlign::Top);
+    }
+
+    #[test]
+    fn each_direction_of_the_dock_has_its_own_alignment() {
+        let t = parse("").unwrap().taskbar;
+        assert!(!t.from_start(false) && !t.from_start(true), "centred until chosen");
+        let left = parse("[taskbar]\nhorizontal_align = \"left\"\n").unwrap().taskbar;
+        assert!(left.from_start(false) && !left.from_start(true));
+        let top = parse("[taskbar]\nvertical_align = \"top\"\n").unwrap().taskbar;
+        assert!(!top.from_start(false) && top.from_start(true));
     }
 
     #[test]
