@@ -95,6 +95,7 @@ impl Link {
 pub enum AppCmd {
     Open,
     AsAdmin,
+    ShowInFolder,
     Pin,
     Unpin,
     ToFront,
@@ -108,6 +109,7 @@ impl AppCmd {
         match self {
             AppCmd::Open => k!("Open"),
             AppCmd::AsAdmin => k!("Run as administrator"),
+            AppCmd::ShowInFolder => k!("Show in folder"),
             AppCmd::Pin => k!("Pin to Start"),
             AppCmd::Unpin => k!("Unpin from Start"),
             AppCmd::ToFront => k!("Move to front"),
@@ -121,6 +123,7 @@ impl AppCmd {
         match self {
             AppCmd::Open => '\u{E8A7}',
             AppCmd::AsAdmin => '\u{E7EF}',
+            AppCmd::ShowInFolder => '\u{E838}',
             AppCmd::Pin | AppCmd::ToDock => '\u{E718}',
             AppCmd::Unpin | AppCmd::OffDock => '\u{E77A}',
             AppCmd::ToFront => '\u{E898}',
@@ -324,10 +327,13 @@ fn moved(list: &[String], from: usize, to: usize) -> Vec<String> {
 
 /// The menu of an app: `pinned` is its place among Start's pins. Packaged apps
 /// get "Run as administrator" only when Windows Shell exposes the `runas` verb.
-fn commands(pinned: Option<usize>, on_dock: bool, can_admin: bool) -> Vec<AppCmd> {
+fn commands(pinned: Option<usize>, on_dock: bool, can_admin: bool, show_in_folder: bool) -> Vec<AppCmd> {
     let mut out = vec![AppCmd::Open];
     if can_admin {
         out.push(AppCmd::AsAdmin);
+    }
+    if show_in_folder {
+        out.push(AppCmd::ShowInFolder);
     }
     out.push(if pinned.is_some() { AppCmd::Unpin } else { AppCmd::Pin });
     if pinned.is_some_and(|i| i > 0) {
@@ -1085,7 +1091,8 @@ impl Launcher {
         let pinned = self.pins.iter().position(|p| known.same_app(p, &entry));
         let on_dock = self.dock.iter().any(|p| known.same_app(p, &entry));
         let name = self.name_of(&entry);
-        let cmds = commands(pinned, on_dock, pins::can_run_as_admin(&entry));
+        let show_in_folder = key_down(VK_SHIFT) && pins::program_file(&entry).is_some();
+        let cmds = commands(pinned, on_dock, pins::can_run_as_admin(&entry), show_in_folder);
         self.open_card(Card::App { name, cmds, entry, at });
         true
     }
@@ -1322,6 +1329,13 @@ impl Launcher {
             AppCmd::AsAdmin => {
                 let_come_forward();
                 pins::launch_as_admin(&entry);
+                return Reply::asks(Todo::Opened);
+            }
+            AppCmd::ShowInFolder => {
+                if let Some(path) = pins::program_file(&entry) {
+                    let_come_forward();
+                    crate::search::shell::show_in_folder(&path);
+                }
                 return Reply::asks(Todo::Opened);
             }
             AppCmd::Uninstall => {

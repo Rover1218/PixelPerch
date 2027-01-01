@@ -338,6 +338,37 @@ fn file_explorer_keys() -> PinKeys {
     PinKeys { aumid: Some("Microsoft.Windows.Explorer".into()), exe: Some(format!("{windows}\\explorer.exe")) }
 }
 
+/// Whether `path` points to a classic desktop program (`.exe`), excluding
+/// unexpanded GUID prefixes, `WindowsApps` packages, `shell:` virtual paths,
+/// and `ms-settings:` URIs.
+fn is_program_path(p: &str) -> bool {
+    let lower = p.to_ascii_lowercase();
+    !p.is_empty() && !p.starts_with('{') && lower.ends_with(".exe") && !lower.contains("\\windowsapps\\")
+}
+
+/// The target `.exe` file for a Start menu entry, if it has one.
+/// For `.lnk` shortcuts, resolves the program it opens (never the `.lnk` itself).
+/// Desktop apps with a custom AUMID (without `!`) are resolved via `program_of_app`.
+/// Returns `None` for packaged/Store apps, virtual `shell:` folders, and `ms-settings:` pages.
+pub fn program_file(entry: &str) -> Option<String> {
+    match pin_target(entry) {
+        PinTarget::App(id) if id.starts_with('{') => {
+            let p = expand_known_folder(&id, known_folder);
+            is_program_path(&p).then_some(p)
+        }
+        PinTarget::App(id) if !id.contains('!') => program_of_app(&id).filter(|p| is_program_path(p)),
+        PinTarget::App(_) => None,
+        PinTarget::Path(p) if p.to_ascii_lowercase().ends_with(".lnk") => {
+            let keys = link_keys(&p);
+            keys.exe.filter(|e| is_program_path(e))
+        }
+        PinTarget::Path(p) => {
+            let p = current_path(&p);
+            is_program_path(&p).then_some(p)
+        }
+    }
+}
+
 /// What identifies a pin's windows.
 pub fn keys_for(entry: &str) -> PinKeys {
     match pin_target(entry) {
@@ -697,6 +728,15 @@ mod tests {
     fn pin_entries_name_an_app_or_a_path() {
         assert_eq!(pin_target("SHELL:AppsFolder\\Pkg!App"), PinTarget::App("Pkg!App".into()));
         assert_eq!(pin_target("E:\\x.exe"), PinTarget::Path("E:\\x.exe".into()));
+    }
+
+    #[test]
+    fn program_file_returns_only_desktop_executables() {
+        assert_eq!(program_file("C:\\Tools\\app.exe"), Some("C:\\Tools\\app.exe".into()));
+        assert_eq!(program_file("shell:AppsFolder\\Pkg!App"), None);
+        assert_eq!(program_file("shell:My Pictures"), None);
+        assert_eq!(program_file("ms-settings:display"), None);
+        assert_eq!(program_file("C:\\Tools\\missing.lnk"), None);
     }
 
     fn list(v: &[&str]) -> Vec<String> {
