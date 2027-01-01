@@ -240,6 +240,7 @@ How quickly the island opens and closes
 How thick the dock is
 How thick the line is over maximised windows
 IME mode
+ISO: week 1 has the year's first Thursday
 Icon size
 Icon zoom
 Icons by the clock
@@ -738,6 +739,8 @@ Wallpaper
 Wallpapers
 Weather
 Website
+Week 1 has 1 January
+Week numbers
 Weekday
 What drops down from the island
 What the closed island shows

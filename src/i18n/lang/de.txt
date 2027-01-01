@@ -852,3 +852,6 @@ Tabs that Alt+1, Alt+2… open; 0 is off	Tabs, die Alt+1, Alt+2… öffnen; 0 = 
 Search key opens	Suchtaste öffnet
 The Search tab, or the dock's own Search while the dock is on	Den Tab „Suche“ oder, solange das Dock an ist, die eigene Suche des Docks
 Dock	Dock
+Week numbers	Kalenderwochen
+ISO: week 1 has the year's first Thursday	ISO: KW 1 enthält den ersten Donnerstag des Jahres
+Week 1 has 1 January	KW 1 enthält den 1. Januar

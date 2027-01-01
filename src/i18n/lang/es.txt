@@ -852,3 +852,6 @@ Tabs that Alt+1, Alt+2… open; 0 is off	Pestañas que abren Alt+1, Alt+2…; 0 
 Search key opens	La tecla de búsqueda abre
 The Search tab, or the dock's own Search while the dock is on	La pestaña Buscar o, con el dock activado, la búsqueda propia del dock
 Dock	Dock
+Week numbers	Números de semana
+ISO: week 1 has the year's first Thursday	ISO: la semana 1 tiene el primer jueves del año
+Week 1 has 1 January	Semana 1 con el 1 de enero

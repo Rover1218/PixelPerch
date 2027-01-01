@@ -722,6 +722,11 @@ Planned for 1.4.3 (the owner's list; not built yet unless it says so):
   block has inside (`also`) has to be named there. Case, accents (`i18n::plain`) and
   hyphens don't count. `ui::ime::Typing` is the whole keyboard of a window with one
   box, composing keyboards included; the island and the launcher still have that by hand.
+- Built already: **work weeks** (#451, `[calendar] week_numbers`, "iso" at first):
+  "january" makes the week with 1 January week 1, from the day Windows starts weeks on
+  (`week_from_january` in `calendar/dates.rs`, the same as Excel's WEEKNUM). A year
+  can still have a week 53 then, though rarely: 2022, 2028 and 2033 from Sunday; 2023,
+  2028 and 2034 from Monday.
 - **Starting while the graphics driver isn't ready** (#462): wait and try again,
   where `App::new` gives up now.
 - Built already: **Chinese place names in every spelling** (#498,

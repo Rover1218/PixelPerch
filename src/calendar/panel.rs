@@ -11,7 +11,7 @@ use super::feeds;
 use super::ics::Event;
 use super::remind::{self, Reminder, Reminders, when_text};
 use super::words::{self, DAY_MIN, Why};
-use crate::config::{Rgba, data_dir};
+use crate::config::{Rgba, WeekNumbers, data_dir};
 use crate::events::{AppEvent, EventSender};
 use crate::layout::RectF;
 use crate::panels::{Ctx, Panel, PanelId, StripIndicator};
@@ -81,6 +81,7 @@ pub struct CalendarPanel {
     month: Month,
     picked: Day,
     week_starts: u8,
+    week_numbers: WeekNumbers,
     /// Wheel movement not yet worth a month.
     wheel: i32,
     /// Where the months are scrolled to while they glide (a month number with
@@ -108,6 +109,7 @@ impl CalendarPanel {
             month: Month::of(today),
             picked: today,
             week_starts: 0,
+            week_numbers: WeekNumbers::Iso,
             wheel: 0,
             month_pos: None,
             grid_h: 0.0,
@@ -162,6 +164,13 @@ impl CalendarPanel {
         self.first = if events > 0 { 0 } else { self.reminders.on(d).iter().position(|r| !r.said).unwrap_or(0) };
     }
 
+    fn week_of(&self, d: Day) -> u8 {
+        match self.week_numbers {
+            WeekNumbers::Iso => d.week(),
+            WeekNumbers::January => d.week_from_january(self.week_starts),
+        }
+    }
+
     fn draw_day(&self, p: &mut Painter, r: RectF, today: Day) {
         let theme = p.theme.clone();
         let d = self.picked;
@@ -171,7 +180,7 @@ impl CalendarPanel {
         p.text(&d.day.to_string(), RectF { y: r.y - 4.0, w: nw, ..r }, &number);
         let side = RectF { x: r.x + nw + 10.0, w: r.w - nw - 10.0, ..r };
         p.text(&d.text("dddd"), RectF { h: 20.0, ..side }, &line(14.5, 600, theme.accent));
-        p.text(&format!("{}  ·  {}", distance(d, today), trf("W{}", &[&d.week()])), RectF { y: r.y + 19.0, h: 17.0, ..side }, &line(12.0, 400, theme.subtext));
+        p.text(&format!("{}  ·  {}", distance(d, today), trf("W{}", &[&self.week_of(d)])), RectF { y: r.y + 19.0, h: 17.0, ..side }, &line(12.0, 400, theme.subtext));
         p.text(&clock_text().0, RectF { y: r.y + 35.0, h: 19.0, ..side }, &line(13.5, 600, theme.text));
     }
 
@@ -461,8 +470,9 @@ impl Panel for CalendarPanel {
         PanelId::Calendar
     }
 
-    fn on_open(&mut self, _ctx: &mut Ctx) {
+    fn on_open(&mut self, ctx: &mut Ctx) {
         self.week_starts = week_start();
+        self.week_numbers = ctx.cfg.calendar.week_numbers;
         self.wheel = 0;
         self.go_to(Day::today());
         self.reminders.see();
@@ -683,6 +693,17 @@ mod tests {
         assert_eq!(fitting(&many, 99, 100.0, 15.0), (4, 3));
         // Long ones: at least one always shows.
         assert_eq!(fitting(&[25.0, 89.0, 25.0], 1, 80.0, 15.0), (1, 1));
+    }
+
+    #[test]
+    fn weeks_are_counted_as_chosen_from_the_day_the_month_shows_first() {
+        let mut c = CalendarPanel::bare();
+        let (sunday, friday) = (Day { year: 2027, month: 1, day: 3 }, Day { year: 2027, month: 1, day: 1 });
+        assert_eq!((c.week_of(friday), c.week_of(sunday)), (53, 53));
+        c.week_numbers = WeekNumbers::January;
+        assert_eq!((c.week_of(friday), c.week_of(sunday)), (1, 1), "weeks from Monday");
+        c.week_starts = 6;
+        assert_eq!((c.week_of(friday), c.week_of(sunday)), (1, 2), "from Sunday");
     }
 
     #[test]

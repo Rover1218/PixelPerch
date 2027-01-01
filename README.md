@@ -240,6 +240,10 @@ found. There is no sign-in, and PixelPerch only reads the calendar, every half
 hour. Ten minutes before an event, the island says so; that can be switched
 off on the same page.
 
+The tab also says which week the picked day is in, by ISO. If week 1 is the one
+with 1 January where you work, as in the US, choose that in **Settings, Calendar,
+Week numbers**.
+
 ### The file shelf
 
 Hold the files over the pill until it opens, and drop them on "Keep on the

@@ -853,3 +853,6 @@ Tabs that Alt+1, Alt+2… open; 0 is off	כרטיסיות שנפתחות עם Al
 Search key opens	מקש החיפוש פותח
 The Search tab, or the dock's own Search while the dock is on	את כרטיסיית החיפוש, או את החיפוש של תחנת העגינה כשהיא פועלת
 Dock	תחנת עגינה
+Week numbers	מספרי שבועות
+ISO: week 1 has the year's first Thursday	ISO: שבוע 1 כולל את יום חמישי הראשון בשנה
+Week 1 has 1 January	שבוע 1 כולל את 1 בינואר

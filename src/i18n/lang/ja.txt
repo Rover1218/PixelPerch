@@ -852,3 +852,6 @@ Tabs that Alt+1, Alt+2… open; 0 is off	Alt+1、Alt+2… で開くタブの数�
 Search key opens	検索のキーで開くもの
 The Search tab, or the dock's own Search while the dock is on	検索タブ、またはドックがオンの間はドックの検索
 Dock	ドック
+Week numbers	週番号
+ISO: week 1 has the year's first Thursday	ISO: その年の最初の木曜日を含む週が第 1 週
+Week 1 has 1 January	1 月 1 日を含む週が第 1 週

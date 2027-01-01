@@ -685,6 +685,16 @@ pub fn pages() -> Vec<Page> {
             rows: vec![
                 row(k!("Your calendars"), k!("Google Calendar, Outlook or Todoist, by their secret link"), Control::Calendars),
                 row(k!("A note before events"), k!("On the island, 10 minutes before each one starts"), toggle("calendar", "notes", |c| c.calendar.notes)),
+                row(
+                    k!("Week numbers"),
+                    k!("ISO: week 1 has the year's first Thursday"),
+                    Control::Choice {
+                        table: "calendar",
+                        key: "week_numbers",
+                        options: &[("iso", "ISO"), ("january", k!("Week 1 has 1 January"))],
+                        get: |c| c.calendar.week_numbers.name(),
+                    },
+                ),
             ],
         },
         Page {

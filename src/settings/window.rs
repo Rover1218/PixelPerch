@@ -2012,7 +2012,7 @@ mod tests {
         set(Lang::He);
         for (theme, light) in [("dark", false), ("light", true)] {
             widgets::set_light(light);
-            for (title, name) in [("Appearance", "appearance"), ("General", "general")] {
+            for (title, name) in [("Appearance", "appearance"), ("General", "general"), ("Calendar", "calendar")] {
                 let mut v = view(title, Pointer::default());
                 if light {
                     v.cfg = config::parse("theme = \"light\"").expect("config");

@@ -852,3 +852,6 @@ Tabs that Alt+1, Alt+2… open; 0 is off	Onglets ouverts par Alt+1, Alt+2… ; 0
 Search key opens	La touche de recherche ouvre
 The Search tab, or the dock's own Search while the dock is on	L'onglet Recherche ou, quand le dock est activé, la recherche du dock
 Dock	Dock
+Week numbers	Numéros de semaine
+ISO: week 1 has the year's first Thursday	ISO : la semaine 1 contient le premier jeudi de l'année
+Week 1 has 1 January	Semaine 1 avec le 1er janvier

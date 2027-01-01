@@ -852,3 +852,6 @@ Tabs that Alt+1, Alt+2… open; 0 is off	Alt+1, Alt+2… ile açılan sekmeler; 
 Search key opens	Arama tuşu şunu açar
 The Search tab, or the dock's own Search while the dock is on	Arama sekmesini veya dock açıkken dock'un kendi aramasını
 Dock	Dock
+Week numbers	Hafta numaraları
+ISO: week 1 has the year's first Thursday	ISO: 1. hafta, yılın ilk perşembesinin olduğu haftadır
+Week 1 has 1 January	1 Ocak 1. haftada

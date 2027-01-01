@@ -852,3 +852,6 @@ Tabs that Alt+1, Alt+2… open; 0 is off	用 Alt+1、Alt+2… 打开的标签页
 Search key opens	搜索快捷键打开
 The Search tab, or the dock's own Search while the dock is on	“搜索”标签页，或在程序坞开启时打开程序坞自己的搜索
 Dock	程序坞
+Week numbers	周数
+ISO: week 1 has the year's first Thursday	ISO：第 1 周包含当年第一个星期四
+Week 1 has 1 January	第 1 周包含 1 月 1 日
