@@ -366,8 +366,10 @@ fn still_to_ask(silent: &[TrayId], asked: &mut Vec<(TrayId, u32)>) -> bool {
 fn follow_explorer(shared: &Shared, finder: &mut Finder, whose: Whose) {
     let Some(explorer) = explorer::explorer_main_tray() else { return };
     // Asked outside the lock: Explorer may be slow.
-    finder.look(explorer);
     let adopted = lock(&shared.store).adopted();
+    if whose == Whose::Everyone || !adopted.is_empty() {
+        finder.look(explorer);
+    }
     let gone: Vec<TrayId> = adopted.into_iter().filter(|i| finder.let_go(explorer, *i)).map(|(id, ..)| id).collect();
     if !gone.is_empty() && lock(&shared.store).drop_adopted(&gone) {
         log::debug(&format!("tray: {} icon(s) Windows' taskbar let go of", gone.len()));
@@ -565,7 +567,15 @@ fn on_icon(m: &TrayMsg, wp: WPARAM, lp: LPARAM) -> LRESULT {
     let icon = if m.flags & NIF_ICON != 0 && m.icon != 0 { copy_icon(m.icon) } else { None };
     let m = &with_usable_picture(m, icon.is_some());
     let exe = if m.op == NIM_ADD { exe_of(m.hwnd) } else { String::new() };
-    let Some((mut accepted, mut changed)) = SHARED.with_borrow(|s| s.as_ref().map(|s| lock(&s.store).apply(m, icon.clone(), &exe))) else {
+    let from_toolbars = !crate::winver::is_11();
+    let applied = SHARED.with_borrow(|s| {
+        let mut store = lock(&s.as_ref()?.store);
+        if from_toolbars {
+            store.learn_guid(m);
+        }
+        Some(store.apply(m, icon.clone(), &exe))
+    });
+    let Some((mut accepted, mut changed)) = applied else {
         return forward(WM_COPYDATA, wp, lp);
     };
     let answer = forward(WM_COPYDATA, wp, lp);
@@ -575,7 +585,10 @@ fn on_icon(m: &TrayMsg, wp: WPARAM, lp: LPARAM) -> LRESULT {
     }
     if !accepted && m.op == NIM_MODIFY && answer.0 != 0 {
         let exe = exe_of_icon(m);
-        let taken = SHARED.with_borrow(|s| s.as_ref().is_some_and(|s| lock(&s.store).take_missed(m, icon, &exe)));
+        // One that says only its GUID can't be told from those taken from
+        // Windows 10's taskbar, where the next look finds it anyway.
+        let unclear = from_toolbars && m.hwnd == 0;
+        let taken = !unclear && SHARED.with_borrow(|s| s.as_ref().is_some_and(|s| lock(&s.store).take_missed(m, icon, &exe)));
         (accepted, changed) = (true, taken);
     }
     if changed {

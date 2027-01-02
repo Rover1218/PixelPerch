@@ -173,9 +173,12 @@ fn has(known: &[Known], h: &Held) -> bool {
 
 impl Finder {
     /// Looks at Windows 10's taskbar, before the others are asked. Windows 11
-    /// has nothing to read there.
+    /// has nothing to read there. Without an answer it is as it was.
     pub fn look(&mut self, explorer: HWND) {
-        self.bar = if crate::winver::is_11() { None } else { toolbar::held(explorer) };
+        if crate::winver::is_11() {
+            return;
+        }
+        self.bar = toolbar::held(explorer).or_else(|| self.bar.take()).or_else(|| Some(Vec::new()));
     }
 
     /// Whether Explorer let go of an icon we took from it.

@@ -98,6 +98,25 @@ impl<I: Clone> TrayStore<I> {
         true
     }
 
+    /// Windows 10's taskbar doesn't say the GUID of an icon, so one taken from
+    /// there is known by its window. When its app names it by the GUID, it is
+    /// that icon and not one more.
+    pub fn learn_guid(&mut self, m: &TrayMsg) {
+        let id = m.id();
+        if m.guid.is_none() || m.hwnd == 0 || self.icons.iter().any(|t| t.id == id) {
+            return;
+        }
+        let of_window: Vec<(TrayId, u32)> =
+            self.icons.iter().filter(|t| t.hwnd == m.hwnd && matches!(t.id, TrayId::Window(..)) && self.adopted.contains(&t.id)).map(|t| (t.id, t.uid)).collect();
+        let same = of_window.iter().find(|(_, uid)| *uid == m.uid);
+        // An add with another number can be the app's second icon.
+        let only = of_window.first().filter(|_| of_window.len() == 1 && m.op != NIM_ADD);
+        let Some(&(old, _)) = same.or(only) else { return };
+        self.icons.iter_mut().filter(|t| t.id == old).for_each(|t| t.id = id);
+        self.adopted.iter_mut().filter(|a| **a == old).for_each(|a| *a = id);
+        self.snapshot_backed.iter_mut().filter(|s| s.id == old).for_each(|s| s.id = id);
+    }
+
     /// Takes an icon from a change to it, when Windows' taskbar knows the icon
     /// and we don't: it was added while that taskbar was in front of ours, and
     /// its app only sends changes from then on. Windows Security answers with
@@ -309,6 +328,32 @@ mod tests {
         assert_eq!(s.icons()[0].version, 0, "an added icon starts with the plain messages");
         // Now it is an ordinary icon: a second add is refused.
         assert_eq!(s.apply(&add, Some(3), "x.exe"), (false, false));
+    }
+
+    #[test]
+    fn an_icon_taken_by_its_window_is_the_one_its_app_names_by_a_guid() {
+        let held = |hwnd, uid| TrayIcon { id: TrayId::Window(hwnd, uid), hwnd, uid, callback: 0x8001, icon: Some(1), tip: "old".into(), hidden: false, version: 3, exe: "x.exe".into() };
+        let says = |op, hwnd, uid| parse_tray(&nid(op, 956, 4, hwnd, uid, 0, 0, "new", 0, 0, 0, Some(7))).unwrap();
+        let after = |op, hwnd, uid| {
+            let mut s: TrayStore<u8> = TrayStore::default();
+            assert!(s.adopt(held(1, 5)) && s.adopt(held(2, 5)));
+            let m = says(op, hwnd, uid);
+            s.learn_guid(&m);
+            s.apply(&m, None, "x.exe");
+            s
+        };
+        for op in [0, 1] {
+            let s = after(op, 1, 5);
+            assert_eq!(s.icons().len(), 2, "not one more");
+            assert_eq!((s.icons()[0].id, s.icons()[0].tip.as_str(), s.icons()[0].icon), (TrayId::Guid(7), "new", Some(1)));
+        }
+        assert_eq!(after(2, 1, 5).icons().len(), 1, "and it goes when its app takes it away");
+        // Changed under another number: the window has only this one.
+        assert_eq!(after(1, 1, 9).icons()[0].id, TrayId::Guid(7));
+        // Added under another number, it is the app's second icon.
+        assert_eq!(after(0, 1, 9).icons().len(), 3);
+        // Nobody's window, or no window said: nothing is mixed up.
+        assert!(after(1, 3, 5).icons().iter().all(|t| t.tip == "old") && after(1, 0, 5).icons().iter().all(|t| t.tip == "old"));
     }
 
     #[test]

@@ -5,6 +5,7 @@
 //! page is borrowed there and read from here. Nothing of Explorer's is written.
 
 use std::ffi::c_void;
+use std::sync::Mutex;
 
 use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, WPARAM};
 use windows::Win32::System::Diagnostics::Debug::ReadProcessMemory;
@@ -83,8 +84,21 @@ fn toolbars(explorer: HWND) -> Vec<HWND> {
     on_bar.into_iter().chain(under).collect()
 }
 
+/// Pages left behind in a program that didn't answer (see `Page::waiting`).
+static LEFT: Mutex<(u32, u32)> = Mutex::new((0, 0));
+/// After that many it isn't asked again until it has started anew.
+const MOST_LEFT: u32 = 4;
+
+/// How many pages were left in `pid`, with `more` now.
+fn left(pid: u32, more: u32) -> u32 {
+    let mut l = LEFT.lock().unwrap_or_else(|e| e.into_inner());
+    *l = (pid, if l.0 == pid { l.1 + more } else { more });
+    l.1
+}
+
 /// A page of memory in another program.
 struct Page {
+    pid: u32,
     process: HANDLE,
     at: *mut c_void,
     /// The toolbar didn't answer in time and may still write to it: then it
@@ -94,6 +108,9 @@ struct Page {
 
 impl Page {
     fn borrow(pid: u32) -> Option<Page> {
+        if left(pid, 0) >= MOST_LEFT {
+            return None;
+        }
         let process = unsafe { OpenProcess(PROCESS_VM_OPERATION | PROCESS_VM_READ, false, pid) }.map_err(|e| log::debug(&format!("tray: Explorer can't be read: {e}"))).ok()?;
         let at = unsafe { VirtualAllocEx(process, None, PAGE, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE) };
         if at.is_null() {
@@ -102,7 +119,7 @@ impl Page {
             }
             return None;
         }
-        Some(Page { process, at, waiting: false })
+        Some(Page { pid, process, at, waiting: false })
     }
 
     fn ask(&mut self, bar: HWND, msg: u32, wp: usize, lp: isize) -> Option<isize> {
@@ -152,15 +169,21 @@ impl Page {
             return Some(String::new());
         }
         let n = self.ask(bar, TB_GETBUTTONTEXTW, command as usize, self.at as isize + TIP_AT as isize)?.clamp(0, TIP_MOST as isize) as usize;
-        let units: Vec<u16> = (0..n).map_while(|k| self.read::<u16>(self.at as usize + TIP_AT + k * 2)).take_while(|u| *u != 0).collect();
-        Some(String::from_utf16_lossy(&units))
+        let mut units = [0u16; TIP_MOST];
+        let mut got = 0usize;
+        // SAFETY: `units` has room for the `n` (at most TIP_MOST) units asked for.
+        let read = unsafe { ReadProcessMemory(self.process, (self.at as usize + TIP_AT) as *const c_void, units.as_mut_ptr().cast(), n * 2, Some(&mut got)) };
+        let units = if read.is_ok() { &units[..got / 2] } else { &[] };
+        Some(String::from_utf16_lossy(units.split(|u| *u == 0).next().unwrap_or_default()))
     }
 }
 
 impl Drop for Page {
     fn drop(&mut self) {
         unsafe {
-            if !self.waiting {
+            if self.waiting {
+                left(self.pid, 1);
+            } else {
                 let _ = VirtualFreeEx(self.process, self.at, 0, MEM_RELEASE);
             }
             let _ = CloseHandle(self.process);
@@ -256,6 +279,12 @@ mod tests {
         drop(page);
         let _ = other.kill();
         let _ = other.wait();
+    }
+
+    #[test]
+    fn a_program_that_never_answers_is_left_alone_after_a_few_times() {
+        assert_eq!((left(4_000_001, 0), left(4_000_001, 1), left(4_000_001, 1)), (0, 1, 2));
+        assert_eq!(left(4_000_002, 0), 0, "it has started anew");
     }
 
     #[test]
