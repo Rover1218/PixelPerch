@@ -208,7 +208,7 @@ one, or follow the mouse. Tabs open with a click, or when the pointer rests on t
 | Ctrl+Alt+T, or Ctrl+Alt+Space | Starts the timer with the minutes you used last (25 at first), pauses it, and goes on. Off at first: **Settings, Tabs**, "Timer key" |
 | Space on a file in Explorer | Preview |
 | Win+1 to Win+9 | The dock's apps, while the dock is on |
-| Windows key, Win+S | The dock's own Start and Search, once you choose them |
+| Windows key, Win+S | The dock's own Start and Search, once you choose them. The Copilot key opens Search too, if Windows' settings have it open Search |
 | Alt+Tab | PixelPerch's own, once you choose it: arrows move, Delete or the × closes a window, Esc leaves everything as it was |
 
 Search and screenshots can have other keys, or none, in Settings. Alt+Space

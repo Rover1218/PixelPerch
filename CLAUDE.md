@@ -958,10 +958,6 @@ New in 1.4.1 (2026-12-27):
   are on and Windows' `BrandedKeyChoiceType` is `Search`. Windows doesn't call our keyboard
   hooks while we listen for Caps Lock (raw input) and one of our windows has the
   keyboard, so that stops meanwhile (`listens_for_caps` in `app.rs`).
-- **The Copilot key** (`numkeys.rs`, #574) says Win+Shift+F23. It opens our Search
-  where Win+S does, but only if Windows' settings have that key open Search
-  (`BrandedKeyChoiceType`, documented by Microsoft): Copilot or another app
-  behind it isn't ours to take.
 - **Do Not Disturb over fullscreen apps** (`wants_quiet` in `app.rs`, #553):
   Windows turns it on by itself for a fullscreen app or a game (measured: profile
   0 to 2 within a second), on every screen. With **Hide in fullscreen** off,
