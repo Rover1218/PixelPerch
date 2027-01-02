@@ -160,8 +160,8 @@ Display	Дисплей
 Do not disturb	Не турбувати
 Do you like PixelPerch?	Вам подобається PixelPerch?
 Down and up beside the icon, every second	Вниз і вгору поруч із іконою, кожну секунду
-Drag all	Виділити все
-Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	Проведіть курсором по області або клацніть у вікні  ·  Клавіша Enter виділяє все  ·  Esc
+Drag all	Перетягнути все
+Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	Перетягніть, щоб вибрати область, або клацніть вікно  ·  Enter — знімок усього екрана  ·  Esc
 Drive {}	Диск {}
 Drives	Накопичувачі
 Drizzle	Мряка
@@ -173,21 +173,21 @@ Empty Recycle Bin	Очистити кошик
 Empty pill	Порожня таблетка
 End	Кінець
 End task	Завершити завдання
-Energy saver	Енергозберігаючий пристрій
+Energy saver	Енергозбереження
 Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes	Enter — відкрити  ·  Ctrl+Enter — показати папку  ·  Esc — закрити
 Environment variables	Змінні середовища
 Events from the calendars you use	Події з календарів, якими ви користуєтеся
 Every screen	Кожен екран
 Everything that changed in each version	Усі зміни в кожній версії
 Export	Експорт
-Extend	Розгорнути
+Extend	Розширити
 Fetched from LRCLIB using only the song title and artist	Отримано з LRCLIB лише за назвою пісні та виконавцем
 File shelf	Полиця файлів
 Files	Файли
 Find an app	Знайти застосунок
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).	Знайдіть «URL-адресу підписки на календар» (або «Канал календаря проєкту»).
-Fit	Підходить
-Fitted to its apps, or along the whole edge like Windows' taskbar	Розміщується у його застосункух або вздовж усього краю, як панель завдань у Windows
+Fit	За вмістом
+Fitted to its apps, or along the whole edge like Windows' taskbar	За шириною застосунків або вздовж усього краю, як панель завдань Windows
 Floating	Плавучий
 Floating shape only	Тільки плаваюча форма
 Fog	Туман
@@ -205,7 +205,7 @@ Found {} events in {} ✓	Знайдено {} подій у {} ✓
 Frequent	Часті
 From the section you switch "Daily" on for in the Wallpapers tab	У розділі, де ви вмикаєте опцію «Щодня» на вкладці «Шпалери»
 From the top	З самого початку
-Full over maximised windows	Повні вікна з максимальною площею
+Full over maximised windows	На всю ширину над розгорнутими вікнами
 Full width	На всю ширину
 GPU	Графічний процесор
 Game Mode	Ігровий режим
@@ -265,12 +265,12 @@ Into another format	У інший формат
 Island	Острівець
 Island in the music's colour	Острівець у кольорі музики
 It couldn't be put in that folder: {}	Цей файл не вдалося помістити в цю папку: {}
-It couldn't be saved	Його не вдалося врятувати
+It couldn't be saved	Не вдалося зберегти
 It couldn't be started: {}	Не вдалося запустити: {}
 It is in the AI tab already.	Цей застосунок уже є на вкладці «ШІ».
 It is in {}	Це знаходиться в {}
 It opens PixelPerch's Start, and Win+S its Search, where chosen above	Ця комбінація відкриває меню «Пуск» у PixelPerch, а Win+S — вікно пошуку, яке було обрано вище
-It starts with Windows, for this account only.	Система запускається під Windows, але лише для цього облікового запису.
+It starts with Windows, for this account only.	PixelPerch запускається разом із Windows лише для цього облікового запису.
 It stays on your PC. Off in Settings, Tabs.	Вона зберігається на вашому ПК. Вимкнути можна в розділі «Налаштування», у вкладці «Вкладки».
 Items to keep	Речі, які слід зберегти
 Its icon and percentage	Його піктограма та відсоток
@@ -306,7 +306,7 @@ Loading controls…	Завантаження елементів керуванн
 Local Security Policy	Місцева політика безпеки
 Local account	Місцевий обліковий запис
 Location	Місцезнаходження
-Lock	Замок
+Lock	Заблокувати
 Lock screen	Екран блокування
 Look for updates	Слідкуйте за оновленнями
 Looking for apps on this PC…	Шукаю програми на цьому ПК…
@@ -381,7 +381,7 @@ No app is playing sound	Жоден застосунок не відтворює 
 No app matches	Застосунків не знайдено
 No lyrics for this track	Для цього треку немає тексту пісні
 No matches	Результатів немає
-No more fit	Більше не підходить
+No more fit	Більше не вміститься
 No networks found	Мереж не знайдено
 No output device	Відсутність пристрою виводу
 No paired devices	Немає підключених пристроїв
@@ -404,7 +404,7 @@ Not saved. PixelPerch can't write to its folder: {}	Не збережено. Pix
 Not saved. There is a mistake in config.toml.	Не збережено. У файлі config.toml є помилка.
 Not set up	Не налаштовано
 Not supported on this Windows build	Не підтримується в цій версії Windows
-Not there now	Зараз мене там немає
+Not there now	Зараз відсутній
 Notch	Notch
 Notes	Примітки
 Nothing came out of that file	З того файлу нічого не вийшло
@@ -446,7 +446,7 @@ Opacity	Непрозорість
 Open	Відкрити
 Open Google Calendar's settings with the button below.	Відкрийте налаштування «Календаря Google» за допомогою кнопки нижче.
 Open Outlook's shared calendar settings with the button below.	Відкрийте налаштування спільного календаря в Outlook за допомогою кнопки нижче.
-Open PixelPerch when you sign in	Відкрийте PixelPerch під час входу в систему
+Open PixelPerch when you sign in	Запускати PixelPerch під час входу в систему
 Open Todoist's integration settings with the button below.	Відкрийте налаштування інтеграції Todoist за допомогою кнопки нижче.
 Open after hovering	Відкрити після наведення курсору
 Open config file	Відкрити файл конфігурації
@@ -463,19 +463,19 @@ Opens Search from any app	Відкриває пошук з будь-якого �
 Opens with a click; drop files on it to delete them	Відкривається одним клацанням; перетягніть на нього файли, щоб видалити їх
 Or copy a website's link or a program's path, then press Paste link.	Або скопіюйте посилання на вебсайт або шлях до програми, а потім натисніть «Вставити посилання».
 Other screen	Інший екран
-Over maximised windows	Вікна, розмір яких перевищує максимально допустимий
+Over maximised windows	Над розгорнутими вікнами
 PC screen only	Тільки екран ПК
 Paired	У парі
 Partly cloudy	Частково хмарно
 Paste	Вставити
 Paste link	Вставити посилання
 Paste on click	Вставити при натисканні
-Pause notch	Позначка паузи
+Pause notch	Призупинити острівець
 Paused	Призупинено
 Permission wasn't given	Дозвіл не було надано
 Photos	Фотографії
 Pick an area or a window, from any app	Виберіть область або вікно в будь-якому застосунку
-Pin lyrics	Додати текст пісні
+Pin lyrics	Закріпити текст пісні
 Pin lyrics over maximised windows	Закріпити текст пісні над вікнами, розгорнутими на весь екран
 Pin to Start	Додати до стартового екрана
 Pin to taskbar	Прикріпити до панелі завдань
@@ -491,9 +491,9 @@ PixelPerch isn't in that folder any more	PixelPerch більше немає в �
 PixelPerch needs Windows 11, or Windows 10 version 2004 or later.	Для роботи PixelPerch потрібна Windows 11 або Windows 10 версії 2004 чи пізнішої.
 PixelPerch's controls on the island, or Windows' quick settings	Елементи керування PixelPerch на острівці або швидкі налаштування Windows
 PixelPerch's own dock	Власний док PixelPerch
-PixelPerch's own has live windows gliding past, the chosen one large	У грі PixelPerch повз ковзають «живі» вікна, а одне з них — велике
+PixelPerch's own has live windows gliding past, the chosen one large	У вбудованому перемикачі Alt+Tab PixelPerch вікна плавно прокручуються, а вибране показується збільшеним
 PixelPerch's own has your pins, all apps, your account and power	У власному застосунку PixelPerch зберігаються ваші позначки, усі застосунки, ваш обліковий запис та налаштування живлення
-PixelPerch's own keeps its history apart from the island's	Історія компанії PixelPerch не перетинається з історією острівця
+PixelPerch's own keeps its history apart from the island's	Пошук на доку має окрему історію від пошуку на острівці
 Player doesn't report progress	Програвач не повідомляє про перебіг відтворення
 Player to follow	Програвач, за яким слід стежити
 Point at the closed island, or click it	Наведіть вказівник на закритий острівець або клацніть його
@@ -528,7 +528,7 @@ Remove	Видалити
 Remove PixelPerch	Видалити PixelPerch
 Remove PixelPerch from this PC?	Видалити PixelPerch з цього ПК?
 Removing. Windows may ask for your permission…	Видалення. Windows може запитати у вас дозволу…
-Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	Наведіть курсор на острівець у верхній частині екрана, щоб відкрити його. Все починається з Windows; це та все інше можна знайти в його налаштуваннях.
+Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	Наведіть вказівник на острівець у верхній частині екрана, щоб відкрити його. PixelPerch запускається разом із Windows; цей параметр і все інше можна змінити в налаштуваннях.
 Restart	Перезапустити
 Restore	Відновити
 Restore and restart	Відновити та перезапустити
@@ -588,9 +588,9 @@ Sign-in options	Варіанти входу
 Size	Розмір
 Sleep	Сон
 Snow	Сніг
-Solid when closed	У закритому стані — міцний
+Solid when closed	Непрозорий у закритому стані
 Some files are still in use: {}	Деякі файли все ще використовуються: {}
-Song title on the closed island	Назва пісні на відокремленому острівці
+Song title on the closed island	Назва пісні на закритому острівці
 Sound	Звук
 Sound devices	Аудіопристрої
 Sound on the dock	Звук на доку
@@ -604,7 +604,7 @@ Start button	Кнопка «Пуск»
 Start on the dock	Кнопка «Пуск» на доку
 Start opens	Кнопка «Пуск» відкриває
 Start settings	Налаштування меню «Пуск»
-Start with Windows	Почніть з Windows
+Start with Windows	Запускати разом із Windows
 Startup apps	Застосунки автозавантаження
 Startup, updates and where the island shows	Запуск, оновлення та розташування острівця
 Stay visible on notifications	Залишайтеся на виду у сповіщеннях
@@ -741,7 +741,7 @@ Wallpaper	Шпалери
 Wallpapers	Шпалери
 Weather	Погода
 Website	Веб-сайт
-Weekday	Будні
+Weekday	День тижня
 What drops down from the island	Що спадає з острівця
 What the closed island shows	Що показує закритий острівець
 What you copy, kept for later	Те, що ви скопіювали, збережено на потім
@@ -750,8 +750,8 @@ What's new	Що нового
 Whatever you start shows up here	Все, що ви починаєте, відображається тут
 When a network connects or disconnects	Коли мережа підключається або відключається
 When nothing is playing	Коли нічого не відтворюється
-When several apps have music, the island shows this one	Якщо музика є в декількох застосункух, на «острівці» відображається саме цей застосунок
-Where PixelPerch goes	Куди рухається PixelPerch
+When several apps have music, the island shows this one	Якщо музика є в декількох застосунках, на «острівці» відображається саме цей застосунок
+Where PixelPerch goes	Куди встановити PixelPerch
 Where things are kept, and the version	Місце зберігання даних та версія
 Whether a Chinese, Japanese or Korean keyboard types its own letters or English	Чи вводить китайська, японська чи корейська клавіатура власні літери чи англійські
 Which assistants the AI tab shows	Які помічники відображаються на вкладці «ШІ»
@@ -793,7 +793,7 @@ Windows tool	Інструмент Windows
 Windows' folder wasn't found	Не вдалося знайти папку «Windows»
 Windows' picture support is missing	Відсутня підтримка зображень у Windows
 Windows' search isn't running, so files are left out	Пошук у Windows не працює, тому деякі файли не відображаються
-Wired	Wired
+Wired	Дротова мережа
 With Auto-hide off: maximised windows fill the screen	Якщо функція «Автоматичне приховування» вимкнена: вікна, розгорнуті на весь екран, заповнюють екран
 With Auto-hide on	З увімкненою функцією «Автоматичне приховування»
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	Якщо увімкнено функцію «Автоматичне приховування»: док залишається видимим, поки у застосунку є непрочитане сповіщення або він блимає
@@ -851,7 +851,7 @@ under 1 min	менше 1 хвилини
 {} — {} windows	{} — {} вікна
 {}% less	{}% менше
 {}% more	{}% більше
-{}, feels like {}	{}, здається, що {}
+{}, feels like {}	{}, відчувається як {}
 {}: open the island and click Update	{}: відкрийте «Острів» і натисніть «Оновити»
 {}d	{}d
 {}h	{}h
