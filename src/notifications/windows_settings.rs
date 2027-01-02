@@ -22,6 +22,12 @@ const WNF_QUIET_HOURS_ACTIVE_PROFILE: u64 = 0x0D83_063E_A3BF_1C75;
 const CLOUDSTORE_CURRENT: &str = r"Software\Microsoft\Windows\CurrentVersion\CloudStore\Store\DefaultAccount\Current";
 const QUIET_HOURS_SUBKEY: &str = "windows.data.donotdisturb.quiethourssettings";
 const QUIET_HOURS_SUFFIX: &str = "$windows.data.donotdisturb.quiethourssettings";
+/// Where Windows 10 keeps the same (Focus Assist): its later versions, and the
+/// ones before.
+const QUIET_HOURS_10: [&str; 2] = [
+    r"Software\Microsoft\Windows\CurrentVersion\CloudStore\Store\DefaultAccount\Current\default$windows.data.notifications.quiethourssettings\windows.data.notifications.quiethourssettings",
+    r"Software\Microsoft\Windows\CurrentVersion\CloudStore\Store\Cache\DefaultAccount\$$windows.data.notifications.quiethourssettings\Current",
+];
 const MAX_CLOUDSTORE_BLOB: usize = 8192;
 
 const PROFILE_UNRESTRICTED: &str = "Microsoft.QuietHoursProfile.Unrestricted";
@@ -207,13 +213,16 @@ fn find_cloudstore_quiet_hours_key() -> Option<String> {
     None
 }
 
-/// Fallback CloudStore lookup for Windows 11 Do Not Disturb when WNF is empty
-/// or unavailable.
+/// The Do Not Disturb the person chose, from CloudStore; also what counts when
+/// WNF is empty or unavailable.
 fn cloudstore_quiet_hours() -> Option<bool> {
     static KEY_PATH: OnceLock<Option<String>> = OnceLock::new();
-    let path = KEY_PATH.get_or_init(find_cloudstore_quiet_hours_key).as_deref()?;
-    let blob = read_reg_binary(&HSTRING::from(path), w!("Data"))?;
-    cloudstore_quiet_hours_on(&blob)
+    let found = KEY_PATH.get_or_init(find_cloudstore_quiet_hours_key).as_deref();
+    let chosen = |path: &str| cloudstore_quiet_hours_on(&read_reg_binary(&HSTRING::from(path), w!("Data"))?);
+    match found {
+        Some(path) => chosen(path),
+        None => QUIET_HOURS_10.into_iter().find_map(chosen),
+    }
 }
 
 /// Whether Windows Do Not Disturb (Focus Assist / Quiet Hours) is currently on.

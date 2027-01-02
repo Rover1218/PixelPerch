@@ -252,10 +252,11 @@ copies ask the newest release for `update-arm64.json`.
   some menus never come (NordVPN). So versions are guessed as 3, silent apps are
   asked a few times more (`still_to_ask`), and a right click waits for the
   answer (`on_tray_asked`) before our own menu, which has only Open.
-  Windows 10 keeps no list of icons in its
-  settings as Windows 11 does, so there `toolbar.rs` reads the two toolbars of
-  Explorer's taskbar, pictures, tips and clicks included (#529, #540); nobody here
-  has a Windows 10 PC, its tests read a toolbar of another program of ours.
+  Windows 10 keeps no list of icons in its settings as Windows 11 does, so there
+  `toolbar.rs` reads the two toolbars of Explorer's taskbar, pictures, tips and
+  clicks included (#529, #540). They don't say an icon's GUID: when its app does,
+  `learn_guid` in `store.rs` keeps it from being there twice. Nobody here has a
+  Windows 10 PC; the tests read a toolbar of another program of ours.
 - **Space previews** (`preview/handler.rs`): pictures and text are drawn by
   us; any other file goes to the preview handler Windows has for its kind
   (the one Explorer's Alt+P pane uses), nothing named. Out of process only
@@ -958,8 +959,9 @@ New in 1.4.1 (2026-12-27):
   Windows turns it on by itself for a fullscreen app or a game (measured: profile
   0 to 2 within a second), on every screen. With **Hide in fullscreen** off,
   notifications are to show there, so only what the person turned on themselves
-  counts then (`quiethourssettings` in CloudStore). Quiet hours by the clock look the
-  same as the fullscreen kind, so they don't count over a fullscreen app either.
+  counts then (`quiethourssettings` in CloudStore, in another place on Windows 10).
+  Quiet hours by the clock look the same as the fullscreen kind, so they don't count
+  over a fullscreen app either.
 - **Our own Alt+Tab** (`switcher/`): off until chosen in Settings, General. Its
   hook takes Tab while Alt is held, over games too. A window run as administrator
   (Task Manager) keeps its keys from us, and Alt+Tab can't be had as a hotkey:

@@ -4089,6 +4089,22 @@ mod tests {
         assert!(!stays("[island]\nhide_in_fullscreen = false\nfullscreen_clock = true"), "only the clock does");
     }
 
+    /// Needs another program's fullscreen window in front within 30 s (a browser
+    /// with F11 will do), and Do Not Disturb off.
+    #[test]
+    #[ignore = "looks at the real screen"]
+    fn live_notifications_show_over_a_fullscreen_window_where_the_island_stays() {
+        let island = |hide| config::IslandCfg { hide_in_fullscreen: hide, ..Default::default() };
+        assert!(!windows_settings::do_not_disturb(), "Do Not Disturb is on already");
+        let came = (0..300).any(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            windows_settings::do_not_disturb()
+        });
+        assert!(came && fullscreen_anywhere(), "no fullscreen window came");
+        assert!(wants_quiet(&island(true)), "where it hides, it is as Windows has it");
+        assert!(!wants_quiet(&island(false)));
+    }
+
     #[test]
     fn windows_quick_settings_on_the_battery_takes_the_controls_tab_off_the_island() {
         use crate::config::BatteryOpens;
