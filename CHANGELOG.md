@@ -2,6 +2,76 @@
 
 What changed in each version of PixelPerch, newest first: the notes of each release on GitHub. The app shows them in Settings, Data & about, What's new.
 
+# 1.4.3 (2027-01-02)
+
+**PixelPerch 1.4.3 repairs what 1.4.2 broke on some PCs, and brings many wishes from GitHub.** It has folders in its own Start, a search in Settings, and now speaks Persian and Italian too. Thank you to the 19 people who wrote code for it, and to everybody who reported and tested!
+
+## Which file do I need?
+| Your PC | Setup (recommended) | Portable, without installing |
+|---|---|---|
+| **Windows 11 or 10**, Intel or AMD (most PCs) | [PixelPerch-Setup.exe](https://github.com/Rover1218/PixelPerch/releases/download/v1.4.3/PixelPerch-Setup.exe) | [PixelPerch-portable-x64.zip](https://github.com/Rover1218/PixelPerch/releases/download/v1.4.3/PixelPerch-portable-x64.zip) |
+| **Windows on ARM** (Snapdragon) | [PixelPerch-Setup-arm64.exe](https://github.com/Rover1218/PixelPerch/releases/download/v1.4.3/PixelPerch-Setup-arm64.exe) | [PixelPerch-portable-arm64.zip](https://github.com/Rover1218/PixelPerch/releases/download/v1.4.3/PixelPerch-portable-arm64.zip) |
+
+- **Not sure?** Take `PixelPerch-Setup.exe`. Your processor is named in Windows Settings, System, About.
+- **Already have PixelPerch?** You don't need to download anything: click **Update** when it shows in the island.
+- **Windows 10** needs version 2004 or later.
+- **Portable:** unzip it anywhere and open `pixelperch.exe`.
+- `update.json` and `update-arm64.json` are for PixelPerch's own updates, and "Source code" is for developers. You don't need them.
+
+## New
+- **Folders in the dock's own Start**: drag a pinned app onto the middle of another, wait until it lights up, and let go (#447, #544, #548)
+- **A search in Settings**, also with Ctrl+F: type a word, and it finds the setting on any page (#500)
+- **Persian and Italian**: PixelPerch speaks 16 languages now. Thanks @AsterLywin (#440, #441) and @albertogiacomel (#509, #510)
+- **Liquid Glass**, a new theme: clearer glass with a line of light around its edge. **Settings, Appearance**
+- **The dock stays in view with Win+Tab**, and a click on it works there (#542)
+- **A right-click on Start** opens what Windows has under Win+X, above the button and in the dock's own glass (#463)
+- **Wi-Fi networks on the dock**: click the network icon to see them and switch. Thanks @ufuksagcan (#554)
+- **All icons by the clock on the dock**, none under **^**: **Settings, Taskbar, Always show all tray icons**. Thanks @Omer-Gever (#540, #579)
+- **The dock's icons can start at the left**: **Settings, Taskbar, Icon alignment**. Thanks @Lorakahn (#485, #560)
+- **A full-size look at a window** when you point at its small picture on the dock: **Settings, Taskbar, Live window preview**. Thanks @fffffq00 (#426)
+- **Show in folder** for an app in Start and on the dock: hold Shift and right-click. Thanks @casual1st (#470, #556, #557)
+- **The dock's clock** can open the island's Notifications or Calendar: **Settings, Taskbar, Clock opens** (#523)
+- **The search key** can open the dock's own Search: **Settings, Tabs, Search key opens**. Thanks @Sarusbr (#525, #545)
+- **The Copilot key** opens PixelPerch's Search, if Windows' settings have that key open Search. Thanks @Omer-Gever (#574, #578)
+- **The battery beside the time** on the island, for laptops: **Settings, General, Battery on the island** (#546)
+- **A short popup for a new song**, with its title, artist and cover: **Settings, Popups, New song** (#552)
+- **A right-click on the island** switches between the thin line and the pill over maximised windows (#580)
+- **The closed island can keep a paused song** for 10 minutes: **Settings, Music, Keep a paused song** (#550)
+- **Your own music players** as buttons in the Music tab: **Settings, Music, Your own players** (#481)
+- **Lyrics for more songs**, and **Lyrics timing** in Settings, Music, when they come too early or too late. Thanks @alanchan-io (#446, #536)
+- **The timer**: type your own minutes, which stay in a list, and give it a key. Thanks @DPhngNam (#401, #522) and @kisrocker (#558, #569) (#549)
+- **Tabs in more ways**: Alt+1, Alt+2… open the first ones, they can open when the pointer rests on them (#439), and the wheel goes on from the last to the first. Thanks @TuranAktass (#430) and @Fearfull12 (#508, #528)
+- **The wheel over volume and brightness** in Quick Controls changes them. Thanks @enigmacpp (#449)
+- **Windows' camera and microphone effects** in Quick Controls, on Copilot+ PCs. Thanks @cehojac (#297)
+- **A × on each card** of PixelPerch's own Alt+Tab closes that window
+- **`*.pdf`, `report*` and `*invoice*`** find files in Search (#477)
+- **Week numbers** can begin with the week of 1 January: **Settings, Calendar** (#451)
+- **Chinese app names in Start** stand under A to Z by pinyin, when Windows or PixelPerch is in Simplified Chinese (#581)
+- **A folder's look with Space** lists its files with their own icons (#539)
+
+Most of these are off at first, so nothing changes unless you want it to.
+
+## Fixes
+- **Wrong, flickering or missing pictures** on the island and the dock on some PCs, above all with AMD chips. PixelPerch now draws with the graphics chip your screen is connected to, and waits for its driver when Windows starts (#462, #469, #506, #517, #519, #575)
+- **Windows 10: apps come back from the dock without a delay**, also from the previews and from Search. Thanks @Omer-Gever (#473, #576)
+- **Windows 10: icons by the clock that were missing** are there (#529, #540)
+- **Notifications show over games and fullscreen apps** when **Hide in fullscreen** is off (#553). Those of apps such as QQ show again (#521), and alarms say their real text (#471)
+- **Start opens where Windows' "Taskbar alignment" says**: in the middle, or at the left. Thanks @casual1st (#457, #458). Beside a dock on the left or right it stands next to the icons. Thanks @orventh (#573)
+- **A hidden dock comes out with PixelPerch's own Start.** Thanks @yosoymitxel (#465, #514, #555)
+- **Start needs only one click** when the desktop is in front. Thanks @casual1st (#454, #455)
+- **PixelPerch's Start and Search open over apps run as administrator** too (#565), and come at once over a fullscreen game
+- **"Keep room for the island"** works with the dock on, and after Windows Explorer restarts (#566)
+- **Icons by the clock**: a right-click opens the app's own menu. Thanks @Lorakahn (#492, #559). Grey or old pictures are gone. Thanks @Aanand010907 (#531, #532). Nothing is left running twice when Windows Explorer restarts. Thanks @Omer-Gever (#582)
+- **Apps in Start** have clean names, without ".exe", and **Run as administrator** is there for apps from the Store that can do it. Thanks @casual1st (#460, #461, #474, #475)
+- **The weather finds places in your own language.** Thanks @alanchan-io (#533). Taiwan's cities are found by their Chinese names (#498)
+- **Keyboards that share a language** can be told apart on the dock. Thanks @enigmacpp (#448)
+- **Events that go past midnight** show in the calendar. Thanks @amShivRai (#534, #551)
+- **Nearby sharing** shows its real state. Thanks @Fearfull12 (#480, #527)
+- **The dock**: Discord's new version is one icon again (#484), windows on other virtual desktops follow Windows' setting (#497), the network icon says when there is no internet (#486), and the clock stays readable beside large icons (#459)
+- **The volume popup** also shows when you press the key at 100% or at 0% (#552), and brightness no longer covers the screen's name in Quick Controls (#483)
+- **With PixelPerch's own Alt+Tab**, a window that was minimised no longer flies in from the left
+- **Small and light, still.** The app is 3.1 MB. With the island, the dock, Start, Search and Alt+Tab all on, Task Manager shows about 50 MB of memory after the start, and next to no processor time while you don't use it.
+
 # 1.4.2 (2026-12-28)
 
 **PixelPerch now has its own Start, Search and Alt+Tab.** All three are off at first: switch on what you like, and Windows' own come back with the same switch.
