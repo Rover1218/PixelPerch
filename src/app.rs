@@ -1753,7 +1753,12 @@ impl App {
             log::debug(&format!("expand failed: {e}"));
             return;
         }
-        self.tab_rest.anew();
+        // Opened by a key with the pointer elsewhere, its first tab counts.
+        if self.cursor_inside() {
+            self.tab_rest.anew();
+        } else {
+            self.tab_rest.left();
+        }
         self.with_active(|p, ctx| p.on_open(ctx));
         self.redraw();
         self.look_at_wallpaper(false);
