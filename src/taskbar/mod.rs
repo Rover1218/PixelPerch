@@ -185,6 +185,7 @@ fn same_bars(a: &TaskbarCfg, b: &TaskbarCfg) -> bool {
 enum Deferred {
     Sync(Box<Config>, RenderDevice, EventSender),
     Foreground,
+    Covers,
     Displays,
     Shutdown,
     Clock,
@@ -438,6 +439,7 @@ fn run(job: Deferred) {
     enter(|slot| match job {
         Deferred::Sync(cfg, dev, tx) => sync_slot(slot, &cfg, &dev, &tx),
         Deferred::Foreground => slot.iter_mut().for_each(Host::on_foreground),
+        Deferred::Covers => slot.iter_mut().for_each(Host::refresh_hiding),
         Deferred::Displays => slot.iter_mut().for_each(Host::on_displays_changed),
         Deferred::Shutdown => drop(slot.take()),
         Deferred::Clock => slot.iter_mut().for_each(Host::tick),
@@ -591,6 +593,12 @@ pub fn close_launcher() {
 /// The foreground window changed.
 pub fn on_foreground() {
     run(Deferred::Foreground);
+}
+
+/// Looks again what covers the docks: an app can finish going fullscreen some
+/// time after it has said so.
+pub fn recheck_covers() {
+    run(Deferred::Covers);
 }
 
 /// Monitors were added, removed, moved or rescaled.
