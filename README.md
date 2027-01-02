@@ -167,8 +167,9 @@ Windows, or pick one in **Settings, General**.
 
 **Popups**: volume, brightness, microphone, Caps Lock, Bluetooth devices,
 reminders and new notifications show in the island for a moment. A Wi-Fi
-network joined or left, and a Bluetooth device going away, can too: both are
-off at first, in **Settings, Popups**.
+network joined or left, a Bluetooth device going away, and a new song with its
+title, artist and cover can too: all three are off at first, in **Settings,
+Popups**.
 
 **Colours**: in **Settings, Appearance** there are several sets. "Wallpaper"
 takes its colour from your desktop picture and changes with it. **Windows accent
@@ -185,8 +186,12 @@ empty pill, or nothing at all until you point at it (**Hidden**, good for OLED
 screens). That is in **Settings** too.
 
 **The closed clock** can be up to 150% bigger (**Settings, Appearance**), and show
-the weekday, the date or only the time (**Settings, General**). It can also stay
-while an app is in fullscreen.
+the weekday, the date or only the time (**Settings, General**). On a laptop the
+battery can stand beside it ("Battery on the island", off at first): green while it
+charges, red when it is low. The clock can also stay while an app is in fullscreen.
+
+**Over maximised windows** the island is a thin line, or stays as it is. A right-click
+on the island switches that, as does **Settings, General**.
 
 **Opening it**: point at the island, or click it if you prefer; a key can open
 it from any app too. With two screens it can stay on the main one, on the other
@@ -301,7 +306,8 @@ Windows' taskbar:
 - a button for each browser profile
 - with several screens: all apps on each dock, or only the ones open there
 - tray icons (on the main screen or on every one), battery, microphone, and a
-  clock if you want one
+  clock if you want one. A click on the clock opens Windows' notifications and
+  calendar, or the island's tab for one of them (**Settings, Taskbar, Clock opens**)
 - the Wi-Fi networks around, to switch between, on a click on the network icon
 - unread notifications counted on the apps
 - the Recycle Bin, if you want it: click to open, drop files on it to delete them

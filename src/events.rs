@@ -113,6 +113,8 @@ pub enum AppEvent {
     Run(crate::window::tray::TrayCommand),
     /// The dock's battery was clicked: open the notch's Quick Controls.
     OpenControls,
+    /// The dock's clock was clicked: open this tab of the island, or close it there.
+    OpenTab(crate::panels::PanelId),
     /// Found by the Search tab's background threads.
     Search(crate::search::News),
     /// The same for the dock's own Search and Start.

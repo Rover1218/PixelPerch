@@ -88,6 +88,8 @@ const POPUP_SIZE: (f32, f32) = (380.0, 60.0);
 /// The idle island's body, without shoulders.
 const IDLE_WIDTH: f32 = 148.0;
 const IDLE_HEIGHT: f32 = 30.0;
+/// What the battery adds to it (#546).
+const IDLE_BATTERY_W: f32 = 50.0;
 /// What the song's title and artist add to the closed island.
 pub const MUSIC_TITLE_W: f32 = 150.0;
 /// Open and narrower than this, the tabs' contents would overlap.
@@ -100,22 +102,7 @@ pub const SLIM_H_MAX: f32 = 12.0;
 pub fn island_size_dip(cfg: &IslandCfg, size: SizeClass) -> (f32, f32) {
     match size {
         SizeClass::Slim => (cfg.slim_w, cfg.slim_h.clamp(SLIM_H_MIN, SLIM_H_MAX)),
-        SizeClass::Idle => {
-            let scale = cfg.clock_scale();
-            let shoulders = 2.0 * shoulder_dip(cfg, size);
-            // Made larger than usual in Settings, it grows by as much with
-            // only the clock in it as with music (#436).
-            let more = ((cfg.collapsed_w - CLOSED_W).max(0.0), (cfg.collapsed_h - CLOSED_H).max(0.0));
-            if scale <= 1.0 {
-                ((IDLE_WIDTH + shoulders + more.0).min(cfg.collapsed_w), (IDLE_HEIGHT + more.1).min(cfg.collapsed_h))
-            } else {
-                // Scaled idle clock (#62) is allowed to grow past the default collapsed size,
-                // while staying within the open island's bounds.
-                let w = (IDLE_WIDTH * scale + shoulders + more.0).min(cfg.expanded_w.max(OPEN_WIDTH_MIN));
-                let h = (IDLE_HEIGHT * scale + more.1).min(cfg.expanded_h);
-                (w, h)
-            }
-        }
+        SizeClass::Idle => idle_size_dip(cfg, cfg.shows_battery()),
         SizeClass::Collapsed => (cfg.collapsed_w, cfg.collapsed_h),
         SizeClass::Music => ((cfg.collapsed_w + MUSIC_TITLE_W).min(cfg.expanded_w.max(OPEN_WIDTH_MIN)), cfg.collapsed_h),
         SizeClass::Level | SizeClass::Popup => {
@@ -123,6 +110,25 @@ pub fn island_size_dip(cfg: &IslandCfg, size: SizeClass) -> (f32, f32) {
             ((w + 2.0 * shoulder_dip(cfg, size)).min(cfg.expanded_w), h)
         }
         SizeClass::Expanded => (cfg.expanded_w.max(OPEN_WIDTH_MIN), cfg.expanded_h),
+    }
+}
+
+/// The island with only the clock in it, and the battery beside that.
+fn idle_size_dip(cfg: &IslandCfg, battery: bool) -> (f32, f32) {
+    let scale = cfg.clock_scale();
+    let shoulders = 2.0 * shoulder_dip(cfg, SizeClass::Idle);
+    // Made larger than usual in Settings, it grows by as much with
+    // only the clock in it as with music (#436).
+    let more = ((cfg.collapsed_w - CLOSED_W).max(0.0), (cfg.collapsed_h - CLOSED_H).max(0.0));
+    let beside = if battery { IDLE_BATTERY_W * scale.max(1.0) } else { 0.0 };
+    if scale <= 1.0 {
+        ((IDLE_WIDTH + shoulders + more.0).min(cfg.collapsed_w) + beside, (IDLE_HEIGHT + more.1).min(cfg.collapsed_h))
+    } else {
+        // Scaled idle clock (#62) is allowed to grow past the default collapsed size,
+        // while staying within the open island's bounds.
+        let w = (IDLE_WIDTH * scale + shoulders + more.0 + beside).min(cfg.expanded_w.max(OPEN_WIDTH_MIN));
+        let h = (IDLE_HEIGHT * scale + more.1).min(cfg.expanded_h);
+        (w, h)
     }
 }
 
@@ -266,6 +272,15 @@ mod tests {
         assert_eq!(island_size_dip(&IslandCfg::default(), SizeClass::Idle), (172.0, 30.0));
         let small = IslandCfg { collapsed_w: 140.0, collapsed_h: 26.0, ..floating };
         assert_eq!(island_size_dip(&small, SizeClass::Idle), (140.0, 26.0));
+    }
+
+    #[test]
+    fn the_battery_has_room_of_its_own_beside_the_clock() {
+        for cfg in [IslandCfg::default(), IslandCfg { clock_size: 150.0, ..IslandCfg::default() }, IslandCfg { collapsed_w: 140.0, ..IslandCfg::default() }] {
+            let (without, with) = (idle_size_dip(&cfg, false), idle_size_dip(&cfg, true));
+            assert_eq!(with, (without.0 + IDLE_BATTERY_W * cfg.clock_scale(), without.1));
+        }
+        assert_eq!(island_size_dip(&IslandCfg::default(), SizeClass::Idle), (172.0, 30.0), "off until chosen");
     }
 
     #[test]

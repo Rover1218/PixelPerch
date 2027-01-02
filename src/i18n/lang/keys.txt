@@ -50,8 +50,10 @@ Back
 Background
 Backup
 Battery on the dock
+Battery on the island
 Battery opens
 Behaviour
+Beside the clock, while nothing plays; on a laptop
 Black
 Bluetooth
 Bluetooth and devices
@@ -97,6 +99,7 @@ Clipboard history, screenshots and wallpapers
 Clipboard settings
 Clock
 Clock on the dock
+Clock opens
 Clock size
 Clock while music plays
 Close
@@ -280,6 +283,7 @@ Its icon and percentage
 Its level; a click opens the volume, the wheel over it turns it
 Its settings and history are gone too.
 Its settings are kept for the next time.
+Its title, artist and cover for a moment
 Keep a paused song
 Keep closed-island lyrics visible instead of shrinking to a thin line
 Keep every icon on the dock instead of hiding any under ^
@@ -376,6 +380,7 @@ Never
 New note
 New notifications drop down from the island
 New notifications from your apps show up here
+New song
 New wallpaper every day
 Next to the original, which is unchanged
 Next: {}
@@ -691,6 +696,7 @@ There is no update
 There is no wallpaper of your own to go back to
 These never pop up
 Thin line
+Thin line over maximised windows
 Thin line thickness
 Thin line while music plays
 This file can't be made into that format
@@ -815,6 +821,7 @@ Windows refused the change
 Windows refused the change ({})
 Windows tool
 Windows' folder wasn't found
+Windows' notifications and calendar, or a tab of the island
 Windows' picture support is missing
 Windows' search isn't running, so files are left out
 Wired

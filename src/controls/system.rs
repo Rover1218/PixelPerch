@@ -4,7 +4,7 @@
 
 use std::ffi::c_void;
 use std::sync::Once;
-use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 
 use windows::Win32::Foundation::{HANDLE, HWND, LPARAM, WPARAM};
 use windows::Win32::System::Power::{
@@ -98,6 +98,16 @@ pub fn battery_from(flag: u8, percent: u8, ac_line: u8) -> Option<(u8, bool)> {
         return None;
     }
     Some((percent.min(100), ac_line == 1))
+}
+
+/// Whether this PC has a battery. Once there was one, it isn't asked again.
+pub fn has_battery() -> bool {
+    static HAS: AtomicBool = AtomicBool::new(false);
+    HAS.load(Ordering::Relaxed) || {
+        let has = battery().is_some();
+        HAS.store(has, Ordering::Relaxed);
+        has
+    }
 }
 
 pub fn battery() -> Option<(u8, bool)> {

@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use crate::config::{Backdrop, Rgba, BarApps, BatteryOpens, QuickButton, StartLogo, BarEdge, BarHide, BarMonitors, BarShape, BarSpeed, BarWidth, ClockDate, Config, Dodge, FollowMode, HorizontalAlign, Idle, KeyOpens, OpenOn, Opens, PANELS, Shape, SortBy, VerticalAlign, with_panel};
+use crate::config::{Backdrop, Rgba, BarApps, BatteryOpens, QuickButton, StartLogo, BarEdge, BarHide, BarMonitors, BarShape, BarSpeed, BarWidth, ClockDate, ClockOpens, Config, Dodge, FollowMode, HorizontalAlign, Idle, KeyOpens, OpenOn, Opens, PANELS, Shape, SortBy, VerticalAlign, with_panel};
 use crate::i18n::Lang;
 use crate::layout::{OPEN_WIDTH_MIN, SLIM_H_MAX, SLIM_H_MIN};
 use crate::panels::PanelId;
@@ -242,6 +242,7 @@ pub fn pages() -> Vec<Page> {
                         },
                     },
                 ),
+                row(k!("Battery on the island"), k!("Beside the clock, while nothing plays; on a laptop"), toggle("island", "battery", |c| c.island.battery)),
                 row(
                     k!("Thin line while music plays"),
                     k!("The closed island stays a thin line; hover it to see the music"),
@@ -347,6 +348,7 @@ pub fn pages() -> Vec<Page> {
                 row(k!("Bluetooth devices disconnecting"), "", toggle("popups", "bluetooth_gone", |c| c.popups.bluetooth_gone)),
                 row(k!("Wi-Fi"), k!("When a network connects or disconnects"), toggle("popups", "wifi", |c| c.popups.wifi)),
                 row(k!("Notifications"), k!("New notifications drop down from the island"), toggle("popups", "notifications", |c| c.popups.notifications)),
+                row(k!("New song"), k!("Its title, artist and cover for a moment"), toggle("popups", "song", |c| c.popups.song)),
             ],
         },
         Page {
@@ -543,6 +545,20 @@ pub fn pages() -> Vec<Page> {
                         key: "battery",
                         options: &[("island", k!("Island")), ("windows", k!("Windows"))],
                         get: |c| if c.taskbar.battery == BatteryOpens::Windows { "windows" } else { "island" },
+                    },
+                ),
+                row(
+                    k!("Clock opens"),
+                    k!("Windows' notifications and calendar, or a tab of the island"),
+                    Control::Choice {
+                        table: "taskbar",
+                        key: "clock_opens",
+                        options: &[("windows", k!("Windows")), ("notifications", k!("Notifications")), ("calendar", k!("Calendar"))],
+                        get: |c| match c.taskbar.clock_opens {
+                            ClockOpens::Windows => "windows",
+                            ClockOpens::Notifications => "notifications",
+                            ClockOpens::Calendar => "calendar",
+                        },
                     },
                 ),
                 row(
@@ -874,7 +890,7 @@ mod tests {
             .collect();
         assert_eq!(
             keys,
-            ["enabled", "shape", "width", "edge", "horizontal_align", "vertical_align", "autohide", "hide", "show_on_notification", "under", "monitors", "apps", "live_preview", "tray", "tray_all", "badges", "start_logo", "start", "search", "start_opens", "search_opens", "win_keys", "mic", "network", "net_speed", "sound", "show_battery", "language", "ime", "battery", "quick", "clock", "wheel_volume", "middle_close", "recycle_bin", "desktop", "desktop_line", "zoom", "highlight", "speed", "height", "icons", "compact_status_icons", "gap"]
+            ["enabled", "shape", "width", "edge", "horizontal_align", "vertical_align", "autohide", "hide", "show_on_notification", "under", "monitors", "apps", "live_preview", "tray", "tray_all", "badges", "start_logo", "start", "search", "start_opens", "search_opens", "win_keys", "mic", "network", "net_speed", "sound", "show_battery", "language", "ime", "battery", "clock_opens", "quick", "clock", "wheel_volume", "middle_close", "recycle_bin", "desktop", "desktop_line", "zoom", "highlight", "speed", "height", "icons", "compact_status_icons", "gap"]
         );
     }
 
@@ -905,7 +921,7 @@ mod tests {
 
     #[test]
     fn rows_are_grouped_into_cards() {
-        assert_eq!(cards_of("General"), [0..3, 3..4, 4..10, 10..14, 14..15]);
+        assert_eq!(cards_of("General"), [0..3, 3..4, 4..10, 10..15, 15..16]);
         // The theme cards stand alone; sizes and corners each have their own card.
         assert_eq!(cards_of("Appearance"), [0..1, 1..5, 5..10, 10..13]);
         let behaviour = cards_of("Behaviour");

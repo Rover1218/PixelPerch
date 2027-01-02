@@ -882,3 +882,10 @@ Lyrics timing	Sincronizzazione del testo
 Milliseconds to show lyrics earlier; negative shows them later	Millisecondi di anticipo del testo; un valore negativo lo mostra più tardi
 Always show all tray icons	Mostra sempre tutte le icone dell'area di notifica
 Keep every icon on the dock instead of hiding any under ^	Tieni tutte le icone sulla dock senza nasconderle sotto ^
+Battery on the island	Batteria sull'isola
+Beside the clock, while nothing plays; on a laptop	Accanto all'orologio, quando nulla è in riproduzione; su un portatile
+New song	Nuovo brano
+Its title, artist and cover for a moment	Titolo, artista e copertina per un momento
+Clock opens	L'orologio apre
+Windows' notifications and calendar, or a tab of the island	Le notifiche e il calendario di Windows, o una scheda dell'isola
+Thin line over maximised windows	Linea sottile sopra le finestre ingrandite

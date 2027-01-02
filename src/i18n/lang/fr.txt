@@ -881,3 +881,10 @@ Lyrics timing	Décalage des paroles
 Milliseconds to show lyrics earlier; negative shows them later	Millisecondes pour afficher les paroles plus tôt ; négatif les affiche plus tard
 Always show all tray icons	Toujours afficher toutes les icônes de notification
 Keep every icon on the dock instead of hiding any under ^	Garder toutes les icônes sur le dock au lieu d'en masquer sous ^
+Battery on the island	Batterie sur l'îlot
+Beside the clock, while nothing plays; on a laptop	À côté de l'heure, quand rien n'est en lecture ; sur un portable
+New song	Nouveau morceau
+Its title, artist and cover for a moment	Son titre, son artiste et sa pochette pendant un instant
+Clock opens	L'horloge ouvre
+Windows' notifications and calendar, or a tab of the island	Les notifications et le calendrier de Windows, ou un onglet de l'îlot
+Thin line over maximised windows	Ligne fine sur les fenêtres agrandies

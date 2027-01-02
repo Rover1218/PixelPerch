@@ -79,7 +79,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 use windows::core::w;
 
-use crate::config::{BatteryOpens, Config, TaskbarCfg, Theme};
+use crate::config::{BatteryOpens, ClockOpens, Config, TaskbarCfg, Theme};
+use crate::panels::PanelId;
 use crate::events::{AppEvent, EventSender, WM_APP_FRAME, WM_APP_LAUNCHER, WM_APP_ANIM_DONE, WM_APP_APPBAR, WM_APP_BIN, WM_APP_BIN_FULL, WM_APP_NET, WM_APP_NUMBER, WM_APP_PINS, WM_APP_TASKS};
 use windows::Win32::UI::Shell::ABN_POSCHANGED;
 use crate::layout::RectI;
@@ -181,6 +182,15 @@ fn same_bars(a: &TaskbarCfg, b: &TaskbarCfg) -> bool {
         && a.height_dip() == b.height_dip()
         && a.gap_dip() == b.gap_dip()
         && a.icon_scale() == b.icon_scale()
+}
+
+/// The island's tab that a click on the clock opens; `None`: Windows' own panel.
+fn clock_tab(opens: ClockOpens) -> Option<PanelId> {
+    match opens {
+        ClockOpens::Windows => None,
+        ClockOpens::Notifications => Some(PanelId::Notifications),
+        ClockOpens::Calendar => Some(PanelId::Calendar),
+    }
 }
 
 /// Work queued while the host was busy.
@@ -622,6 +632,7 @@ pub fn enabled() -> bool {
 }
 
 pub use netmenu::News as WifiNews;
+pub use shortcuts::KEYS_NOTIFICATIONS_11;
 pub use ontop::is_topmost;
 pub use tray::host::past_ours;
 pub use traybar::{TrayChoice, same_program};
@@ -1762,7 +1773,10 @@ impl Host {
                     Some(BarHit::Net) => self.click_net(i),
                     Some(BarHit::Start) => self.open_windows_ui(i, shortcuts::ShellUi::Start),
                     Some(BarHit::Search) => self.open_windows_ui(i, shortcuts::ShellUi::Search),
-                    Some(BarHit::Clock) => self.open_windows_ui(i, shortcuts::ShellUi::Notifications),
+                    Some(BarHit::Clock) => match clock_tab(self.cfg.clock_opens) {
+                        Some(tab) => self.tx.send(AppEvent::OpenTab(tab)),
+                        None => self.open_windows_ui(i, shortcuts::ShellUi::Notifications),
+                    },
                     Some(BarHit::Desktop) => self.open_windows_ui(i, shortcuts::ShellUi::Desktop),
                     Some(BarHit::Battery | BarHit::Quick | BarHit::Sound) if self.cfg.battery == BatteryOpens::Windows => {
                         self.open_windows_ui(i, shortcuts::ShellUi::QuickSettings);
@@ -2137,6 +2151,15 @@ mod tests {
     fn changing_show_on_notification_keeps_the_same_bars() {
         let base = TaskbarCfg::default();
         assert!(same_bars(&base, &TaskbarCfg { show_on_notification: true, ..base.clone() }));
+    }
+
+    #[test]
+    fn the_clock_opens_windows_panel_until_a_tab_is_chosen() {
+        assert_eq!(clock_tab(TaskbarCfg::default().clock_opens), None);
+        assert_eq!(clock_tab(ClockOpens::Notifications), Some(PanelId::Notifications));
+        assert_eq!(clock_tab(ClockOpens::Calendar), Some(PanelId::Calendar));
+        let base = TaskbarCfg::default();
+        assert!(same_bars(&base, &TaskbarCfg { clock_opens: ClockOpens::Calendar, ..base.clone() }));
     }
 
     #[test]

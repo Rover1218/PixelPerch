@@ -196,6 +196,8 @@ pub struct IslandCfg {
     pub dodge: Dodge,
     pub idle: Idle,
     pub clock_date: ClockDate,
+    /// The battery beside the clock, on a PC that has one (#546).
+    pub battery: bool,
     pub slim_w: f32,
     pub slim_h: f32,
     /// The closed island in its theme's colour, solid: what is behind it
@@ -228,6 +230,11 @@ impl IslandCfg {
     pub fn clock_scale(&self) -> f32 {
         self.clock_size.clamp(CLOCK_SIZE_MIN, CLOCK_SIZE_MAX) / 100.0
     }
+
+    /// Whether the clock has the battery beside it: chosen, and there is one.
+    pub fn shows_battery(&self) -> bool {
+        self.battery && crate::controls::system::has_battery()
+    }
 }
 
 /// The closed island's size until it is changed (DIP).
@@ -255,6 +262,7 @@ impl Default for IslandCfg {
             dodge: Dodge::Slim,
             idle: Idle::Clock,
             clock_date: ClockDate::Day,
+            battery: false,
             slim_w: 120.0,
             slim_h: 6.0,
             solid: false,
@@ -408,12 +416,14 @@ pub struct PopupsCfg {
     /// A Wi-Fi network joined or left (#74). Off at first: waking from sleep
     /// leaves and joins it again.
     pub wifi: bool,
+    /// Another song began: its title, artist and cover (#552). Off at first.
+    pub song: bool,
     pub duration_ms: u32,
 }
 
 impl Default for PopupsCfg {
     fn default() -> Self {
-        Self { volume: true, mic: true, caps_lock: true, brightness: true, bluetooth: true, bluetooth_gone: false, notifications: true, wifi: false, duration_ms: 1500 }
+        Self { volume: true, mic: true, caps_lock: true, brightness: true, bluetooth: true, bluetooth_gone: false, notifications: true, wifi: false, song: false, duration_ms: 1500 }
     }
 }
 
@@ -602,6 +612,18 @@ pub enum BatteryOpens {
     Island,
     /// Windows' own quick settings.
     Windows,
+}
+
+/// What a click on the dock's clock opens (#523).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum ClockOpens {
+    /// Windows' own panel, with the notifications and the calendar.
+    #[default]
+    Windows,
+    /// A tab of the island.
+    Notifications,
+    Calendar,
 }
 
 /// Whose Start or Search a click on the dock's button opens (#336, #375).
@@ -801,6 +823,8 @@ pub struct TaskbarCfg {
     pub quick: QuickButton,
     /// What a click on the battery opens.
     pub battery: BatteryOpens,
+    /// What a click on the clock opens.
+    pub clock_opens: ClockOpens,
     /// The keyboard language, when there is more than one (#21).
     pub language: bool,
     /// What a Chinese, Japanese or Korean keyboard types now: its own
@@ -881,6 +905,7 @@ impl Default for TaskbarCfg {
             show_battery: true,
             quick: QuickButton::Auto,
             battery: BatteryOpens::Island,
+            clock_opens: ClockOpens::Windows,
             language: true,
             ime: false,
             start_logo: StartLogo::Accent,
@@ -1501,6 +1526,10 @@ speed = \"quick\"
     fn the_battery_opens_the_island_unless_windows_is_chosen() {
         assert_eq!(parse("").unwrap().taskbar.battery, BatteryOpens::Island);
         assert_eq!(parse("[taskbar]\nbattery = \"windows\"").unwrap().taskbar.battery, BatteryOpens::Windows);
+        assert_eq!(parse("").unwrap().taskbar.clock_opens, ClockOpens::Windows);
+        assert_eq!(parse("[taskbar]\nclock_opens = \"calendar\"").unwrap().taskbar.clock_opens, ClockOpens::Calendar);
+        let new = parse("").unwrap();
+        assert!(!new.island.battery && !new.popups.song, "off until chosen");
     }
 
     #[test]

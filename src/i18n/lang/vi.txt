@@ -881,3 +881,10 @@ Lyrics timing	Căn thời gian lời bài hát
 Milliseconds to show lyrics earlier; negative shows them later	Số mili giây hiện lời sớm hơn; số âm thì hiện muộn hơn
 Always show all tray icons	Luôn hiện tất cả biểu tượng khay hệ thống
 Keep every icon on the dock instead of hiding any under ^	Giữ mọi biểu tượng trên dock thay vì ẩn dưới ^
+Battery on the island	Pin trên đảo
+Beside the clock, while nothing plays; on a laptop	Bên cạnh đồng hồ, khi không phát gì; trên laptop
+New song	Bài hát mới
+Its title, artist and cover for a moment	Tên bài, nghệ sĩ và ảnh bìa trong giây lát
+Clock opens	Nhấp vào đồng hồ để mở
+Windows' notifications and calendar, or a tab of the island	Thông báo và lịch của Windows, hoặc một tab của đảo
+Thin line over maximised windows	Đường mỏng trên cửa sổ phóng to

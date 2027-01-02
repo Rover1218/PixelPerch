@@ -25,6 +25,7 @@ use windows::core::{HSTRING, Result, w};
 
 use crate::calendar::dates::Day;
 use crate::i18n::{tr, trf};
+use crate::controls::panel::{battery_glyph, battery_warning};
 use crate::config::{self, ClockDate, Config, ConfigHolder, Dodge, FollowMode, Idle};
 use crate::events::{
     AppEvent, EventSender, WM_APP_ANIM_DONE, WM_APP_EVENT, WM_APP_FOREGROUND, WM_APP_FRAME, WM_APP_FRONT, WM_APP_GPU_LOST, WM_APP_PICKER, WM_APP_PREVIEW, WM_APP_QUIT, WM_APP_SHOW, WM_APP_TRAY,
@@ -137,6 +138,9 @@ const COUNTDOWN_MS: u32 = 1000;
 /// The idle island's text (DIP), and the gap between time and day.
 const IDLE_TEXT: f32 = 12.5;
 const IDLE_GAP: f32 = 8.0;
+/// The battery's icon on it, and the room before its percentage.
+const IDLE_BATTERY: f32 = 14.0;
+const IDLE_BATTERY_GAP: f32 = 3.0;
 /// Room kept at each end of the closed clock.
 const IDLE_PAD: f32 = 8.0;
 /// The clock gets this much smaller at most before the day is left out.
@@ -160,6 +164,8 @@ const WM_INPUT: u32 = 0x00FF;
 const WM_POWERBROADCAST: u32 = 0x0218;
 /// The PC is awake again.
 const PBT_APMRESUMEAUTOMATIC: usize = 0x12;
+/// The charger was plugged in or out, or the battery has less.
+const PBT_APMPOWERSTATUSCHANGE: usize = 0x0A;
 /// Cursor poll while the island is visible: hover dwell and monitor follow.
 const POLL_MS: u32 = 100;
 /// From Win32_UI_Controls; defined here to avoid pulling in that whole feature.
@@ -558,7 +564,7 @@ fn draw_indicator(p: &mut Painter, ind: &crate::panels::StripIndicator, slot: Re
 
 /// The closed island with nothing going on: the time, the day (or what is
 /// left of a running timer), and a dot for unread notifications.
-fn draw_idle(p: &mut Painter, area: RectF, theme: &crate::config::Theme, date: ClockDate, dot: Option<crate::panels::StripIndicator>, countdown: Option<String>, scale: f32) {
+fn draw_idle(p: &mut Painter, area: RectF, theme: &crate::config::Theme, date: ClockDate, dot: Option<crate::panels::StripIndicator>, countdown: Option<String>, battery: Option<(u8, bool)>, scale: f32) {
     let time = clock::clock_text().0;
     let soft_color = if countdown.is_some() { theme.accent } else { theme.subtext };
     let day = countdown.unwrap_or_else(|| clock::day_text(date));
@@ -573,18 +579,29 @@ fn draw_idle(p: &mut Painter, area: RectF, theme: &crate::config::Theme, date: C
     };
     let width = |p: &mut Painter, s: &str, st: &TextStyle| p.text_width(s, st).ceil() + 1.0;
     let (tw, dw) = (width(p, &time, &bold), if day.is_empty() { 0.0 } else { width(p, &day, &soft) });
+    let charge = battery.map(|(pct, charging)| (battery_glyph(pct, charging), format!("{pct}%"), battery_warning(pct, charging, theme)));
+    let charge_w = charge.as_ref().map_or(0.0, |(_, label, _)| base_gap + (IDLE_BATTERY + IDLE_BATTERY_GAP) * scale + width(p, label, &soft));
     // Longer words in some languages: smaller, then without the day (#47).
-    let (k, show_day) = idle_fit_scaled(area.w, tw, dw, mark, base_gap, base_pad);
+    let (k, show_day) = idle_fit_scaled(area.w, tw, dw, mark + charge_w, base_gap, base_pad);
     let (bold, soft) = (TextStyle { size: base_text * k, ..bold }, TextStyle { size: base_text * k, ..soft });
     let tw = width(p, &time, &bold);
     let (gap, dw) = if show_day { (base_gap * k, width(p, &day, &soft)) } else { (0.0, 0.0) };
-    let x = area.x + ((area.w - tw - gap - dw - mark) / 2.0).max(base_pad);
+    let x = area.x + ((area.w - tw - gap - dw - mark - charge_w * k) / 2.0).max(base_pad);
     p.text(&time, RectF { x, y: area.y, w: tw, h: area.h }, &bold);
     if show_day {
         p.text(&day, RectF { x: x + tw + gap, y: area.y, w: dw, h: area.h }, &soft);
     }
+    let mut end = x + tw + gap + dw;
+    if let Some((glyph, label, color)) = charge {
+        let (icon, at) = (IDLE_BATTERY * scale * k, end + base_gap * k);
+        p.icon(glyph, RectF { x: at, y: area.y, w: icon, h: area.h }, icon, color);
+        let low = battery.is_some_and(|(_, charging)| !charging) && color != theme.text;
+        let text = at + icon + IDLE_BATTERY_GAP * scale * k;
+        p.text(&label, RectF { x: text, y: area.y, w: end + charge_w * k - text, h: area.h }, &TextStyle { color: if low { color } else { theme.subtext }, ..soft });
+        end += charge_w * k;
+    }
     if let Some(d) = dot {
-        draw_indicator(p, &d, RectF { x: x + tw + gap + dw + 2.0, y: area.y, w: mark - 2.0, h: area.h }, 9.0 * scale, theme.accent);
+        draw_indicator(p, &d, RectF { x: end + 2.0, y: area.y, w: mark - 2.0, h: area.h }, 9.0 * scale, theme.accent);
     }
 }
 
@@ -912,7 +929,7 @@ impl App {
         }
         if p.volume {
             if self.volume_keys.is_none() {
-                self.volume_keys = VolumeKeys::start().inspect_err(|e| log::debug(e)).ok();
+                self.volume_keys = VolumeKeys::start(self.tx.clone()).inspect_err(|e| log::debug(e)).ok();
             }
         } else {
             self.volume_keys = None;
@@ -1463,6 +1480,8 @@ impl App {
         let clock_on = self.cfg.current.music.clock;
         let date = self.cfg.current.island.clock_date;
         let clock_scale = self.cfg.current.island.clock_scale();
+        let battery = self.cfg.current.island.battery.then(crate::controls::system::battery).flatten();
+        let cover = matches!(popup_kind, Some(PopupKind::Song { .. })).then(|| self.panels.iter().find_map(|p| p.live())).flatten().and_then(|l| l.art);
         let panels = &mut self.panels;
         let mut hits = Vec::new();
         let mut shapes = Vec::new();
@@ -1490,11 +1509,11 @@ impl App {
                 }
                 SizeClass::Idle => {
                     let dot = panels.iter().find_map(|p| p.strip_indicator());
-                    draw_idle(p, full, &theme, date, dot, panels.iter().find_map(|p| p.countdown()), clock_scale);
+                    draw_idle(p, full, &theme, date, dot, panels.iter().find_map(|p| p.countdown()), battery, clock_scale);
                 }
                 SizeClass::Level | SizeClass::Popup if popup_kind.is_some() => {
                     if let Some(k) = &popup_kind {
-                        popup::draw(p, full, k);
+                        popup::draw(p, full, k, cover.as_ref());
                     }
                 }
                 SizeClass::Collapsed | SizeClass::Music if live.is_some() => {
@@ -1513,7 +1532,7 @@ impl App {
                             LiveMiddle::TitleAndClock => draw_live_title_and_clock(p, full, l, &theme),
                             LiveMiddle::Clock => {
                                 let dot = panels.iter().find_map(|p| p.strip_indicator());
-                                draw_idle(p, live_title_area(full), &theme, date, dot, panels.iter().find_map(|p| p.countdown()), 1.0);
+                                draw_idle(p, live_title_area(full), &theme, date, dot, panels.iter().find_map(|p| p.countdown()), None, 1.0);
                             }
                             LiveMiddle::Empty => {}
                         }
@@ -1846,16 +1865,16 @@ impl App {
         f(self.panels[self.active].as_mut(), &mut ctx)
     }
 
-    /// The dock's battery was clicked: the notch's Quick Controls, or
-    /// Windows' own quick settings when the notch can't show them.
-    fn open_controls(&mut self) {
-        let tab = self.panels.iter().position(|p| p.id() == PanelId::Controls);
+    /// The dock's battery or clock was clicked: the notch on that tab, or
+    /// Windows' own panel (`keys` open it) when the notch can't show it.
+    fn open_from_dock(&mut self, id: PanelId, keys: &[u16]) {
+        let tab = self.panels.iter().position(|p| p.id() == id);
         let can = tab.is_some() && allows_island_action(self.paused, self.presence);
         let open = self.size == SizeClass::Expanded;
         match (controls_action(can), tab) {
             // A second click closes it, like Windows' own quick settings.
             (ControlsAction::Notch, Some(idx)) if open && self.active == idx => self.collapse(),
-            (ControlsAction::Notch, Some(_)) if open => self.select_tab(PanelId::Controls),
+            (ControlsAction::Notch, Some(_)) if open => self.select_tab(id),
             (ControlsAction::Notch, Some(idx)) => {
                 // Collapsed: open straight onto the tab (expand opens it).
                 self.active = idx;
@@ -1864,7 +1883,7 @@ impl App {
                     self.held_until = Some(unsafe { GetTickCount64() } + DOCK_HOLD_MS);
                 }
             }
-            _ => crate::controls::system::send_keys(&[VK_LWIN.0, u16::from(b'A')]),
+            _ => crate::controls::system::send_keys(keys),
         }
     }
 
@@ -2077,7 +2096,11 @@ impl App {
                 }
             }
             AppEvent::Run(cmd) => self.run_tray(cmd),
-            AppEvent::OpenControls => self.open_controls(),
+            AppEvent::OpenControls => self.open_from_dock(PanelId::Controls, &[VK_LWIN.0, u16::from(b'A')]),
+            AppEvent::OpenTab(id) => {
+                let keys: &[u16] = if crate::winver::is_11() { &taskbar::KEYS_NOTIFICATIONS_11 } else { &[VK_LWIN.0, u16::from(b'A')] };
+                self.open_from_dock(id, keys);
+            }
             AppEvent::CloseIsland => self.collapse(),
             AppEvent::Tool(n) => {
                 self.on_tool(&n);
@@ -2505,6 +2528,14 @@ impl App {
             TrayCommand::Restart => self.restart(),
             TrayCommand::Quit => self.quit(),
             TrayCommand::Update => self.install_update(),
+            TrayCommand::ToggleThinLine => {
+                let value = if self.cfg.current.island.dodge == Dodge::Slim { "\"off\"" } else { "\"slim\"" };
+                // The island reads it again by itself.
+                if let Err(e) = crate::settings::edit::save_key("island", "dodge", value) {
+                    log::debug(&format!("thin line switch failed: {e}"));
+                    self.push_popup(PopupKind::Error(e.to_string()));
+                }
+            }
             TrayCommand::ShowWindowsTaskbar | TrayCommand::UsePixelPerchTaskbar => {
                 let enabled = cmd == TrayCommand::UsePixelPerchTaskbar;
                 let value = if enabled { "true" } else { "false" };
@@ -2606,7 +2637,8 @@ impl App {
 
     /// The tray icon's menu, at the cursor.
     fn show_app_menu(&mut self) {
-        if let Some(cmd) = self.tray.show_menu(self.paused, taskbar::enabled(), matches!(update::status(), Status::Ready(_)), crate::window::tray::wants_dark_menu(self.cfg.current.active_theme())) {
+        let thin_line = self.cfg.current.island.dodge == Dodge::Slim;
+        if let Some(cmd) = self.tray.show_menu(self.paused, taskbar::enabled(), matches!(update::status(), Status::Ready(_)), thin_line, crate::window::tray::wants_dark_menu(self.cfg.current.active_theme())) {
             self.run_tray(cmd);
         }
     }
@@ -3183,6 +3215,10 @@ impl App {
                 if wparam.0 == PBT_APMRESUMEAUTOMATIC {
                     self.update_tick();
                 }
+                // The minute's drawing brings the rest up to date.
+                if wparam.0 == PBT_APMPOWERSTATUSCHANGE && self.size == SizeClass::Idle && self.cfg.current.island.shows_battery() {
+                    self.redraw();
+                }
                 if let Some(b) = sources::brightness_from_broadcast(wparam, lparam) {
                     if self.brightness_primed {
                         self.on_event(AppEvent::Brightness(b));
@@ -3606,7 +3642,8 @@ mod tests {
         cfg.general.updates = false;
         cfg.general.show_tray_icon = false;
         cfg.popups = crate::config::PopupsCfg {
-            volume: false, mic: false, caps_lock: false, brightness: false, bluetooth: false, bluetooth_gone: false, notifications: false, wifi: false, duration_ms: 1500,
+            volume: false, mic: false, caps_lock: false, brightness: false, bluetooth: false, bluetooth_gone: false, notifications: false, wifi: false,
+            song: false, duration_ms: 1500,
         };
         println!("at first: {}", memory());
         let _queue = crate::ui_thread().unwrap();
@@ -4193,6 +4230,9 @@ mod tests {
     #[ignore = "a picture for the README"]
     fn picture_closed() {
         let theme = crate::config::Theme::default();
-        crate::ui::painter::shot::clear("closed", 160, 30, |p| draw_idle(p, RectF { x: 0.0, y: 0.0, w: 160.0, h: 30.0 }, &theme, ClockDate::Day, None, None, 1.0));
+        for (name, w, battery) in [("closed-battery", 198, (83, false)), ("closed-charging", 198, (100, true)), ("closed-low", 198, (9, false))] {
+            crate::ui::painter::shot::clear(name, w, 30, |p| draw_idle(p, RectF { x: 0.0, y: 0.0, w: w as f32, h: 30.0 }, &theme, ClockDate::Day, None, None, Some(battery), 1.0));
+        }
+        crate::ui::painter::shot::clear("closed", 160, 30, |p| draw_idle(p, RectF { x: 0.0, y: 0.0, w: 160.0, h: 30.0 }, &theme, ClockDate::Day, None, None, None, 1.0));
     }
 }

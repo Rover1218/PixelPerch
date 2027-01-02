@@ -26,6 +26,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use crate::controls::audio::Audio;
+use crate::events::{AppEvent, EventSender};
 use crate::log;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -59,6 +60,12 @@ pub fn next_level(level: f32, up: bool) -> f32 {
     let pct = (level.clamp(0.0, 1.0) * 100.0).round() as i32;
     let next = if up { pct / 2 * 2 + 2 } else { (pct + 1) / 2 * 2 - 2 };
     next.clamp(0, 100) as f32 / 100.0
+}
+
+/// Whether a press leaves everything as it is, at the top or the bottom.
+/// Windows reports no change then, so the popup has to be asked for (#552).
+fn at_its_end(level: f32, muted: bool, next: f32) -> bool {
+    (level - next).abs() < 0.0005 && !(muted && next > 0.0)
 }
 
 static TAKING: AtomicBool = AtomicBool::new(false);
@@ -108,11 +115,11 @@ pub struct VolumeKeys {
 }
 
 impl VolumeKeys {
-    pub fn start() -> Result<VolumeKeys, String> {
+    pub fn start(events: EventSender) -> Result<VolumeKeys, String> {
         let (tx, rx) = std::sync::mpsc::channel();
         let handle = std::thread::Builder::new()
             .name("volume-keys".into())
-            .spawn(move || run(&tx))
+            .spawn(move || run(&tx, &events))
             .map_err(|e| format!("volume keys thread: {e}"))?;
         match rx.recv() {
             Ok(Ok(thread_id)) => Ok(VolumeKeys { thread_id, handle: Some(handle) }),
@@ -136,7 +143,7 @@ impl Drop for VolumeKeys {
     }
 }
 
-fn run(ready: &Sender<Result<u32, String>>) {
+fn run(ready: &Sender<Result<u32, String>>, events: &EventSender) {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
     }
@@ -168,7 +175,7 @@ fn run(ready: &Sender<Result<u32, String>>) {
     while unsafe { GetMessageW(&mut msg, None, 0, 0) }.0 > 0 {
         if msg.message == WM_VOLUME_KEY
             && let Some(key) = VolumeKey::from_raw(msg.wParam.0)
-            && let Err(e) = apply(&audio, key)
+            && let Err(e) = apply(&audio, key, events)
         {
             log::debug(&format!("volume key failed: {e}"));
         }
@@ -180,14 +187,18 @@ fn run(ready: &Sender<Result<u32, String>>) {
 }
 
 /// Makes the change the key asks for (no output device: nothing to do).
-fn apply(audio: &Audio, key: VolumeKey) -> windows::core::Result<()> {
+fn apply(audio: &Audio, key: VolumeKey, events: &EventSender) -> windows::core::Result<()> {
     let Some((level, muted)) = audio.volume() else { return Ok(()) };
-    match key {
-        VolumeKey::Mute => audio.set_speaker_mute(!muted),
-        // Like Windows, a step also unmutes (set_volume does above 0).
-        VolumeKey::Up => audio.set_volume(next_level(level, true)),
-        VolumeKey::Down => audio.set_volume(next_level(level, false)),
+    if key == VolumeKey::Mute {
+        return audio.set_speaker_mute(!muted);
     }
+    let next = next_level(level, key == VolumeKey::Up);
+    if at_its_end(level, muted, next) {
+        events.send(AppEvent::Volume { level, muted, popup: true });
+        return Ok(());
+    }
+    // Like Windows, a step also unmutes (set_volume does above 0).
+    audio.set_volume(next)
 }
 
 /// Runs for every key on the system: decides fast and hands the work to
@@ -253,6 +264,16 @@ mod tests {
         assert_eq!(pct(next_level(1.0, true)), 100);
         assert_eq!(pct(next_level(0.01, false)), 0);
         assert_eq!(pct(next_level(0.0, false)), 0);
+    }
+
+    #[test]
+    fn a_press_at_the_end_still_shows_the_volume() {
+        let press = |level: f32, muted, up| at_its_end(level, muted, next_level(level, up));
+        assert!(press(1.0, false, true) && press(0.0, false, false) && press(0.0, true, false));
+        // Here something changes, and Windows says so itself.
+        assert!(!press(0.98, false, true) && !press(1.0, false, false) && !press(0.0, false, true));
+        assert!(!press(1.0, true, true), "it is unmuted");
+        assert!(!press(0.999, false, true), "a hair below the top");
     }
 
     #[test]

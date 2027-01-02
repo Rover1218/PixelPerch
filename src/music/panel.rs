@@ -15,6 +15,7 @@ use super::{MediaSnapshot, MusicAction, empty};
 use crate::config::Rgba;
 use crate::controls::audio::{AppVolume, Audio};
 use crate::events::{AppEvent, EventSender};
+use crate::popups::PopupKind;
 use crate::layout::RectF;
 use crate::log;
 use crate::panels::{Ctx, Live, Panel, PanelId};
@@ -504,6 +505,11 @@ pub struct MusicPanel {
     /// A paused song stays on the closed island, and since when it is paused.
     keep_paused: bool,
     paused_at: Option<u64>,
+    /// The song last heard, so that each is announced once, and since when
+    /// there is this tab: what plays already at the start is no news.
+    heard: Option<TrackKey>,
+    since: u64,
+    popups: Vec<PopupKind>,
     lyrics_offset_ms: i32,
     /// Recent tracks' lyrics and when they were fetched (empty = looked up,
     /// none found then; retried once the miss is old enough).
@@ -547,6 +553,9 @@ impl MusicPanel {
             pin_closed_lyrics: false,
             keep_paused: false,
             paused_at: None,
+            heard: None,
+            since: now_ms(),
+            popups: Vec::new(),
             lyrics_offset_ms: 0,
             lyrics: VecDeque::new(),
             lyrics_pending: Vec::new(),
@@ -937,6 +946,12 @@ impl Panel for MusicPanel {
                 self.update_art(ctx);
                 self.maybe_fetch_lyrics(ctx);
                 self.refresh_volume();
+                if let Some((title, artist)) = new_song(&mut self.heard, self.snap.as_ref())
+                    && ctx.cfg.popups.song
+                    && now_ms().saturating_sub(self.since) > START_QUIET_MS
+                {
+                    self.popups.push(PopupKind::Song { title, artist });
+                }
                 true
             }
             AppEvent::Volume { level, muted, .. } => {
@@ -962,6 +977,10 @@ impl Panel for MusicPanel {
             }
             _ => false,
         }
+    }
+
+    fn take_popups(&mut self) -> Vec<PopupKind> {
+        std::mem::take(&mut self.popups)
     }
 
     fn on_hover(&mut self, x: f32, y: f32) {
@@ -1005,6 +1024,22 @@ impl Panel for MusicPanel {
             stays_ms,
         })
     }
+}
+
+/// For so long after the start a song that plays isn't a new one.
+const START_QUIET_MS: u64 = 3000;
+
+/// The song that plays now, if it is another one than `heard`. One that goes on
+/// after a pause isn't, and one chosen while paused is as soon as it plays. The
+/// artist can come a moment after the title: then it is told again, in place.
+fn new_song(heard: &mut Option<TrackKey>, now: Option<&MediaSnapshot>) -> Option<TrackKey> {
+    let s = now.filter(|s| s.playing && !s.title.trim().is_empty())?;
+    let key = (s.title.clone(), s.artist.clone());
+    if heard.as_ref() == Some(&key) {
+        return None;
+    }
+    *heard = Some(key.clone());
+    Some(key)
 }
 
 /// Puts a lookup's answer in the cache. An empty answer never replaces
@@ -1126,6 +1161,23 @@ mod tests {
         assert_eq!(paused_since(Some(&on), Some(&s("a", "Other tab", false, 1)), None, 50), None);
         // Another player closes: the paused song stays.
         assert_eq!(paused_since(Some(&off), Some(&s("a", "Song", false, 1)), Some(50), 90), Some(50));
+    }
+
+    #[test]
+    fn each_song_is_announced_once_when_it_plays() {
+        let base = playing().snap.clone().unwrap();
+        let song = |title: &str, artist: &str, playing| MediaSnapshot { title: title.into(), artist: artist.into(), playing, ..base.clone() };
+        let mut heard = None;
+        let mut hear = |s: MediaSnapshot| new_song(&mut heard, Some(&s)).map(|(t, a)| format!("{t}|{a}"));
+        assert_eq!(hear(song("One", "A", true)).as_deref(), Some("One|A"));
+        assert!(hear(song("One", "A", true)).is_none(), "only its position moved");
+        assert!(hear(song("One", "A", false)).is_none() && hear(song("One", "A", true)).is_none(), "on after a pause");
+        assert!(hear(song("Two", "B", false)).is_none(), "chosen while paused");
+        assert_eq!(hear(song("Two", "B", true)).as_deref(), Some("Two|B"));
+        assert!(hear(song(" ", "", true)).is_none(), "nothing known of it yet");
+        assert_eq!(hear(song("Three", "", true)).as_deref(), Some("Three|"));
+        assert_eq!(hear(song("Three", "C", true)).as_deref(), Some("Three|C"), "its artist came later");
+        assert!(new_song(&mut heard, None).is_none());
     }
 
     #[test]

@@ -881,3 +881,10 @@ Lyrics timing	가사 타이밍
 Milliseconds to show lyrics earlier; negative shows them later	가사를 일찍 표시할 밀리초; 음수는 늦게 표시합니다
 Always show all tray icons	항상 모든 트레이 아이콘 표시
 Keep every icon on the dock instead of hiding any under ^	^ 아래에 숨기지 않고 모든 아이콘을 독에 그대로 둡니다
+Battery on the island	아일랜드에 배터리 표시
+Beside the clock, while nothing plays; on a laptop	재생 중이 아닐 때 시계 옆에 표시, 노트북에서
+New song	새 곡
+Its title, artist and cover for a moment	제목, 아티스트, 커버를 잠시 표시
+Clock opens	시계 클릭 시
+Windows' notifications and calendar, or a tab of the island	Windows 알림과 달력 또는 아일랜드의 탭
+Thin line over maximised windows	최대화된 창 위에서 얇은 선으로 표시

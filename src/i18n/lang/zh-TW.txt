@@ -881,3 +881,10 @@ Lyrics timing	歌詞校準
 Milliseconds to show lyrics earlier; negative shows them later	提前顯示歌詞的毫秒數；負數則延後顯示
 Always show all tray icons	一律顯示所有系統匣圖示
 Keep every icon on the dock instead of hiding any under ^	讓所有圖示都留在工作列上，不隱藏到 ^ 下
+Battery on the island	靈動島上的電池
+Beside the clock, while nothing plays; on a laptop	未播放時顯示在時鐘旁邊；適用於筆記型電腦
+New song	新歌曲
+Its title, artist and cover for a moment	短暫顯示歌名、歌手和封面
+Clock opens	按一下時鐘時開啟
+Windows' notifications and calendar, or a tab of the island	Windows 的通知和行事曆，或靈動島的一個索引標籤
+Thin line over maximised windows	視窗最大化時顯示為細線

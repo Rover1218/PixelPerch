@@ -754,11 +754,16 @@ Planned for 1.4.3 (the owner's list; not built yet unless it says so):
 - Built already: **Persian and Italian** (pull requests #441 and #510, joined here with the
   30 newer texts, which we wrote; not checked by a native speaker). Persian is laid out
   from right to left like Hebrew: ask `i18n::rtl()`, never for one language.
-- **Ideas we said yes to, without a date** (their discussions are closed, so they are
-  kept here): a small battery beside the time on the closed island, off at first (#546);
-  a choice of what the dock's clock opens, the island or Windows' panel, like the
-  battery's (#523); a short popup when a new song starts, as a switch, and the volume
-  popup also when it is at 100% already (#552).
+- Built already, from discussions: **the battery beside the island's clock**
+  (`[island] battery`, #546; only where there is one, `shows_battery`, and only with the
+  clock, not beside a song. Drawn each minute with the time and when the charger comes or
+  goes, never by a timer of its own); **what the dock's clock opens** (`[taskbar]
+  clock_opens`, #523; without that tab Windows' panel opens); **a popup for a new song**
+  (`[popups] song`, #552; `new_song` in `music/panel.rs` tells each once, and not what
+  plays already as the app starts; its cover is the Music tab's, asked for when it is
+  drawn); **the volume popup at the top and the bottom** (#552: Windows reports no change
+  there, so `volume_keys.rs` says it); **the thin line from the right-click menu** of the
+  island and the tray icon (#580, `ToggleThinLine`, writes `[island] dodge`).
 - **Memory after use**: 57 MB at the start, 105 MB half an hour later with everything
   closed (private, 2027-01-02, with the pull requests of 1.4.3 in it); 77 MB the day
   before. Find what stays.

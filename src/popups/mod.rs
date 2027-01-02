@@ -9,6 +9,8 @@ pub mod volume_keys;
 use std::collections::VecDeque;
 use std::mem::discriminant;
 
+use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
+
 use crate::i18n::{tr, trf};
 use crate::config::Rgba;
 use crate::layout::{RectF, SizeClass};
@@ -26,6 +28,8 @@ pub enum PopupKind {
     /// A Wi-Fi network joined, or left (#74).
     Wifi { name: String, connected: bool },
     Error(String),
+    /// Another song began; its cover is asked for when it is drawn.
+    Song { title: String, artist: String },
     /// The Widgets tab's timer ran out.
     Timer { minutes: u32 },
     /// A reminder from the Calendar tab.
@@ -51,7 +55,7 @@ impl PopupKind {
             PopupKind::Error(_) => ERROR_MS,
             PopupKind::Timer { .. } => TIMER_MS,
             PopupKind::Reminder { .. } | PopupKind::Rate => REMINDER_MS,
-            PopupKind::Bluetooth { .. } | PopupKind::BluetoothGone { .. } | PopupKind::Wifi { .. } | PopupKind::Notification { .. } | PopupKind::Note { .. } => LONG_MS,
+            PopupKind::Bluetooth { .. } | PopupKind::BluetoothGone { .. } | PopupKind::Wifi { .. } | PopupKind::Notification { .. } | PopupKind::Song { .. } | PopupKind::Note { .. } => LONG_MS,
             _ => configured,
         }
     }
@@ -60,7 +64,7 @@ impl PopupKind {
     pub fn size(&self) -> SizeClass {
         match self {
             PopupKind::Volume { .. } | PopupKind::Brightness(_) | PopupKind::Mic(_) | PopupKind::Caps(_) => SizeClass::Level,
-            PopupKind::Bluetooth { .. } | PopupKind::BluetoothGone { .. } | PopupKind::Wifi { .. } | PopupKind::Error(_) | PopupKind::Timer { .. } | PopupKind::Reminder { .. } | PopupKind::Notification { .. } | PopupKind::Rate | PopupKind::Note { .. } => {
+            PopupKind::Bluetooth { .. } | PopupKind::BluetoothGone { .. } | PopupKind::Wifi { .. } | PopupKind::Song { .. } | PopupKind::Error(_) | PopupKind::Timer { .. } | PopupKind::Reminder { .. } | PopupKind::Notification { .. } | PopupKind::Rate | PopupKind::Note { .. } => {
                 SizeClass::Popup
             },
         }
@@ -208,6 +212,7 @@ pub fn popup_content(k: &PopupKind) -> PopupContent {
             ('\u{E701}', name.clone(), word.into(), None)
         }
         PopupKind::Error(msg) => ('\u{E783}', tr("Settings error").into(), msg.clone(), None),
+        PopupKind::Song { title, artist } => ('\u{E8D6}', title.clone(), artist.clone(), None),
         PopupKind::Timer { minutes } => ('\u{E916}', tr("Time's up").into(), trf("Your {} minute timer", &[minutes]), None),
         PopupKind::Reminder { what, when } => ('\u{E787}', what.clone(), when.clone(), None),
         PopupKind::Notification { app, title, body, .. } => {
@@ -244,8 +249,9 @@ fn draw_small(p: &mut Painter, r: RectF, c: &PopupContent) {
     }
 }
 
-/// Draws a popup filling `r` (the island at the popup's size).
-pub fn draw(p: &mut Painter, r: RectF, k: &PopupKind) {
+/// Draws a popup filling `r` (the island at the popup's size). `cover`: the
+/// picture of the song that plays, for a song's popup.
+pub fn draw(p: &mut Painter, r: RectF, k: &PopupKind, cover: Option<&ID2D1Bitmap1>) {
     let c = popup_content(k);
     if k.size() == SizeClass::Level {
         return draw_small(p, r, &c);
@@ -259,6 +265,7 @@ pub fn draw(p: &mut Painter, r: RectF, k: &PopupKind) {
         _ => None,
     };
     match app {
+        _ if let (PopupKind::Song { .. }, Some(bmp)) = (k, cover) => p.image(bmp, tile, 8.0),
         Some(bmp) => p.scaled_image(&bmp, RectF { x: tile.x + 4.0, y: tile.y + 4.0, w: 32.0, h: 32.0 }),
         None => {
             p.round_rect(tile, 12.0, Rgba(accent.0, accent.1, accent.2, 0x2E));
@@ -311,6 +318,20 @@ mod tests {
         for k in [PopupKind::BluetoothGone { name: "x".into() }, PopupKind::Wifi { name: "x".into(), connected: true }] {
             assert_eq!(k.size(), SizeClass::Popup);
         }
+    }
+
+    #[test]
+    fn a_new_song_says_its_title_and_artist_and_the_next_one_takes_its_place() {
+        let song = |t: &str| PopupKind::Song { title: t.into(), artist: "Someone".into() };
+        let c = popup_content(&song("First"));
+        assert_eq!((c.glyph, c.title.as_str(), c.detail.as_str(), c.level), ('\u{E8D6}', "First", "Someone", None));
+        assert_eq!(song("First").size(), SizeClass::Popup);
+        let mut q = PopupQueue::default();
+        q.push(song("First"), 0, 1500);
+        q.push(song("Second"), 1000, 1500);
+        assert_eq!(q.current(1001), Some(&song("Second")), "skipping through songs shows only the last");
+        assert!(q.current(1000 + LONG_MS + 1).is_none());
+        assert!(!song("First").can_wait(), "an old song is no news once the island can be seen again");
     }
 
     #[test]
@@ -394,10 +415,22 @@ mod tests {
                 set(lang);
                 let r = RectF { x: (i % 2) as f32 * 390.0 + 5.0, y: (i / 2) as f32 * H + 2.0, w: 380.0, h: 60.0 };
                 p.round_rect(r, 28.0, Rgba(0, 0, 0, 0xFF));
-                draw(p, r, &PopupKind::Rate);
+                draw(p, r, &PopupKind::Rate, None);
             }
         });
         set(Lang::En);
+    }
+
+    #[test]
+    #[ignore = "a picture to look at"]
+    fn picture_a_new_song() {
+        crate::ui::painter::shot::take("popup-song", 780, 64, |p| {
+            for (x, title) in [(5.0, "Evening over the hills"), (395.0, "A song with a name that is much too long to fit beside its cover")] {
+                let r = RectF { x, y: 2.0, w: 380.0, h: 60.0 };
+                p.round_rect(r, 28.0, Rgba(0, 0, 0, 0xFF));
+                draw(p, r, &PopupKind::Song { title: title.into(), artist: "The Paper Lanterns".into() }, None);
+            }
+        });
     }
 
     #[test]

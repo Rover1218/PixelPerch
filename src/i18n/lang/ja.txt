@@ -881,3 +881,10 @@ Lyrics timing	歌詞のタイミング
 Milliseconds to show lyrics earlier; negative shows them later	歌詞を早めに表示するミリ秒。負の値では遅く表示します
 Always show all tray icons	すべてのトレイアイコンを常に表示
 Keep every icon on the dock instead of hiding any under ^	^ の中に隠さず、すべてのアイコンをドックに表示したままにします
+Battery on the island	アイランドのバッテリー
+Beside the clock, while nothing plays; on a laptop	何も再生していないとき、時計の横に表示（ノートPC）
+New song	新しい曲
+Its title, artist and cover for a moment	曲名、アーティスト、ジャケットを少しの間表示
+Clock opens	時計のクリックで開く
+Windows' notifications and calendar, or a tab of the island	Windows の通知とカレンダー、またはアイランドのタブ
+Thin line over maximised windows	ウィンドウ最大化時は細い線にする

@@ -882,3 +882,10 @@ Lyrics timing	תזמון מילים
 Milliseconds to show lyrics earlier; negative shows them later	מילישניות להצגת המילים מוקדם יותר; ערך שלילי מציג מאוחר יותר
 Always show all tray icons	הצג תמיד את כל סמלי המגש
 Keep every icon on the dock instead of hiding any under ^	השאר את כל הסמלים בתחנת העגינה במקום להסתיר מתחת ל-^
+Battery on the island	סוללה באי
+Beside the clock, while nothing plays; on a laptop	ליד השעון, כששום דבר לא מתנגן; במחשב נייד
+New song	שיר חדש
+Its title, artist and cover for a moment	השם, האמן והעטיפה שלו לרגע
+Clock opens	לחיצה על השעון פותחת
+Windows' notifications and calendar, or a tab of the island	ההודעות ולוח השנה של Windows, או כרטיסייה באי
+Thin line over maximised windows	קו דק מעל חלונות מוגדלים

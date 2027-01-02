@@ -4,7 +4,7 @@ use windows::Win32::Foundation::{HWND, POINT};
 use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
 use windows::Win32::UI::Shell::{NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NOTIFYICONDATAW, Shell_NotifyIconW};
 use windows::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CreatePopupMenu, DestroyMenu, GetCursorPos, LoadIconW, MF_SEPARATOR, MF_STRING, SetForegroundWindow,
+    AppendMenuW, CreatePopupMenu, DestroyMenu, GetCursorPos, LoadIconW, MF_CHECKED, MF_SEPARATOR, MF_STRING, MF_UNCHECKED, SetForegroundWindow,
     TPM_BOTTOMALIGN, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu,
 };
 use windows::core::{HSTRING, PCSTR, PCWSTR, w};
@@ -23,6 +23,8 @@ pub enum TrayCommand {
     UsePixelPerchTaskbar,
     /// Put the fetched update in place.
     Update,
+    /// Over maximised windows the island is a thin line, or stays as it is (#580).
+    ToggleThinLine,
 }
 
 const ID_SETTINGS: u32 = 1;
@@ -32,6 +34,7 @@ const ID_QUIT: u32 = 4;
 const ID_SHOW_TASKBAR: u32 = 5;
 const ID_UPDATE: u32 = 6;
 const ID_USE_PIXELPERCH: u32 = 7;
+const ID_THIN_LINE: u32 = 8;
 /// A separator line in `menu_items`.
 const SEPARATOR: u32 = 0;
 
@@ -40,7 +43,7 @@ const SEPARATOR: u32 = 0;
 /// "Install update" only when there is one.
 pub fn menu_items(paused: bool, taskbar: bool, update: bool) -> Vec<(u32, &'static str)> {
     let mut items = if update { vec![(ID_UPDATE, tr("Install update")), (SEPARATOR, "")] } else { Vec::new() };
-    items.extend([(ID_SETTINGS, tr("Settings")), (ID_PAUSE, if paused { tr("Show notch") } else { tr("Pause notch") })]);
+    items.extend([(ID_SETTINGS, tr("Settings")), (ID_PAUSE, if paused { tr("Show notch") } else { tr("Pause notch") }), (ID_THIN_LINE, tr("Thin line over maximised windows"))]);
     if taskbar {
         items.push((ID_SHOW_TASKBAR, tr("Show Windows taskbar")));
     } else {
@@ -113,8 +116,8 @@ impl Tray {
 
     /// Shows the menu at the cursor and returns the chosen command.
     /// `taskbar`: our bar is replacing Windows' (offers to undo that);
-    /// `update`: one can be installed.
-    pub fn show_menu(&self, paused: bool, taskbar: bool, update: bool, dark: bool) -> Option<TrayCommand> {
+    /// `update`: one can be installed; `thin_line`: that line has its tick.
+    pub fn show_menu(&self, paused: bool, taskbar: bool, update: bool, thin_line: bool, dark: bool) -> Option<TrayCommand> {
         theme_menus(dark);
         unsafe {
             let menu = CreatePopupMenu().ok()?;
@@ -122,7 +125,8 @@ impl Tray {
                 if id == SEPARATOR {
                     let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
                 } else {
-                    let _ = AppendMenuW(menu, MF_STRING, id as usize, &HSTRING::from(label));
+                    let tick = if id == ID_THIN_LINE && thin_line { MF_CHECKED } else { MF_UNCHECKED };
+                    let _ = AppendMenuW(menu, MF_STRING | tick, id as usize, &HSTRING::from(label));
                 }
             }
 
@@ -148,6 +152,7 @@ impl Tray {
                 ID_SHOW_TASKBAR => Some(TrayCommand::ShowWindowsTaskbar),
                 ID_USE_PIXELPERCH => Some(TrayCommand::UsePixelPerchTaskbar),
                 ID_UPDATE => Some(TrayCommand::Update),
+                ID_THIN_LINE => Some(TrayCommand::ToggleThinLine),
                 _ => None,
             }
         }
@@ -210,6 +215,7 @@ mod tests {
         assert!(menu_items(false, true, false).iter().any(|(_, s)| *s == "Show Windows taskbar"));
         assert!(!menu_items(false, false, false).iter().any(|(_, s)| *s == "Show Windows taskbar"));
         assert!(menu_items(true, false, false).iter().any(|(_, s)| *s == "Show notch"));
+        assert!(menu_items(false, true, true).contains(&(ID_THIN_LINE, "Thin line over maximised windows")));
         let has = |update| menu_items(false, false, update).iter().any(|(_, s)| *s == "Install update");
         assert!(has(true) && !has(false));
     }

@@ -519,6 +519,20 @@ pub(crate) fn battery_color(charging: bool, theme: &Theme) -> Rgba {
     }
 }
 
+/// At this percentage a battery that isn't charging is low, as in Windows.
+const LOW_BATTERY: u8 = 20;
+const LOW: Rgba = Rgba(0xFF, 0x6B, 0x6B, 0xFF);
+const LOW_ON_LIGHT: Rgba = Rgba(0xC8, 0x2A, 0x2A, 0xFF);
+
+/// The same, and red when it is low.
+pub(crate) fn battery_warning(pct: u8, charging: bool, theme: &Theme) -> Rgba {
+    if charging || pct > LOW_BATTERY {
+        return battery_color(charging, theme);
+    }
+    // The green for a light theme is another one: so is the red.
+    if battery_color(true, theme) == CHARGING_ON_LIGHT { LOW_ON_LIGHT } else { LOW }
+}
+
 fn tick_ms() -> u64 {
     unsafe { GetTickCount64() }
 }
