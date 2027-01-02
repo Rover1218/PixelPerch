@@ -1,5 +1,7 @@
 //! When the previews (see `peek`) open and close, and clicks on them.
 
+use std::sync::atomic::Ordering;
+
 use windows::Win32::Foundation::{LPARAM, LRESULT, POINT};
 use windows::Win32::UI::Input::KeyboardAndMouse::{TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent};
 use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, KillTimer, SetTimer, WM_LBUTTONDOWN, WM_MBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONUP, WM_MOUSEMOVE};
@@ -24,6 +26,21 @@ const AIM_MS: u32 = 300;
 /// Looks in a row that must find it elsewhere: long enough to cross the gap
 /// between the dock and the previews.
 const AWAY_LOOKS: u32 = 3;
+/// Cap for keeping previews alive while a hung app fails to finish restoring (#285, #473).
+const ACTIVATE_WAIT_MS: u64 = 2000;
+
+/// Whether previews waiting on an asynchronous restore can close now:
+/// once the restore finished, or after the wait cap for a hung app (#285, #473).
+fn peek_activation_ready(done: bool, elapsed_ms: u64) -> bool {
+    done || elapsed_ms >= ACTIVATE_WAIT_MS
+}
+
+/// Passive updates (hovering another dock button, aim timer, window-list refresh)
+/// must not replace or destroy previews while a committed restore is still
+/// running (#285, #473).
+fn peek_allows_passive_change(activating: bool) -> bool {
+    !activating
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum LivePointerEvent {
@@ -121,6 +138,9 @@ impl Host {
     /// Opens the previews of app `g` beside its button on dock `i`. Whether
     /// it did: an app without windows, or with too many, has none.
     pub(super) fn show_peek(&mut self, i: usize, g: usize) -> bool {
+        if self.peek.as_ref().is_some_and(|p| !peek_allows_passive_change(p.activating.is_some())) {
+            return true;
+        }
         let Some(group) = self.bar_groups(i).get(g).cloned() else { return false };
         let (key, windows) = (group.key, group.windows);
         let Some(anchor) = self.bars[i].part_on_screen(BarHit::Task(g)) else { return false };
@@ -193,6 +213,16 @@ impl Host {
         self.kill_peek_timers(p.bar);
     }
 
+    /// Closes previews whose asynchronous restore has already completed.
+    pub(super) fn finish_peek_activation(&mut self) {
+        let ready = self.peek.as_ref().and_then(|p| p.activating.as_ref()).is_some_and(|(done, started)| {
+            peek_activation_ready(done.load(Ordering::Acquire), super::buttons::now_ms().saturating_sub(*started))
+        });
+        if ready {
+            self.close_peek();
+        }
+    }
+
     /// A foreground change should not leave the desktop covered by a preview.
     pub(super) fn clear_live_preview(&mut self) {
         let Some(p) = &mut self.peek else { return };
@@ -225,6 +255,9 @@ impl Host {
     /// Keeps open previews in step with the app's windows.
     pub(super) fn refresh_peek(&mut self) {
         let Some(p) = &self.peek else { return };
+        if !peek_allows_passive_change(p.activating.is_some()) {
+            return;
+        }
         let now = self.bar_groups(p.bar).into_iter().find(|g| g.key == p.key).map(|g| g.windows).unwrap_or_default();
         if now == p.windows {
             self.draw_peek(p);
@@ -244,6 +277,9 @@ impl Host {
         let from = std::mem::replace(&mut self.aim, now);
         self.aim_wait = None;
         let Some(shown) = &self.peek else { return };
+        if !peek_allows_passive_change(shown.activating.is_some()) {
+            return;
+        }
         let Some(BarHit::Task(g)) = part else { return };
         if let (Some(f), Some(t)) = (from, now)
             && aims_at(f, t, shown.rect, self.side)
@@ -266,6 +302,9 @@ impl Host {
             let _ = KillTimer(Some(self.bars[i].hwnd), TIMER_AIM);
         }
         let Some((b, g)) = self.aim_wait.take() else { return };
+        if self.peek.as_ref().is_some_and(|p| !peek_allows_passive_change(p.activating.is_some())) {
+            return;
+        }
         let still = self.hover == Some((self.bars[b].hwnd.0 as isize, BarHit::Task(g)));
         if still && self.peek.as_ref().is_some_and(|p| !pointer_in(p.rect)) && !self.show_peek(b, g) {
             self.close_peek();
@@ -273,6 +312,12 @@ impl Host {
     }
 
     pub(super) fn on_peek_timer(&mut self, i: usize) {
+        if let Some((done, started)) = self.peek.as_ref().and_then(|p| p.activating.as_ref()) {
+            if peek_activation_ready(done.load(Ordering::Acquire), super::buttons::now_ms().saturating_sub(*started)) {
+                self.close_peek();
+            }
+            return;
+        }
         let outside_peek = self.peek.as_ref().is_some_and(|p| !pointer_in(p.rect));
         let should_clear = self.peek.as_ref().is_some_and(|p| {
             outside_peek && (p.live_active() || p.pending_live.is_some())
@@ -370,6 +415,12 @@ impl Host {
 
     /// Messages for the previews' window.
     pub(super) fn on_peek(&mut self, msg: u32, lp: LPARAM) -> Option<LRESULT> {
+        if !matches!(msg, WM_MOUSEMOVE | WM_MOUSELEAVE | WM_LBUTTONDOWN | WM_MBUTTONDOWN | WM_LBUTTONUP | WM_MBUTTONUP) {
+            return None;
+        }
+        if self.peek.as_ref().is_some_and(|p| !peek_allows_passive_change(p.activating.is_some())) {
+            return Some(LRESULT(0));
+        }
         let theme = self.theme.clone();
         let bar = self.peek.as_ref()?.bar;
         let (x, y) = point(lp);
@@ -446,17 +497,25 @@ impl Host {
                         }
                         self.look_again();
                     } else {
-                        // The previews go last: a minimised window may not come
-                        // back once they are gone (#285).
+                        // The previews stay until the restore finishes: a minimised window
+                        // may not come back once they are gone (#285). Restoring off the UI
+                        // thread keeps this thread free to answer `HSHELL_GETMINRECT` (#473).
+                        self.clear_live_preview();
                         self.note_button(h, bar);
-                        winwatch::activate_from(from, h);
-                        self.close_peek();
+                        let came = winwatch::activate_from_aside(from, h);
+                        if came.load(Ordering::Acquire) {
+                            self.close_peek();
+                        } else if let Some(p) = &mut self.peek {
+                            p.activating = Some((came, super::buttons::now_ms()));
+                        }
                     }
                 }
             }
             _ => return None,
         }
-        if let Some(event) = live_change {
+        if let Some(event) = live_change
+            && self.peek.as_ref().is_none_or(|p| p.activating.is_none())
+        {
             self.on_live_pointer_event(bar, event);
         }
         Some(LRESULT(0))
@@ -583,5 +642,16 @@ mod tests {
         let right = RectI { left: 100, top: 300, right: 400, bottom: 700 };
         assert!(aims_at((30, 350), (50, 380), right, Side::Left));
         assert!(!aims_at((30, 350), (30, 400), right, Side::Left));
+    }
+
+    #[test]
+    fn the_previews_stay_until_the_chosen_window_has_come() {
+        assert!(!peek_activation_ready(false, 0));
+        assert!(!peek_activation_ready(false, ACTIVATE_WAIT_MS - 1));
+        assert!(peek_activation_ready(true, 0));
+        assert!(peek_activation_ready(false, ACTIVATE_WAIT_MS));
+        assert!(peek_activation_ready(false, ACTIVATE_WAIT_MS + 500));
+        assert!(peek_allows_passive_change(false));
+        assert!(!peek_allows_passive_change(true));
     }
 }

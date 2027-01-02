@@ -65,7 +65,9 @@ const GLYPH_REFRESH: char = '\u{E72C}';
 const GLYPH_TASK_MANAGER: char = '\u{E9D9}';
 const TASK_MANAGER_EXE: &str = "taskmgr.exe";
 /// How long a dock click steers a window's minimise or restore animation (ms).
-const MIN_BAR_MS: u64 = 1500;
+const MIN_BAR_MS: u64 = 3000;
+/// Recent windows kept in `MOVING` so overlapping clicks still answer while busy.
+const RECENT_MOVING: usize = 8;
 
 /// A line of an app's right-click menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1363,14 +1365,21 @@ impl Host {
     /// it: Windows asks a moment later, often while the dock is still busy
     /// with the click (`min_rect_while_busy`). `bar` is the dock it was asked on.
     pub(super) fn note_button(&mut self, h: isize, bar: usize) {
-        self.min_bar = Some((h, bar, now_ms()));
-        MOVING.set(self.button_of(h).map(|r| (h, r)));
+        let now = now_ms();
+        self.min_bar = Some((h, bar, now));
+        if let Some(r) = self.button_of(h) {
+            let mut recent = MOVING.get();
+            record_moving(&mut recent, h, r, now);
+            MOVING.set(recent);
+        }
     }
 
     /// Brings window `h` forward, out of its button when it is minimised.
+    /// Restores off the UI thread so this thread stays free to answer
+    /// `HSHELL_GETMINRECT` while Windows animates the restore (#473).
     pub(super) fn bring(&mut self, h: isize, bar: usize) {
         self.note_button(h, bar);
-        winwatch::activate(h);
+        winwatch::activate_aside(h);
     }
 
     /// Minimises window `h` into its button.
@@ -1439,16 +1448,50 @@ fn is_own_group(pin: Option<&PinKeys>, window: Option<&TaskWindow>, own_exe: &st
     window.is_some_and(|w| matches_pin(w, &own_pin))
 }
 
+type MovingEntry = Option<(isize, RectI, u64)>;
+
 thread_local! {
-    /// The window the dock last minimised or brought forward, and its button.
-    static MOVING: Cell<Option<(isize, RectI)>> = const { Cell::new(None) };
+    /// Recent windows the dock minimised or brought forward, and their buttons.
+    static MOVING: Cell<[MovingEntry; RECENT_MOVING]> = const { Cell::new([None; RECENT_MOVING]) };
+}
+
+/// Drops cached button rects when the docks are rebuilt, moved, or torn down.
+pub(super) fn clear_moving() {
+    MOVING.set([None; RECENT_MOVING]);
+}
+
+/// Stores `(hwnd, rect, at)` at the front of `recent`, keeping the newest
+/// `RECENT_MOVING` distinct windows so overlapping clicks don't evict each other.
+fn record_moving(recent: &mut [MovingEntry; RECENT_MOVING], hwnd: isize, rect: RectI, at: u64) {
+    let mut next = [None; RECENT_MOVING];
+    next[0] = Some((hwnd, rect, at));
+    let mut dst = 1;
+    for entry in recent.iter().copied().flatten() {
+        if entry.0 != hwnd && dst < RECENT_MOVING {
+            next[dst] = Some(entry);
+            dst += 1;
+        }
+    }
+    *recent = next;
+}
+
+/// Looks up a fresh cached rect for `hwnd` within `MIN_BAR_MS`.
+fn find_moving(recent: &[MovingEntry; RECENT_MOVING], hwnd: isize, now: u64) -> Option<RectI> {
+    recent
+        .iter()
+        .copied()
+        .flatten()
+        .find(|&(h, _, at)| h == hwnd && now.saturating_sub(at) <= MIN_BAR_MS)
+        .map(|(_, r, _)| r)
 }
 
 /// `HSHELL_GETMINRECT` while the host runs and can't be asked. Left without an
 /// answer, Windows restores the window from nowhere, and Windows 10 may then
 /// not draw it at all (#363).
 pub(super) fn min_rect_while_busy(lp: isize) -> LRESULT {
-    answer_min_rect(lp, |h| MOVING.get().filter(|(moving, _)| *moving == h).map(|(_, r)| r))
+    let recent = MOVING.get();
+    let now = now_ms();
+    answer_min_rect(lp, |h| find_moving(&recent, h, now))
 }
 
 /// Writes where `button_of` says the window in the SHELLHOOKINFO at `lp` goes.
@@ -1504,11 +1547,37 @@ mod tests {
             let rc = black_box(&info).rc;
             (got, (rc.left, rc.top, rc.right, rc.bottom))
         };
+        super::clear_moving();
         assert_eq!(ask(), (0, (0, 0, 0, 0)), "nothing moves");
-        super::MOVING.set(Some((h.0 as isize, r)));
+        let now = super::now_ms();
+        let mut recent = [None; super::RECENT_MOVING];
+        super::record_moving(&mut recent, h.0 as isize, r, now);
+        super::MOVING.set(recent);
         assert_eq!(ask(), (1, (10, 20, 58, 68)));
-        super::MOVING.set(Some((h.0 as isize + 1, r)));
+        let mut other = [None; super::RECENT_MOVING];
+        super::record_moving(&mut other, h.0 as isize + 1, r, now);
+        super::MOVING.set(other);
         assert_eq!(ask(), (0, (0, 0, 0, 0)), "another window's place");
+        super::clear_moving();
+    }
+
+    #[test]
+    fn recent_moving_buttons_survive_overlapping_clicks_and_expire() {
+        let mut recent = [None; RECENT_MOVING];
+        let r1 = RectI { left: 10, top: 20, right: 50, bottom: 60 };
+        let r2 = RectI { left: 100, top: 20, right: 140, bottom: 60 };
+        let r1_new = RectI { left: 12, top: 20, right: 52, bottom: 60 };
+        record_moving(&mut recent, 1, r1, 1000);
+        record_moving(&mut recent, 2, r2, 1100);
+        assert_eq!(find_moving(&recent, 1, 1200), Some(r1));
+        assert_eq!(find_moving(&recent, 2, 1200), Some(r2));
+        // Updating an existing window replaces it without duplicating.
+        record_moving(&mut recent, 1, r1_new, 1300);
+        assert_eq!(find_moving(&recent, 1, 1400), Some(r1_new));
+        assert_eq!(recent.iter().flatten().filter(|(h, ..)| *h == 1).count(), 1);
+        // Stale rects expire after MIN_BAR_MS.
+        assert_eq!(find_moving(&recent, 2, 1100 + MIN_BAR_MS + 1), None);
+        assert_eq!(find_moving(&recent, 1, 1300 + MIN_BAR_MS), Some(r1_new));
     }
 
     #[test]

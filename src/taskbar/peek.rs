@@ -3,7 +3,8 @@
 //! close button. The popup never takes focus; the host opens it when the
 //! pointer rests on a button and closes it once the pointer has left both.
 
-use std::sync::Once;
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Once};
 
 use windows::Foundation::Numerics::Vector2;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
@@ -199,6 +200,8 @@ pub struct Peek {
     pub pending_live: Option<usize>,
     /// Looks in a row that found the pointer elsewhere.
     pub away: u32,
+    /// A chosen window is being restored off the UI thread: (done flag, started ms).
+    pub activating: Option<(Arc<AtomicBool>, u64)>,
     cards: Vec<Card>,
     visual: IslandVisual,
     scale: f32,
@@ -262,6 +265,7 @@ impl Peek {
             tracking: false,
             pending_live: None,
             away: 0,
+            activating: None,
             cards,
             visual,
             scale: s,

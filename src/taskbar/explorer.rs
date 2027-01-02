@@ -193,13 +193,17 @@ pub fn while_task_view(open: bool) {
 }
 
 /// Hides Windows' taskbar windows again (Explorer may re-show them).
+/// Already-hidden windows are skipped so every foreground change doesn't
+/// block on a synchronous call into Explorer's UI thread (#473).
 pub fn rehide() {
     if LET_SHOW.load(Ordering::Relaxed) {
         return;
     }
     for h in explorer_trays() {
         unsafe {
-            let _ = ShowWindow(h, SW_HIDE);
+            if IsWindowVisible(h).as_bool() {
+                let _ = ShowWindow(h, SW_HIDE);
+            }
         }
     }
 }

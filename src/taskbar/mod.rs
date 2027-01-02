@@ -914,6 +914,7 @@ impl Host {
         self.press = None;
         self.flyout_press = None;
         self.min_bar = None;
+        buttons::clear_moving();
         self.stop_speed();
         self.fading.clear();
         // Another size needs other icons.
@@ -1242,6 +1243,7 @@ impl Host {
         let front = winwatch::foreground();
         if front != self.front {
             self.clear_live_preview();
+            self.finish_peek_activation();
             self.front = front;
             self.raise_later();
             self.recheck_tray_settings();
@@ -1347,6 +1349,7 @@ impl Host {
         self.launcher_closes();
         self.flyout = None;
         self.min_bar = None;
+        buttons::clear_moving();
         self.fading.clear();
         self.redraw_all();
         self.refresh_hiding();
@@ -1966,6 +1969,8 @@ impl Drop for Host {
     fn drop(&mut self) {
         numkeys::want(false, false);
         self.number_keys = None;
+        winwatch::cancel_pending();
+        buttons::clear_moving();
         // Apps' icons go back to Windows' bar alone before it returns.
         self.tray = None;
         self.tip.hide();

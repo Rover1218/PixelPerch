@@ -317,7 +317,7 @@ fn open(t: &Target, name: &str, new: bool, many: &[String]) -> bool {
             if !winwatch::is_open(*h) {
                 return false;
             }
-            winwatch::activate(*h);
+            winwatch::activate_aside(*h);
         }
         Target::File(path) => return pins::launch(path),
         Target::Page(address) => system::open(&pages::tool_path(address).unwrap_or_else(|| address.to_string())),

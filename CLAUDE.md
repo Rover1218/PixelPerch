@@ -879,12 +879,17 @@ New in 1.4.1 (2026-12-27):
     whole on this thread's stack above the running frame, where Windows puts
     the real one (`minrect_on_our_stack`), and names a real window of the dock.
     The real message only comes while Windows' minimise animation is on.
-    It comes from another thread about 10 ms after ShowWindow, often while the
-    host is still BUSY with the click, so it can't wait in `QUEUE`: `route`
-    answers it from `MOVING`, which `Host::bring`, `tuck_away` and the previews
-    note first (#363, Windows 10 restores a window undrawn without an answer;
-    not seen on Windows 11, so not confirmed). Bring windows forward from the
-    host with `bring`, not with `winwatch::activate`.
+    It comes from another thread about 10 ms after ShowWindow, so `Host::bring`
+    and the previews restore windows off the UI thread (`activate_aside` /
+    `activate_from_aside`, keeping the synchronous path only when Windows'
+    Start or Search is already in front for #304), keeping the shell-hook
+    thread free to answer `HSHELL_GETMINRECT` during Windows 10's restore
+    animation (#473). When `HSHELL_GETMINRECT` still arrives while the host is
+    BUSY, `route` answers it from the bounded `MOVING` cache, which
+    `Host::bring`, `tuck_away` and the previews note first (#363, Windows 10
+    restores a window undrawn without an answer; not seen on Windows 11, so not
+    confirmed). Bring windows forward from the host with `bring`, not with
+    `winwatch::activate`.
   - Settings (`settings/window.rs`): the window's state is lent only through
     `with_win` (and `run`, which uses it), one `&mut Win` at a time. Messages
     that come back in meanwhile (SetWindowPos, ReleaseCapture) wait in `LATER`

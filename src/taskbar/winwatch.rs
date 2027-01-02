@@ -5,7 +5,7 @@
 
 use std::cell::Cell;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 
 use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HWND, LPARAM, PROPERTYKEY, RECT, WPARAM};
 use windows::Win32::Storage::Packaging::Appx::GetApplicationUserModelId;
@@ -259,37 +259,103 @@ pub fn expect_app(h: isize) {
 /// the user's click, so Windows lets us set the foreground.
 pub fn activate(h: isize) {
     let past = shell_panel_in_front().is_some();
-    bring_forward(h, next_turn());
+    bring_forward(h, next_turn(), past);
     PAST_PANEL.set(past.then(|| Past { window: Some(h), pid: pid_of(h), at: crate::clipboard::panel::tick_ms() }));
 }
 
 /// Counts the windows that were chosen: only the last one comes in front.
 static TURN: AtomicU64 = AtomicU64::new(0);
+/// Active off-thread restore workers: bounded so repeated clicks on hung apps
+/// never accumulate unbounded OS threads.
+static FRONT_WORKERS: AtomicUsize = AtomicUsize::new(0);
+const MAX_FRONT_WORKERS: usize = 8;
 
 fn next_turn() -> u64 {
     TURN.fetch_add(1, Ordering::Relaxed) + 1
 }
 
+/// Invalidates any in-flight restore worker and clears pending `#304` recovery.
+pub fn cancel_pending() {
+    next_turn();
+    PAST_PANEL.set(None);
+}
+
+fn try_take_worker_slot(active: &AtomicUsize, cap: usize) -> bool {
+    let mut now = active.load(Ordering::Relaxed);
+    while now < cap {
+        match active.compare_exchange_weak(now, now + 1, Ordering::AcqRel, Ordering::Relaxed) {
+            Ok(_) => return true,
+            Err(actual) => now = actual,
+        }
+    }
+    false
+}
+
+struct WorkerSlot;
+
+impl WorkerSlot {
+    fn acquire() -> Option<Self> {
+        try_take_worker_slot(&FRONT_WORKERS, MAX_FRONT_WORKERS).then_some(Self)
+    }
+}
+
+impl Drop for WorkerSlot {
+    fn drop(&mut self) {
+        FRONT_WORKERS.fetch_sub(1, Ordering::Release);
+    }
+}
+
+/// Whether a worker may send Escape to dismiss an open Start/Search panel:
+/// only when that panel was already open at click time and no newer click arrived.
+fn may_dismiss_panel(started_past_panel: bool, superseded: bool) -> bool {
+    started_past_panel && !superseded
+}
+
 /// The same without waiting for it: a slow program holds up nothing here.
 /// True once it is done.
 pub fn activate_aside(h: isize) -> Arc<AtomicBool> {
+    spawn_activate(h, false)
+}
+
+fn spawn_activate(h: isize, post_restore_retry: bool) -> Arc<AtomicBool> {
     let came = Arc::new(AtomicBool::new(false));
     let (done, turn) = (came.clone(), next_turn());
     // Past Start or Search it is watched from this thread (see `on_front`).
-    let aside = shell_panel_in_front().is_none()
-        && std::thread::Builder::new()
-            .name("front".into())
-            .spawn(move || {
-                bring_forward(h, turn);
-                done.store(true, Ordering::Release);
-            })
-            .is_ok();
-    if aside {
-        PAST_PANEL.set(None);
-    } else {
-        activate(h);
-        came.store(true, Ordering::Release);
+    if shell_panel_in_front().is_none() {
+        let Some(slot) = WorkerSlot::acquire() else {
+            crate::log::debug("taskbar: restore worker limit reached; switching asynchronously");
+            PAST_PANEL.set(None);
+            unsafe {
+                SwitchToThisWindow(HWND(h as *mut _), true);
+            }
+            came.store(true, Ordering::Release);
+            return came;
+        };
+        let spawned = std::thread::Builder::new().name("front".into()).spawn(move || {
+            let _slot = slot;
+            bring_forward(h, turn, false);
+            if post_restore_retry && TURN.load(Ordering::Relaxed) == turn && is_minimised(h) {
+                unsafe {
+                    let _ = PostMessageW(Some(HWND(h as *mut _)), WM_SYSCOMMAND, WPARAM(SC_RESTORE as usize), LPARAM(0));
+                }
+                // Give the target a brief moment to process SC_RESTORE before
+                // releasing the previews window (#285).
+                wait_until_tries(|| TURN.load(Ordering::Relaxed) != turn || !is_minimised(h), 20);
+            }
+            done.store(true, Ordering::Release);
+        });
+        if spawned.is_ok() {
+            PAST_PANEL.set(None);
+            return came;
+        }
     }
+    activate(h);
+    if post_restore_retry && is_minimised(h) {
+        unsafe {
+            let _ = PostMessageW(Some(HWND(h as *mut _)), WM_SYSCOMMAND, WPARAM(SC_RESTORE as usize), LPARAM(0));
+        }
+    }
+    came.store(true, Ordering::Release);
     came
 }
 
@@ -350,7 +416,7 @@ pub fn on_front(front: isize) {
             PAST_PANEL.set(None);
             crate::log::debug("taskbar: the fullscreen app was given the front back; again");
             if let Some(wanted) = past.window {
-                bring_forward(wanted, next_turn());
+                bring_forward(wanted, next_turn(), false);
             }
         }
     }
@@ -401,30 +467,41 @@ pub fn comes_back_fullscreen(hwnd: HWND) -> bool {
     known && covers(size(p.rcNormalPosition), size(m.rcMonitor), p.flags.contains(WPF_RESTORETOMAXIMIZED))
 }
 
-///
 /// Each step can wait for the program: once another window was chosen
 /// meanwhile (`turn` is over), this one no longer comes in front of it.
-fn bring_forward(h: isize, turn: u64) {
+fn bring_forward(h: isize, turn: u64, started_past_panel: bool) {
     let over = || TURN.load(Ordering::Relaxed) != turn;
+    if over() {
+        return;
+    }
     let hwnd = HWND(h as *mut _);
     // A fullscreen game comes back as with Alt+Tab: in front first, and then
     // it opens itself. Opened from here, one was told it is active before it
     // was in front, and no longer kept the mouse on its screen (#405).
     if comes_back_fullscreen(hwnd) && shell_panel_in_front().is_none() {
-        unsafe { SwitchToThisWindow(hwnd, true) };
-        if wait_until(|| unsafe { GetForegroundWindow() } == hwnd) {
+        if over() {
             return;
         }
+        unsafe { SwitchToThisWindow(hwnd, true) };
+        if wait_until(|| over() || unsafe { GetForegroundWindow() } == hwnd) {
+            return;
+        }
+    }
+    if over() {
+        return;
     }
     unsafe {
         if IsIconic(hwnd).as_bool() {
             let _ = ShowWindow(hwnd, SW_RESTORE);
         }
+        if over() {
+            return;
+        }
         // A window can leave the minimised state but stay parked (#131).
         if is_parked(hwnd) {
             let maximised = IsZoomed(hwnd).as_bool();
             let _ = ShowWindow(hwnd, SW_RESTORE);
-            if maximised {
+            if maximised && !over() {
                 let _ = ShowWindow(hwnd, SW_MAXIMIZE);
             }
         }
@@ -434,14 +511,22 @@ fn bring_forward(h: isize, turn: u64) {
         if SetForegroundWindow(hwnd).as_bool() {
             // ShowWindow does nothing to the windows of a program run as
             // administrator: it would be in front, and still minimised.
-            if IsIconic(hwnd).as_bool() {
+            if !over() && IsIconic(hwnd).as_bool() {
                 SwitchToThisWindow(hwnd, true);
             }
             return;
         }
+        if over() {
+            return;
+        }
+        // Only dismiss a Start/Search panel that was already open at click time;
+        // a delayed worker must never close a panel the user opened later.
+        if may_dismiss_panel(started_past_panel, over()) && front_past_panel(hwnd, &over) {
+            return;
+        }
         // SwitchToThisWindow only flashes the button while Start or Search
-        // is open.
-        if !over() && !front_past_panel(hwnd) {
+        // is open, and should not run if the user opened a panel meanwhile.
+        if !over() && (started_past_panel || shell_panel_in_front().is_none()) {
             SwitchToThisWindow(hwnd, true);
         }
     }
@@ -450,11 +535,17 @@ fn bring_forward(h: isize, turn: u64) {
 /// Puts `hwnd` in front where Start or Search kept it from getting there:
 /// with one open Windows refuses to hand the foreground over (nothing else
 /// gets past that). Closing the panel first lets the switch through.
-fn front_past_panel(hwnd: HWND) -> bool {
+fn front_past_panel(hwnd: HWND, over: impl Fn() -> bool) -> bool {
     let Some(panel) = shell_panel_in_front() else { return false };
+    if over() {
+        return false;
+    }
     let front = unsafe { GetForegroundWindow() };
     crate::controls::system::send_keys(&[VK_ESCAPE.0]);
-    let closed = wait_until(|| unsafe { GetForegroundWindow() } != front);
+    let closed = wait_until(|| over() || unsafe { GetForegroundWindow() } != front);
+    if over() {
+        return false;
+    }
     let done = unsafe { SetForegroundWindow(hwnd) }.as_bool();
     crate::log::debug(&format!("taskbar: activate past {panel:?}; closed {closed}; done {done}"));
     done
@@ -465,24 +556,20 @@ fn front_past_panel(hwnd: HWND) -> bool {
 pub fn focus_flyout(hwnd: HWND) {
     let _ = unsafe { SetForegroundWindow(hwnd) };
     // Does nothing once the menu is in front.
-    front_past_panel(hwnd);
+    front_past_panel(hwnd, || false);
 }
 
 /// The same from a click on our window `from`, which stays until this is done.
-/// A minimised window is restored from the foreground, and asked to do it
-/// itself when it is minimised still (#285).
-pub fn activate_from(from: HWND, h: isize) {
+/// A minimised window is restored from the foreground, off the UI thread so
+/// this thread stays free to answer `HSHELL_GETMINRECT`, and asked to do it
+/// itself when it is minimised still (#285, #473). True once it is done.
+pub fn activate_from_aside(from: HWND, h: isize) -> Arc<AtomicBool> {
     if is_minimised(h) {
         unsafe {
             let _ = SetForegroundWindow(from);
         }
     }
-    activate(h);
-    if is_minimised(h) {
-        unsafe {
-            let _ = PostMessageW(Some(HWND(h as *mut _)), WM_SYSCOMMAND, WPARAM(SC_RESTORE as usize), LPARAM(0));
-        }
-    }
+    spawn_activate(h, true)
 }
 
 /// Start and Search, Windows' own panels that hold on to the foreground.
@@ -631,10 +718,13 @@ pub fn close_task_view() {
 }
 
 /// Polls `done` for a short while; true once it holds.
-fn wait_until(mut done: impl FnMut() -> bool) -> bool {
+fn wait_until(done: impl FnMut() -> bool) -> bool {
+    wait_until_tries(done, 40)
+}
+
+fn wait_until_tries(mut done: impl FnMut() -> bool, tries: u32) -> bool {
     const STEP: std::time::Duration = std::time::Duration::from_millis(15);
-    const TRIES: u32 = 40;
-    for _ in 0..TRIES {
+    for _ in 0..tries {
         if done() {
             return true;
         }
@@ -644,6 +734,9 @@ fn wait_until(mut done: impl FnMut() -> bool) -> bool {
 }
 
 pub fn minimize(h: isize) {
+    // Cancel any restore still under way and drop pending `#304` recovery so
+    // an older click cannot pull a freshly minimised window back forward.
+    cancel_pending();
     unsafe {
         let _ = ShowWindow(HWND(h as *mut _), SW_MINIMIZE);
     }
@@ -920,6 +1013,105 @@ mod tests {
         assert_eq!(panel_of_exe(r"C:\Windows\SystemApps\Microsoft.Windows.Search_cw5n1h2txyewy\SearchApp.exe"), Some(ShellPanel::Search));
         assert_eq!(panel_of_exe(r"C:\Windows\SystemApps\Microsoft.Windows.Cortana_cw5n1h2txyewy\SearchUI.exe"), Some(ShellPanel::Search));
         assert_eq!(panel_of_exe(r"C:\Windows\explorer.exe"), None);
+    }
+
+    #[test]
+    fn minimising_advances_the_turn_and_clears_past_panel() {
+        PAST_PANEL.set(Some(Past { window: Some(1), pid: 2, at: 3 }));
+        let turn = next_turn();
+        minimize(0);
+        assert_ne!(TURN.load(Ordering::Relaxed), turn);
+        assert!(PAST_PANEL.get().is_none());
+    }
+
+    #[test]
+    fn delayed_workers_never_dismiss_a_later_start_or_search_panel() {
+        assert!(!may_dismiss_panel(false, false));
+        assert!(!may_dismiss_panel(false, true));
+        assert!(!may_dismiss_panel(true, true));
+        assert!(may_dismiss_panel(true, false));
+    }
+
+    #[test]
+    fn restore_worker_slots_stay_bounded() {
+        let active = AtomicUsize::new(0);
+        assert!(try_take_worker_slot(&active, 2));
+        assert!(try_take_worker_slot(&active, 2));
+        assert!(!try_take_worker_slot(&active, 2));
+        active.fetch_sub(1, Ordering::Release);
+        assert!(try_take_worker_slot(&active, 2));
+        assert_eq!(active.load(Ordering::Acquire), 2);
+    }
+
+    #[test]
+    #[ignore = "opens a hidden window on a second thread for a moment"]
+    fn live_a_slow_window_does_not_hold_up_activate_aside() {
+        use std::sync::{Mutex, mpsc};
+        use std::time::{Duration, Instant};
+        use windows::Win32::Foundation::LRESULT;
+        use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
+        use windows::Win32::UI::WindowsAndMessaging::{
+            CreateWindowExW, DestroyWindow, DispatchMessageW, GetMessageW, MSG, PostMessageW, TranslateMessage,
+            WINDOW_EX_STYLE, WM_QUIT, WM_WINDOWPOSCHANGING, WS_OVERLAPPEDWINDOW,
+        };
+
+        struct Gate {
+            entered: mpsc::Sender<()>,
+            release: Mutex<mpsc::Receiver<()>>,
+        }
+
+        static GATE: Mutex<Option<Arc<Gate>>> = Mutex::new(None);
+
+        unsafe extern "system" fn slow_restore(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM, id: usize, _: usize) -> LRESULT {
+            if msg == WM_WINDOWPOSCHANGING
+                && let Some(gate) = GATE.lock().unwrap().take()
+            {
+                unsafe {
+                    let _ = RemoveWindowSubclass(h, Some(slow_restore), id);
+                }
+                let _ = gate.entered.send(());
+                let _ = gate.release.lock().unwrap().recv_timeout(Duration::from_secs(2));
+            }
+            unsafe { DefSubclassProc(h, msg, wp, lp) }
+        }
+
+        let (entered_tx, entered_rx) = mpsc::channel::<()>();
+        let (release_tx, release_rx) = mpsc::channel::<()>();
+        *GATE.lock().unwrap() = Some(Arc::new(Gate { entered: entered_tx, release: Mutex::new(release_rx) }));
+
+        let (hwnd_tx, hwnd_rx) = mpsc::channel::<isize>();
+        let worker = std::thread::spawn(move || unsafe {
+            let h = CreateWindowExW(WINDOW_EX_STYLE(0), w!("STATIC"), w!("PixelPerch slow test"), WS_OVERLAPPEDWINDOW, -2000, -2000, 100, 100, None, None, None, None).unwrap();
+            let _ = ShowWindow(h, SW_MINIMIZE);
+            assert!(IsIconic(h).as_bool(), "target window must start minimised");
+            assert!(SetWindowSubclass(h, Some(slow_restore), 1, 0).as_bool());
+            let _ = hwnd_tx.send(h.0 as isize);
+            let mut msg = MSG::default();
+            while GetMessageW(&mut msg, None, 0, 0).0 > 0 {
+                let _ = TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+            let _ = DestroyWindow(h);
+        });
+
+        let hwnd = hwnd_rx.recv_timeout(Duration::from_secs(2)).unwrap();
+        // `activate_aside` must return BEFORE the blocked restore callback is released.
+        let came = activate_aside(hwnd);
+        assert!(entered_rx.recv_timeout(Duration::from_secs(2)).is_ok(), "worker must reach the target restore");
+        assert!(!came.load(Ordering::Acquire), "worker should still be blocked in ShowWindow");
+        let _ = release_tx.send(());
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while !came.load(Ordering::Acquire) && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let restored = !is_minimised(hwnd);
+        unsafe {
+            let _ = PostMessageW(Some(HWND(hwnd as *mut _)), WM_QUIT, WPARAM(0), LPARAM(0));
+        }
+        let _ = worker.join();
+        *GATE.lock().unwrap() = None;
+        assert!(came.load(Ordering::Acquire), "restore worker did not finish");
+        assert!(restored, "target window should no longer be minimised");
     }
 
 }
