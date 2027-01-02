@@ -1,5 +1,6 @@
 //! Settings' app pickers (#27): which assistants the AI tab shows, adding
-//! the user's own, and the music player the island follows.
+//! the user's own, the music player the island follows, and the user's own
+//! players (#481).
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -12,6 +13,7 @@ use crate::config::{AiApp, AiCfg, Config};
 use crate::i18n::tr;
 use crate::layout::RectF;
 use crate::log;
+use crate::music::own;
 use crate::ui::painter::{Painter, TextStyle};
 
 /// What a press does here.
@@ -25,6 +27,12 @@ pub enum AppsHit {
     Paste,
     /// The player to follow; "" = the one playing.
     Player(String),
+    /// A player of the user's own, or the one number `n` taken away.
+    AddPlayer(AiApp),
+    RemovePlayer(usize),
+    PastePlayer,
+    /// Every app to choose from, or only the music players again.
+    AllApps(bool),
 }
 
 /// From the row's top to the first chip; chips' least width, height and gap.
@@ -243,9 +251,103 @@ pub fn draw_player(p: &mut Painter, ptr: &Pointer, r: RectF, cfg: &Config, hits:
     }
 }
 
+// --- The user's own players (#481) ---------------------------------------
+
+/// What can be added; `all`: every app, not only the music players.
+fn players_to_add(own: &[AiApp], all: bool) -> Found {
+    if !own::has_room(own) {
+        return Found::Words(k!("No room for more: take one away first."));
+    }
+    match APPS.lock().ok().as_deref() {
+        Some(Some(apps)) => {
+            let list = own::to_add(apps, own, all);
+            if list.is_empty() { Found::Words(k!("No more music apps found on this PC.")) } else { Found::Apps(list) }
+        }
+        _ => Found::Words(k!("Looking for apps on this PC\u{2026}")),
+    }
+}
+
+/// From the row's top: where what can be added begins, the words under it,
+/// the buttons, and the row's end.
+fn own_places(own: usize, found: &Found, w: f32) -> (f32, f32, f32, f32) {
+    let found_y = TOP + if own == 0 { 0.0 } else { grid_h(own, w) + 2.0 * GAP };
+    let words_y = match found {
+        Found::Apps(list) => found_y + grid_h(list.len(), w) + GAP,
+        // No words about adding when there is no room.
+        Found::Words(_) => found_y + LINE_H,
+    };
+    let buttons_y = words_y + LINE_H + 8.0;
+    (found_y, words_y, buttons_y, if own < own::MOST { buttons_y + BUTTON_H + BOTTOM } else { words_y + BOTTOM })
+}
+
+pub fn own_height(cfg: &Config, all: bool, w: f32) -> f32 {
+    let own = &cfg.music.players;
+    own_places(own.len(), &players_to_add(own, all), w).3
+}
+
+/// The user's own players with ×, those on this PC to add, then All apps and
+/// Paste link. `seen`: the window's height; of a long list only what is in it is drawn.
+pub fn draw_own(p: &mut Painter, ptr: &Pointer, r: RectF, own: &[AiApp], all: bool, said: Option<&str>, seen: f32, hits: &mut Vec<(RectF, AppsHit)>) {
+    for (i, a) in own.iter().enumerate() {
+        let chip = chip_at(r, r.y + TOP, i);
+        widgets::own_chip(p, ptr, chip, &a.name, Some(if ai::is_site(&a.target) { tr("Website") } else { tr("App") }));
+        let x = RectF { x: chip.x + chip.w - 30.0, w: 26.0, ..chip };
+        widgets::cross(p, ptr, x, 9.0);
+        hits.push((x, AppsHit::RemovePlayer(i)));
+    }
+    let found = players_to_add(own, all);
+    let (found_y, words_y, buttons_y, _) = own_places(own.len(), &found, r.w);
+    match &found {
+        Found::Apps(list) => {
+            for (i, a) in list.iter().enumerate() {
+                let chip = chip_at(r, r.y + found_y, i);
+                if chip.y + chip.h > 0.0 && chip.y < seen {
+                    widgets::chip(p, ptr, chip, &a.name, Some(tr("Click to add")), false);
+                    hits.push((chip, AppsHit::AddPlayer(a.clone())));
+                }
+            }
+        }
+        Found::Words(w) => note(p, r, r.y + found_y, tr(w)),
+    }
+    if !own::has_room(own) {
+        return;
+    }
+    note(p, r, r.y + words_y, tr("Or copy a website's link or a program's path, then press Paste link."));
+    let y = r.y + buttons_y;
+    let more = widgets::button(p, ptr, r.x + INSET, y, if all { tr("Back") } else { tr("All apps") });
+    hits.push((more, AppsHit::AllApps(!all)));
+    let paste = widgets::button(p, ptr, more.x + more.w + GAP, y, tr("Paste link"));
+    hits.push((paste, AppsHit::PastePlayer));
+    if let Some(said) = said {
+        let x = paste.x + paste.w + 12.0;
+        let st = TextStyle { size: 12.0, color: faint(0xB0), ..TextStyle::default() };
+        p.text(said, RectF { x, y: y + 5.0, w: r.x + r.w - INSET - x, h: LINE_H }, &st);
+    }
+}
+
+/// For pictures: the apps this PC would have.
+#[cfg(test)]
+pub fn pretend_apps(names: &[&str]) {
+    *APPS.lock().unwrap() = Some(names.iter().map(|n| (n.to_string(), format!("{}.app!App", n.replace(' ', "")))).collect());
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ones_own_players_and_what_can_be_added_dont_overlap() {
+        let apps = |n: usize| Found::Apps((0..n).map(|i| own::app("P", &format!("p{i}.exe"))).collect());
+        for w in [420.0, 600.0, 900.0] {
+            for own in 0..=own::MOST {
+                for found in [apps(1), apps(7), Found::Words("none")] {
+                    let (found_y, words_y, buttons_y, end) = own_places(own, &found, w);
+                    assert!(own == 0 || found_y > TOP + grid_h(own, w), "{own} at {w}");
+                    assert!(found_y < words_y && words_y < buttons_y && end > words_y);
+                }
+            }
+        }
+    }
 
     #[test]
     fn hiding_and_showing_an_assistant_writes_the_list_once_each() {

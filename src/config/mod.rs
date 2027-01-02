@@ -188,6 +188,8 @@ pub struct IslandCfg {
     pub key: Hotkey,
     /// How long the pointer must rest on the closed island before it opens.
     pub hover_delay_ms: u32,
+    /// How long the pointer rests on a tab until it opens (#439); 0 = a click opens it.
+    pub tab_hover_ms: u32,
     pub hide_in_fullscreen: bool,
     /// Keeps the clock pill visible even when a fullscreen app is open.
     pub fullscreen_clock: bool,
@@ -247,6 +249,7 @@ impl Default for IslandCfg {
             open_on: OpenOn::Hover,
             key: Hotkey::default(),
             hover_delay_ms: 250,
+            tab_hover_ms: 0,
             hide_in_fullscreen: true,
             fullscreen_clock: false,
             dodge: Dodge::Slim,
@@ -433,6 +436,10 @@ pub struct MusicCfg {
     pub icons_only: bool,
     /// The time between the cover and the bars on the closed island (#57).
     pub clock: bool,
+    /// A paused song stays on the closed island for a while (#550).
+    pub keep_paused: bool,
+    /// The user's own buttons in the Music tab while nothing plays (#481).
+    pub players: Vec<AiApp>,
 }
 
 /// The AI tab (#27): which of the well-known assistants it shows, and the
@@ -450,6 +457,7 @@ pub struct AiCfg {
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
+/// An app or website of the user's own, in the AI tab or the Music tab.
 pub struct AiApp {
     pub name: String,
     /// What opens: `https://…`, a program's path or `shell:AppsFolder\<id>`.
@@ -1000,6 +1008,10 @@ pub struct WidgetsCfg {
     pub place_country: String,
     pub place_at: Vec<f64>,
     pub units: TempUnit,
+    /// Starts, pauses and goes on with the timer from any app (#549).
+    pub timer_key: Hotkey,
+    /// The minutes that key starts after a restart: those used last; 0 = none yet.
+    pub timer_minutes: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Default)]
@@ -1568,6 +1580,7 @@ speed = \"quick\"
     fn island_defaults_include_hover_dwell_and_slim_dodge() {
         let i = parse("").unwrap().island;
         assert_eq!(i.hover_delay_ms, 250);
+        assert_eq!(i.tab_hover_ms, 0, "tabs open with a click");
         assert_eq!(i.dodge, Dodge::Slim);
         assert_eq!((i.slim_w, i.slim_h), (120.0, 6.0));
         assert_eq!(parse("[island]
@@ -1605,6 +1618,20 @@ dodge = \"off\"").unwrap().island.dodge, Dodge::Off);
     fn the_tab_keys_are_off_until_chosen() {
         assert_eq!(parse("").unwrap().island.tab_keys, 0);
         assert_eq!(parse("[island]\ntab_keys = 2\n").unwrap().island.tab_keys, 2);
+    }
+
+    #[test]
+    fn the_timer_has_no_key_at_first() {
+        let first = parse("").unwrap().widgets;
+        assert!(first.timer_key.is("off") && first.timer_minutes == 0);
+        let chosen = parse("[widgets]\ntimer_key = \"ctrl+alt+t\"\ntimer_minutes = 50\n").unwrap().widgets;
+        assert!(chosen.timer_key.is("ctrl+alt+t") && chosen.timer_minutes == 50);
+    }
+
+    #[test]
+    fn a_paused_song_is_kept_only_when_chosen() {
+        assert!(!parse("").unwrap().music.keep_paused);
+        assert!(parse("[music]\nkeep_paused = true\n").unwrap().music.keep_paused);
     }
 
     #[test]

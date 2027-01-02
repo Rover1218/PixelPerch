@@ -860,3 +860,17 @@ Week 1 has 1 January	第 1 週包含 1 月 1 日
 {} (Admin)	{} (系統管理員)
 Rename	重新命名
 Ungroup	取消群組
+Keep a paused song	保留已暫停的歌曲
+It stays on the closed island for 10 minutes, its bars standing still	在收起的靈動島上停留 10 分鐘，音柱靜止不動
+Timer key	計時器快速鍵
+Starts the timer with the minutes used last; then pauses it and goes on	用上次的分鐘數開始計時；再按暫停或繼續
+Ctrl+Alt+T	Ctrl+Alt+T
+Ctrl+Alt+Space	Ctrl+Alt+Space
+Your own players	你自己的播放器
+Buttons in the Music tab that open them while nothing plays	沒有播放內容時，音樂分頁中用來開啟它們的按鈕
+No room for more: take one away first.	沒有空位了：請先移除一個。
+No more music apps found on this PC.	在這台電腦上找不到更多音樂應用程式。
+It is there already.	已經有了。
+Switch tabs by pointing	指向即切換索引標籤
+How long the pointer rests on a tab before it opens; 0 is off	指標在索引標籤上停留多久後開啟；0 為關閉
+No internet	沒有網際網路

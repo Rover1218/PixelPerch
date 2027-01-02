@@ -860,3 +860,17 @@ Week 1 has 1 January	1월 1일이 있는 주가 1주차
 {} (Admin)	{}(관리자)
 Rename	이름 바꾸기
 Ungroup	그룹 해제
+Keep a paused song	일시정지한 곡 유지
+It stays on the closed island for 10 minutes, its bars standing still	닫힌 아일랜드에 10분 동안 남고 막대는 멈춰 있습니다
+Timer key	타이머 키
+Starts the timer with the minutes used last; then pauses it and goes on	마지막에 쓴 시간으로 타이머를 시작하고, 다시 누르면 일시정지와 계속
+Ctrl+Alt+T	Ctrl+Alt+T
+Ctrl+Alt+Space	Ctrl+Alt+Space
+Your own players	내 플레이어
+Buttons in the Music tab that open them while nothing plays	아무것도 재생되지 않을 때 음악 탭에서 여는 버튼
+No room for more: take one away first.	더 추가할 자리가 없습니다. 먼저 하나를 빼세요.
+No more music apps found on this PC.	이 PC에서 다른 음악 앱을 찾지 못했습니다.
+It is there already.	이미 있습니다.
+Switch tabs by pointing	가리켜서 탭 전환
+How long the pointer rests on a tab before it opens; 0 is off	탭이 열리기 전 포인터를 올려 둘 시간, 0은 끔
+No internet	인터넷 없음

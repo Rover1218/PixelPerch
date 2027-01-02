@@ -153,7 +153,7 @@ Windows, or pick one in **Settings, General**.
 
 | | |
 |---|---|
-| **Music**: whatever plays on your PC, with a seek bar, volume and, if you like, synced lyrics, on the closed island too, where they can stay over maximised windows. When several apps have something playing, dots switch between them.<br>![Music](docs/pictures/music.png) | **Search** (Alt+Space): apps, settings and files. Windows' own tools such as Device Manager are found too, and an open app comes to the front. Paste a path, and Enter opens that file or folder; `*.pdf`, `report*` and `*invoice*` find files by a pattern. With nothing typed, the last 10 things you opened.<br>![Search](docs/pictures/search.png) |
+| **Music**: whatever plays on your PC, with a seek bar, volume and, if you like, synced lyrics, on the closed island too, where they can stay over maximised windows. A paused song can stay on the closed island too, and while nothing plays there are buttons to start something: add your own player in **Settings, Music**. When several apps have something playing, dots switch between them.<br>![Music](docs/pictures/music.png) | **Search** (Alt+Space): apps, settings and files. Windows' own tools such as Device Manager are found too, and an open app comes to the front. Paste a path, and Enter opens that file or folder; `*.pdf`, `report*` and `*invoice*` find files by a pattern. With nothing typed, the last 10 things you opened.<br>![Search](docs/pictures/search.png) |
 | **AI**: ChatGPT, Claude, Gemini and others, one click away in your browser. Drag the tiles into your own order.<br>![AI](docs/pictures/ai.png) | **Calendar**: the month, and reminders. Write "call mum 6pm", and the island tells you then.<br>![Calendar](docs/pictures/calendar.png) |
 | **Notes**: write something down. It is saved by itself.<br>![Notes](docs/pictures/notes.png) | **File shelf**: drop files on the island, go to another folder or app, and drag them out again.<br>![File shelf](docs/pictures/shelf.png) |
 | **Widgets**: weather, your drives and a timer (click its name to type your own minutes).<br>![Widgets](docs/pictures/widgets.png) | **Wallpapers**: sections such as Calm, Nature and Space, cut to your screen. "Daily" brings a new one every day.<br>![Wallpapers](docs/pictures/wallpapers.png) |
@@ -190,7 +190,8 @@ while an app is in fullscreen.
 
 **Opening it**: point at the island, or click it if you prefer; a key can open
 it from any app too. With two screens it can stay on the main one, on the other
-one, or follow the mouse.
+one, or follow the mouse. Tabs open with a click, or when the pointer rests on them
+(**Settings, Behaviour**, "Switch tabs by pointing").
 
 **Drives** in Widgets open in File Explorer with a click.
 
@@ -204,6 +205,7 @@ one, or follow the mouse.
 | Ctrl+Print Screen | Screenshot: drag over an area or click a window; Enter takes the whole screen, Esc nothing |
 | Ctrl+Shift+Space, or Alt+` | Opens and closes the island. Off at first: **Settings, Behaviour**, "Open island key" |
 | Alt+1, Alt+2… | Opens the first tabs, and closes the island again. Off at first: **Settings, Behaviour**, "Tab keys" says how many tabs get one, up to 9 |
+| Ctrl+Alt+T, or Ctrl+Alt+Space | Starts the timer with the minutes you used last (25 at first), pauses it, and goes on. Off at first: **Settings, Tabs**, "Timer key" |
 | Space on a file in Explorer | Preview |
 | Win+1 to Win+9 | The dock's apps, while the dock is on |
 | Windows key, Win+S | The dock's own Start and Search, once you choose them |

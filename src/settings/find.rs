@@ -140,6 +140,7 @@ fn also(c: &Control, cfg: &Config, say: fn(&'static str) -> &'static str) -> Vec
         Control::AiAdd => said(&[k!("Paste link")]),
         Control::Language => languages().into_iter().map(|(_, name)| say(name).to_string()).collect(),
         Control::TrayIcons => said(&[k!("Tray icons"), "system tray"]),
+        Control::OwnPlayers => said(&["AIMP foobar2000 VLC MusicBee Winamp player"]),
         Control::Toggle { .. } | Control::Slider { .. } | Control::Panel(_) | Control::Skipped | Control::Muted | Control::Player => Vec::new(),
     }
 }

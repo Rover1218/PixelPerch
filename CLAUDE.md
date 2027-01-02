@@ -786,6 +786,40 @@ Planned for 1.4.3 (the owner's list; not built yet unless it says so):
   programs and the like are read one by one, all others once for their kind. Thread
   and pictures go with the look. A program that is only in the cloud keeps its glyph:
   reading its icon would download it.
+- Built already: **a paused song stays on the closed island** (`[music] keep_paused`,
+  off at first, #550): for 10 minutes, if it was paused while PixelPerch ran
+  (`paused_since` in `music/panel.rs`). Nothing moves: its bars are drawn once
+  (`still_bars` in `app.rs`), and one timer ends it. Ask `live_of` in `app.rs` what
+  the closed island shows, not `Panel::live`: a running timer comes before a paused song.
+
+- Built already: **a key for the timer** (`[widgets] timer_key`, off at first, #549;
+  `Job::Timer`, `Timer::pressed` in `widgets/timer.rs`): starts it with the minutes used
+  last, pauses, goes on. `timer_minutes` keeps them over a restart, and is written only
+  while there is such a key. Without a clock to count down on (music, a thin line) a
+  popup says what it did.
+
+- Built already: **one's own players in the Music tab** (`[music] players`, up to four,
+  #481; `music/own.rs`), before the built-in buttons while nothing plays. Settings, Music
+  offers the players it knows by name, All apps, and Paste link as in AI. When not all
+  fit, names give way to icons from the last one (`named` in `music/empty.rs`).
+
+- Built already: **tabs that open when the pointer rests on them** (`[island] tab_hover_ms`,
+  0 = off at first, #439; `TabRest` in `ui/tabs.rs`). The time begins anew while the pointer
+  moves, so passing over opens nothing. A tab the pointer was on already (the island opened
+  under it, the wheel went on) waits until it has been off it. Nothing typed is left.
+
+- Built already: **a notification's text that only names one** (`ms-resource:…`, the
+  alarms of Windows' Clock, #471) is read from the app's package in the user's language
+  (`in_words` in `notifications/listener.rs`), once for each; else the next line or the
+  app's name stands there.
+
+- Built already: **Brightness and the screen's name don't overlap** in Quick Controls
+  (#483): the chip is as wide as its words, and where there is little room it says
+  only the screen's number (`screen_heading` in `controls/panel.rs`).
+
+- Built already: **no internet on the dock's network button** (#486; `connection` in
+  `taskbar/net.rs`): a crossed globe when nothing is connected, and the Wi-Fi or cable
+  sign with a warning where Windows reaches no internet. Windows is asked as before.
 
 New in 1.4.2 (2026-12-28), besides its own Start, Search and Alt+Tab:
 

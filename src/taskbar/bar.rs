@@ -120,6 +120,11 @@ const GLYPH_WIFI_1: char = '\u{E872}';
 const GLYPH_WIFI_2: char = '\u{E873}';
 const GLYPH_WIFI_3: char = '\u{E874}';
 const GLYPH_WIRED: char = '\u{E839}';
+/// The same with a warning sign: joined, but without internet (#486). And the
+/// crossed globe for no connection at all.
+const GLYPH_WIFI_LOCAL: [char; 4] = ['\u{EB60}', '\u{EB61}', '\u{EB62}', '\u{EB63}'];
+const GLYPH_WIRED_LOCAL: char = '\u{EB56}';
+const GLYPH_OFFLINE: char = '\u{F384}';
 /// The speaker with no, one, two and three waves.
 const GLYPH_SOUND: [char; 4] = ['\u{E992}', '\u{E993}', '\u{E994}', '\u{E995}'];
 const GLYPH_SOUND_MUTED: char = '\u{E74F}';
@@ -170,6 +175,9 @@ pub enum Net {
     /// Wi-Fi, with its signal bars (0..=4) when Windows knows them.
     Wifi(Option<u8>),
     Wired,
+    /// The same, where Windows reaches no internet (#486).
+    LocalWifi(Option<u8>),
+    LocalWired,
     Offline,
 }
 
@@ -1227,7 +1235,9 @@ fn net_look(n: Net, theme: &Theme) -> (char, Rgba) {
         Net::Wifi(Some(3)) => (GLYPH_WIFI_3, theme.text),
         Net::Wifi(_) => (GLYPH_WIFI, theme.text),
         Net::Wired => (GLYPH_WIRED, theme.text),
-        Net::Offline => (GLYPH_WIFI, theme.subtext),
+        Net::LocalWifi(bars) => (GLYPH_WIFI_LOCAL[usize::from(bars.unwrap_or(4).clamp(1, 4)) - 1], theme.text),
+        Net::LocalWired => (GLYPH_WIRED_LOCAL, theme.text),
+        Net::Offline => (GLYPH_OFFLINE, theme.subtext),
     }
 }
 
@@ -1360,7 +1370,35 @@ mod tests {
         assert_eq!(net_look(Net::Wifi(Some(3)), &t).0, GLYPH_WIFI_3);
         assert_eq!((GLYPH_WIFI_1, GLYPH_WIFI_2, GLYPH_WIFI_3), ('\u{E872}', '\u{E873}', '\u{E874}'));
         assert_eq!(net_look(Net::Wired, &t), (GLYPH_WIRED, t.text));
-        assert_eq!(net_look(Net::Offline, &t), (GLYPH_WIFI, t.subtext));
+        assert_eq!(net_look(Net::Offline, &t), ('\u{F384}', t.subtext));
+    }
+
+    #[test]
+    fn every_state_without_internet_looks_unlike_a_connection() {
+        let t = Theme::default();
+        let bars = || [None, Some(0), Some(1), Some(2), Some(3), Some(4), Some(9)].into_iter();
+        let online: Vec<char> = bars().map(Net::Wifi).chain([Net::Wired]).map(|n| net_look(n, &t).0).collect();
+        for n in bars().map(Net::LocalWifi).chain([Net::LocalWired, Net::Offline]) {
+            assert!(!online.contains(&net_look(n, &t).0), "{n:?}");
+        }
+        assert_eq!(net_look(Net::LocalWifi(None), &t).0, net_look(Net::LocalWifi(Some(4)), &t).0);
+    }
+
+    #[test]
+    #[ignore = "pictures to look at"]
+    fn picture_network_states() {
+        let wifi = |kind: fn(Option<u8>) -> Net| (1..=4).map(move |n| kind(Some(n)));
+        let states: Vec<Net> = wifi(Net::Wifi).chain([Net::Wired]).chain(wifi(Net::LocalWifi)).chain([Net::LocalWired, Net::Offline]).collect();
+        for (name, light) in [("dock-net-dark", false), ("dock-net-light", true)] {
+            let theme = if light { crate::config::parse("theme = \"light\"").unwrap().active_theme().clone() } else { Theme::default() };
+            crate::ui::painter::shot::take(name, 440, 48, |p| {
+                p.round_rect(RectF { x: 0.0, y: 0.0, w: 440.0, h: 48.0 }, 0.0, if light { Rgba(0xEE, 0xF0, 0xF4, 0xFF) } else { Rgba(0x20, 0x22, 0x28, 0xFF) });
+                for (i, n) in states.iter().enumerate() {
+                    let (glyph, color) = net_look(*n, &theme);
+                    p.icon(glyph, RectF { x: i as f32 * 40.0, y: 0.0, w: 40.0, h: 48.0 }, MIC_ICON, color);
+                }
+            });
+        }
     }
 
     #[test]

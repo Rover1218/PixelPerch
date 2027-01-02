@@ -860,3 +860,17 @@ Week 1 has 1 January	1 月 1 日を含む週が第 1 週
 {} (Admin)	{} (管理者)
 Rename	名前の変更
 Ungroup	グループ解除
+Keep a paused song	一時停止した曲を残す
+It stays on the closed island for 10 minutes, its bars standing still	閉じたアイランドに10分間残り、バーは止まったままになります
+Timer key	タイマーのキー
+Starts the timer with the minutes used last; then pauses it and goes on	前回の分数でタイマーを開始し、その後は一時停止と再開
+Ctrl+Alt+T	Ctrl+Alt+T
+Ctrl+Alt+Space	Ctrl+Alt+Space
+Your own players	自分のプレーヤー
+Buttons in the Music tab that open them while nothing plays	何も再生していないとき、ミュージックタブのボタンで開けます
+No room for more: take one away first.	これ以上追加できません。先に1つ外してください。
+No more music apps found on this PC.	このPCにはほかの音楽アプリが見つかりません。
+It is there already.	すでに追加されています。
+Switch tabs by pointing	ポインターを置いてタブを切り替え
+How long the pointer rests on a tab before it opens; 0 is off	タブが開くまでポインターを置いておく時間。0 でオフ
+No internet	インターネットなし

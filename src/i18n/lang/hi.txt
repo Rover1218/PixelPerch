@@ -860,3 +860,17 @@ Week 1 has 1 January	सप्ताह 1 में 1 जनवरी
 {} (Admin)	{} (व्यवस्थापक)
 Rename	नाम बदलें
 Ungroup	समूह हटाएँ
+Keep a paused song	रुका हुआ गाना दिखाते रहें
+It stays on the closed island for 10 minutes, its bars standing still	यह 10 मिनट तक बंद आइलैंड पर रहता है, बार रुके रहते हैं
+Timer key	टाइमर कुंजी
+Starts the timer with the minutes used last; then pauses it and goes on	पिछली बार के मिनटों से टाइमर शुरू करता है; फिर रोकता और आगे बढ़ाता है
+Ctrl+Alt+T	Ctrl+Alt+T
+Ctrl+Alt+Space	Ctrl+Alt+Space
+Your own players	आपके अपने प्लेयर
+Buttons in the Music tab that open them while nothing plays	संगीत टैब में बटन, जो कुछ न चलने पर उन्हें खोलते हैं
+No room for more: take one away first.	और जगह नहीं है: पहले एक हटाएं।
+No more music apps found on this PC.	इस PC पर और कोई संगीत ऐप नहीं मिला।
+It is there already.	यह पहले से मौजूद है।
+Switch tabs by pointing	इशारे से टैब बदलें
+How long the pointer rests on a tab before it opens; 0 is off	टैब खुलने से पहले पॉइंटर उस पर कितनी देर रुके; 0 = बंद
+No internet	इंटरनेट नहीं

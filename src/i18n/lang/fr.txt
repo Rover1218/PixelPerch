@@ -860,3 +860,17 @@ Week 1 has 1 January	Semaine 1 avec le 1er janvier
 {} (Admin)	{} (administrateur)
 Rename	Renommer
 Ungroup	Dissocier
+Keep a paused song	Garder le titre en pause
+It stays on the closed island for 10 minutes, its bars standing still	Il reste 10 minutes sur l'île fermée, avec les barres immobiles
+Timer key	Touche du minuteur
+Starts the timer with the minutes used last; then pauses it and goes on	Lance le minuteur avec les dernières minutes choisies, puis pause et reprise
+Ctrl+Alt+T	Ctrl+Alt+T
+Ctrl+Alt+Space	Ctrl+Alt+Espace
+Your own players	Vos propres lecteurs
+Buttons in the Music tab that open them while nothing plays	Boutons dans l'onglet Musique qui les ouvrent quand rien ne joue
+No room for more: take one away first.	Plus de place : retirez-en un d'abord.
+No more music apps found on this PC.	Aucune autre appli de musique trouvée sur ce PC.
+It is there already.	Il y est déjà.
+Switch tabs by pointing	Changer d'onglet au survol
+How long the pointer rests on a tab before it opens; 0 is off	Durée de survol d'un onglet avant qu'il s'ouvre ; 0 = non
+No internet	Pas d'Internet

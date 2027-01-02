@@ -860,3 +860,17 @@ Week 1 has 1 January	Tuần 1 có ngày 1 tháng 1
 {} (Admin)	{} (Quản trị viên)
 Rename	Đổi tên
 Ungroup	Bỏ nhóm
+Keep a paused song	Giữ bài hát đang tạm dừng
+It stays on the closed island for 10 minutes, its bars standing still	Bài hát ở lại trên đảo khi đóng trong 10 phút, các thanh nhạc đứng yên
+Timer key	Phím hẹn giờ
+Starts the timer with the minutes used last; then pauses it and goes on	Bắt đầu hẹn giờ với số phút dùng gần nhất; sau đó tạm dừng và chạy tiếp
+Ctrl+Alt+T	Ctrl+Alt+T
+Ctrl+Alt+Space	Ctrl+Alt+Space
+Your own players	Trình phát của bạn
+Buttons in the Music tab that open them while nothing plays	Các nút trong tab Nhạc để mở chúng khi không có gì đang phát
+No room for more: take one away first.	Không còn chỗ: hãy bỏ bớt một mục trước.
+No more music apps found on this PC.	Không tìm thấy thêm ứng dụng nhạc nào trên PC này.
+It is there already.	Đã có rồi.
+Switch tabs by pointing	Chuyển tab bằng cách trỏ chuột
+How long the pointer rests on a tab before it opens; 0 is off	Thời gian con trỏ dừng trên tab trước khi mở; 0 là tắt
+No internet	Không có Internet

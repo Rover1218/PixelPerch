@@ -19,7 +19,11 @@ fn panel_words(id: PanelId) -> &'static str {
 
 const SEARCH_KEYS: &[(&str, &str)] = &[("alt+space", k!("Alt+Space")), ("ctrl+space", k!("Ctrl+Space")), ("off", k!("Off"))];
 const SHOT_KEYS: &[(&str, &str)] = &[("ctrl+printscreen", k!("Ctrl+Print Screen")), ("ctrl+shift+s", k!("Ctrl+Shift+S")), ("off", k!("Off"))];
+const TIMER_KEYS: &[(&str, &str)] = &[("ctrl+alt+t", k!("Ctrl+Alt+T")), ("ctrl+alt+space", k!("Ctrl+Alt+Space")), ("off", k!("Off"))];
 const ISLAND_KEYS: &[(&str, &str)] = &[("alt+`", k!("Alt+`")), ("ctrl+shift+space", k!("Ctrl+Shift+Space")), ("off", k!("Off"))];
+
+/// The longest rest on a tab that Settings offers (ms).
+const TAB_HOVER_MAX: f32 = 600.0;
 
 /// Which of `options` is in use; none when config.toml has other keys.
 fn chosen_key(options: &'static [(&'static str, &'static str)], key: Hotkey) -> &'static str {
@@ -52,6 +56,8 @@ pub enum Control {
     AiAdd,
     /// The music player the island follows.
     Player,
+    /// The user's own buttons in the Music tab, and what can be added (#481).
+    OwnPlayers,
     /// The languages as chips (`general.language`).
     Language,
     /// The icons by the clock: on the dock, or under "^" (#399).
@@ -94,6 +100,7 @@ impl Control {
                 | Control::AiAssistants
                 | Control::AiAdd
                 | Control::Player
+                | Control::OwnPlayers
                 | Control::TrayIcons
         )
     }
@@ -321,6 +328,7 @@ pub fn pages() -> Vec<Page> {
                     slider("island", "tab_keys", 0.0, 9.0, 1.0, "", |c| f32::from(c.island.tab_keys.min(9))),
                 ),
                 row(k!("Open after hovering"), k!("How long the pointer rests before it opens"), slider("island", "hover_delay_ms", 0.0, 1000.0, 50.0, " ms", |c| c.island.hover_delay_ms as f32)),
+                row(k!("Switch tabs by pointing"), k!("How long the pointer rests on a tab before it opens; 0 is off"), slider("island", "tab_hover_ms", 0.0, TAB_HOVER_MAX, 50.0, " ms", |c| (c.island.tab_hover_ms as f32).min(TAB_HOVER_MAX))),
                 row(k!("Close after leaving"), "", slider("island", "collapse_delay_ms", 100.0, 1500.0, 50.0, " ms", |c| c.island.collapse_delay_ms as f32)),
                 row(k!("Popup time"), k!("How long volume, caps lock… popups stay"), slider("popups", "duration_ms", 800.0, 5000.0, 100.0, " ms", |c| c.popups.duration_ms as f32)),
             ],
@@ -603,6 +611,16 @@ pub fn pages() -> Vec<Page> {
                             get: |c| chosen_key(SHOT_KEYS, c.screenshots.key),
                         },
                     ),
+                    row(
+                        k!("Timer key"),
+                        k!("Starts the timer with the minutes used last; then pauses it and goes on"),
+                        Control::Choice {
+                            table: "widgets",
+                            key: "timer_key",
+                            options: TIMER_KEYS,
+                            get: |c| chosen_key(TIMER_KEYS, c.widgets.timer_key),
+                        },
+                    ),
                     row(k!("Copy screenshots"), k!("Ready to paste; each one is saved in your Screenshots folder too"), toggle("screenshots", "copy", |c| c.screenshots.copy)),
                     row(k!("Preview files with Space"), k!("In Explorer and on the desktop; arrow keys go on, Space or Esc closes"), toggle("preview", "enabled", |c| c.preview.enabled)).apart(),
                     row(k!("New wallpaper every day"), k!("From the section you switch \"Daily\" on for in the Wallpapers tab"), toggle("wallpapers", "daily", |c| c.wallpapers.daily)),
@@ -673,8 +691,10 @@ pub fn pages() -> Vec<Page> {
                 ),
                 row(k!("Island in the music's colour"), k!("While something plays"), toggle("music", "tint", |c| c.music.tint)),
                 row(k!("Clock while music plays"), k!("On the closed island, between the cover and the bars"), toggle("music", "clock", |c| c.music.clock)),
+                row(k!("Keep a paused song"), k!("It stays on the closed island for 10 minutes, its bars standing still"), toggle("music", "keep_paused", |c| c.music.keep_paused)),
                 row(k!("Only icons on the buttons"), k!("Under the record: the apps' icons, without their names"), toggle("music", "icons_only", |c| c.music.icons_only)),
                 row(k!("Player to follow"), k!("When several apps have music, the island shows this one"), Control::Player),
+                row(k!("Your own players"), k!("Buttons in the Music tab that open them while nothing plays"), Control::OwnPlayers),
             ],
         },
         Page {
@@ -866,7 +886,7 @@ mod tests {
         // The theme cards stand alone; sizes and corners each have their own card.
         assert_eq!(cards_of("Appearance"), [0..1, 1..5, 5..10, 10..13]);
         let behaviour = cards_of("Behaviour");
-        assert_eq!((behaviour.len(), behaviour[0].clone()), (1, 0..6));
+        assert_eq!((behaviour.len(), behaviour[0].clone()), (1, 0..7));
         assert_eq!(cards_of("Data & about"), [0..1, 1..2, 2..3]);
         let tabs = cards_of("Tabs");
         assert_eq!(tabs[0], 0..PANELS.len(), "tabs on and off share the first card");

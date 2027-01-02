@@ -860,3 +860,17 @@ Week 1 has 1 January	В неделе 1 — 1 января
 {} (Admin)	{} (администратор)
 Rename	Переименовать
 Ungroup	Разгруппировать
+Keep a paused song	Оставлять песню на паузе
+It stays on the closed island for 10 minutes, its bars standing still	Она остаётся на закрытом острове 10 минут, полоски стоят неподвижно
+Timer key	Клавиши таймера
+Starts the timer with the minutes used last; then pauses it and goes on	Запускает таймер с последним временем; затем пауза и продолжение
+Ctrl+Alt+T	Ctrl+Alt+T
+Ctrl+Alt+Space	Ctrl+Alt+Пробел
+Your own players	Свои плееры
+Buttons in the Music tab that open them while nothing plays	Кнопки на вкладке «Музыка», которые открывают их, когда ничего не играет
+No room for more: take one away first.	Больше нет места: сначала уберите один.
+No more music apps found on this PC.	Других музыкальных приложений на этом ПК не найдено.
+It is there already.	Уже добавлено.
+Switch tabs by pointing	Переключать вкладки наведением
+How long the pointer rests on a tab before it opens; 0 is off	Сколько держать указатель на вкладке до открытия; 0 — выкл.
+No internet	Нет интернета

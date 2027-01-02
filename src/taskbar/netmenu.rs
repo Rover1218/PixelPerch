@@ -70,6 +70,8 @@ fn lines(m: &NetMenu, net: Net, most: usize) -> Vec<Line> {
         (Some(_), ..) => tr("Working on it…").to_string(),
         (_, Some(e), _) => tr(e).to_string(),
         (_, _, Net::Offline) => tr("Not connected").to_string(),
+        (_, _, Net::LocalWired) => format!("{}   {}", tr("Wired"), tr("No internet")),
+        (_, _, Net::LocalWifi(_)) => format!("{}   {}", tr("Wi-Fi"), tr("No internet")),
         (_, _, Net::Wired) => format!("{}   {}", tr("Wired"), speed_text(m.rates)),
         (_, _, Net::Wifi(_)) => format!("{}   {}", tr("Wi-Fi"), speed_text(m.rates)),
     };
@@ -175,7 +177,7 @@ impl Host {
         if self.stop_speed_tip() {
             return;
         }
-        if self.net_menu.adapter || matches!(self.net, Net::Wifi(_)) {
+        if self.net_menu.adapter || matches!(self.net, Net::Wifi(_) | Net::LocalWifi(_)) {
             self.toggle_net_menu(i);
             if !self.net_menu_open() {
                 return;
@@ -314,6 +316,7 @@ mod tests {
         let title = |m: &NetMenu| lines(m, Net::Offline, 8).remove(0);
         let mut m = menu(Some(Ok(some())));
         assert_eq!(title(&m), Line::Title("Not connected".into()));
+        assert_eq!(lines(&m, Net::LocalWifi(Some(4)), 8).remove(0), Line::Title("Wi-Fi   No internet".into()));
         m.error = Some("Windows couldn't join Cafe".into());
         assert_eq!(title(&m), Line::Title("Windows couldn't join Cafe".into()));
         m.joining = Some("Library".into());

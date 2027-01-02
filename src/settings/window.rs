@@ -216,6 +216,8 @@ struct View {
     provider: usize,
     /// What the last Paste link found wrong.
     apps_said: Option<&'static str>,
+    /// Your own players offers every app, not only the music players.
+    all_apps: bool,
     /// Why the last change wasn't saved, until one is.
     unsaved: Option<String>,
     /// The mouse, for what lights up under it.
@@ -461,7 +463,7 @@ impl Win {
             content,
             surface,
             text: TextCache::default(),
-            view: View { pages: pages(), page: 0, cfg: read_config(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr: Pointer::default(), size: (0.0, 0.0), flip: None, notes: None, releases: Vec::new(), notes_h: Cell::new(0.0), tray: Vec::new(), find: Find::default(), lit: None },
+            view: View { pages: pages(), page: 0, cfg: read_config(), scroll: 0.0, drag: None, provider: 0, apps_said: None, all_apps: false, unsaved: None, ptr: Pointer::default(), size: (0.0, 0.0), flip: None, notes: None, releases: Vec::new(), notes_h: Cell::new(0.0), tray: Vec::new(), find: Find::default(), lit: None },
             hits: Vec::new(),
             finger: None,
             tracking: false,
@@ -721,9 +723,10 @@ impl Win {
         self.view.page = i;
         self.view.lit = None;
         self.view.apps_said = None;
+        self.view.all_apps = false;
         self.view.tray.clear();
         self.look_at_tray();
-        if self.view.pages[i].rows.iter().any(|r| matches!(r.control, Control::AiAdd)) {
+        if self.view.pages[i].rows.iter().any(|r| matches!(r.control, Control::AiAdd | Control::OwnPlayers)) {
             // What was installed since is found too.
             apps::look_again();
             unsafe {
@@ -963,7 +966,36 @@ impl Win {
                 }
             }
             AppsHit::Player(id) => self.write("music", "player", &toml_string(&id)),
+            AppsHit::AddPlayer(new) => self.add_player(new),
+            AppsHit::RemovePlayer(i) => {
+                let list: Vec<config::AiApp> = cfg.music.players.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, a)| a.clone()).collect();
+                self.write("music", "players", &crate::ai::apps_toml(&list));
+                self.view.apps_said = None;
+            }
+            AppsHit::PastePlayer => {
+                // Only on a press: the clipboard is read once and not kept.
+                let text = crate::clipboard::watch::read_text(self.hwnd).unwrap_or_default();
+                match crate::ai::from_paste(&text) {
+                    Some(new) => self.add_player(new),
+                    None => self.view.apps_said = Some(k!("The clipboard has no link or program path.")),
+                }
+            }
+            AppsHit::AllApps(all) => {
+                self.view.all_apps = all;
+                self.view.clamp_scroll();
+            }
         }
+    }
+
+    fn add_player(&mut self, new: config::AiApp) {
+        match crate::music::own::after_adding(&self.view.cfg.music.players, new) {
+            Some(list) => {
+                self.write("music", "players", &crate::ai::apps_toml(&list));
+                self.view.apps_said = None;
+            }
+            None => self.view.apps_said = Some(k!("It is there already.")),
+        }
+        self.view.clamp_scroll();
     }
 
     fn on_calendar(&mut self, h: CalHit) {
@@ -1155,6 +1187,7 @@ impl View {
     fn row_height(&self, r: &Row) -> f32 {
         match r.control {
             Control::TrayIcons => tray::height(&self.tray, self.content_w()),
+            Control::OwnPlayers => apps::own_height(&self.cfg, self.all_apps, self.content_w()),
             _ => row_height(r, self.content_w(), &self.cfg),
         }
     }
@@ -1351,11 +1384,12 @@ impl View {
                 tray::draw(p, &self.ptr, r, &self.tray, &self.cfg.taskbar, &mut got);
                 hits.extend(got.into_iter().map(|(r, h)| (r, Hit::Tray(h))));
             }
-            Control::AiAssistants | Control::AiAdd | Control::Player => {
+            Control::AiAssistants | Control::AiAdd | Control::Player | Control::OwnPlayers => {
                 let mut got = Vec::new();
                 match row.control {
                     Control::AiAssistants => apps::draw_assistants(p, &self.ptr, r, &self.cfg, &mut got),
                     Control::AiAdd => apps::draw_add(p, &self.ptr, r, &self.cfg, self.apps_said.map(tr), &mut got),
+                    Control::OwnPlayers => apps::draw_own(p, &self.ptr, r, &self.cfg.music.players, self.all_apps, self.apps_said.map(tr), self.size.1, &mut got),
                     _ => apps::draw_player(p, &self.ptr, r, &self.cfg, &mut got),
                 }
                 hits.extend(got.into_iter().map(|(r, h)| (r, Hit::Apps(h))));
@@ -1811,7 +1845,7 @@ mod tests {
     fn view(title: &str, ptr: Pointer) -> View {
         let pages = pages();
         let page = pages.iter().position(|p| p.title == title).expect("page");
-        let mut v = View { pages, page, cfg: Config::default(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr, size: (W, H), flip: None, notes: None, releases: Vec::new(), notes_h: Cell::new(0.0), tray: Vec::new(), find: Find::default(), lit: None };
+        let mut v = View { pages, page, cfg: Config::default(), scroll: 0.0, drag: None, provider: 0, apps_said: None, all_apps: false, unsaved: None, ptr, size: (W, H), flip: None, notes: None, releases: Vec::new(), notes_h: Cell::new(0.0), tray: Vec::new(), find: Find::default(), lit: None };
         v.clamp_scroll();
         v
     }
@@ -2127,6 +2161,18 @@ mod tests {
         let mut m = view("Music", Pointer::default());
         m.cfg.music.player = "Spotify.exe".into();
         drawn("settings-music", &m);
+        apps::pretend_apps(&["AIMP", "foobar2000", "VLC media player", "Notepad", "Paint", "Calculator", "Photos", "Terminal", "Word", "Excel", "Maps", "Camera"]);
+        m.cfg.music.players = vec![config::AiApp { name: "MusicBee".into(), target: r"C:\Apps\MusicBee.exe".into() }, config::AiApp { name: "Radio".into(), target: "https://radio.example.com/".into() }];
+        for (name, all) in [("settings-music-own", false), ("settings-music-all", true)] {
+            m.all_apps = all;
+            m.scroll = f32::MAX;
+            m.clamp_scroll();
+            drawn(name, &m);
+        }
+        m.all_apps = false;
+        m.cfg.music.players = (0..4).map(|i| config::AiApp { name: format!("Player {i}"), target: format!(r"C:\p{i}.exe") }).collect();
+        m.clamp_scroll();
+        drawn("settings-music-full", &m);
     }
 
     #[test]

@@ -349,9 +349,12 @@ const GLYPH_MUTE: char = '\u{E74F}';
 const GLYPH_VOLUME: [char; 4] = ['\u{E992}', '\u{E993}', '\u{E994}', '\u{E995}'];
 const GLYPH_SUN: char = '\u{E706}';
 const GLYPH_SWITCH: char = '\u{E8AB}';
-/// The brightness card's screen chip.
-const SCREEN_CHIP_W: f32 = 96.0;
+/// The brightness card's screen chip: its height, what its arrows and edges
+/// take beside the words, its least width, and how far it stays from the heading.
 const SCREEN_CHIP_H: f32 = 22.0;
+const SCREEN_CHIP_SIDES: f32 = 29.0;
+const SCREEN_CHIP_MIN_W: f32 = 42.0;
+const SCREEN_CHIP_APART: f32 = 6.0;
 /// Room for "100%" after the brightness slider.
 const PERCENT_W: f32 = 42.0;
 const GLYPH_SPEAKERS: char = '\u{E7F5}';
@@ -738,12 +741,15 @@ impl ControlsPanel {
         // the one the slider changes; a click goes on to the next (#36).
         match st.screen.filter(|_| st.screens > 1) {
             Some(screen) => {
-                heading(p, r, ico, tr("Brightness"), None);
-                let chip = screen_chip(r, ico);
-                p.round_rect(chip, SCREEN_CHIP_H / 2.0, fade(theme.text, 0x10));
                 let t = TextStyle { size: 11.0, color: theme.subtext, ..TextStyle::default() };
-                p.text(&screen_name(screen), RectF { x: chip.x + 9.0, w: chip.w - 30.0, ..chip }, &t);
-                p.icon(GLYPH_SWITCH, RectF { x: chip.x + chip.w - 22.0, w: 16.0, ..chip }, 10.0, theme.subtext);
+                let names = screen_names(screen);
+                let wide: Vec<f32> = names.iter().map(|n| p.text_width(n, &t).ceil() + 1.0).collect();
+                let label_w = p.text_width(tr("Brightness"), &heading_style(&theme)).ceil() + 1.0;
+                let (label, chip, name) = screen_heading(r, ico, label_w, &wide);
+                p.text(tr("Brightness"), label, &heading_style(&theme));
+                p.round_rect(chip, SCREEN_CHIP_H / 2.0, fade(theme.text, 0x10));
+                p.text(&names[name], RectF { x: chip.x + 9.0, w: chip.w - SCREEN_CHIP_SIDES, ..chip }, &t);
+                p.icon(GLYPH_SWITCH, RectF { x: chip.x + chip.w - 19.0, w: 14.0, ..chip }, 10.0, theme.subtext);
                 hits.push(HitRegion { rect: chip, action: Action::Ctl(CtlAction::SwitchScreen), drag: false });
             }
             None => heading(p, r, ico, tr("Brightness"), has.then(|| percent(level)).as_deref()),
@@ -1127,10 +1133,19 @@ fn button_w(p: &Painter, label: &str, r: RectF) -> f32 {
     (p.text_width(label, &button_style(p.theme.text)).ceil() + 24.0).clamp(88.0, (r.w * 0.4).max(88.0))
 }
 
-/// Where the brightness card's screen chip goes: at the right of its
-/// heading, level with the icon.
-fn screen_chip(card: RectF, icon: RectF) -> RectF {
-    RectF { x: card.x + card.w - CARD_PAD - SCREEN_CHIP_W, y: icon.y + (icon.h - SCREEN_CHIP_H) / 2.0, w: SCREEN_CHIP_W, h: SCREEN_CHIP_H }
+/// The brightness card's heading beside its screen's chip, which is at the
+/// right end and level with the icon: where the two go, and which of the
+/// chip's `names` (their widths) fits. The heading stays whole, `label_w` wide;
+/// if no name fits, the last is cut short (#483).
+fn screen_heading(card: RectF, icon: RectF, label_w: f32, names: &[f32]) -> (RectF, RectF, usize) {
+    let x = icon.x + icon.w + 8.0;
+    let end = card.x + card.w - CARD_PAD;
+    let room = (end - x - label_w - SCREEN_CHIP_APART).max(SCREEN_CHIP_MIN_W);
+    let last = names.len().saturating_sub(1);
+    let name = names.iter().position(|w| w + SCREEN_CHIP_SIDES <= room).unwrap_or(last);
+    let w = (names.get(name).copied().unwrap_or_default() + SCREEN_CHIP_SIDES).clamp(SCREEN_CHIP_MIN_W, room);
+    let chip = RectF { x: end - w, y: icon.y + (icon.h - SCREEN_CHIP_H) / 2.0, w, h: SCREEN_CHIP_H };
+    (RectF { x, w: chip.x - SCREEN_CHIP_APART - x, ..icon }, chip, name)
 }
 
 /// The brightness slider in its `row`: shorter when the percentage stands at
@@ -1145,6 +1160,16 @@ fn screen_name(s: crate::controls::display::Screen) -> String {
     match s {
         Screen::BuiltIn => tr("Built-in screen").into(),
         Screen::External(i) => trf("Screen {}", &[&(i + 1)]),
+    }
+}
+
+/// What the chip can say of a screen, the fullest first. "Bildschirm 1" cut
+/// short would lose what tells it from the other one: its number.
+fn screen_names(s: crate::controls::display::Screen) -> Vec<String> {
+    use crate::controls::display::Screen;
+    match s {
+        Screen::BuiltIn => vec![screen_name(s)],
+        Screen::External(i) => vec![screen_name(s), (i + 1).to_string()],
     }
 }
 
@@ -1180,11 +1205,14 @@ fn left_cards(left: RectF) -> (RectF, RectF) {
     (RectF { h: vol_h, ..left }, RectF { y: left.y + vol_h + GAP, h: left.h - vol_h - GAP, ..left })
 }
 
+fn heading_style(theme: &Theme) -> TextStyle {
+    TextStyle { size: 12.5, weight: 700, color: theme.text, ..TextStyle::default() }
+}
+
 fn heading(p: &mut Painter, card: RectF, icon: RectF, label: &str, value: Option<&str>) {
     let theme = p.theme.clone();
     let row = RectF { x: icon.x + icon.w + 8.0, w: card.x + card.w - icon.x - icon.w - 22.0, ..icon };
-    let t = TextStyle { size: 12.5, weight: 700, color: theme.text, ..TextStyle::default() };
-    p.text(label, row, &t);
+    p.text(label, row, &heading_style(&theme));
     if let Some(v) = value {
         let s = TextStyle { size: 12.0, color: theme.subtext, align: Align::Right, mono: true, ..TextStyle::default() };
         p.text(v, row, &s);
@@ -1928,6 +1956,68 @@ mod tests {
             assert_eq!(sliders.len(), 2, "{h}");
             assert!(sliders.iter().all(|s| s.y + s.h <= foot), "{h}: {sliders:?}");
         }
+    }
+
+    /// #483: in every language, on the narrowest island and the usual one.
+    #[test]
+    fn the_brightness_heading_and_the_screens_chip_never_touch() {
+        use crate::controls::display::Screen;
+        use crate::ui::painter::shot;
+        let langs = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/i18n/lang");
+        let mut words = vec![["Brightness", "Built-in screen", "Screen 2"].map(String::from)];
+        for file in std::fs::read_dir(langs).unwrap().flatten().filter(|f| f.file_name() != "keys.txt") {
+            let text = std::fs::read_to_string(file.path()).unwrap();
+            let all = crate::i18n::parse(&text);
+            words.push([all["Brightness"].into(), all["Built-in screen"].into(), all["Screen {}"].replace("{}", "2")]);
+        }
+        assert!(words.len() > 13);
+        shot::take("controls-screen-heading", 20, 20, |p| {
+            let small = TextStyle { size: 11.0, ..TextStyle::default() };
+            let bold = heading_style(&Theme::default());
+            for card_w in [194.0, 221.0] {
+                let card = RectF { x: 10.0, y: 20.0, w: card_w, h: 60.0 };
+                let icon = RectF { x: card.x + CARD_PAD, y: 28.0, w: CARD_ICON, h: CARD_ICON };
+                for [label, built_in, second] in &words {
+                    let width = |p: &Painter, s: &str, st: &TextStyle| p.text_width(s, st).ceil() + 1.0;
+                    let label_w = width(p, label, &bold);
+                    for (names, whole) in [(vec![built_in.as_str()], false), (vec![second.as_str(), "2"], true)] {
+                        let wide: Vec<f32> = names.iter().map(|n| width(p, n, &small)).collect();
+                        let (l, chip, n) = screen_heading(card, icon, label_w, &wide);
+                        assert!(l.w >= label_w, "{label} is whole beside {}", names[n]);
+                        assert!(l.x + l.w < chip.x && chip.x + chip.w <= card.x + card.w, "{label} and {}", names[n]);
+                        assert!(!whole || chip.w - SCREEN_CHIP_SIDES >= wide[n], "{} can be read", names[n]);
+                    }
+                }
+            }
+        });
+        assert_eq!(screen_names(Screen::External(1)), ["Screen 2", "2"]);
+    }
+
+    #[test]
+    #[ignore = "pictures to look at; run alone: it changes the language"]
+    fn picture_brightness_with_two_screens() {
+        use crate::controls::display::Screen;
+        use crate::i18n::{Lang, set};
+        for lang in [Lang::En, Lang::De, Lang::Fr, Lang::Vi, Lang::He, Lang::Ja] {
+            set(lang);
+            for (light, theme) in [(false, Theme::default()), (true, crate::config::parse("theme = \"light\"").unwrap().active_theme().clone())] {
+                crate::ui::painter::shot::take(&format!("brightness-{}-{}", lang.code(), if light { "light" } else { "dark" }), 440, 150, |p| {
+                    let t: &'static Theme = Box::leak(Box::new(theme));
+                    p.theme = t;
+                    p.round_rect(RectF { x: 0.0, y: 0.0, w: 440.0, h: 150.0 }, 0.0, if light { Rgba(0xEE, 0xF0, 0xF4, 0xFF) } else { Rgba(0x26, 0x2A, 0x2E, 0xFF) });
+                    if crate::i18n::rtl() {
+                        p.mirror(440.0);
+                    }
+                    for (i, screen) in [Screen::External(0), Screen::BuiltIn].into_iter().enumerate() {
+                        let st = ControlsState { brightness: Some(0.5), screen: Some(screen), screens: 2, ..state() };
+                        let y = i as f32 * 75.0 + 4.0;
+                        ControlsPanel::new().draw_brightness(p, RectF { x: 4.0, y, w: 194.0, h: 66.0 }, &st, &mut Vec::new());
+                        ControlsPanel::new().draw_brightness(p, RectF { x: 210.0, y, w: 221.0, h: 66.0 }, &st, &mut Vec::new());
+                    }
+                });
+            }
+        }
+        set(Lang::En);
     }
 
     #[test]

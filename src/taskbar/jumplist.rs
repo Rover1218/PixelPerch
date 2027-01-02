@@ -1079,7 +1079,8 @@ pub fn scaled_asset_candidates(path: &Path) -> Vec<PathBuf> {
     out
 }
 
-pub(super) fn package_install_dir(family: &str) -> Option<PathBuf> {
+/// The installed package of a family ("Maker.App_abc"), by its full name.
+pub fn package_full_name(family: &str) -> Option<String> {
     unsafe {
         let fam = HSTRING::from(family);
         let mut count = 0u32;
@@ -1098,13 +1099,19 @@ pub(super) fn package_install_dir(family: &str) -> Option<PathBuf> {
         {
             return None;
         }
-        let full = PCWSTR(ptrs[0].0);
+        ptrs[0].to_string().ok().filter(|s| !s.is_empty())
+    }
+}
+
+pub(super) fn package_install_dir(family: &str) -> Option<PathBuf> {
+    let full = HSTRING::from(package_full_name(family)?);
+    unsafe {
         let mut plen = 0u32;
-        if GetPackagePathByFullName(full, &mut plen, None) != ERROR_INSUFFICIENT_BUFFER || plen == 0 {
+        if GetPackagePathByFullName(&full, &mut plen, None) != ERROR_INSUFFICIENT_BUFFER || plen == 0 {
             return None;
         }
         let mut pbuf = vec![0u16; plen as usize];
-        if GetPackagePathByFullName(full, &mut plen, Some(PWSTR(pbuf.as_mut_ptr()))) != ERROR_SUCCESS {
+        if GetPackagePathByFullName(&full, &mut plen, Some(PWSTR(pbuf.as_mut_ptr()))) != ERROR_SUCCESS {
             return None;
         }
         let s = c_wide(&pbuf);
@@ -1152,7 +1159,7 @@ fn prop_string(v: &PROPVARIANT) -> String {
     v.to_string()
 }
 
-pub(super) fn resolve_indirect_string(s: &str) -> String {
+pub fn resolve_indirect_string(s: &str) -> String {
     let trimmed = s.trim();
     if !trimmed.starts_with('@') {
         return trimmed.to_string();

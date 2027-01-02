@@ -62,6 +62,7 @@ Brightness
 Brightness can't be changed on this screen
 Built-in screen
 Busy
+Buttons in the Music tab that open them while nothing plays
 CPU
 Calendar
 Calm
@@ -129,6 +130,8 @@ Couldn't keep a copy of your own wallpaper, so nothing was changed
 Couldn't save the picture
 Couldn't save the picture: {}
 Counts an app's new notifications on its icon
+Ctrl+Alt+Space
+Ctrl+Alt+T
 Ctrl+Print Screen
 Ctrl+Shift+S
 Ctrl+Shift+Space
@@ -235,6 +238,7 @@ Hover
 How fast the dock moves
 How large the app icons are
 How long the pointer rests before it opens
+How long the pointer rests on a tab before it opens; 0 is off
 How long volume, caps lock… popups stay
 How quickly the island opens and closes
 How thick the dock is
@@ -264,14 +268,17 @@ It couldn't be saved
 It couldn't be started: {}
 It is in the AI tab already.
 It is in {}
+It is there already.
 It opens PixelPerch's Start, and Win+S its Search, where chosen above
 It starts with Windows, for this account only.
+It stays on the closed island for 10 minutes, its bars standing still
 It stays on your PC. Off in Settings, Tabs.
 Items to keep
 Its icon and percentage
 Its level; a click opens the volume, the wheel over it turns it
 Its settings and history are gone too.
 Its settings are kept for the next time.
+Keep a paused song
 Keep closed-island lyrics visible instead of shrinking to a thin line
 Keep on the shelf
 Keep password copies
@@ -374,13 +381,16 @@ No Wi-Fi adapter
 No app has an icon there now.
 No app is playing sound
 No app matches
+No internet
 No lyrics for this track
 No matches
 No more fit
+No more music apps found on this PC.
 No networks found
 No output device
 No paired devices
 No place by that name
+No room for more: take one away first.
 No screenshot
 No sound device
 No wireless displays found
@@ -603,6 +613,7 @@ Start on the dock
 Start opens
 Start settings
 Start with Windows
+Starts the timer with the minutes used last; then pauses it and goes on
 Startup apps
 Startup, updates and where the island shows
 Stay visible on notifications
@@ -612,6 +623,7 @@ Stopped; the rest wasn't converted
 Storage
 Sunset
 Support PixelPerch
+Switch tabs by pointing
 Synced lyrics
 System properties
 Tab keys
@@ -687,6 +699,7 @@ Thunderstorm
 Ticked ones stay on the dock, the others go under ^
 Time's up
 Timer
+Timer key
 To drag out again anywhere
 To {}  ·  {}%
 Today
@@ -813,6 +826,7 @@ Yesterday
 You're all caught up
 Your calendars
 Your info
+Your own players
 Your {} minute timer
 Yours
 admin

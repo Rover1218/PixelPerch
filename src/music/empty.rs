@@ -7,7 +7,7 @@ use crate::i18n::{tr, trf};
 use windows::Foundation::Numerics::Vector2;
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 
-use crate::config::Rgba;
+use crate::config::{MusicCfg, Rgba};
 use crate::layout::RectF;
 use crate::music::panel::app_name;
 use crate::render::device::RenderDevice;
@@ -48,11 +48,15 @@ const YOUTUBE: &str = "https://www.youtube.com/";
 const SITES: [(&str, &str); 2] = [("YouTube Music", YOUTUBE_MUSIC), ("YouTube", YOUTUBE)];
 const APPS_FOLDER: &str = "shell:AppsFolder\\";
 
+const GLYPH_SITE: char = '\u{E774}';
+
 /// Somewhere to start something.
 pub struct Place {
     name: Option<String>,
     pub target: String,
     icon: Option<ID2D1Bitmap1>,
+    /// The user's own (#481): its icon is read aside, and comes a little later.
+    own: bool,
 }
 
 /// What the followed player's button opens: its Applications folder entry,
@@ -91,6 +95,13 @@ fn choose(there: impl Fn(&str) -> bool, player: &str, pinned: &[String]) -> Vec<
     app.into_iter().chain(SITES.iter().map(|(n, t)| (n.to_string(), t.to_string()))).take(PILLS).collect()
 }
 
+/// The user's own players first, then the built-in ones that aren't among
+/// them: (name, what it opens, whether it is the user's own).
+fn beside(own: Vec<(String, String)>, built_in: Vec<(String, String)>) -> Vec<(String, String, bool)> {
+    let new: Vec<_> = built_in.into_iter().filter(|(n, t)| !own.iter().any(|(on, ot)| on.eq_ignore_ascii_case(n) || ot.eq_ignore_ascii_case(t))).collect();
+    own.into_iter().map(|(n, t)| (n, t, true)).chain(new.into_iter().map(|(n, t)| (n, t, false))).collect()
+}
+
 /// Spotify from its website, as it names itself to Windows.
 const SPOTIFY: &str = "Spotify.exe";
 /// Start menu entries looked through before giving up.
@@ -122,9 +133,9 @@ fn start_menu(player: &str) -> Option<String> {
     shortcut_in(["ProgramData", "APPDATA"].into_iter().filter_map(folder).collect(), player)
 }
 
-pub fn places(dev: &RenderDevice, player: &str, pinned: &[String], icons_only: bool) -> Vec<Place> {
+pub fn places(dev: &RenderDevice, music: &MusicCfg, pinned: &[String]) -> Vec<Place> {
     let mut known = pinned.to_vec();
-    let mut player = player;
+    let mut player = music.player.as_str();
     // Neither the Applications folder nor the pins know every player: Spotify
     // from its website is only in the Start menu (#261).
     if player.is_empty() && !APPS.iter().any(|(n, t)| *n == "Spotify" && opens(t)) {
@@ -135,12 +146,13 @@ pub fn places(dev: &RenderDevice, player: &str, pinned: &[String], icons_only: b
     } else if !player.is_empty() && player_target(player, &known, opens).is_none() {
         known.extend(start_menu(player));
     }
-    choose(opens, player, &known)
+    beside(super::own::shown(&music.players), choose(opens, player, &known))
         .into_iter()
-        .map(|(name, target)| Place {
-            icon: if logo(&target).is_some() { None } else { shell_icon(dev, &target, ICON_PX).ok() },
-            name: (!icons_only).then_some(name),
+        .map(|(name, target, own)| Place {
+            icon: if own || logo(&target).is_some() { None } else { shell_icon(dev, &target, ICON_PX).ok() },
+            name: (!music.icons_only).then_some(name),
             target,
+            own,
         })
         .collect()
 }
@@ -217,22 +229,37 @@ fn draw_arm(p: &mut Painter, x: f32, cy: f32) {
     p.stroke(&[Vector2 { x: x - 5.0, y: bottom + 14.0 }, Vector2 { x: x - 8.5, y: bottom + 24.0 }], 6.0, metal);
 }
 
+/// How many of the buttons, from the first on, keep their name so that all
+/// fit in `room`; the others show only their icon. `names`: how much wider
+/// each is with its name.
+fn named(names: &[f32], room: f32) -> usize {
+    let bare = names.len() as f32 * (PILL_PAD * 2.0 + PILL_ICON + PILL_GAP) - PILL_GAP;
+    (0..=names.len()).rev().find(|n| bare + names[..*n].iter().sum::<f32>() <= room).unwrap_or(0)
+}
+
 fn draw_pills(p: &mut Painter, r: RectF, places: &[Place], brands: &mut Brands, hits: &mut Vec<HitRegion>) {
     let theme = p.theme.clone();
     let st = TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() };
+    let mut labels: Vec<Option<(&str, f32)>> = places.iter().map(|pl| pl.name.as_deref().map(|n| (n, p.text_width(n, &st).ceil() + 1.0))).collect();
+    // The user's own come beside the built-in ones: names give way first.
+    if places.iter().any(|pl| pl.own) {
+        let wider: Vec<f32> = labels.iter().map(|l| l.map_or(0.0, |(_, w)| w + 7.0)).collect();
+        labels.iter_mut().skip(named(&wider, r.w)).for_each(|l| *l = None);
+    }
     let mut x = r.x;
-    for (i, place) in places.iter().enumerate() {
-        let label = place.name.as_deref().map(|n| (n, p.text_width(n, &st).ceil() + 1.0));
+    for (i, (place, label)) in places.iter().zip(labels).enumerate() {
         let pill = RectF { x, y: r.y, w: PILL_PAD * 2.0 + PILL_ICON + label.map_or(0.0, |(_, w)| w + 7.0), h: PILL_H };
         if pill.x + pill.w > r.x + r.w {
             break;
         }
         p.round_rect(pill, PILL_H / 2.0, Rgba(theme.text.0, theme.text.1, theme.text.2, PILL_ALPHA));
         let icon = RectF { x: x + PILL_PAD, y: r.y + (PILL_H - PILL_ICON) / 2.0, w: PILL_ICON, h: PILL_ICON };
-        match (&place.icon, logo(&place.target)) {
+        let site = place.own && crate::ai::is_site(&place.target);
+        let read = if place.own && !site { crate::ui::app_icons::get(&place.target) } else { None };
+        match (place.icon.as_ref().or(read.as_ref()), logo(&place.target)) {
             (Some(bmp), _) => p.scaled_image(bmp, icon),
             (None, Some(b)) => brands.draw(p, b, icon),
-            (None, None) => p.icon(GLYPH_APP, icon, 13.0, theme.subtext),
+            (None, None) => p.icon(if site { GLYPH_SITE } else { GLYPH_APP }, icon, 13.0, theme.subtext),
         }
         if let Some((name, w)) = label {
             p.text(name, RectF { x: icon.x + PILL_ICON + 7.0, w, ..pill }, &st);
@@ -316,8 +343,8 @@ mod tests {
     #[test]
     fn a_button_without_a_name_is_only_its_icon() {
         let places = vec![
-            Place { name: Some("YouTube Music".into()), target: YOUTUBE_MUSIC.into(), icon: None },
-            Place { name: None, target: YOUTUBE.into(), icon: None },
+            Place { name: Some("YouTube Music".into()), target: YOUTUBE_MUSIC.into(), icon: None, own: false },
+            Place { name: None, target: YOUTUBE.into(), icon: None, own: false },
         ];
         let mut hits = Vec::new();
         crate::ui::painter::shot::take("music-pills", 528, PILL_H as u32, |p| {
@@ -328,8 +355,39 @@ mod tests {
     }
 
     #[test]
+    fn ones_own_players_come_first_and_are_not_offered_twice() {
+        let p = |n: &str, t: &str| (n.to_string(), t.to_string());
+        let built_in = || vec![p("Spotify", r"shell:AppsFolder\Spotify"), p("YouTube Music", YOUTUBE_MUSIC), p("YouTube", YOUTUBE)];
+        let names = |own| beside(own, built_in()).into_iter().map(|(n, _, own)| (n, own)).collect::<Vec<_>>();
+        let n = |name: &str, own| (name.to_string(), own);
+        assert_eq!(names(vec![]), [n("Spotify", false), n("YouTube Music", false), n("YouTube", false)]);
+        assert_eq!(names(vec![p("AIMP", r"C:\AIMP\AIMP.exe"), p("spotify", r"C:\Spotify.exe")]), [n("AIMP", true), n("spotify", true), n("YouTube Music", false), n("YouTube", false)]);
+        assert_eq!(names(vec![p("My tunes", YOUTUBE)]).len(), 3, "the same place under another name");
+    }
+
+    #[test]
+    fn names_give_way_from_the_last_button_when_there_are_many() {
+        assert_eq!(named(&[50.0, 50.0], 38.0 * 2.0 + PILL_GAP + 100.0), 2);
+        assert_eq!(named(&[50.0, 50.0], 38.0 * 2.0 + PILL_GAP + 99.0), 1);
+        assert_eq!(named(&[50.0, 50.0], 10.0), 0);
+        assert_eq!(named(&[], 10.0), 0);
+    }
+
+    #[test]
+    fn with_four_of_ones_own_every_button_still_fits() {
+        let own = ["AIMP", "foobar2000", "VLC media player", "Radio"].map(|n| (n.to_string(), if n == "Radio" { "https://radio.example.com/".to_string() } else { format!(r"C:\{n}.exe") })).to_vec();
+        for (count, width) in [(1, 528.0), (4, 528.0), (1, 464.0), (3, 464.0)] {
+            let places: Vec<Place> = beside(own[..count].to_vec(), choose(|_| true, "", &[])).into_iter().map(|(name, target, own)| Place { name: Some(name), target, icon: None, own }).collect();
+            let mut hits = Vec::new();
+            crate::ui::painter::shot::take(&format!("music-own-{count}"), width as u32, 202, |p| draw(p, RectF { x: 0.0, y: 0.0, w: width, h: 202.0 }, None, &places, &mut Brands::default(), &mut hits));
+            assert_eq!(hits.len(), count + 3, "{count} at {width}");
+            assert!(hits.iter().all(|h| h.rect.x + h.rect.w <= width));
+        }
+    }
+
+    #[test]
     fn every_place_can_be_clicked() {
-        let places: Vec<Place> = choose(|_| true, "", &[]).into_iter().map(|(name, target)| Place { name: Some(name), target, icon: None }).collect();
+        let places: Vec<Place> = choose(|_| true, "", &[]).into_iter().map(|(name, target)| Place { name: Some(name), target, icon: None, own: false }).collect();
         let mut hits = Vec::new();
         crate::ui::painter::shot::take("music-empty", 528, 202, |p| draw(p, RectF { x: 0.0, y: 0.0, w: 528.0, h: 202.0 }, None, &places, &mut Brands::default(), &mut hits));
         assert_eq!(hits.iter().map(|h| h.action.clone()).collect::<Vec<_>>(), [Action::Listen(0), Action::Listen(1), Action::Listen(2)]);

@@ -173,7 +173,7 @@ pub fn opens(target: &str) -> bool {
     is_program_path(target)
 }
 
-const APPS_FOLDER: &str = r"shell:AppsFolder\";
+pub const APPS_FOLDER: &str = r"shell:AppsFolder\";
 
 /// A full path (`C:\…`) to a program or a shortcut.
 fn is_program_path(t: &str) -> bool {
@@ -223,21 +223,30 @@ const ASSISTANTS: [&str; 22] = [
 ];
 
 pub fn looks_like_assistant(name: &str) -> bool {
+    has_word(name, &ASSISTANTS)
+}
+
+/// Whether one of `words` (in small letters) stands in `name` as a whole word.
+pub fn has_word(name: &str, words: &[&str]) -> bool {
     let n = name.to_lowercase();
     let edge = |c: Option<char>| c.is_none_or(|c| !c.is_alphanumeric());
-    ASSISTANTS.iter().any(|w| {
-        n.match_indices(w).any(|(i, _)| edge(n[..i].chars().next_back()) && edge(n[i + w.len()..].chars().next()))
-    })
+    words.iter().any(|w| n.match_indices(w).any(|(i, _)| edge(n[..i].chars().next_back()) && edge(n[i + w.len()..].chars().next())))
 }
 
 /// The assistants among the apps (name, AppUserModelID) Windows lists that
 /// the tab doesn't have yet, by name.
 pub fn found(apps: &[(String, String)], cfg: &AiCfg) -> Vec<AiApp> {
+    apps_among(apps, &cfg.apps, looks_like_assistant)
+}
+
+/// The `wanted` ones among the apps (name, AppUserModelID) Windows lists
+/// that aren't in `own` yet, by name.
+pub fn apps_among(apps: &[(String, String)], own: &[AiApp], wanted: impl Fn(&str) -> bool) -> Vec<AiApp> {
     let mut out: Vec<AiApp> = apps
         .iter()
-        .filter(|(name, id)| looks_like_assistant(name) && valid_app_id(id))
+        .filter(|(name, id)| wanted(name) && valid_app_id(id))
         .map(|(name, id)| AiApp { name: name.chars().take(MAX_NAME).collect(), target: format!("{APPS_FOLDER}{id}") })
-        .filter(|a| !cfg.apps.iter().any(|b| b.target.eq_ignore_ascii_case(&a.target)))
+        .filter(|a| !own.iter().any(|b| b.target.eq_ignore_ascii_case(&a.target)))
         .collect();
     out.sort_by_key(|a| a.name.to_lowercase());
     out.dedup_by(|a, b| a.name.eq_ignore_ascii_case(&b.name));
