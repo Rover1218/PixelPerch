@@ -518,6 +518,7 @@ Sticky keys	Touches rémanentes
 Sticky keys aren't available	Touches rémanentes indisponibles
 Stopped; the rest wasn't converted	Arrêté ; le reste n'a pas été converti
 Storage	Stockage
+Studio effects	Effets Studio
 Sunset	Crépuscule
 Synced lyrics	Paroles synchronisées
 System properties	Propriétés système
@@ -803,6 +804,8 @@ Turn on PixelPerch's taskbar to choose them here.	Activez la barre des tâches d
 Hidden	Masqué
 Centred	Centré
 From the top	En haut
+Icon alignment	Alignement des icônes
+On a dock at the bottom or top: in the middle, or from the left	Sur un dock en bas ou en haut : au milieu, ou à partir de la gauche
 Icons on a side dock	Icônes sur un dock latéral
 Start at the top and add below, or centred along the side	Commencer en haut et ajouter en dessous, ou centrer le long du côté
 Player doesn't report progress	Le lecteur ne transmet pas la progression

@@ -544,6 +544,16 @@ pub enum VerticalAlign {
     Top,
 }
 
+/// Where a dock along the bottom or top starts its icons.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum HorizontalAlign {
+    #[default]
+    Centre,
+    /// From the left, as Windows' taskbar can: new apps are added after the last one.
+    Left,
+}
+
 /// Which monitors get a taskbar (or its tray icons).
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
@@ -762,6 +772,8 @@ pub struct TaskbarCfg {
     pub speed: BarSpeed,
     /// On a dock down a side: start its icons at the top or centre them.
     pub vertical_align: VerticalAlign,
+    /// On a dock along the bottom or top: centre its icons or start them at the left (#485).
+    pub horizontal_align: HorizontalAlign,
     /// The Recycle Bin after the apps (#364).
     pub recycle_bin: bool,
     /// A thin strip at the end that shows the desktop.
@@ -851,6 +863,7 @@ impl Default for TaskbarCfg {
             highlight: true,
             speed: BarSpeed::Normal,
             vertical_align: VerticalAlign::Centre,
+            horizontal_align: HorizontalAlign::Centre,
             recycle_bin: false,
             desktop: false,
             desktop_line: true,
@@ -905,6 +918,12 @@ impl TaskbarCfg {
     /// How much larger than usual the app icons are drawn (1..=1.5).
     pub fn icon_scale(&self) -> f32 {
         self.icons.clamp(100.0, 150.0) / 100.0
+    }
+
+    /// Whether the icons start at the dock's top or left end instead of in the
+    /// middle. Each direction has a choice of its own.
+    pub fn from_start(&self, vertical: bool) -> bool {
+        if vertical { self.vertical_align == VerticalAlign::Top } else { self.horizontal_align == HorizontalAlign::Left }
     }
 
     /// The space between the dock and its edge: none for a notch.
@@ -992,6 +1011,20 @@ pub struct ScreenTimeCfg {
     pub keep: KeepTime,
 }
 
+/// A list; the trial builds before 1.4.3 kept a single number under that name.
+fn list_of_minutes<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<u32>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Kept {
+        List(Vec<u32>),
+        One(#[allow(dead_code)] u32),
+    }
+    Ok(match Kept::deserialize(d)? {
+        Kept::List(list) => list,
+        Kept::One(_) => Vec::new(),
+    })
+}
+
 #[derive(Clone, Debug, PartialEq, Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 pub struct WidgetsCfg {
@@ -1011,7 +1044,10 @@ pub struct WidgetsCfg {
     /// Starts, pauses and goes on with the timer from any app (#549).
     pub timer_key: Hotkey,
     /// The minutes that key starts after a restart: those used last; 0 = none yet.
-    pub timer_minutes: u32,
+    pub timer_last: u32,
+    /// Timers of one's own (minutes), listed with the usual ones.
+    #[serde(deserialize_with = "list_of_minutes")]
+    pub timer_minutes: Vec<u32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Default)]
@@ -1469,6 +1505,16 @@ speed = \"quick\"
     }
 
     #[test]
+    fn each_direction_of_the_dock_has_its_own_alignment() {
+        let t = parse("").unwrap().taskbar;
+        assert!(!t.from_start(false) && !t.from_start(true), "centred until chosen");
+        let left = parse("[taskbar]\nhorizontal_align = \"left\"\n").unwrap().taskbar;
+        assert!(left.from_start(false) && !left.from_start(true));
+        let top = parse("[taskbar]\nvertical_align = \"top\"\n").unwrap().taskbar;
+        assert!(!top.from_start(false) && top.from_start(true));
+    }
+
+    #[test]
     fn compact_status_icons_are_off_until_enabled() {
         assert!(!parse("").unwrap().taskbar.compact_status_icons);
         assert!(!parse("[taskbar]\ncompact_status_icons = false").unwrap().taskbar.compact_status_icons);
@@ -1623,9 +1669,10 @@ dodge = \"off\"").unwrap().island.dodge, Dodge::Off);
     #[test]
     fn the_timer_has_no_key_at_first() {
         let first = parse("").unwrap().widgets;
-        assert!(first.timer_key.is("off") && first.timer_minutes == 0);
-        let chosen = parse("[widgets]\ntimer_key = \"ctrl+alt+t\"\ntimer_minutes = 50\n").unwrap().widgets;
-        assert!(chosen.timer_key.is("ctrl+alt+t") && chosen.timer_minutes == 50);
+        assert!(first.timer_key.is("off") && first.timer_last == 0);
+        let chosen = parse("[widgets]\ntimer_key = \"ctrl+alt+t\"\ntimer_last = 50\n").unwrap().widgets;
+        assert!(chosen.timer_key.is("ctrl+alt+t") && chosen.timer_last == 50);
+        assert!(parse("[widgets]\ntimer_minutes = 50\n").unwrap().widgets.timer_minutes.is_empty());
     }
 
     #[test]

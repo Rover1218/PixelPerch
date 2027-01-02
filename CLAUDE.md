@@ -241,6 +241,17 @@ copies ask the newest release for `update-arm64.json`.
   `store.rs`, #162, #170). An adopted icon doesn't say where its clicks go, so
   until its app has
   answered `ask_silent` it is "silent": a click opens its program instead.
+  One in sight without a picture gets the one Windows keeps of it
+  (`fill_blank` in `host.rs`), at the next look for everyone's icons. That
+  picture can be old, so Windows Security gets a plain shield instead
+  (`saved_look` in `held.rs`) until it answers; it does so with a change, never
+  an add, which `take_missed` therefore takes for icons with a GUID too.
+  What an app says about its icon is several messages (add, version, "now
+  visible"), and each goes to whichever taskbar is in front just then. With the
+  add missed the clicks have nowhere to go (WhatsApp); with the version missed
+  some menus never come (NordVPN). So versions are guessed as 3, silent apps are
+  asked a few times more (`still_to_ask`), and a right click waits for the
+  answer (`on_tray_asked`) before our own menu, which has only Open.
 - **Space previews** (`preview/handler.rs`): pictures and text are drawn by
   us; any other file goes to the preview handler Windows has for its kind
   (the one Explorer's Alt+P pane uses), nothing named. Out of process only
@@ -683,8 +694,9 @@ New in 1.4.0 (2026-12-22):
   notes over it. A new file worth keeping goes into `FILES` there. Calendar links,
   clipboard and screen time stay out on purpose.
 - **Dock:** a button for each browser profile (#179), names for the icons under
-  "^" (#177), icons from the top on a side dock (`vertical_align`, #233), only the
-  clock on docks without the tray (#213), each keyboard language once (#240), a
+  "^" (#177), icons from the top on a side dock (`vertical_align`, #233) or from the left on
+  one at the bottom or top (`horizontal_align`, #485; our Start then opens at the
+  left too), only the clock on docks without the tray (#213), each keyboard language once (#240), a
   click on the dock closes an open menu (#187), an order for the items beside the
   clock (#254), IME mode (#274), a tucked dock that comes out for a flashing app
   (#293), a click on our own button opens Settings (`launch.rs`, #231,
@@ -807,7 +819,7 @@ Planned for 1.4.3 (the owner's list; not built yet unless it says so):
 
 - Built already: **a key for the timer** (`[widgets] timer_key`, off at first, #549;
   `Job::Timer`, `Timer::pressed` in `widgets/timer.rs`): starts it with the minutes used
-  last, pauses, goes on. `timer_minutes` keeps them over a restart, and is written only
+  last, pauses, goes on. `timer_last` keeps them over a restart, and is written only
   while there is such a key. Without a clock to count down on (music, a thin line) a
   popup says what it did.
 
@@ -1005,6 +1017,13 @@ New in 1.4.1 (2026-12-27):
 - Merged from contributors (#309, #310, #311): tests of the install page for
   every build and of `has_font`, and `render::blur_behind` (transparency on and
   Windows 11) beside `transparency_enabled` (the switch alone).
+
+Since 1.4.2:
+
+- **Timers of one's own** (`[widgets] timer_minutes`): the + in the
+  Widgets tab adds typed minutes on top of its list; it doesn't start them.
+  Typed again they come up; past `OWN_MOST` the oldest goes. The list scrolls
+  past four; only one's own have a ×. Still one countdown at a time.
 
 Waiting: #195 and #196 (a folder of your own pictures, and several wallpaper
 sections) are asked to be rebased on `main`. They were tested here on top of

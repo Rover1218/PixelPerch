@@ -1,6 +1,7 @@
 //! The icons apps have added, kept by Windows' own rules.
 
-use super::parse::{NIF_ICON, NIF_MESSAGE, NIF_STATE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY, NIM_SETFOCUS, NIM_SETVERSION, NIS_HIDDEN, TrayMsg};
+use super::click::{VERSION_3, VERSION_4};
+use super::parse::{NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_STATE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY, NIM_SETFOCUS, NIM_SETVERSION, NIS_HIDDEN, TrayMsg};
 pub use super::parse::TrayId;
 
 /// One icon in the notification area. `I` is its picture.
@@ -51,14 +52,14 @@ impl<I: Clone> TrayStore<I> {
         let at = self.icons.iter().position(|t| t.id == id);
         match (m.op, at) {
             (NIM_ADD, None) => {
-                self.icons.push(updated(blank(m, exe), m, icon));
+                self.icons.push(TrayIcon { version: version_hint(m).unwrap_or(0), ..updated(blank(m, exe), m, icon) });
                 (true, true)
             }
             (NIM_ADD, Some(i)) if self.adopted.contains(&id) => {
                 self.adopted.retain(|a| *a != id);
                 self.clear_snapshot_fields(id, m.flags);
                 // Its version was a guess; the app says it next, if it has one.
-                self.icons[i] = TrayIcon { version: 0, ..updated(self.icons[i].clone(), m, icon) };
+                self.icons[i] = TrayIcon { version: version_hint(m).unwrap_or(0), ..updated(self.icons[i].clone(), m, icon) };
                 (true, true)
             }
             (NIM_MODIFY, Some(i)) => {
@@ -99,10 +100,13 @@ impl<I: Clone> TrayStore<I> {
 
     /// Takes an icon from a change to it, when Windows' taskbar knows the icon
     /// and we don't: it was added while that taskbar was in front of ours, and
-    /// its app only sends changes from then on. Whether it was taken. One with
-    /// a GUID is left: Windows can't be asked about it by window later.
+    /// its app only sends changes from then on. Windows Security answers with
+    /// one even when asked to add its icon. Whether it was taken. Windows' own
+    /// signs are left: whether they are hidden isn't known from a change. Its
+    /// version was missed too; with this one it gets every message it may be
+    /// waiting for (NordVPN's menu comes only for the later ones).
     pub fn take_missed(&mut self, m: &TrayMsg, icon: Option<I>, exe: &str) -> bool {
-        if m.op != NIM_MODIFY || m.guid.is_some() {
+        if m.op != NIM_MODIFY || super::windows_sign(m.id()).is_some() {
             return false;
         }
         let id = m.id();
@@ -110,7 +114,8 @@ impl<I: Clone> TrayStore<I> {
             return false;
         }
         self.adopted.push(id);
-        self.icons.push(updated(blank(m, exe), m, icon));
+        let version = version_hint(m).unwrap_or(VERSION_3);
+        self.icons.push(TrayIcon { version, ..updated(blank(m, exe), m, icon) });
         true
     }
 
@@ -155,6 +160,19 @@ impl<I: Clone> TrayStore<I> {
         true
     }
 
+    /// The icons in sight that have no picture: an empty slot on the dock.
+    pub fn blank(&self) -> Vec<TrayIcon<I>> {
+        self.icons.iter().filter(|t| !t.hidden && t.icon.is_none()).cloned().collect()
+    }
+
+    /// Gives icon `id` a picture, unless its app has sent one meanwhile;
+    /// whether it took it.
+    pub fn fill(&mut self, id: TrayId, icon: I) -> bool {
+        let Some(t) = self.icons.iter_mut().find(|t| t.id == id && t.icon.is_none()) else { return false };
+        t.icon = Some(icon);
+        true
+    }
+
     /// Adopted icons whose app hasn't said where their clicks go.
     pub fn silent(&self) -> Vec<TrayId> {
         self.icons.iter().filter(|t| t.callback == 0 && self.adopted.contains(&t.id)).map(|t| t.id).collect()
@@ -193,6 +211,13 @@ impl<I: Clone> TrayStore<I> {
         self.snapshot_backed.retain(|s| self.icons.iter().any(|t| t.id == s.id));
         self.icons.len() != before
     }
+}
+
+/// The version an app means to use, when it is already filled in before it is
+/// set: setting it is a message of its own, which may go to Windows' taskbar.
+/// The field is a notification's time otherwise.
+fn version_hint(m: &TrayMsg) -> Option<u32> {
+    (m.flags & NIF_INFO == 0 && (VERSION_3..=VERSION_4).contains(&m.version)).then_some(m.version)
 }
 
 /// The icon `m` is about, before any of its fields are known.
@@ -300,10 +325,45 @@ mod tests {
         let next = parse_tray(&nid(1, 956, 2, 1, 1, 0, 4, "", 0, 0, 0, None)).unwrap();
         assert_eq!(s.apply(&next, Some(4), ""), (true, true));
         assert_eq!(s.icons()[0].icon, Some(4));
-        // Only changes say so, and not those of icons with a GUID.
-        let del = parse_tray(&nid(2, 956, 0, 2, 1, 0, 0, "", 0, 0, 0, None)).unwrap();
-        let guid = parse_tray(&nid(1, 956, 4, 2, 1, 0, 0, "a", 0, 0, 0, Some(7))).unwrap();
-        assert!(!s.take_missed(&del, None, "x.exe") && !s.take_missed(&guid, None, "x.exe"));
+        // One with a GUID too, in place of the older picture Windows saved.
+        let guid = parse_tray(&nid(1, 956, 2, 2, 1, 0, 0, "", 0, 0, 0, Some(7))).unwrap();
+        assert!(s.take_missed(&guid, Some(5), "x.exe"));
+        assert!(!s.adopt(TrayIcon { icon: Some(9), ..s.icons()[1].clone() }));
+        assert_eq!((s.icons()[1].id, s.icons()[1].hwnd, s.icons()[1].icon), (TrayId::Guid(7), 2, Some(5)));
+        // Only changes say so, and not those of Windows' own signs.
+        let del = parse_tray(&nid(2, 956, 0, 3, 1, 0, 0, "", 0, 0, 0, None)).unwrap();
+        let mic = super::super::settings::guid_from_text("{7820ae82-23e3-4229-82c1-e41cb67d5b9c}");
+        let sign = parse_tray(&nid(1, 956, 4, 3, 1, 0, 0, "a", 0, 0, 0, mic)).unwrap();
+        assert!(!s.take_missed(&del, None, "x.exe") && !s.take_missed(&sign, None, "x.exe"));
+    }
+
+    #[test]
+    fn a_version_that_was_missed_is_taken_from_the_app_or_guessed() {
+        let mut s: TrayStore<u8> = TrayStore::default();
+        let msg = |op, flags, uid, version| parse_tray(&nid(op, 956, flags, 1, uid, 0x400, 0, "", 0, 0, version, None)).unwrap();
+        s.apply(&msg(0, 1, 1, 4), None, "x.exe");
+        s.apply(&msg(0, 1, 2, 0), None, "x.exe");
+        s.apply(&msg(0, 1 | 0x10, 3, 4), None, "x.exe");
+        s.take_missed(&msg(1, 1, 4, 0), None, "x.exe");
+        s.take_missed(&msg(1, 1, 5, 4), None, "x.exe");
+        // An old app's stays plain, and a notification's time is no version.
+        assert_eq!(s.icons().iter().map(|t| t.version).collect::<Vec<_>>(), [4, 0, 0, 3, 4]);
+    }
+
+    #[test]
+    fn an_icon_without_a_picture_is_filled_only_until_its_app_sends_one() {
+        let mut s: TrayStore<u8> = TrayStore::default();
+        let add = |uid, state| parse_tray(&nid(0, 956, 4 | 8, 1, uid, 0, 0, "a", state, 1, 0, None)).unwrap();
+        s.apply(&add(1, 0), None, "x.exe");
+        s.apply(&add(2, 1), None, "x.exe");
+        let ids = |s: &TrayStore<u8>| s.blank().iter().map(|t| t.id).collect::<Vec<_>>();
+        assert_eq!(ids(&s), [TrayId::Window(1, 1)], "a hidden one leaves no empty slot");
+        assert!(s.fill(TrayId::Window(1, 1), 7));
+        assert!(ids(&s).is_empty() && !s.fill(TrayId::Window(1, 1), 8), "it has one now");
+        assert!(!s.fill(TrayId::Window(9, 9), 8), "gone meanwhile");
+        let own = parse_tray(&nid(1, 956, 2, 1, 1, 0, 3, "", 0, 0, 0, None)).unwrap();
+        s.apply(&own, Some(3), "x.exe");
+        assert_eq!(s.icons()[0].icon, Some(3), "its app's own goes before it");
     }
 
     #[test]

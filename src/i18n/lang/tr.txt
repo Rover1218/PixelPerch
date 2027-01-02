@@ -509,6 +509,7 @@ Sticky keys	Yapışkan Tuşlar
 Sticky keys aren't available	Yapışkan Tuşlar kullanılamıyor
 Stopped; the rest wasn't converted	Durduruldu; kalanlar dönüştürülmedi
 Storage	Depolama
+Studio effects	Stüdyo efektleri
 Sunset	Gün batımı
 Synced lyrics	Eşitlenmiş şarkı sözleri
 System properties	Sistem özellikleri
@@ -803,6 +804,8 @@ Turn on PixelPerch's taskbar to choose them here.	Buradan seçmek için PixelPer
 Hidden	Gizli
 Centred	Ortada
 From the top	Üstte
+Icon alignment	Simge hizalaması
+On a dock at the bottom or top: in the middle, or from the left	Alttaki veya üstteki dock'ta: ortada ya da soldan başlayarak
 Icons on a side dock	Dikey dock'ta simgeler
 Start at the top and add below, or centred along the side	Üstten başlar, yenileri altına eklenir; ya da kenarın ortasında durur
 Player doesn't report progress	Oynatıcı ilerleme bilgisi bildirmiyor

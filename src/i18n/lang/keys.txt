@@ -245,6 +245,7 @@ How thick the dock is
 How thick the line is over maximised windows
 IME mode
 ISO: week 1 has the year's first Thursday
+Icon alignment
 Icon size
 Icon zoom
 Icons by the clock
@@ -438,6 +439,7 @@ Office took too long
 Older days go at the next start or the next day
 On
 On GitHub, every hour; they are installed when you say so
+On a dock at the bottom or top: in the middle, or from the left
 On the closed island, between the cover and the bars
 On the island, 10 minutes before each one starts
 On the left, under “Settings for my calendars”, pick a calendar.
@@ -621,6 +623,7 @@ Sticky keys
 Sticky keys aren't available
 Stopped; the rest wasn't converted
 Storage
+Studio effects
 Sunset
 Support PixelPerch
 Switch tabs by pointing

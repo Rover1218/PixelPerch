@@ -130,6 +130,8 @@ const TIMER_RAISE: usize = 18;
 const TIMER_BIN: usize = 19;
 /// Our own Start or Search has been closed for a while.
 const TIMER_REST: usize = 20;
+/// An app that was asked about its tray icon has had time to answer.
+const TIMER_TRAY_ASK: usize = 22;
 /// Longer than Windows takes to bring every window back after Win+D.
 const RAISE_MS: u32 = 700;
 const LANG_MS: u32 = 300;
@@ -174,6 +176,7 @@ fn same_bars(a: &TaskbarCfg, b: &TaskbarCfg) -> bool {
         && a.shape == b.shape
         && a.edge == b.edge
         && a.vertical_align == b.vertical_align
+        && a.horizontal_align == b.horizontal_align
         && a.width == b.width
         && a.height_dip() == b.height_dip()
         && a.gap_dip() == b.gap_dip()
@@ -377,6 +380,8 @@ struct Host {
     /// When a right click went to an icon in the "^" flyout (ms since boot):
     /// its menu is coming.
     tray_menu: Option<u64>,
+    /// The icon right-clicked while its app is asked where clicks go.
+    tray_asked: Option<tray::parse::TrayId>,
     /// Closed flyouts still fading out.
     fading: Vec<flyout::Flyout>,
     /// Receives apps' tray icons while ours replaces Windows' bar.
@@ -796,6 +801,7 @@ impl Host {
             flyout: None,
             last_close: None,
             tray_menu: None,
+            tray_asked: None,
             fading: Vec::new(),
             tray: None,
             tray_view: traybar::TrayView::default(),
@@ -1678,6 +1684,7 @@ impl Host {
             }
             WM_TIMER if wp.0 == TIMER_EXPLORER => self.on_explorer_timer(hwnd),
             WM_TIMER if wp.0 == TIMER_DEAD => self.on_dead_timer(hwnd),
+            WM_TIMER if wp.0 == TIMER_TRAY_ASK => self.on_tray_asked(i),
             // The clock looks for layouts added or removed each minute.
             WM_TIMER if wp.0 == TIMER_LANG_WATCH => {
                 // An input method changes its mode without a word.
@@ -2053,7 +2060,7 @@ mod tests {
 
     #[test]
     fn the_dock_timers_never_share_an_id() {
-        let ids = [TIMER_CLOCK, TIMER_FADE, TIMER_EXPLORER, TIMER_LENS, TIMER_LOOK, TIMER_SPACE, TIMER_DEAD, TIMER_LANG, TIMER_NET, TIMER_LANG_WATCH, TIMER_NET_LIVE, TIMER_TRAY_MENU, TIMER_RAISE, TIMER_BIN, TIMER_REST, peekbar::TIMER_PEEK, peekbar::TIMER_LIVE, peekbar::TIMER_AIM, tuck::TIMER_EDGE, tuck::TIMER_AWAY];
+        let ids = [TIMER_CLOCK, TIMER_FADE, TIMER_EXPLORER, TIMER_LENS, TIMER_LOOK, TIMER_SPACE, TIMER_DEAD, TIMER_LANG, TIMER_NET, TIMER_LANG_WATCH, TIMER_NET_LIVE, TIMER_TRAY_MENU, TIMER_RAISE, TIMER_BIN, TIMER_REST, TIMER_TRAY_ASK, peekbar::TIMER_PEEK, peekbar::TIMER_LIVE, peekbar::TIMER_AIM, tuck::TIMER_EDGE, tuck::TIMER_AWAY];
         let mut seen = std::collections::HashSet::new();
         assert!(ids.iter().all(|i| seen.insert(*i)), "{ids:?}");
         // Win+Space changes it without a reliable word from Windows (#37),

@@ -579,6 +579,7 @@ Sticky keys	מקשים דביקים
 Sticky keys aren't available	מקשים דביקים אינם זמינים
 Stopped; the rest wasn't converted	נעצר; השאר לא הומר
 Storage	אחסון
+Studio effects	אפקטי סטודיו
 Sunset	שקיעה
 Support PixelPerch	תמוך ב-PixelPerch
 Synced lyrics	מילים מסונכרנות
@@ -798,6 +799,8 @@ under 1 min	פחות מדקה
 {}m	{} דק'
 Centred	ממורכז
 From the top	מלמעלה
+Icon alignment	יישור הסמלים
+On a dock at the bottom or top: in the middle, or from the left	בתחנת עגינה למטה או למעלה: באמצע, או מצד שמאל
 Icons on a side dock	סמלים בדוק צדדי
 Start at the top and add below, or centred along the side	להתחיל מלמעלה ולהוסיף מתחת, או למרכז לאורך הצד
 Player doesn't report progress	הנגן אינו מדווח על התקדמות

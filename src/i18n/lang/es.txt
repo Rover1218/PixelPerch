@@ -518,6 +518,7 @@ Sticky keys	Teclas especiales
 Sticky keys aren't available	Las teclas especiales no están disponibles
 Stopped; the rest wasn't converted	Detenido; el resto no se convirtió
 Storage	Almacenamiento
+Studio effects	Efectos de Studio
 Sunset	Atardecer
 Synced lyrics	Letras sincronizadas
 System properties	Propiedades del sistema
@@ -803,6 +804,8 @@ Turn on PixelPerch's taskbar to choose them here.	Activa la barra de tareas de P
 Hidden	Oculta
 Centred	Centrado
 From the top	Arriba
+Icon alignment	Alineación de los iconos
+On a dock at the bottom or top: in the middle, or from the left	En un dock abajo o arriba: en el centro o desde la izquierda
 Icons on a side dock	Iconos en un dock lateral
 Start at the top and add below, or centred along the side	Empezar arriba y añadir debajo, o centrar a lo largo del lateral
 Player doesn't report progress	El reproductor no informa el progreso

@@ -253,6 +253,7 @@ How thick the dock is	Spessore della dock
 How thick the line is over maximised windows	Spessore della linea sopra le finestre ingrandite
 IME mode	Modalità IME
 ISO: week 1 has the year's first Thursday	ISO: la settimana 1 contiene il primo giovedì dell'anno
+Icon alignment	Allineamento delle icone
 Icon size	Dimensione icone
 Icon zoom	Zoom icone
 Icons by the clock	Icone accanto all'orologio
@@ -446,6 +447,7 @@ Office took too long	Office ha impiegato troppo tempo
 Older days go at the next start or the next day	I giorni più vecchi vengono rimossi al prossimo avvio o il giorno seguente
 On	Attivo
 On GitHub, every hour; they are installed when you say so	Su GitHub, ogni ora; vengono installati quando decidi tu
+On a dock at the bottom or top: in the middle, or from the left	Su una dock in basso o in alto: al centro o da sinistra
 On the closed island, between the cover and the bars	Sull'isola chiusa, tra la copertina e le barre
 On the island, 10 minutes before each one starts	Sull'isola, 10 minuti prima dell'inizio di ciascuno
 On the left, under “Settings for my calendars”, pick a calendar.	A sinistra, sotto «Impostazioni dei miei calendari», scegli un calendario.
@@ -629,6 +631,7 @@ Sticky keys	Tasti permanenti
 Sticky keys aren't available	Tasti permanenti non disponibili
 Stopped; the rest wasn't converted	Interrotto; il resto non è stato convertito
 Storage	Archiviazione
+Studio effects	Effetti Studio
 Sunset	Tramonto
 Support PixelPerch	Supporta PixelPerch
 Switch tabs by pointing	Cambia scheda con il puntatore

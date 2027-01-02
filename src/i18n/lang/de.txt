@@ -518,6 +518,7 @@ Sticky keys	Einrastfunktion
 Sticky keys aren't available	Einrastfunktion nicht verfügbar
 Stopped; the rest wasn't converted	Angehalten; der Rest wurde nicht konvertiert
 Storage	Speicher
+Studio effects	Studioeffekte
 Sunset	Abendrot
 Synced lyrics	Synchronisierte Songtexte
 System properties	Systemeigenschaften
@@ -803,6 +804,8 @@ Turn on PixelPerch's taskbar to choose them here.	Schalte die Taskleiste von Pix
 Hidden	Ausgeblendet
 Centred	Zentriert
 From the top	Oben
+Icon alignment	Ausrichtung der Symbole
+On a dock at the bottom or top: in the middle, or from the left	Bei einem Dock unten oder oben: in der Mitte oder von links
 Icons on a side dock	Symbole an der Seite des Docks
 Start at the top and add below, or centred along the side	Oben beginnen und unten anfügen, oder an der Seite zentrieren
 Player doesn't report progress	Player meldet keinen Fortschritt

@@ -518,6 +518,7 @@ Sticky keys	स्टिकी कुंजियाँ
 Sticky keys aren't available	स्टिकी कुंजियाँ उपलब्ध नहीं हैं
 Stopped; the rest wasn't converted	रोका गया; बाकी कन्वर्ट नहीं हुए
 Storage	संग्रहण
+Studio effects	स्टूडियो इफ़ेक्ट्स
 Sunset	सूर्यास्त
 Synced lyrics	सिंक किए गए बोल
 System properties	सिस्टम गुण
@@ -803,6 +804,8 @@ Turn on PixelPerch's taskbar to choose them here.	इन्हें यहा�
 Hidden	छिपा हुआ
 Centred	केंद्रित
 From the top	ऊपर से
+Icon alignment	आइकन का संरेखण
+On a dock at the bottom or top: in the middle, or from the left	नीचे या ऊपर वाले डॉक पर: बीच में, या बाईं ओर से
 Icons on a side dock	किनारे के डॉक पर आइकन
 Start at the top and add below, or centred along the side	ऊपर से शुरू करें और नीचे जोड़ें, या किनारे के साथ केंद्र में रखें
 Player doesn't report progress	प्लेयर प्रगति की जानकारी नहीं देता

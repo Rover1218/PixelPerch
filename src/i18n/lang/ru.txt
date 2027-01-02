@@ -518,6 +518,7 @@ Sticky keys	Залипание клавиш
 Sticky keys aren't available	Залипание клавиш недоступно
 Stopped; the rest wasn't converted	Остановлено; остальное не преобразовано
 Storage	Память
+Studio effects	Студийные эффекты
 Sunset	Закат
 Synced lyrics	Синхронизированный текст
 System properties	Свойства системы
@@ -803,6 +804,8 @@ Turn on PixelPerch's taskbar to choose them here.	Включите панель 
 Hidden	Скрыт
 Centred	По центру
 From the top	Сверху
+Icon alignment	Выравнивание значков
+On a dock at the bottom or top: in the middle, or from the left	Для дока внизу или вверху: по центру или от левого края
 Icons on a side dock	Значки на боковой панели
 Start at the top and add below, or centred along the side	Начинать сверху и добавлять ниже, или выравнивать по центру вдоль края
 Player doesn't report progress	Плеер не передаёт прогресс воспроизведения

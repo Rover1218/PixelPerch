@@ -489,6 +489,7 @@ Sticky keys	Phím cố định
 Sticky keys aren't available	Phím cố định không khả dụng
 Stopped; the rest wasn't converted	Đã dừng; phần còn lại chưa được chuyển đổi
 Storage	Lưu trữ
+Studio effects	Hiệu ứng studio
 Sunset	Hoàng hôn
 Synced lyrics	Lời bài hát đồng bộ
 System properties	Thuộc tính hệ thống
@@ -803,6 +804,8 @@ Turn on PixelPerch's taskbar to choose them here.	Bật thanh tác vụ của Pi
 Hidden	Ẩn
 Centred	Căn giữa
 From the top	Từ trên xuống
+Icon alignment	Căn chỉnh biểu tượng
+On a dock at the bottom or top: in the middle, or from the left	Trên dock ở dưới hoặc trên: ở giữa, hoặc bắt đầu từ bên trái
 Icons on a side dock	Biểu tượng trên dock cạnh
 Start at the top and add below, or centred along the side	Bắt đầu từ trên và thêm xuống dưới, hoặc căn giữa dọc theo cạnh
 Player doesn't report progress	Trình phát không báo cáo tiến độ

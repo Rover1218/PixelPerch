@@ -253,6 +253,7 @@ How thick the dock is	ضخامت داک
 How thick the line is over maximised windows	ضخامت خط روی پنجره‌های بزرگ‌شده
 IME mode	حالت IME
 ISO: week 1 has the year's first Thursday	ISO: هفتهٔ ۱ نخستین پنجشنبهٔ سال را دارد
+Icon alignment	چینش نمادها
 Icon size	اندازه نماد
 Icon zoom	بزرگ‌نمایی نماد
 Icons by the clock	نمادهای ناحیه اعلان کنار ساعت
@@ -446,6 +447,7 @@ Office took too long	Office بیش از حد طول کشید
 Older days go at the next start or the next day	روزهای قدیمی‌تر در شروع بعدی یا روز بعد حذف می‌شوند
 On	روشن
 On GitHub, every hour; they are installed when you say so	در GitHub، هر ساعت؛ وقتی شما بگویید نصب می‌شوند
+On a dock at the bottom or top: in the middle, or from the left	در داکی که پایین یا بالا است: در وسط یا از سمت چپ
 On the closed island, between the cover and the bars	روی جزیره بسته، میان جلد و نوارها
 On the island, 10 minutes before each one starts	روی جزیره، ۱۰ دقیقه پیش از شروع هرکدام
 On the left, under “Settings for my calendars”, pick a calendar.	سمت چپ، زیر «تنظیمات تقویم‌های من»، یک تقویم انتخاب کنید.
@@ -629,6 +631,7 @@ Sticky keys	کلیدهای چسبان
 Sticky keys aren't available	کلیدهای چسبان در دسترس نیستند
 Stopped; the rest wasn't converted	متوقف شد؛ بقیه تبدیل نشد
 Storage	فضای ذخیره‌سازی
+Studio effects	جلوه‌های استودیو
 Sunset	غروب آفتاب
 Support PixelPerch	حمایت از PixelPerch
 Switch tabs by pointing	تعویض زبانه با نشانگر

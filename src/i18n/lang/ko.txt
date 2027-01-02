@@ -518,6 +518,7 @@ Sticky keys	고정 키
 Sticky keys aren't available	고정 키를 사용할 수 없습니다
 Stopped; the rest wasn't converted	중지됨. 나머지는 변환되지 않았습니다
 Storage	저장소
+Studio effects	스튜디오 효과
 Sunset	노을
 Synced lyrics	동기화된 가사
 System properties	시스템 속성
@@ -803,6 +804,8 @@ Turn on PixelPerch's taskbar to choose them here.	여기서 선택하려면 Pixe
 Hidden	숨김
 Centred	가운데
 From the top	위에서
+Icon alignment	아이콘 맞춤
+On a dock at the bottom or top: in the middle, or from the left	아래쪽이나 위쪽 독에서 가운데에 두거나 왼쪽부터 놓습니다
 Icons on a side dock	측면 독의 아이콘
 Start at the top and add below, or centred along the side	위에서 시작해 아래에 추가하거나 측면을 따라 가운데 정렬
 Player doesn't report progress	플레이어가 재생 진행률을 제공하지 않습니다

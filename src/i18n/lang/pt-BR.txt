@@ -518,6 +518,7 @@ Sticky keys	Teclas de aderência
 Sticky keys aren't available	Teclas de aderência não disponíveis
 Stopped; the rest wasn't converted	Parado; o resto não foi convertido
 Storage	Armazenamento
+Studio effects	Efeitos de Estúdio
 Sunset	Pôr do sol
 Synced lyrics	Letras sincronizadas
 System properties	Propriedades do sistema
@@ -803,6 +804,8 @@ Turn on PixelPerch's taskbar to choose them here.	Ative a barra de tarefas do Pi
 Hidden	Oculta
 Centred	Centralizado
 From the top	No topo
+Icon alignment	Alinhamento dos ícones
+On a dock at the bottom or top: in the middle, or from the left	Em um dock embaixo ou em cima: no meio ou a partir da esquerda
 Icons on a side dock	Ícones em um dock lateral
 Start at the top and add below, or centred along the side	Começar no topo e adicionar embaixo, ou centralizar ao longo da lateral
 Player doesn't report progress	O player não informa o progresso

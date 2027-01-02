@@ -518,6 +518,7 @@ Sticky keys	固定キー
 Sticky keys aren't available	固定キーは利用できません
 Stopped; the rest wasn't converted	停止しました。残りは変換されていません
 Storage	ストレージ
+Studio effects	スタジオ エフェクト
 Sunset	サンセット
 Synced lyrics	同期歌詞
 System properties	システムのプロパティ
@@ -803,6 +804,8 @@ Turn on PixelPerch's taskbar to choose them here.	ここで選ぶには PixelPer
 Hidden	非表示
 Centred	中央
 From the top	上から
+Icon alignment	アイコンの配置
+On a dock at the bottom or top: in the middle, or from the left	下または上のドック：中央に置くか、左から並べます
 Icons on a side dock	サイドのDockのアイコン
 Start at the top and add below, or centred along the side	上から並べて下に追加、またはサイドに沿って中央に配置
 Player doesn't report progress	プレーヤーが再生位置を報告していません

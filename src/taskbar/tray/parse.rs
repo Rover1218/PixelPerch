@@ -14,6 +14,7 @@ pub const NIF_MESSAGE: u32 = 0x1;
 pub const NIF_ICON: u32 = 0x2;
 pub const NIF_TIP: u32 = 0x4;
 pub const NIF_STATE: u32 = 0x8;
+pub const NIF_INFO: u32 = 0x10;
 pub const NIF_GUID: u32 = 0x20;
 
 pub const NIS_HIDDEN: u32 = 0x1;
