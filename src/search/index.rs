@@ -10,6 +10,7 @@ use windows::Win32::System::Search::{
 };
 use windows::core::{GUID, HSTRING, IUnknown, Interface, Result, w};
 
+use super::wild::wild;
 use super::{News, Tell, split_path, typed_path};
 use crate::events::EventSender;
 use crate::log;
@@ -44,6 +45,12 @@ fn words(query: &str) -> Vec<String> {
 
 /// The question for the index, or `None` when too little was typed.
 fn question(query: &str) -> Option<String> {
+    let which = wild(query).map(|w| w.sql()).or_else(|| by_words(query))?;
+    Some(format!("SELECT TOP {ROWS} System.ItemUrl FROM SystemIndex WHERE SCOPE='file:' AND {which} ORDER BY System.DateModified DESC"))
+}
+
+/// Names that have words starting with each of those typed.
+fn by_words(query: &str) -> Option<String> {
     // The field has room for a long path; that many words would be too much
     // to ask for.
     let query: String = query.chars().take(MAX_TEXT).collect();
@@ -52,9 +59,7 @@ fn question(query: &str) -> Option<String> {
         return None;
     }
     let all = words.iter().map(|w| format!("\"{w}*\"")).collect::<Vec<_>>().join(" AND ");
-    Some(format!(
-        "SELECT TOP {ROWS} System.ItemUrl FROM SystemIndex WHERE SCOPE='file:' AND CONTAINS(System.FileName,'{all}') ORDER BY System.DateModified DESC"
-    ))
+    Some(format!("CONTAINS(System.FileName,'{all}')"))
 }
 
 /// The file a `file:` URL from the index is, as "C:\folder\name".
@@ -256,6 +261,17 @@ mod tests {
     }
 
     #[test]
+    fn only_a_star_or_a_question_mark_changes_how_it_is_asked() {
+        let asked = |which: &str| Some(format!("SELECT TOP 800 System.ItemUrl FROM SystemIndex WHERE SCOPE='file:' AND {which} ORDER BY System.DateModified DESC"));
+        assert_eq!(question("Annual report.pdf"), asked("CONTAINS(System.FileName,'\"annual*\" AND \"report*\" AND \"pdf*\"')"));
+        assert_eq!(question("*.pdf"), asked("System.FileExtension = '.pdf'"));
+        assert_eq!(question("report*.pdf"), asked("(System.FileName LIKE 'report%.pdf')"));
+        // A sum is asked for as before, and "*" alone not at all.
+        assert_eq!(question("12*30"), asked("CONTAINS(System.FileName,'\"12*\" AND \"30*\"')"));
+        assert_eq!((question("2*3"), question("*"), question("*.*")), (None, None, None));
+    }
+
+    #[test]
     fn joined_letters_stay_one_word() {
         assert_eq!(words("ক্যালেন্ডার হিন্দী"), ["ক্যালেন্ডার", "হিন্দী"]);
         assert_eq!(words("हिन्दी.txt"), ["हिन्दी", "txt"]);
@@ -303,7 +319,7 @@ mod tests {
             let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
         }
         let mut index = None;
-        for q in ["re", "read", "pic"] {
+        for q in ["re", "read", "pic", "*.pdf", "*.PDF", "re*.txt", "*re*", "r?ad*", "read?e", "*[ab]%_'*"] {
             let t = std::time::Instant::now();
             let found = look(&mut index, &question(q).unwrap()).expect("index");
             println!("{q}: {} files in {} ms", found.len(), t.elapsed().as_millis());

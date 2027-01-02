@@ -34,6 +34,27 @@ pub fn fold(text: &str) -> String {
     text.to_lowercase().replace("i\u{307}", "i").replace('ı', "i")
 }
 
+/// `text` for finding something by words typed from memory: as `fold`, and
+/// without accents, so "ecran" finds "Écran" and "ngon ngu" "Ngôn ngữ".
+pub fn plain(text: &str) -> String {
+    use windows::Win32::Globalization::{FoldStringW, MAP_COMPOSITE};
+    let folded = fold(text);
+    if folded.is_ascii() {
+        return folded;
+    }
+    // Takes letters and their accents apart; then the accents go.
+    let from: Vec<u16> = folded.encode_utf16().collect();
+    // SAFETY: both buffers say how long they are.
+    let apart = unsafe {
+        let n = FoldStringW(MAP_COMPOSITE, &from, None);
+        let mut to = vec![0u16; usize::try_from(n).unwrap_or(0)];
+        let n = if to.is_empty() { 0 } else { FoldStringW(MAP_COMPOSITE, &from, Some(&mut to)) };
+        if n < 1 { folded } else { String::from_utf16_lossy(&to) }
+    };
+    // These two have no accent to take off, but are typed without it.
+    apart.chars().filter(|c| !('\u{300}'..='\u{36F}').contains(c)).collect::<String>().replace('đ', "d").replace('ß', "ss")
+}
+
 #[cfg(test)]
 mod keys;
 pub mod pack;
@@ -354,6 +375,18 @@ mod tests {
             assert_eq!(fold(upper), fold(lower), "{upper}");
         }
         assert_ne!(fold("Güç"), fold("Guc"), "other letters stay apart");
+    }
+
+    #[test]
+    fn words_typed_without_their_accents_are_found() {
+        for (shown, typed) in [("Écran", "ecran"), ("Größe", "grosse"), ("Ngôn ngữ", "ngon ngu"), ("Đồng hồ", "dong ho"), ("Ёлка", "елка"), ("Güç", "guc"), ("São", "sao")] {
+            assert_eq!(plain(shown), typed, "{shown}");
+        }
+        // Whatever letters are taken apart into, both sides are.
+        for same in ["설정", "言語", "ガラス", "भाषा", "הגדרות", "Alt+Tab"] {
+            assert_eq!(plain(same), plain(&plain(same)), "{same}");
+            assert!(!plain(same).is_empty());
+        }
     }
 
     #[test]

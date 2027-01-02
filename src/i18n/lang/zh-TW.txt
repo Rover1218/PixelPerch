@@ -854,3 +854,6 @@ The Search tab, or the dock's own Search while the dock is on	「搜尋」索引
 Dock	工作列
 Liquid Glass	液態玻璃
 Shut down or sign out	關機或登出
+Week numbers	週數
+ISO: week 1 has the year's first Thursday	ISO：第 1 週包含當年第一個星期四
+Week 1 has 1 January	第 1 週包含 1 月 1 日

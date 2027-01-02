@@ -9,6 +9,7 @@ pub mod panel;
 pub mod recent;
 pub mod running;
 pub mod shell;
+mod wild;
 
 use std::collections::HashMap;
 

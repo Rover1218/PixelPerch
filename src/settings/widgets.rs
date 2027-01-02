@@ -114,6 +114,14 @@ pub fn card_lit(p: &mut Painter, r: RectF, look: Look) {
     }
 }
 
+/// A card that was searched for, `lit` from 1 to 0 as that goes out.
+pub fn card_found(p: &mut Painter, r: RectF, lit: f32) {
+    let Rgba(red, green, blue, _) = p.theme.accent;
+    let accent = |a: f32| Rgba(red, green, blue, (a * lit).round() as u8);
+    p.round_rect(r, R_CARD, accent(48.0));
+    p.round_rect_stroke(r, R_CARD, 1.5, accent(255.0));
+}
+
 /// A thin line between the rows of a card.
 pub fn hairline(p: &mut Painter, x: f32, y: f32, w: f32) {
     p.round_rect(RectF { x, y, w, h: 1.0 }, 0.0, faint(0x10));

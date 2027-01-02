@@ -854,3 +854,6 @@ The Search tab, or the dock's own Search while the dock is on	La pestaña Buscar
 Dock	Dock
 Liquid Glass	Vidrio líquido
 Shut down or sign out	Apagar o cerrar sesión
+Week numbers	Números de semana
+ISO: week 1 has the year's first Thursday	ISO: la semana 1 tiene el primer jueves del año
+Week 1 has 1 January	Semana 1 con el 1 de enero

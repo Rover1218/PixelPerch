@@ -726,6 +726,29 @@ Planned for 1.4.3 (the owner's list; not built yet unless it says so):
   has above the button, read each time from the shortcuts in `%LocalAppData%\Microsoft\
   Windows\WinX`; Windows' own menu can't be moved from its corner. "Shut down or sign
   out" opens a second menu. Too little room, or an odd folder: Windows' own opens.
+- **Memory after use**: 57 MB at the start, 105 MB half an hour later with everything
+  closed (private, 2027-01-02, with the pull requests of 1.4.3 in it); 77 MB the day
+  before. Find what stays.
+- **Windows' Start needs two clicks with two screens** (#454, DPhngNam): the dock with
+  Auto-hide on one screen, the app in front on the other. Not what #455 fixed (only the
+  desktop in front); there the front is `FrontKind::Other`, so `HandoffThenSend`.
+  With the Windows key, or the app on the dock's screen, it works.
+- Built already: **A search in Settings** (#500, `settings/find.rs`): a box above the
+  pages, also with Ctrl+F. It reads `pages()` anew for each letter, in the language
+  shown and in English, and keeps nothing, so a new row is found by itself; what a
+  block has inside (`also`) has to be named there. Case, accents (`i18n::plain`) and
+  hyphens don't count. `ui::ime::Typing` is the whole keyboard of a window with one
+  box, composing keyboards included; the island and the launcher still have that by hand.
+- Built already: **work weeks** (#451, `[calendar] week_numbers`, "iso" at first):
+  "january" makes the week with 1 January week 1, from the day Windows starts weeks on
+  (`week_from_january` in `calendar/dates.rs`, the same as Excel's WEEKNUM). A year
+  can still have a week 53 then, though rarely: 2022, 2028 and 2033 from Sunday; 2023,
+  2028 and 2034 from Monday.
+- Built already: **patterns in Search** (#477, `search/wild.rs`): with * or ? in it, what
+  is typed is a pattern for the whole file name; anything else is asked for exactly as
+  before. "*.pdf" asks for `System.FileExtension`, the rest with `LIKE`, whose own signs
+  go in brackets and quotes are doubled (a test tries every mix of them). A sum such as
+  2*3 stays one. Without an ending, "rep?rt" means "report.pdf" too.
 - Built already: **Chinese place names in every spelling** (#498,
   `chinese_spellings` in `widgets/weather.rs`): the place index knows each city under
   one only (`台北市`, `高雄市`, `臺中市`, `澳门`), so it is asked for all of them, and
@@ -737,9 +760,8 @@ Planned for 1.4.3 (the owner's list; not built yet unless it says so):
 - Built already: **a × on the cards of Alt+Tab** (`cross` and `hit` in
   `switcher/carousel.rs`; it is a piece of its own that lights up, `When::Pointed`).
 - Built already: **Windows' taskbar during Win+Tab** (#542,
-  `explorer::while_task_view`). That view is on a layer no ordinary program can
-  reach (window band 5; ours are in 1), so our dock can't be over it. Windows' own
-  waits at the edge. To show it in full its auto-hide would have to go: 1.3 s, and
+  `explorer::while_task_view`), for when the dock can't be over that view (see above):
+  it waits at the edge. To show it in full its auto-hide would have to go: 1.3 s, and
   all maximised windows jump.
 - Built already: **over a fullscreen game Start and Search come at once and
   without a blur** (`calm` in `render/panes.rs`). The lag in games the owner sees

@@ -146,14 +146,14 @@ settings stay in a `data` folder beside it, and updates replace it where it is.
 ## The island
 
 Point at the pill to open it. Right-click PixelPerch's icon near the clock for
-Settings. Every tab can be switched on or off there. PixelPerch speaks 14
-languages: English, Deutsch, Español, Français, हिन्दी, 日本語, 한국어, Português
-(Brasil), Русский, Türkçe, Tiếng Việt, 简体中文, 繁體中文 and עברית. It follows
+Settings. Every tab can be switched on or off there, and the search box (Ctrl+F)
+finds a setting on any page. PixelPerch speaks 14 languages: English, Deutsch,
+Español, Français, हिन्दी, 日本語, 한국어, Português (Brasil), Русский, Türkçe, Tiếng Việt, 简体中文, 繁體中文 and עברית. It follows
 Windows, or pick one in **Settings, General**.
 
 | | |
 |---|---|
-| **Music**: whatever plays on your PC, with a seek bar, volume and, if you like, synced lyrics, on the closed island too, where they can stay over maximised windows. When several apps have something playing, dots switch between them.<br>![Music](docs/pictures/music.png) | **Search** (Alt+Space): apps, settings and files. Windows' own tools such as Device Manager are found too, and an open app comes to the front. Paste a path, and Enter opens that file or folder. With nothing typed, the last 10 things you opened.<br>![Search](docs/pictures/search.png) |
+| **Music**: whatever plays on your PC, with a seek bar, volume and, if you like, synced lyrics, on the closed island too, where they can stay over maximised windows. When several apps have something playing, dots switch between them.<br>![Music](docs/pictures/music.png) | **Search** (Alt+Space): apps, settings and files. Windows' own tools such as Device Manager are found too, and an open app comes to the front. Paste a path, and Enter opens that file or folder; `*.pdf`, `report*` and `*invoice*` find files by a pattern. With nothing typed, the last 10 things you opened.<br>![Search](docs/pictures/search.png) |
 | **AI**: ChatGPT, Claude, Gemini and others, one click away in your browser. Drag the tiles into your own order.<br>![AI](docs/pictures/ai.png) | **Calendar**: the month, and reminders. Write "call mum 6pm", and the island tells you then.<br>![Calendar](docs/pictures/calendar.png) |
 | **Notes**: write something down. It is saved by itself.<br>![Notes](docs/pictures/notes.png) | **File shelf**: drop files on the island, go to another folder or app, and drag them out again.<br>![File shelf](docs/pictures/shelf.png) |
 | **Widgets**: weather, your drives and a timer (click its name to type your own minutes).<br>![Widgets](docs/pictures/widgets.png) | **Wallpapers**: sections such as Calm, Nature and Space, cut to your screen. "Daily" brings a new one every day.<br>![Wallpapers](docs/pictures/wallpapers.png) |
@@ -239,6 +239,10 @@ press **Paste link**: PixelPerch checks it at once and says how many events it
 found. There is no sign-in, and PixelPerch only reads the calendar, every half
 hour. Ten minutes before an event, the island says so; that can be switched
 off on the same page.
+
+The tab also says which week the picked day is in, by ISO. If week 1 is the one
+with 1 January where you work, as in the US, choose that in **Settings, Calendar,
+Week numbers**.
 
 ### The file shelf
 

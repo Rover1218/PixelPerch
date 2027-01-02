@@ -72,6 +72,17 @@ impl Day {
         ((thursday - first.number()) / 7 + 1) as u8
     }
 
+    /// The same where week 1 is the one with 1 January, as in the US and at many
+    /// companies (#451). The last days of December are in it too then, so it
+    /// follows week 52. A year has 53 only when it starts on the last day of a
+    /// week, or is a leap year that starts on the day before that.
+    pub fn week_from_january(self, week_starts: u8) -> u8 {
+        let start = |d: Day| d.number() - i64::from((d.weekday() + 7 - week_starts % 7) % 7);
+        let this = start(self);
+        let year = Day::from_number(this + 6).year;
+        ((this - start(Day { year, month: 1, day: 1 })) / 7 + 1) as u8
+    }
+
     /// In the user's language, by a Windows date picture (`dddd`, `MMMM yyyy`).
     pub fn text(self, picture: &str) -> String {
         let t = SYSTEMTIME { wYear: self.year as u16, wMonth: self.month.into(), wDay: self.day.into(), ..Default::default() };
@@ -165,6 +176,55 @@ mod tests {
         // The first days of a year can belong to the old year's last week.
         assert_eq!(d(2027, 1, 1).week(), 53);
         assert_eq!(d(2024, 12, 30).week(), 1);
+    }
+
+    #[test]
+    fn the_week_with_the_first_of_january_is_week_one() {
+        const MONDAY: u8 = 0;
+        const SUNDAY: u8 = 6;
+        // The turn of this year, as at the company that asked: 52, then 1. By ISO
+        // it is 53 until 3 January.
+        for (day, monday, sunday, iso) in [
+            (d(2026, 12, 26), 52, 52, 52),
+            (d(2026, 12, 27), 52, 1, 52),
+            (d(2026, 12, 28), 1, 1, 53),
+            (d(2026, 12, 31), 1, 1, 53),
+            (d(2027, 1, 1), 1, 1, 53),
+            (d(2027, 1, 2), 1, 1, 53),
+            (d(2027, 1, 3), 1, 2, 53),
+            (d(2027, 1, 4), 2, 2, 1),
+            (d(2026, 1, 1), 1, 1, 1),
+            (d(2026, 7, 4), 27, 27, 27),
+            // 2024, a leap year, started on a Monday and 2025 on a Wednesday.
+            (d(2023, 12, 30), 53, 52, 52),
+            (d(2023, 12, 31), 53, 1, 52),
+            (d(2024, 1, 1), 1, 1, 1),
+            (d(2024, 2, 29), 9, 9, 9),
+            (d(2024, 12, 28), 52, 52, 52),
+            (d(2024, 12, 29), 52, 1, 52),
+            (d(2024, 12, 30), 1, 1, 1),
+            // 2028, a leap year too, starts on a Saturday.
+            (d(2027, 12, 31), 1, 1, 52),
+            (d(2028, 1, 2), 1, 2, 52),
+            (d(2028, 12, 30), 53, 53, 52),
+            (d(2028, 12, 31), 53, 1, 52),
+        ] {
+            assert_eq!((day.week_from_january(MONDAY), day.week_from_january(SUNDAY), day.week()), (monday, sunday, iso), "{day:?}");
+        }
+    }
+
+    #[test]
+    fn weeks_count_on_by_one_and_start_again_with_each_january() {
+        for starts in 0..7 {
+            for year in 1999..2061 {
+                let from = Month { year, month: 1 }.grid(starts)[0].number();
+                let to = Month { year: year + 1, month: 1 }.grid(starts)[0].number();
+                assert!(matches!((to - from) / 7, 52 | 53));
+                for n in from..to {
+                    assert_eq!(i64::from(Day::from_number(n).week_from_january(starts)), (n - from) / 7 + 1, "{:?}, weeks from day {starts}", Day::from_number(n));
+                }
+            }
+        }
     }
 
     #[test]

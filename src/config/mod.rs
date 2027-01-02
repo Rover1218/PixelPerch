@@ -461,11 +461,32 @@ pub struct AiApp {
 pub struct CalendarCfg {
     /// A note on the island shortly before a followed calendar's events.
     pub notes: bool,
+    pub week_numbers: WeekNumbers,
 }
 
 impl Default for CalendarCfg {
     fn default() -> Self {
-        Self { notes: true }
+        Self { notes: true, week_numbers: WeekNumbers::Iso }
+    }
+}
+
+/// Which week of a year is its first.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum WeekNumbers {
+    /// The one with its first Thursday, from Monday on (ISO 8601).
+    #[default]
+    Iso,
+    /// The one with 1 January, from whichever day weeks start on (#451).
+    January,
+}
+
+impl WeekNumbers {
+    pub fn name(self) -> &'static str {
+        match self {
+            WeekNumbers::Iso => "iso",
+            WeekNumbers::January => "january",
+        }
     }
 }
 

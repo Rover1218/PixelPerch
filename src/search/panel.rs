@@ -613,7 +613,11 @@ impl SearchPanel {
         }
         // Until the new files are there, the old ones that still fit stay.
         let text = self.field.text.clone();
-        self.files.retain(|p| super::score(super::split_path(p).0, &text).is_some());
+        let wild = super::wild::wild(&text);
+        self.files.retain(|p| {
+            let name = super::split_path(p).0;
+            wild.as_ref().map_or_else(|| super::score(name, &text).is_some(), |w| w.fits(name))
+        });
         self.selected = 0;
         self.web_meant = false;
         self.refresh();
@@ -1132,6 +1136,13 @@ mod tests {
         s.look();
         assert_eq!(s.files, ["D:\\notes.txt"]);
         assert_eq!(s.asked, 2);
+        // With * or ? those that fit stay, in the index's order, before the web.
+        s.files = vec!["D:\\b.txt".into(), "D:\\a.pdf".into(), "D:\\a.txt".into()];
+        s.field.text = "*.txt".into();
+        s.look();
+        let names: Vec<&str> = s.found.iter().map(|f| f.name.as_str()).collect();
+        assert_eq!(names[..2], ["b.txt", "a.txt"]);
+        assert!(names.len() == 3 && matches!(s.found[2].target, Target::Web(_)));
     }
 
     /// Run with NP_SHOTS set to look at it.
