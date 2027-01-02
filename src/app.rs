@@ -25,7 +25,7 @@ use windows::core::{HSTRING, Result, w};
 
 use crate::calendar::dates::Day;
 use crate::i18n::{tr, trf};
-use crate::config::{self, ClockDate, Config, ConfigHolder, Dodge, FollowMode};
+use crate::config::{self, ClockDate, Config, ConfigHolder, Dodge, FollowMode, Idle};
 use crate::events::{
     AppEvent, EventSender, WM_APP_ANIM_DONE, WM_APP_EVENT, WM_APP_FOREGROUND, WM_APP_FRAME, WM_APP_FRONT, WM_APP_GPU_LOST, WM_APP_PICKER, WM_APP_PREVIEW, WM_APP_QUIT, WM_APP_SHOW, WM_APP_TRAY,
 };
@@ -158,6 +158,8 @@ const LIVE_GAP: f32 = 9.0;
 const LIVE_LYRIC_GAP: f32 = 6.0;
 const WM_INPUT: u32 = 0x00FF;
 const WM_POWERBROADCAST: u32 = 0x0218;
+/// The PC is awake again.
+const PBT_APMRESUMEAUTOMATIC: usize = 0x12;
 /// Cursor poll while the island is visible: hover dwell and monitor follow.
 const POLL_MS: u32 = 100;
 /// From Win32_UI_Controls; defined here to avoid pulling in that whole feature.
@@ -243,6 +245,8 @@ pub struct App {
     press: Option<(f32, f32, Action)>,
     /// The wheel over the tabs (or sideways) going from tab to tab.
     tab_wheel: TabWheel,
+    /// A paused song is on the closed island, and a timer runs for it to go.
+    song_kept: bool,
     /// The tab the pointer rests on, when that opens it.
     tab_rest: TabRest,
     /// Another tab was opened: its dot slides there with the next redraw.
@@ -313,11 +317,11 @@ fn comes_to_front(size: SizeClass, game_holds_screen: bool) -> bool {
 }
 
 /// What the closed island shows as going on: music that plays, or the song
-/// kept while it is paused. A running timer comes before a paused song, as
-/// only the clock has a place for it.
-fn live_of(panels: &[Box<dyn Panel>]) -> Option<crate::panels::Live> {
+/// kept while it is paused. A running timer comes before a paused song, where
+/// the closed clock that counts down takes its place (`idle`).
+fn live_of(panels: &[Box<dyn Panel>], idle: Idle) -> Option<crate::panels::Live> {
     let live = panels.iter().find_map(|p| p.live())?;
-    (live.playing || panels.iter().all(|p| p.countdown().is_none())).then_some(live)
+    (live.playing || idle != Idle::Clock || panels.iter().all(|p| p.countdown().is_none())).then_some(live)
 }
 
 /// The colour of what plays now; a song that is only kept gives the thin line none.
@@ -769,6 +773,7 @@ impl App {
             tab_drag: None,
             press: None,
             tab_wheel: TabWheel::default(),
+            song_kept: false,
             tab_rest: TabRest::default(),
             slide_tab_dot: false,
             touch: None,
@@ -986,7 +991,7 @@ impl App {
             return;
         }
         self.show_rest();
-        if !counts_down(self.rest_size(), live_of(&self.panels).is_some(), self.cfg.current.music.clock) {
+        if !counts_down(self.rest_size(), live_of(&self.panels, self.cfg.current.island.idle).is_some(), self.cfg.current.music.clock) {
             self.note('\u{E916}', tr("Timer"), left.as_deref().unwrap_or(tr("Paused")));
         }
     }
@@ -1215,7 +1220,7 @@ impl App {
     fn rest_size(&self) -> SizeClass {
         let island = &self.cfg.current.island;
         let music = &self.cfg.current.music;
-        let live = live_of(&self.panels);
+        let live = live_of(&self.panels, self.cfg.current.island.idle);
         let closed_lyrics = music.lyrics && music.closed_lyrics;
         let pin_lyrics = should_pin_lyrics(
             self.presence,
@@ -1423,7 +1428,7 @@ impl App {
         let active = self.active;
         let order: Vec<PanelId> = self.panels.iter().map(|p| p.id()).collect();
         let popup_kind = self.current_popup(Self::now_ms()).cloned();
-        let live = live_of(&self.panels);
+        let live = live_of(&self.panels, self.cfg.current.island.idle);
         let glow = slim_glow(playing_colour(&self.panels), self.cfg.current.music.tint);
         // Without a picture there is no colour of its own to take.
         self.follow_music_colour(live.as_ref().filter(|l| l.art.is_some()).map(|l| l.color));
@@ -1639,13 +1644,13 @@ impl App {
     /// Whether the closed island shows the time, which then moves on each
     /// minute: when idle, or beside the music (#57).
     fn shows_clock(&self) -> bool {
-        let live = live_of(&self.panels).is_some();
+        let live = live_of(&self.panels, self.cfg.current.island.idle).is_some();
         self.size == SizeClass::Idle
             || (matches!(self.size, SizeClass::Collapsed | SizeClass::Music) && live && matches!(live_middle(self.size, self.cfg.current.music.clock), LiveMiddle::Clock | LiveMiddle::TitleAndClock))
     }
 
     /// The open panel is redrawn as often as it asks for.
-    fn update_tick(&self) {
+    fn update_tick(&mut self) {
         let want = if self.size == SizeClass::Expanded {
             self.panels[self.active].tick_ms()
         } else {
@@ -1671,8 +1676,13 @@ impl App {
             } else {
                 let _ = KillTimer(Some(self.hwnd()), TIMER_LYRIC);
             }
-            if let Some(ms) = live_of(&self.panels).and_then(|l| l.stays_ms) {
+            if let Some(ms) = live_of(&self.panels, self.cfg.current.island.idle).and_then(|l| l.stays_ms) {
                 SetTimer(Some(self.hwnd()), TIMER_PAUSED, ms, None);
+                self.song_kept = true;
+            } else if std::mem::take(&mut self.song_kept) {
+                // Its time was up before the timer came, as after a sleep: once
+                // more at once, for the closed island to take its new size.
+                SetTimer(Some(self.hwnd()), TIMER_PAUSED, 1, None);
             } else {
                 let _ = KillTimer(Some(self.hwnd()), TIMER_PAUSED);
             }
@@ -1681,7 +1691,7 @@ impl App {
 
     /// Equaliser bars on the closed pill while something plays.
     fn update_bars(&mut self) {
-        let live = live_of(&self.panels).filter(|l| l.playing);
+        let live = live_of(&self.panels, self.cfg.current.island.idle).filter(|l| l.playing);
         let show = matches!(self.size, SizeClass::Collapsed | SizeClass::Music) && allows_island_action(self.paused, self.presence);
         let place = match (show, live) {
             (true, Some(l)) => {
@@ -1746,7 +1756,12 @@ impl App {
             log::debug(&format!("expand failed: {e}"));
             return;
         }
-        self.tab_rest.anew();
+        // Opened by a key with the pointer elsewhere, its first tab counts.
+        if self.cursor_inside() {
+            self.tab_rest.anew();
+        } else {
+            self.tab_rest.left();
+        }
         self.with_active(|p, ctx| p.on_open(ctx));
         self.redraw();
         self.look_at_wallpaper(false);
@@ -3134,6 +3149,10 @@ impl App {
                 None
             }
             WM_POWERBROADCAST => {
+                // Timers don't count the sleep: a paused song may have to go.
+                if wparam.0 == PBT_APMRESUMEAUTOMATIC {
+                    self.update_tick();
+                }
                 if let Some(b) = sources::brightness_from_broadcast(wparam, lparam) {
                     if self.brightness_primed {
                         self.on_event(AppEvent::Brightness(b));
@@ -3815,12 +3834,17 @@ mod tests {
     fn a_running_timer_comes_before_a_paused_song_but_not_before_music() {
         let shown = |music, timer| {
             let panels: Vec<Box<dyn Panel>> = vec![Box::new(Shows(music, None)), Box::new(Shows(None, timer))];
-            (live_of(&panels).map(|l| l.playing), playing_colour(&panels).is_some())
+            (live_of(&panels, Idle::Clock).map(|l| l.playing), playing_colour(&panels).is_some())
         };
         assert_eq!(shown(Some(false), None), (Some(false), false), "kept, but the thin line doesn't glow");
         assert_eq!(shown(Some(false), Some("24:59")), (None, false));
         assert_eq!(shown(Some(true), Some("24:59")), (Some(true), true));
         assert_eq!(shown(None, Some("24:59")), (None, false));
+        // Without a closed clock the timer shows nowhere: the song stays.
+        for idle in [Idle::Line, Idle::Pill, Idle::Hidden] {
+            let panels: Vec<Box<dyn Panel>> = vec![Box::new(Shows(Some(false), Some("24:59")))];
+            assert!(live_of(&panels, idle).is_some(), "{idle:?}");
+        }
     }
 
     #[test]

@@ -790,7 +790,9 @@ Planned for 1.4.3 (the owner's list; not built yet unless it says so):
   off at first, #550): for 10 minutes, if it was paused while PixelPerch ran
   (`paused_since` in `music/panel.rs`). Nothing moves: its bars are drawn once
   (`still_bars` in `app.rs`), and one timer ends it. Ask `live_of` in `app.rs` what
-  the closed island shows, not `Panel::live`: a running timer comes before a paused song.
+  the closed island shows, not `Panel::live`: with the closed clock, a running timer
+  comes before a paused song. Windows' timers don't count a sleep, so it is looked at
+  again when the PC wakes.
 
 - Built already: **a key for the timer** (`[widgets] timer_key`, off at first, #549;
   `Job::Timer`, `Timer::pressed` in `widgets/timer.rs`): starts it with the minutes used
