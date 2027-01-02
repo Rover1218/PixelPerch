@@ -204,6 +204,8 @@ enum Deferred {
     AnimDone(isize),
     /// Windows reported a battery or power source change.
     Battery,
+    /// The clock was clicked and the island can't show its tab.
+    WindowsNotifications,
     /// The microphone was muted or unmuted, or is another one now.
     Mic,
     /// The volume changed (level, muted), or the speaker may be another
@@ -489,6 +491,7 @@ fn run(job: Deferred) {
                 h.on_launcher_news(news);
             }
         }
+        Deferred::WindowsNotifications => slot.iter_mut().filter(|h| !h.bars.is_empty()).for_each(|h| h.open_windows_ui(0, shortcuts::ShellUi::Notifications)),
         Deferred::LauncherDone => slot.iter_mut().for_each(|h| h.leave_launcher(false)),
         Deferred::Media => slot.iter_mut().for_each(Host::on_media),
         Deferred::Frame(w) => {
@@ -606,6 +609,12 @@ pub fn toggle_search() {
     run(Deferred::LauncherKey(launcher::What::Search));
 }
 
+/// Windows' own panel with the notifications and the calendar, as a click on
+/// the clock opens it until a tab is chosen.
+pub fn open_windows_notifications() {
+    run(Deferred::WindowsNotifications);
+}
+
 /// Something was opened from them.
 pub fn close_launcher() {
     run(Deferred::LauncherDone);
@@ -632,7 +641,6 @@ pub fn enabled() -> bool {
 }
 
 pub use netmenu::News as WifiNews;
-pub use shortcuts::KEYS_NOTIFICATIONS_11;
 pub use ontop::is_topmost;
 pub use tray::host::past_ours;
 pub use traybar::{TrayChoice, same_program};

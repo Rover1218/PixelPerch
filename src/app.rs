@@ -1481,7 +1481,11 @@ impl App {
         let date = self.cfg.current.island.clock_date;
         let clock_scale = self.cfg.current.island.clock_scale();
         let battery = self.cfg.current.island.battery.then(crate::controls::system::battery).flatten();
-        let cover = matches!(popup_kind, Some(PopupKind::Song { .. })).then(|| self.panels.iter().find_map(|p| p.live())).flatten().and_then(|l| l.art);
+        let cover = match &popup_kind {
+            // Another player may be shown by now: then it has none.
+            Some(PopupKind::Song { title, artist }) => self.panels.iter().find_map(|p| p.live()).filter(|l| l.title == *title && l.artist == *artist).and_then(|l| l.art),
+            _ => None,
+        };
         let panels = &mut self.panels;
         let mut hits = Vec::new();
         let mut shapes = Vec::new();
@@ -1865,9 +1869,9 @@ impl App {
         f(self.panels[self.active].as_mut(), &mut ctx)
     }
 
-    /// The dock's battery or clock was clicked: the notch on that tab, or
-    /// Windows' own panel (`keys` open it) when the notch can't show it.
-    fn open_from_dock(&mut self, id: PanelId, keys: &[u16]) {
+    /// The dock's battery or clock was clicked: the notch on that tab. False
+    /// when it can't show it; then Windows' own panel opens.
+    fn open_from_dock(&mut self, id: PanelId) -> bool {
         let tab = self.panels.iter().position(|p| p.id() == id);
         let can = tab.is_some() && allows_island_action(self.paused, self.presence);
         let open = self.size == SizeClass::Expanded;
@@ -1878,13 +1882,15 @@ impl App {
             (ControlsAction::Notch, Some(idx)) => {
                 // Collapsed: open straight onto the tab (expand opens it).
                 self.active = idx;
+                self.stood_in = false;
                 self.expand();
                 if self.size == SizeClass::Expanded {
                     self.held_until = Some(unsafe { GetTickCount64() } + DOCK_HOLD_MS);
                 }
             }
-            _ => crate::controls::system::send_keys(keys),
+            _ => return false,
         }
+        true
     }
 
     /// Show the calendar instead of an empty Music tab.
@@ -2096,10 +2102,15 @@ impl App {
                 }
             }
             AppEvent::Run(cmd) => self.run_tray(cmd),
-            AppEvent::OpenControls => self.open_from_dock(PanelId::Controls, &[VK_LWIN.0, u16::from(b'A')]),
+            AppEvent::OpenControls => {
+                if !self.open_from_dock(PanelId::Controls) {
+                    crate::controls::system::send_keys(&[VK_LWIN.0, u16::from(b'A')]);
+                }
+            }
             AppEvent::OpenTab(id) => {
-                let keys: &[u16] = if crate::winver::is_11() { &taskbar::KEYS_NOTIFICATIONS_11 } else { &[VK_LWIN.0, u16::from(b'A')] };
-                self.open_from_dock(id, keys);
+                if !self.open_from_dock(id) {
+                    taskbar::open_windows_notifications();
+                }
             }
             AppEvent::CloseIsland => self.collapse(),
             AppEvent::Tool(n) => {
@@ -4230,7 +4241,7 @@ mod tests {
     #[ignore = "a picture for the README"]
     fn picture_closed() {
         let theme = crate::config::Theme::default();
-        for (name, w, battery) in [("closed-battery", 198, (83, false)), ("closed-charging", 198, (100, true)), ("closed-low", 198, (9, false))] {
+        for (name, w, battery) in [("closed-battery", 204, (83, false)), ("closed-charging", 204, (100, true)), ("closed-low", 204, (9, false))] {
             crate::ui::painter::shot::clear(name, w, 30, |p| draw_idle(p, RectF { x: 0.0, y: 0.0, w: w as f32, h: 30.0 }, &theme, ClockDate::Day, None, None, Some(battery), 1.0));
         }
         crate::ui::painter::shot::clear("closed", 160, 30, |p| draw_idle(p, RectF { x: 0.0, y: 0.0, w: 160.0, h: 30.0 }, &theme, ClockDate::Day, None, None, None, 1.0));

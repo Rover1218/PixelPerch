@@ -505,9 +505,9 @@ pub struct MusicPanel {
     /// A paused song stays on the closed island, and since when it is paused.
     keep_paused: bool,
     paused_at: Option<u64>,
-    /// The song last heard, so that each is announced once, and since when
-    /// there is this tab: what plays already at the start is no news.
-    heard: Option<TrackKey>,
+    /// The song last heard from each player, so that each is announced once, and
+    /// since when there is this tab: what is open at the start is no news.
+    heard: Vec<(String, TrackKey)>,
     since: u64,
     popups: Vec<PopupKind>,
     lyrics_offset_ms: i32,
@@ -553,7 +553,7 @@ impl MusicPanel {
             pin_closed_lyrics: false,
             keep_paused: false,
             paused_at: None,
-            heard: None,
+            heard: Vec::new(),
             since: now_ms(),
             popups: Vec::new(),
             lyrics_offset_ms: 0,
@@ -946,9 +946,10 @@ impl Panel for MusicPanel {
                 self.update_art(ctx);
                 self.maybe_fetch_lyrics(ctx);
                 self.refresh_volume();
-                if let Some((title, artist)) = new_song(&mut self.heard, self.snap.as_ref())
+                let starting = now_ms().saturating_sub(self.since) <= START_QUIET_MS;
+                if let Some((title, artist)) = new_song(&mut self.heard, self.snap.as_ref(), starting)
+                    && !starting
                     && ctx.cfg.popups.song
-                    && now_ms().saturating_sub(self.since) > START_QUIET_MS
                 {
                     self.popups.push(PopupKind::Song { title, artist });
                 }
@@ -1026,20 +1027,26 @@ impl Panel for MusicPanel {
     }
 }
 
-/// For so long after the start a song that plays isn't a new one.
+/// For so long after the start a song that is open isn't a new one.
 const START_QUIET_MS: u64 = 3000;
+/// More players than anybody has open.
+const HEARD: usize = 8;
 
-/// The song that plays now, if it is another one than `heard`. One that goes on
-/// after a pause isn't, and one chosen while paused is as soon as it plays. The
-/// artist can come a moment after the title: then it is told again, in place.
-fn new_song(heard: &mut Option<TrackKey>, now: Option<&MediaSnapshot>) -> Option<TrackKey> {
-    let s = now.filter(|s| s.playing && !s.title.trim().is_empty())?;
+/// The song that plays now, if it is another one than its player had last
+/// (`heard`). One that goes on after a pause isn't, nor after a video in a
+/// browser; one chosen while paused is as soon as it plays. The artist can come
+/// a moment after the title: then it is told again, in place. `starting`: one
+/// that is paused is known from now on, too.
+fn new_song(heard: &mut Vec<(String, TrackKey)>, now: Option<&MediaSnapshot>, starting: bool) -> Option<TrackKey> {
+    let s = now.filter(|s| (s.playing || starting) && !s.title.trim().is_empty())?;
     let key = (s.title.clone(), s.artist.clone());
-    if heard.as_ref() == Some(&key) {
-        return None;
+    let known = heard.iter().position(|(app, _)| *app == s.app_id).map(|i| heard.remove(i));
+    let new = known.is_none_or(|(_, last)| last != key);
+    if heard.len() >= HEARD {
+        heard.remove(0);
     }
-    *heard = Some(key.clone());
-    Some(key)
+    heard.push((s.app_id.clone(), key.clone()));
+    new.then_some(key)
 }
 
 /// Puts a lookup's answer in the cache. An empty answer never replaces
@@ -1167,8 +1174,8 @@ mod tests {
     fn each_song_is_announced_once_when_it_plays() {
         let base = playing().snap.clone().unwrap();
         let song = |title: &str, artist: &str, playing| MediaSnapshot { title: title.into(), artist: artist.into(), playing, ..base.clone() };
-        let mut heard = None;
-        let mut hear = |s: MediaSnapshot| new_song(&mut heard, Some(&s)).map(|(t, a)| format!("{t}|{a}"));
+        let mut heard = Vec::new();
+        let mut hear = |s: MediaSnapshot| new_song(&mut heard, Some(&s), false).map(|(t, a)| format!("{t}|{a}"));
         assert_eq!(hear(song("One", "A", true)).as_deref(), Some("One|A"));
         assert!(hear(song("One", "A", true)).is_none(), "only its position moved");
         assert!(hear(song("One", "A", false)).is_none() && hear(song("One", "A", true)).is_none(), "on after a pause");
@@ -1177,7 +1184,19 @@ mod tests {
         assert!(hear(song(" ", "", true)).is_none(), "nothing known of it yet");
         assert_eq!(hear(song("Three", "", true)).as_deref(), Some("Three|"));
         assert_eq!(hear(song("Three", "C", true)).as_deref(), Some("Three|C"), "its artist came later");
-        assert!(new_song(&mut heard, None).is_none());
+        // A video plays in between: the song of the other player goes on.
+        let video = |title: &str| MediaSnapshot { app_id: "browser".into(), ..song(title, "", true) };
+        assert_eq!(hear(video("Clip")).as_deref(), Some("Clip|"));
+        assert!(hear(song("Three", "C", true)).is_none() && hear(video("Clip")).is_none());
+        assert!(new_song(&mut heard, None, false).is_none());
+        for i in 0..20 {
+            new_song(&mut heard, Some(&MediaSnapshot { app_id: i.to_string(), ..song("x", "", true) }), false);
+        }
+        assert_eq!(heard.len(), HEARD);
+        // Paused already as the app starts, and played later: no news.
+        let mut heard = Vec::new();
+        new_song(&mut heard, Some(&song("Old", "D", false)), true);
+        assert!(new_song(&mut heard, Some(&song("Old", "D", true)), false).is_none());
     }
 
     #[test]

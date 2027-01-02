@@ -89,7 +89,7 @@ const POPUP_SIZE: (f32, f32) = (380.0, 60.0);
 const IDLE_WIDTH: f32 = 148.0;
 const IDLE_HEIGHT: f32 = 30.0;
 /// What the battery adds to it (#546).
-const IDLE_BATTERY_W: f32 = 50.0;
+const IDLE_BATTERY_W: f32 = 56.0;
 /// What the song's title and artist add to the closed island.
 pub const MUSIC_TITLE_W: f32 = 150.0;
 /// Open and narrower than this, the tabs' contents would overlap.
