@@ -767,7 +767,7 @@ My Microsoft account	Microsoft hesabım
 Pin to Start	Başlat'a sabitle
 PixelPerch's own has live windows gliding past, the chosen one large	PixelPerch sürümünde canlı pencereler kayarak geçer ve seçili olan büyük görünür
 PixelPerch's own has your pins, all apps, your account and power	PixelPerch sürümünde sabitledikleriniz, tüm uygulamalar, hesabınız ve güç seçenekleri bulunur
-PixelPerch's own keeps its history apart from the island's	PixelPerch pano geçmişini adanın geçmişinden ayrı tutar
+PixelPerch's own keeps its history apart from the island's	PixelPerch arama geçmişini adanın geçmişinden ayrı tutar
 Right-click an app to pin it here	Buraya sabitlemek için bir uygulamaya sağ tıklayın
 Run as administrator	Yönetici olarak çalıştır
 Search opens	Arama şunu açar
