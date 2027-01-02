@@ -50,6 +50,7 @@ pub const MENU_TASK_W: f32 = 260.0;
 pub const MENU_ROW_H: f32 = 32.0;
 pub const MENU_HEADER_H: f32 = 26.0;
 pub const MENU_SEP_H: f32 = 9.0;
+pub const MENU_NOTE_H: f32 = 42.0;
 /// The hover highlight, as on the dock.
 const HOVER_RADIUS: f32 = 8.0;
 const HOVER_ALPHA: u8 = 0x24;
@@ -81,6 +82,8 @@ pub enum MenuOf {
     Tray(TrayId),
     /// The keyboard languages.
     Lang,
+    /// The Wi-Fi networks (`netmenu.rs`).
+    Network,
 }
 
 /// Whether a click should open `kind`, given when a flyout last closed.
@@ -103,6 +106,8 @@ pub enum MenuRowKind {
     Item,
     Header,
     Separator,
+    /// Words that may take two lines, not for clicking.
+    Note,
 }
 
 impl MenuRowKind {
@@ -111,6 +116,7 @@ impl MenuRowKind {
             MenuRowKind::Item => MENU_ROW_H,
             MenuRowKind::Header => MENU_HEADER_H,
             MenuRowKind::Separator => MENU_SEP_H,
+            MenuRowKind::Note => MENU_NOTE_H,
         }
     }
 }

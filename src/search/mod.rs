@@ -314,6 +314,15 @@ fn local_page(lang: Lang, query: &str) -> Option<&'static str> {
         (Lang::He, "חיסכון בסוללה") => Some("Power and battery"),
         (Lang::He, "גודל גופן") => Some("Text size"),
         (Lang::He, "אזור זמן") => Some("Date and time"),
+        (Lang::It, "disinstalla programma" | "disinstalla app") => Some("Installed apps"),
+        (Lang::It, "risoluzione") => Some("Display"),
+        (Lang::It, "modalità scura") => Some("Colors"),
+        (Lang::It, "sfondo") => Some("Background"),
+        (Lang::It, "uscita audio") => Some("Sound"),
+        (Lang::It, "rete wireless") => Some("Wi-Fi"),
+        (Lang::It, "risparmio energetico") => Some("Power and battery"),
+        (Lang::It, "dimensione testo") => Some("Text size"),
+        (Lang::It, "fuso orario") => Some("Date and time"),
         _ => None,
     }
 }
@@ -620,6 +629,14 @@ mod tests {
         assert_eq!(page("卸载软件"), Target::Page("ms-settings:appsfeatures"));
         assert_eq!(page("分辨率"), Target::Page("ms-settings:display"));
         assert_eq!(page("时区"), Target::Page("ms-settings:dateandtime"));
+    }
+
+    #[test]
+    fn it_phrases_open_the_expected_settings_pages() {
+        let page = |q| rank_in(&[], &[], q, Lang::It)[0].target.clone();
+        assert_eq!(page("disinstalla app"), Target::Page("ms-settings:appsfeatures"));
+        assert_eq!(page("risoluzione"), Target::Page("ms-settings:display"));
+        assert_eq!(page("fuso orario"), Target::Page("ms-settings:dateandtime"));
     }
 
     #[test]

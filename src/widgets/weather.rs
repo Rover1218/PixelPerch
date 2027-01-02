@@ -7,6 +7,7 @@ use super::sky::Sky;
 use crate::calendar::dates::Day;
 use crate::config::TempUnit;
 use crate::events::{AppEvent, EventSender};
+use crate::i18n::{Lang, current};
 use crate::log;
 use crate::net::{Net, url_encode};
 
@@ -136,20 +137,56 @@ fn parse_hits(v: &Value) -> Vec<Hit> {
     .collect()
 }
 
-/// What to call each of `hits` so that they can be told apart, starting with
-/// `asked` as typed: it is looked up again by that name. One that can't be
-/// told from another before it is left out.
-fn labels(asked: &str, hits: &[Hit]) -> Vec<String> {
+/// One place to choose from: what to call it so that it can be told from
+/// the others, and the place itself. The coordinates are saved with the
+/// choice, so it never has to be found again from a label written in a
+/// language the interface may no longer be in.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Choice {
+    pub label: String,
+    pub name: String,
+    pub country: String,
+    pub at: (f64, f64),
+}
+
+/// The choices among `hits`, starting with `asked` as typed. One that can't
+/// be told from another before it is left out.
+fn choices(asked: &str, hits: &[Hit]) -> Vec<Choice> {
     let twice = |h: &Hit| hits.iter().filter(|o| o.whereabouts(false) == h.whereabouts(false)).count() > 1;
-    let mut out: Vec<String> = Vec::new();
+    let mut out: Vec<Choice> = Vec::new();
     for h in hits {
         let at = h.whereabouts(twice(h));
         let label = if at.is_empty() { asked.to_string() } else { format!("{asked}, {at}") };
-        if !out.contains(&label) {
-            out.push(label);
+        if !out.iter().any(|c| c.label == label) {
+            out.push(Choice { label, name: h.place.name.clone(), country: h.place.country.clone(), at: h.place.at });
         }
     }
     out
+}
+
+/// The saved coordinates, when both are there and on Earth.
+pub fn saved_at(at: &[f64]) -> Option<(f64, f64)> {
+    let &[lat, lon] = at else { return None };
+    (lat.is_finite() && lon.is_finite() && (-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon)).then_some((lat, lon))
+}
+
+/// The saved place, but only for the `place` value it was saved for:
+/// editing `place` by hand must not keep showing the old place.
+pub fn saved_choice(
+    place: &str,
+    saved_for: &str,
+    name: &str,
+    country: &str,
+    at: &[f64],
+) -> Option<(String, String, (f64, f64))> {
+    let place = place.trim();
+    if place.is_empty() || saved_for.trim() != place {
+        return None;
+    }
+    saved_at(at).map(|at| {
+        let name = if name.trim().is_empty() { place } else { name.trim() };
+        (name.to_string(), country.trim().to_string(), at)
+    })
 }
 
 /// "2026-12-07"
@@ -181,19 +218,94 @@ fn parse_report(place: Place, v: &Value) -> Option<Report> {
     Some(Report { place: place.name, country: place.country, now: num(now, "temperature_2m")?, feels: num(now, "apparent_temperature")?, sky, words, is_day, days })
 }
 
-/// The places called `name`; `None` without an answer.
-fn search(net: &Net, name: &str, most: usize) -> windows::core::Result<Option<Vec<Hit>>> {
-    let find = format!("https://geocoding-api.open-meteo.com/v1/search?name={}&count={most}&language=en&format=json", url_encode(name));
+/// The language the place index is asked in for `lang`. It has no regional
+/// variants, so both Chinese languages are "zh" and Brazilian Portuguese
+/// is "pt"; a language it does not know falls back to English there.
+fn geocode_language(lang: Lang) -> &'static str {
+    match lang {
+        Lang::PtBr => "pt",
+        Lang::ZhCn | Lang::ZhTw => "zh",
+        _ => lang.code(),
+    }
+}
+
+/// The language a name written in a non-Latin script is most likely in, so
+/// it can be looked up even when the interface is in another language.
+/// Kanji alone read as Chinese: with a Japanese interface that language is
+/// asked first anyway (see `search_languages`).
+fn script_language(name: &str) -> Option<&'static str> {
+    // Kana anywhere means Japanese, even after kanji: 富士見ヶ丘.
+    if name.chars().any(|c| ('\u{3040}'..='\u{30ff}').contains(&c)) {
+        return Some("ja");
+    }
+    name.chars().find_map(|c| match c {
+        '\u{3040}'..='\u{30ff}' => Some("ja"),
+        '\u{ac00}'..='\u{d7a3}' => Some("ko"),
+        '\u{4e00}'..='\u{9fff}' => Some("zh"),
+        '\u{0400}'..='\u{04ff}' => Some("ru"),
+        '\u{0590}'..='\u{05ff}' => Some("he"),
+        '\u{0900}'..='\u{097f}' => Some("hi"),
+        _ => None,
+    })
+}
+
+/// The languages to ask the place index in for `name`, best first. The
+/// index matches a name only in the language asked for, so a Chinese name
+/// asked for in English finds nothing: the interface language goes first,
+/// then the name's own script, then English. With an English interface a
+/// non-Latin name goes in its own script first, as English cannot match it.
+fn search_languages(name: &str, lang: Lang) -> Vec<&'static str> {
+    let ui = geocode_language(lang);
+    let script = script_language(name);
+    let order = match script {
+        Some(s) if ui == "en" => [Some(s), Some(ui), Some("en")],
+        _ => [Some(ui), script, Some("en")],
+    };
+    let mut out: Vec<&'static str> = Vec::new();
+    for language in order.into_iter().flatten() {
+        if !out.contains(&language) {
+            out.push(language);
+        }
+    }
+    out
+}
+
+/// The places called `name`; `None` without an answer. Asked in each of
+/// `search_languages` until one of them finds something.
+fn search_in(net: &Net, name: &str, most: usize, language: &str) -> windows::core::Result<Option<Vec<Hit>>> {
+    let find = format!("https://geocoding-api.open-meteo.com/v1/search?name={}&count={most}&language={language}&format=json", url_encode(name));
     Ok(net.json(&find)?.map(|v| parse_hits(&v)))
+}
+
+fn search(net: &Net, name: &str, most: usize) -> windows::core::Result<Option<Vec<Hit>>> {
+    for language in search_languages(name, current()) {
+        let Some(hits) = search_in(net, name, most, language)? else { return Ok(None) };
+        if !hits.is_empty() {
+            return Ok(Some(hits));
+        }
+    }
+    Ok(Some(Vec::new()))
+}
+
+/// The first hit, across one list of hits per language asked, that `rest`
+/// ("Ontario, Canada") says is the place meant. A label saved in English
+/// only matches the English list, so earlier lists must not stop the search.
+fn first_matching<'a>(lists: &'a [Vec<Hit>], rest: &str) -> Option<&'a Hit> {
+    lists.iter().flatten().find(|h| h.is_in(rest))
 }
 
 /// The one place `asked` means: "London", or "London, Ontario, Canada" as
 /// chosen from `find`'s list.
 fn locate(net: &Net, asked: &str) -> windows::core::Result<Result<Place, Trouble>> {
     if let Some((name, rest)) = asked.split_once(',').filter(|(n, r)| !n.trim().is_empty() && !r.trim().is_empty()) {
-        let Some(hits) = search(net, name.trim(), MOST_PLACES)? else { return Ok(Err(Trouble::Offline)) };
-        if let Some(h) = hits.into_iter().find(|h| h.is_in(rest)) {
-            return Ok(Ok(h.place));
+        let name = name.trim();
+        let mut lists = Vec::new();
+        for language in search_languages(name, current()) {
+            let Some(hits) = search_in(net, name, MOST_PLACES, language)? else { return Ok(Err(Trouble::Offline)) };
+            lists.push(hits);
+            if let Some(h) = first_matching(&lists, rest) {
+                return Ok(Ok(Place { name: h.place.name.clone(), country: h.place.country.clone(), at: h.place.at }));
+            }
         }
     }
     let Some(hits) = search(net, asked, 1)? else { return Ok(Err(Trouble::Offline)) };
@@ -206,6 +318,12 @@ fn look_up(asked: &str) -> windows::core::Result<Result<Report, Trouble>> {
         Ok(p) => p,
         Err(t) => return Ok(Err(t)),
     };
+    forecast(&net, place)
+}
+
+/// The weather at a place already chosen: no name is looked up, so the
+/// interface language cannot lose it.
+fn forecast(net: &Net, place: Place) -> windows::core::Result<Result<Report, Trouble>> {
     let (lat, lon) = place.at;
     let url = format!(
         "https://api.open-meteo.com/v1/forecast?latitude={lat:.2}&longitude={lon:.2}\
@@ -217,26 +335,34 @@ fn look_up(asked: &str) -> windows::core::Result<Result<Report, Trouble>> {
 }
 
 /// Looks for the places called `asked` in the background; `AppEvent::Places`
-/// brings what to call each (none when it couldn't be asked).
+/// brings each choice (none when it couldn't be asked).
 pub fn find(asked: String, tx: EventSender) {
     crate::net::spawn("places", move || {
         let found = Net::new().and_then(|net| search(&net, &asked, MOST_PLACES)).unwrap_or_else(|e| {
             log::debug(&format!("looking for a place failed: {:#010x}", e.code().0));
             None
         });
-        let names = labels(&asked, &found.unwrap_or_default());
-        tx.send(AppEvent::Places { asked, names });
+        let choices = choices(&asked, &found.unwrap_or_default());
+        tx.send(AppEvent::Places { asked, choices });
     });
 }
 
-/// Asks in the background; `AppEvent::Weather` brings the answer.
-pub fn fetch(place: String, tx: EventSender) {
+/// Asks in the background; `AppEvent::Weather` brings the answer. With
+/// `chosen` (name, country and coordinates saved when the place was
+/// picked) the forecast is asked for directly; without it, `place` is
+/// looked up by name.
+pub fn fetch(place: String, chosen: Option<(String, String, (f64, f64))>, tx: EventSender) {
     crate::net::spawn("weather", move || {
-        let answer = look_up(&place).unwrap_or_else(|e| {
+        let at = chosen.as_ref().map(|c| c.2);
+        let answer = match chosen {
+            Some((name, country, at)) => Net::new().and_then(|net| forecast(&net, Place { name, country, at })),
+            None => look_up(&place),
+        }
+        .unwrap_or_else(|e| {
             log::debug(&format!("weather failed: {:#010x}", e.code().0));
             Err(Trouble::Offline)
         });
-        tx.send(AppEvent::Weather { place, answer });
+        tx.send(AppEvent::Weather { place, at, answer });
     });
 }
 
@@ -287,7 +413,7 @@ mod tests {
             hit("Pope", "Kentucky", "United States", "US"),
             hit("Pope", "Kentucky", "United States", "US"),
         ];
-        let names = labels("London", &hits);
+        let names: Vec<String> = choices("London", &hits).into_iter().map(|c| c.label).collect();
         assert_eq!(
             names,
             ["London, England, United Kingdom", "London, Ontario, Canada", "London, Laurel, Kentucky, United States", "London, Pope, Kentucky, United States"]
@@ -299,7 +425,25 @@ mod tests {
         // By hand, in fewer words.
         assert!(hits[1].is_in("ontario") && hits[1].is_in(" CA") && !hits[0].is_in("Ontario"));
         // Known by its name only.
-        assert_eq!(labels("Atlantis", &[hit("", "", "", "")]), ["Atlantis"]);
+        assert_eq!(choices("Atlantis", &[hit("", "", "", "")])[0].label, "Atlantis");
+    }
+
+    #[test]
+    fn a_place_is_looked_up_in_a_language_that_can_match_its_name() {
+        assert_eq!(geocode_language(Lang::ZhTw), "zh");
+        assert_eq!(geocode_language(Lang::ZhCn), "zh");
+        assert_eq!(geocode_language(Lang::PtBr), "pt");
+        assert_eq!(geocode_language(Lang::Ja), "ja");
+        // The interface language first, then the name's script, then English.
+        assert_eq!(search_languages("Shenzhen", Lang::ZhTw), ["zh", "en"]);
+        assert_eq!(search_languages("London", Lang::En), ["en"]);
+        assert_eq!(search_languages("東京", Lang::Ja), ["ja", "zh", "en"]);
+        assert_eq!(search_languages("富士見ヶ丘", Lang::En), ["ja", "en"]);
+        // An English interface cannot match a non-Latin name, so its own
+        // script goes first.
+        assert_eq!(search_languages("深圳", Lang::En), ["zh", "en"]);
+        assert_eq!(search_languages("Москва", Lang::En), ["ru", "en"]);
+        assert_eq!(search_languages("서울", Lang::En), ["ko", "en"]);
     }
 
     #[test]
@@ -316,6 +460,46 @@ mod tests {
         assert_eq!(describe(1234).0, Sky::Cloudy);
     }
 
+    #[test]
+    fn a_saved_english_label_matches_in_the_english_list() {
+        let hit = |region: &str, country: &str| Hit {
+            place: Place { name: "Paris".into(), country: "FR".into(), at: (48.85, 2.35) },
+            county: String::new(),
+            region: region.into(),
+            country: country.into(),
+        };
+        // German first: hits, but none the saved English suffix matches.
+        let lists = [vec![hit("Île-de-France", "Frankreich")], vec![hit("Île-de-France Region", "France")]];
+        assert_eq!(first_matching(&lists, " Île-de-France Region, France").map(|h| h.country.as_str()), Some("France"));
+        assert!(first_matching(&lists[..1], " Île-de-France Region, France").is_none());
+    }
+
+    #[test]
+    fn a_choice_carries_the_place_itself_not_only_its_label() {
+        let hits = [hit("", "Ontario", "Canada", "CA")];
+        let choice = &choices("London", &hits)[0];
+        assert_eq!((choice.label.as_str(), choice.name.as_str(), choice.country.as_str(), choice.at), ("London, Ontario, Canada", "London", "CA", (51.5, -0.12)));
+        assert_eq!(saved_at(&[51.5, -0.12]), Some((51.5, -0.12)));
+        assert_eq!(saved_at(&[]), None);
+        assert_eq!(saved_at(&[91.0, 0.0]), None);
+        assert_eq!(saved_at(&[f64::NAN, 0.0]), None);
+    }
+
+    #[test]
+    fn saved_coordinates_belong_to_one_place_value() {
+        let at = [51.5, -0.12];
+        // Same `place` value: reused, whatever the interface language.
+        assert_eq!(
+            saved_choice("London, Ontario, Canada", "London, Ontario, Canada", "London", "CA", &at),
+            Some(("London".into(), "CA".into(), (51.5, -0.12)))
+        );
+        // `place` edited by hand: the old coordinates must not win.
+        assert_eq!(saved_choice("Paris", "London, Ontario, Canada", "London", "CA", &at), None);
+        // No binding recorded (saved before this key existed): look up.
+        assert_eq!(saved_choice("London", "", "London", "CA", &at), None);
+        assert_eq!(saved_choice("", "", "London", "CA", &at), None);
+    }
+
     /// Network check, run by hand: `cargo test weather_for_a_big_city -- --ignored`.
     #[test]
     #[ignore]
@@ -326,12 +510,17 @@ mod tests {
         let r = look_up("London").unwrap().unwrap();
         assert_eq!((r.place.as_str(), r.country.as_str(), r.days.len()), ("London", "GB", DAYS + 1));
         assert_eq!(look_up("Qqzzxxyyvv").unwrap(), Err(Trouble::NoSuchPlace));
+        // A Chinese name, asked for in Chinese even with an English
+        // interface. (The index is in simplified Chinese, so a traditional
+        // name such as 澳門 still finds nothing.)
+        let shenzhen = look_up("深圳").unwrap().unwrap();
+        assert_eq!(shenzhen.country.as_str(), "CN");
         let canada = look_up("London, Ontario, Canada").unwrap().unwrap();
         assert_eq!((canada.place.as_str(), canada.country.as_str()), ("London", "CA"));
         // A name that many Chinese towns have.
         let net = Net::new().unwrap();
         let hits = search(&net, "Chaoyang", MOST_PLACES).unwrap().unwrap();
-        let names = labels("Chaoyang", &hits);
+        let names: Vec<String> = choices("Chaoyang", &hits).into_iter().map(|c| c.label).collect();
         assert!(names.len() > 1, "{} places", names.len());
         for name in names.iter().take(4) {
             assert!(look_up(name).unwrap().is_ok());

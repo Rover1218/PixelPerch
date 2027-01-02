@@ -274,7 +274,7 @@ fn duration(v: &str) -> Option<i64> {
     let v = v.trim().strip_prefix('+').unwrap_or(v.trim()).strip_prefix('P')?;
     let (mut total, mut n, mut time) = (0i64, 0i64, false);
     for c in v.chars() {
-        let unit = match c {
+        let minutes = match c {
             '0'..='9' => {
                 n = n.checked_mul(10)?.checked_add(i64::from(c as u8 - b'0'))?;
                 continue;
@@ -283,14 +283,14 @@ fn duration(v: &str) -> Option<i64> {
                 time = true;
                 continue;
             }
-            'W' => 7 * DAY_MIN,
-            'D' => DAY_MIN,
-            'H' => 60,
-            'M' if time => 1,
-            'S' => 0,
+            'W' => n.checked_mul(7 * DAY_MIN)?,
+            'D' => n.checked_mul(DAY_MIN)?,
+            'H' => n.checked_mul(60)?,
+            'M' if time => n,
+            'S' if time => n / 60,
             _ => return None,
         };
-        total = total.checked_add(n.checked_mul(unit)?)?;
+        total = total.checked_add(minutes)?;
         n = 0;
     }
     Some(total)
@@ -439,6 +439,17 @@ mod tests {
     fn a_duration_gives_the_end_and_a_nameless_event_has_a_title() {
         let e = all(&cal("BEGIN:VEVENT\r\nUID:a\r\nDTSTART:20261210T090000Z\r\nDURATION:PT1H30M\r\nEND:VEVENT\r\n"));
         assert_eq!((e[0].end - e[0].start, e[0].title.as_ref()), (90, "Busy"));
+    }
+
+    #[test]
+    fn seconds_can_take_an_event_into_the_next_day() {
+        let midnight = day(2026, 12, 11);
+        let text = cal("BEGIN:VEVENT\r\nUID:s\r\nDTSTART:20261210T233000Z\r\nDURATION:PT3600S\r\nEND:VEVENT\r\n");
+        let e = read(&text, midnight, midnight + DAY, &utc_is_local).unwrap();
+        assert_eq!(e.len(), 1);
+        assert_eq!(e[0].end, midnight + 30);
+        assert_eq!(duration("PT1M90S"), Some(2));
+        assert_eq!(duration("PT59S"), Some(0));
     }
 
     #[test]

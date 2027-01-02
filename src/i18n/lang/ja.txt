@@ -376,7 +376,7 @@ Open data folder	データ フォルダーを開く
 Open height	開いたときの高さ
 Open width	開いたときの幅
 Open {}	{} を開く
-Opens the Search tab from any app	どのアプリからでも検索タブを開きます
+Opens Search from any app	どのアプリからでも検索を開きます
 Over maximised windows	ウィンドウ最大化時
 PC screen only	PC 画面のみ
 Paired	ペアリング済み
@@ -518,6 +518,7 @@ Sticky keys	固定キー
 Sticky keys aren't available	固定キーは利用できません
 Stopped; the rest wasn't converted	停止しました。残りは変換されていません
 Storage	ストレージ
+Studio effects	スタジオ エフェクト
 Sunset	サンセット
 Synced lyrics	同期歌詞
 System properties	システムのプロパティ
@@ -713,6 +714,8 @@ Wider while music plays, with the title and artist beside the cover	音楽の再
 Windows go under the dock	ウィンドウをドックの下まで広げる
 With Auto-hide off: maximised windows fill the screen	自動的に隠すがオフのとき: 最大化したウィンドウが画面全体に広がります
 Line on Show desktop	デスクトップの表示の線
+Live window preview	ウィンドウのライブプレビュー
+Show the full window while hovering over its dock preview	ドックのプレビューにポインターを合わせるとウィンドウ全体を表示
 Without it, the strip lights up only under the pointer	オフにすると、ポインターを合わせたときだけ光ります
 Volume with the wheel	ホイールで音量調節
 Scroll over the dock to turn the volume	ドックの上でスクロールして音量を変えます
@@ -801,6 +804,8 @@ Turn on PixelPerch's taskbar to choose them here.	ここで選ぶには PixelPer
 Hidden	非表示
 Centred	中央
 From the top	上から
+Icon alignment	アイコンの配置
+On a dock at the bottom or top: in the middle, or from the left	下または上のドック：中央に置くか、左から並べます
 Icons on a side dock	サイドのDockのアイコン
 Start at the top and add below, or centred along the side	上から並べて下に追加、またはサイドに沿って中央に配置
 Player doesn't report progress	プレーヤーが再生位置を報告していません
@@ -845,3 +850,10 @@ Pin lyrics over maximised windows	最大化したウィンドウの上に歌詞�
 Keep closed-island lyrics visible instead of shrinking to a thin line	閉じたアイランドを細い線に縮めず、歌詞を表示し続けます
 Stay visible on notifications	通知がある間は表示を維持
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	自動非表示がオンのとき、未読通知または点滅中のアプリがある間はドックを表示したままにします
+Tab keys	タブのキー
+Tabs that Alt+1, Alt+2… open; 0 is off	Alt+1、Alt+2… で開くタブの数。0 でオフ
+Search key opens	検索のキーで開くもの
+The Search tab, or the dock's own Search while the dock is on	検索タブ、またはドックがオンの間はドックの検索
+Dock	ドック
+Lyrics timing	歌詞のタイミング
+Milliseconds to show lyrics earlier; negative shows them later	歌詞を早めに表示するミリ秒。負の値では遅く表示します

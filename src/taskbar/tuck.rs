@@ -118,10 +118,16 @@ pub(super) fn wants_full(width: BarWidth, maximised_here: bool) -> bool {
     }
 }
 
-/// Whether Start or Search is open in front on the screen `id`.
-fn panel_here(id: &str) -> bool {
+/// Whether Windows' own Start or Search is open in front on the screen `id`.
+fn windows_panel_here(id: &str) -> bool {
     winwatch::shell_panel_in_front().is_some()
         && winwatch::foreground().and_then(|h| see(HWND(h as *mut _))).is_some_and(|(on, _)| on == id)
+}
+
+/// Whether Start or Search is open for the dock `i`: Windows' own on its
+/// screen (`windows_own`), or ours, which hangs from one dock (`ours`).
+fn panel_open(windows_own: bool, ours: Option<usize>, i: usize) -> bool {
+    windows_own || ours == Some(i)
 }
 
 /// A window and the screen it is on.
@@ -149,6 +155,8 @@ impl Host {
         self.note_screens(seen.iter().filter(|(_, _, s)| !monitors::is_desktop(&s.class)).map(|(h, id, _)| (*h, id.clone())).collect());
         let windows: Vec<(String, Seen)> = seen.into_iter().map(|(_, id, s)| (id, s)).collect();
         let game = monitors::game_holds_screen();
+        // Ours is a window of this program, which `windows_panel_here` can't know.
+        let ours = self.flyout.as_ref().filter(|f| f.is_launcher()).map(|f| f.bar);
         let mut reshaped = false;
         for i in 0..self.bars.len() {
             let Some(dock) = self.bars[i].dock() else { continue };
@@ -161,7 +169,7 @@ impl Host {
             let next = self.bars[i]
                 .hiding
                 .set_cover(cover, busy)
-                .set_panel(panel_here(&screen.id), busy)
+                .set_panel(panel_open(windows_panel_here(&screen.id), ours, i), busy)
                 .set_alert(alert, busy);
             self.apply_hiding(i, next);
             let full = wants_full(self.cfg.width, here.iter().any(|s| s.maximised));
@@ -349,5 +357,18 @@ mod tests {
         assert!(wants_full(BarWidth::Full, false));
         assert!(wants_full(BarWidth::Maximized, true));
         assert!(!wants_full(BarWidth::Maximized, false));
+    }
+
+    #[test]
+    fn our_own_start_brings_out_the_dock_it_hangs_from_as_windows_start_does() {
+        use super::super::hide::Cover;
+        let tucked = Hiding::default().set_cover(Cover::Window, false);
+        assert_eq!(tucked.place(), Place::Tucked);
+        let with = |w, ours, i| tucked.set_panel(panel_open(w, ours, i), false).place();
+        assert_eq!(with(true, None, 0), Place::Out);
+        assert_eq!(with(false, Some(0), 0), Place::Out);
+        // The dock of another screen stays where it is.
+        assert_eq!(with(false, Some(0), 1), Place::Tucked);
+        assert_eq!(with(false, None, 0), Place::Tucked);
     }
 }

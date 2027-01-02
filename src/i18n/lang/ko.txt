@@ -376,7 +376,7 @@ Open data folder	데이터 폴더 열기
 Open height	열림 상태 높이
 Open width	열림 상태 너비
 Open {}	{} 열기
-Opens the Search tab from any app	어느 앱에서나 검색 탭을 엽니다
+Opens Search from any app	어느 앱에서나 검색을 엽니다
 Over maximised windows	최대화된 창 위에서
 PC screen only	PC 화면만
 Paired	페어링됨
@@ -518,6 +518,7 @@ Sticky keys	고정 키
 Sticky keys aren't available	고정 키를 사용할 수 없습니다
 Stopped; the rest wasn't converted	중지됨. 나머지는 변환되지 않았습니다
 Storage	저장소
+Studio effects	스튜디오 효과
 Sunset	노을
 Synced lyrics	동기화된 가사
 System properties	시스템 속성
@@ -713,6 +714,8 @@ Wider while music plays, with the title and artist beside the cover	음악이 �
 Windows go under the dock	창이 독 아래까지 확장
 With Auto-hide off: maximised windows fill the screen	자동 숨기기가 꺼져 있을 때: 최대화된 창이 화면 전체를 채웁니다
 Line on Show desktop	바탕 화면 보기의 선
+Live window preview	실시간 창 미리 보기
+Show the full window while hovering over its dock preview	도크 미리 보기에 포인터를 올리면 전체 창 표시
 Without it, the strip lights up only under the pointer	끄면 포인터를 올렸을 때만 표시됩니다
 Volume with the wheel	휠로 볼륨 조절
 Scroll over the dock to turn the volume	독 위에서 스크롤하여 볼륨을 조절합니다
@@ -801,6 +804,8 @@ Turn on PixelPerch's taskbar to choose them here.	여기서 선택하려면 Pixe
 Hidden	숨김
 Centred	가운데
 From the top	위에서
+Icon alignment	아이콘 맞춤
+On a dock at the bottom or top: in the middle, or from the left	아래쪽이나 위쪽 독에서 가운데에 두거나 왼쪽부터 놓습니다
 Icons on a side dock	측면 독의 아이콘
 Start at the top and add below, or centred along the side	위에서 시작해 아래에 추가하거나 측면을 따라 가운데 정렬
 Player doesn't report progress	플레이어가 재생 진행률을 제공하지 않습니다
@@ -845,3 +850,10 @@ Pin lyrics over maximised windows	최대화된 창 위에 가사 고정
 Keep closed-island lyrics visible instead of shrinking to a thin line	닫힌 아일랜드를 얇은 선으로 줄이지 않고 가사를 계속 표시합니다
 Stay visible on notifications	알림 시 계속 표시
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	자동 숨기기가 켜져 있을 때 읽지 않은 알림이 있거나 깜박이는 앱이 있으면 독을 계속 표시합니다
+Tab keys	탭 키
+Tabs that Alt+1, Alt+2… open; 0 is off	Alt+1, Alt+2…로 여는 탭 수, 0은 끔
+Search key opens	검색 키가 여는 것
+The Search tab, or the dock's own Search while the dock is on	검색 탭 또는 독이 켜져 있을 때 독의 자체 검색
+Dock	독
+Lyrics timing	가사 타이밍
+Milliseconds to show lyrics earlier; negative shows them later	가사를 일찍 표시할 밀리초; 음수는 늦게 표시합니다

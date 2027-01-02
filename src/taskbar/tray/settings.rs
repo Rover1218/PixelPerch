@@ -77,10 +77,10 @@ pub fn stamp() -> Option<(u32, u64)> {
 }
 
 /// An icon's tip and picture (PNG) as Windows last kept them.
-pub fn read_look(key: &str) -> (String, Option<Vec<u8>>) {
+pub fn read_look(key: &str) -> (Option<String>, Option<Vec<u8>>) {
     let sub = HSTRING::from(format!(r"Control Panel\NotifyIconSettings\{key}"));
     let sub = PCWSTR(sub.as_ptr());
-    let tip = reg_text(HKEY_CURRENT_USER, sub, w!("InitialTooltip")).unwrap_or_default();
+    let tip = reg_text(HKEY_CURRENT_USER, sub, w!("InitialTooltip"));
     (tip, reg_bytes(HKEY_CURRENT_USER, sub, w!("IconSnapshot")))
 }
 

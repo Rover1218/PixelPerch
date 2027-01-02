@@ -376,7 +376,7 @@ Open data folder	Ouvrir le dossier de données
 Open height	Hauteur (ouvert)
 Open width	Largeur (ouvert)
 Open {}	Ouvrir {}
-Opens the Search tab from any app	Ouvre l'onglet Recherche depuis n'importe quelle application
+Opens Search from any app	Ouvre la recherche depuis n'importe quelle application
 Over maximised windows	Sur les fenêtres agrandies
 PC screen only	Écran du PC uniquement
 Paired	Associé
@@ -518,6 +518,7 @@ Sticky keys	Touches rémanentes
 Sticky keys aren't available	Touches rémanentes indisponibles
 Stopped; the rest wasn't converted	Arrêté ; le reste n'a pas été converti
 Storage	Stockage
+Studio effects	Effets Studio
 Sunset	Crépuscule
 Synced lyrics	Paroles synchronisées
 System properties	Propriétés système
@@ -713,6 +714,8 @@ Wider while music plays, with the title and artist beside the cover	Plus large p
 Windows go under the dock	Les fenêtres passent sous le dock
 With Auto-hide off: maximised windows fill the screen	Masquage auto désactivé : les fenêtres agrandies occupent tout l'écran
 Line on Show desktop	Ligne sur Afficher le Bureau
+Live window preview	Aperçu en direct de la fenêtre
+Show the full window while hovering over its dock preview	Afficher la fenêtre entière au survol de son aperçu dans le dock
 Without it, the strip lights up only under the pointer	Sans elle, la bande ne s'allume que sous le pointeur
 Volume with the wheel	Volume à la molette
 Scroll over the dock to turn the volume	Faites défiler sur le dock pour régler le volume
@@ -801,6 +804,8 @@ Turn on PixelPerch's taskbar to choose them here.	Activez la barre des tâches d
 Hidden	Masqué
 Centred	Centré
 From the top	En haut
+Icon alignment	Alignement des icônes
+On a dock at the bottom or top: in the middle, or from the left	Sur un dock en bas ou en haut : au milieu, ou à partir de la gauche
 Icons on a side dock	Icônes sur un dock latéral
 Start at the top and add below, or centred along the side	Commencer en haut et ajouter en dessous, ou centrer le long du côté
 Player doesn't report progress	Le lecteur ne transmet pas la progression
@@ -845,3 +850,10 @@ Pin lyrics over maximised windows	Épingler les paroles au-dessus des fenêtres 
 Keep closed-island lyrics visible instead of shrinking to a thin line	L’îlot fermé continue d’afficher les paroles au lieu de se réduire à une ligne fine
 Stay visible on notifications	Rester visible lors des notifications
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	Avec le masquage automatique activé : garde le dock visible tant qu'une application a une notification non lue ou clignote
+Tab keys	Touches des onglets
+Tabs that Alt+1, Alt+2… open; 0 is off	Onglets ouverts par Alt+1, Alt+2… ; 0 = non
+Search key opens	La touche de recherche ouvre
+The Search tab, or the dock's own Search while the dock is on	L'onglet Recherche ou, quand le dock est activé, la recherche du dock
+Dock	Dock
+Lyrics timing	Décalage des paroles
+Milliseconds to show lyrics earlier; negative shows them later	Millisecondes pour afficher les paroles plus tôt ; négatif les affiche plus tard

@@ -17,6 +17,7 @@ use windows::Win32::Graphics::Imaging::{
 };
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize};
 use windows::Win32::System::DataExchange::COPYDATASTRUCT;
+use windows::Win32::UI::Shell::{SHGSI_ICON, SHGetStockIconInfo, SHSTOCKICONINFO, SIID_SHIELD};
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateIconFromResourceEx, FindWindowExW, GetShellWindow, GetWindowThreadProcessId, HWND_MESSAGE, LR_DEFAULTCOLOR, PostMessageW, RegisterWindowMessageW,
     SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_COPYDATA, WM_MOUSEMOVE, WM_USER,
@@ -59,6 +60,14 @@ pub fn candidates<'a>(s: &IconSetting, windows: &'a [Owner]) -> Vec<&'a Owner> {
     windows.iter().filter(|w| w.image.eq_ignore_ascii_case(file)).collect()
 }
 
+/// What Windows remembers of the icon `id` of program `exe`.
+fn setting_of<'a>(settings: &'a [IconSetting], id: TrayId, exe: &str) -> Option<&'a IconSetting> {
+    settings.iter().find(|s| match id {
+        TrayId::Guid(g) => s.guid == Some(g),
+        TrayId::Window(_, uid) => s.uid == Some(uid) && s.exe.eq_ignore_ascii_case(exe),
+    })
+}
+
 /// The message an icon's app takes its clicks as, given which messages
 /// Windows lets through to it: the icon's own is the only one opened.
 pub fn click_message(lets_in: &mut dyn FnMut(u32) -> bool) -> Option<u32> {
@@ -75,6 +84,65 @@ pub enum Whose {
     Explorer,
 }
 
+/// Maximum decode retries for the same failing saved PNG bytes.
+const MAX_PNG_RETRIES: u8 = 3;
+
+/// The last saved registry look seen for an adopted icon.
+struct AdoptedLook {
+    key: String,
+    png: Option<(usize, u64)>,
+    failed_png: Option<((usize, u64), u8)>,
+    tip: String,
+}
+
+/// Length and 64-bit FNV-1a hash of saved PNG bytes.
+fn png_stamp(png: Option<&[u8]>) -> Option<(usize, u64)> {
+    let bytes = png?;
+    let mut hash = 0xcbf2_9ce4_8422_2325u64;
+    for &b in bytes {
+        hash ^= u64::from(b);
+        hash = hash.wrapping_mul(0x0100_0000_01b3);
+    }
+    Some((bytes.len(), hash))
+}
+
+/// Whether `next_png` should be decoded given the last decoded and failed stamps.
+fn should_decode_png(prev_png: Option<(usize, u64)>, failed_png: Option<((usize, u64), u8)>, next_png: Option<(usize, u64)>) -> bool {
+    let Some(stamp) = next_png else { return false };
+    if prev_png == Some(stamp) {
+        return false;
+    }
+    !matches!(failed_png, Some((failed_stamp, tries)) if failed_stamp == stamp && tries >= MAX_PNG_RETRIES)
+}
+
+/// Whether the saved picture or tip changed; a missing/unreadable picture or
+/// tooltip (`None`) never replaces a known one.
+fn look_changed(
+    prev_png: Option<(usize, u64)>,
+    failed_png: Option<((usize, u64), u8)>,
+    prev_tip: &str,
+    next_png: Option<(usize, u64)>,
+    next_tip: Option<&str>,
+) -> (bool, bool) {
+    let png_changed = should_decode_png(prev_png, failed_png, next_png);
+    let tip_changed = matches!(next_tip, Some(t) if t != prev_tip);
+    (png_changed, tip_changed)
+}
+
+/// Records the outcome of decoding saved PNG bytes for `stamp`.
+fn record_png_outcome(look: &mut AdoptedLook, stamp: (usize, u64), decoded: bool) {
+    if decoded {
+        look.png = Some(stamp);
+        look.failed_png = None;
+    } else {
+        let tries = match look.failed_png {
+            Some((prev, n)) if prev == stamp => n.saturating_add(1).min(MAX_PNG_RETRIES),
+            _ => 1,
+        };
+        look.failed_png = Some((stamp, tries));
+    }
+}
+
 /// Looks for icons only Explorer holds, again and again: what is slow to
 /// read and seldom changes is kept from one look to the next.
 #[derive(Default)]
@@ -84,6 +152,8 @@ pub struct Finder {
     stamp: Option<(u32, u64)>,
     /// The programs of the processes that have windows.
     names: HashMap<u32, String>,
+    /// Registry looks of adopted icons, to pick up updated `IconSnapshot`s.
+    adopted_looks: HashMap<TrayId, AdoptedLook>,
 }
 
 impl Finder {
@@ -123,12 +193,97 @@ impl Finder {
             return Vec::new();
         }
         let com = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
-        let mut icons: Vec<Icon> = found.into_iter().map(|(s, w, uid)| held_icon(s, w, uid)).collect();
-        icons.extend(found_guid.into_iter().map(|(s, guid)| held_guid_icon(s, guid)));
+        let mut icons: Vec<Icon> = Vec::with_capacity(found.len() + found_guid.len());
+        for (s, w, uid) in found {
+            let (icon, look) = held_icon(s, w, uid);
+            self.adopted_looks.extend(look.map(|l| (icon.id, l)));
+            icons.push(icon);
+        }
+        for (s, guid) in found_guid {
+            let (icon, look) = held_guid_icon(s, guid);
+            self.adopted_looks.extend(look.map(|l| (icon.id, l)));
+            icons.push(icon);
+        }
         if com.is_ok() {
             unsafe { CoUninitialize() };
         }
         icons
+    }
+
+    /// Re-reads saved `IconSnapshot` and `InitialTooltip` values for adopted
+    /// icons that have not received a live `NIM_ICON` yet.
+    pub fn refresh(&mut self, snapshot_ids: &[TrayId]) -> Vec<(TrayId, Option<Arc<OwnedIcon>>, Option<String>)> {
+        self.adopted_looks.retain(|id, _| snapshot_ids.contains(id));
+        if self.adopted_looks.is_empty() {
+            return Vec::new();
+        }
+        struct PendingRefresh {
+            id: TrayId,
+            png: Option<Vec<u8>>,
+            stamp: Option<(usize, u64)>,
+            tip: Option<String>,
+        }
+        let mut pending: Vec<PendingRefresh> = Vec::new();
+        let mut needs_com = false;
+        for (&id, look) in &self.adopted_looks {
+            let (tip, png) = settings::read_look(&look.key);
+            let next_stamp = png_stamp(png.as_deref());
+            let (png_changed, tip_changed) = look_changed(look.png, look.failed_png, &look.tip, next_stamp, tip.as_deref());
+            if !png_changed && !tip_changed {
+                continue;
+            }
+            if png_changed {
+                needs_com = true;
+            }
+            pending.push(PendingRefresh {
+                id,
+                png: png_changed.then_some(png).flatten(),
+                stamp: png_changed.then_some(next_stamp).flatten(),
+                tip: tip_changed.then_some(tip).flatten(),
+            });
+        }
+        if pending.is_empty() {
+            return Vec::new();
+        }
+        let com = needs_com.then(|| unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) });
+        let mut updates = Vec::new();
+        for p in pending {
+            let icon = p.png.as_deref().and_then(icon_from_png);
+            if let Some(look) = self.adopted_looks.get_mut(&p.id) {
+                if let Some(stamp) = p.stamp {
+                    record_png_outcome(look, stamp, icon.is_some());
+                }
+                if let Some(ref tip) = p.tip {
+                    look.tip.clone_from(tip);
+                }
+            }
+            if icon.is_some() || p.tip.is_some() {
+                updates.push((p.id, icon, p.tip));
+            }
+        }
+        if matches!(com, Some(hr) if hr.is_ok()) {
+            unsafe { CoUninitialize() };
+        }
+        updates
+    }
+
+    /// The pictures Windows keeps for `blank` icons, as far as it has any, from
+    /// the settings the last look read.
+    pub fn pictures(&self, blank: &[Icon]) -> Vec<(TrayId, Arc<OwnedIcon>)> {
+        if blank.is_empty() {
+            return Vec::new();
+        }
+        let com = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+        let found = blank
+            .iter()
+            .filter_map(|i| {
+                Some((i.id, saved_look(setting_of(&self.settings, i.id, &i.exe)?).1?))
+            })
+            .collect();
+        if com.is_ok() {
+            unsafe { CoUninitialize() };
+        }
+        found
     }
 
     /// Windows' settings, when an icon was added to them. A look for
@@ -154,11 +309,22 @@ impl Finder {
     }
 }
 
-/// Asks the apps of these windows to add their icons again, as Windows does
-/// after Explorer restarts. The window that listens is often another one of
+/// The processes of these icons' apps, each known by its window, or else (one
+/// taken by its GUID has none yet) by its program's file name.
+fn processes_of(owners: &[(u32, String)], pid_of: impl Fn(u32) -> u32, running: &[(u32, String)]) -> Vec<u32> {
+    let file = |p: &str| p.rsplit(['\\', '/']).next().unwrap_or_default().to_ascii_lowercase();
+    let named = |exe: &str| {
+        let name = file(exe);
+        running.iter().filter(move |(_, image)| !name.is_empty() && file(image) == name).map(|(pid, _)| *pid).collect::<Vec<u32>>()
+    };
+    owners.iter().flat_map(|(h, exe)| if *h != 0 { vec![pid_of(*h)] } else { named(exe) }).collect()
+}
+
+/// Asks the apps of these icons (window, program) to add them again, as Windows
+/// does after Explorer restarts. The window that listens is often another one of
 /// the same app, so all its windows are asked, the message-only ones too:
 /// Windows' own broadcast never reaches those (#332).
-pub fn ask_again(hwnds: &[u32]) {
+pub fn ask_again(owners: &[(u32, String)]) {
     let pid_of = |h: HWND| {
         let mut pid = 0u32;
         unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
@@ -166,7 +332,13 @@ pub fn ask_again(hwnds: &[u32]) {
     };
     // Explorer is what would have restarted: it isn't asked.
     let shell = pid_of(unsafe { GetShellWindow() });
-    let pids: Vec<u32> = hwnds.iter().map(|&h| pid_of(HWND(wide_handle(h) as *mut _))).filter(|&p| p != 0 && p != shell).collect();
+    let running: Vec<(u32, String)> = if owners.iter().any(|(h, _)| *h == 0) {
+        sys::ProcReader::default().read().into_iter().map(|p| (p.id.pid, p.image)).collect()
+    } else {
+        Vec::new()
+    };
+    let mut pids = processes_of(owners, |h| pid_of(HWND(wide_handle(h) as *mut _)), &running);
+    pids.retain(|&p| p != 0 && p != shell);
     if pids.is_empty() {
         return;
     }
@@ -177,8 +349,37 @@ pub fn ask_again(hwnds: &[u32]) {
     }
 }
 
-fn held_icon(s: &IconSetting, w: &Owner, uid: u32) -> Icon {
+/// Whether the program is Windows Security's, whose icon is a status.
+fn is_windows_security(exe: &str) -> bool {
+    exe.rsplit(['\\', '/']).next().is_some_and(|f| f.eq_ignore_ascii_case("SecurityHealthSystray.exe"))
+}
+
+/// The tip and picture Windows saved of an icon, and what to compare later ones
+/// with. They can be old: for Windows Security that would be a false warning, or
+/// a false all-clear, so it gets a plain shield until it says how things are.
+fn saved_look(s: &IconSetting) -> (String, Option<Arc<OwnedIcon>>, Option<AdoptedLook>) {
+    if is_windows_security(&s.exe) {
+        return (String::new(), plain_shield(), None);
+    }
     let (tip, png) = read_look(&s.key);
+    let tip = tip.unwrap_or_default();
+    let stamp = png_stamp(png.as_deref());
+    let pic = png.and_then(|b| icon_from_png(&b));
+    let mut look = AdoptedLook { key: s.key.clone(), png: None, failed_png: None, tip: tip.clone() };
+    if let Some(st) = stamp {
+        record_png_outcome(&mut look, st, pic.is_some());
+    }
+    (tip, pic, Some(look))
+}
+
+fn plain_shield() -> Option<Arc<OwnedIcon>> {
+    let mut info = SHSTOCKICONINFO { cbSize: size_of::<SHSTOCKICONINFO>() as u32, ..Default::default() };
+    unsafe { SHGetStockIconInfo(SIID_SHIELD, SHGSI_ICON, &mut info) }.ok()?;
+    Some(Arc::new(OwnedIcon::new(info.hIcon)))
+}
+
+fn held_icon(s: &IconSetting, w: &Owner, uid: u32) -> (Icon, Option<AdoptedLook>) {
+    let (tip, pic, look) = saved_look(s);
     let hwnd = HWND(wide_handle(w.hwnd) as *mut _);
     // Any message reaches an ordinary app, so only an admin app's can be told.
     let callback = if w.pid == std::process::id() {
@@ -189,19 +390,20 @@ fn held_icon(s: &IconSetting, w: &Owner, uid: u32) -> Icon {
     } else {
         None
     };
-    Icon {
+    let icon = Icon {
         id: TrayId::Window(w.hwnd, uid),
         hwnd: w.hwnd,
         uid,
         callback: callback.unwrap_or(0),
-        icon: png.and_then(|b| icon_from_png(&b)),
+        icon: pic,
         tip,
         hidden: false,
         // Not kept either: with this one the app gets every message it may be
         // waiting for.
         version: VERSION_3,
         exe: s.exe.clone(),
-    }
+    };
+    (icon, look)
 }
 
 fn icon_from_png(png: &[u8]) -> Option<Arc<OwnedIcon>> {
@@ -279,19 +481,20 @@ fn holds(explorer: HWND, hwnd: u32, uid: u32) -> bool {
     still_holds(explorer, hwnd, uid) == Some(true)
 }
 
-fn held_guid_icon(s: &IconSetting, guid: u128) -> Icon {
-    let (tip, png) = read_look(&s.key);
-    Icon {
+fn held_guid_icon(s: &IconSetting, guid: u128) -> (Icon, Option<AdoptedLook>) {
+    let (tip, pic, look) = saved_look(s);
+    let icon = Icon {
         id: TrayId::Guid(guid),
         hwnd: 0,
         uid: 0,
         callback: 0,
-        icon: png.and_then(|b| icon_from_png(&b)),
+        icon: pic,
         tip,
         hidden: false,
         version: VERSION_3,
         exe: s.exe.clone(),
-    }
+    };
+    (icon, look)
 }
 
 /// The same; None when Explorer didn't answer.
@@ -353,6 +556,33 @@ mod tests {
     }
 
     #[test]
+    fn a_blank_icons_picture_is_looked_up_by_its_guid_or_its_program_and_number() {
+        let chat = IconSetting { guid: Some(7), ..setting(None, r"C:\Apps\chat.exe") };
+        let all = [setting(Some(1), r"C:\Tools\fan.exe"), setting(Some(2), r"C:\Tools\fan.exe"), chat];
+        let at = |id, exe| setting_of(&all, id, exe).and_then(|s| all.iter().position(|a| a == s));
+        assert_eq!(at(TrayId::Guid(7), ""), Some(2));
+        assert_eq!(at(TrayId::Window(99, 2), r"c:\tools\FAN.exe"), Some(1));
+        assert_eq!(at(TrayId::Window(99, 3), r"C:\Tools\fan.exe"), None, "not another icon's");
+        assert_eq!(at(TrayId::Guid(8), r"C:\Apps\chat.exe"), None);
+    }
+
+    #[test]
+    fn an_icon_without_a_window_is_asked_about_by_its_program() {
+        let running = [(5, "Chat.exe".to_string()), (6, "other.exe".into()), (7, "chat.exe".into())];
+        let owners = [(1, r"C:\Tools\fan.exe".to_string()), (0, r"C:\Apps\chat.exe".into()), (0, String::new())];
+        assert_eq!(processes_of(&owners, |h| h + 100, &running), [101, 5, 7]);
+    }
+
+    #[test]
+    fn windows_security_never_shows_a_saved_status() {
+        let s = setting(None, r"C:\Windows\System32\SecurityHealthSystray.exe");
+        let (tip, icon, look) = saved_look(&s);
+        assert!(tip.is_empty() && icon.is_some(), "a plain shield, though nothing was saved");
+        assert!(look.is_none(), "nor does a later look at what is saved bring one");
+        assert!(!is_windows_security(r"C:\Apps\chat.exe"));
+    }
+
+    #[test]
     fn a_picture_is_stored_bottom_up_with_a_mask() {
         let r = icon_resource(1, 2, &[1, 2, 3, 4, 5, 6, 7, 8]);
         assert_eq!((r.len(), r[0], r[4], r[8], r[12], r[14]), (40 + 8 + 8, 40, 1, 4, 1, 32));
@@ -384,6 +614,37 @@ mod tests {
         let mut sent = 0;
         assert_eq!(click_message(&mut |_| { sent += 1; true }), None);
         assert_eq!(sent, 2);
+    }
+
+    #[test]
+    fn a_changed_saved_picture_or_tip_is_noticed_and_an_unchanged_one_is_not() {
+        let a = png_stamp(Some(b"gray"));
+        let b = png_stamp(Some(b"color"));
+        assert_eq!(look_changed(a, None, "offline", a, Some("offline")), (false, false));
+        assert_eq!(look_changed(None, None, "offline", b, Some("offline")), (true, false));
+        assert_eq!(look_changed(a, None, "offline", b, Some("offline")), (true, false));
+        assert_eq!(look_changed(a, None, "offline", None, Some("offline")), (false, false), "a missing snapshot never blanks an icon");
+        assert_eq!(look_changed(a, None, "offline", a, Some("online")), (false, true));
+        assert_eq!(look_changed(a, None, "offline", a, None), (false, false), "an unreadable tooltip preserves the previous one");
+        assert_eq!(look_changed(a, None, "offline", a, Some("")), (false, true), "an explicitly empty tooltip applies");
+    }
+
+    #[test]
+    fn a_failed_saved_picture_retries_until_the_cap_then_accepts_new_bytes() {
+        let old = png_stamp(Some(b"old")).unwrap();
+        let bad = png_stamp(Some(b"bad")).unwrap();
+        let fresh = png_stamp(Some(b"fresh")).unwrap();
+        let mut look = AdoptedLook { key: String::new(), png: Some(old), failed_png: None, tip: String::new() };
+        for expected in 1..=MAX_PNG_RETRIES {
+            assert!(should_decode_png(look.png, look.failed_png, Some(bad)));
+            record_png_outcome(&mut look, bad, false);
+            assert_eq!(look.png, Some(old));
+            assert_eq!(look.failed_png, Some((bad, expected)));
+        }
+        assert!(!should_decode_png(look.png, look.failed_png, Some(bad)), "stops retrying after MAX_PNG_RETRIES");
+        assert!(should_decode_png(look.png, look.failed_png, Some(fresh)), "new bytes are tried immediately");
+        record_png_outcome(&mut look, fresh, true);
+        assert_eq!((look.png, look.failed_png), (Some(fresh), None));
     }
 
     /// Live check (run with --ignored): with the tray just started, what

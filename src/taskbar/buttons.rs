@@ -22,12 +22,13 @@ use super::pins::{self, PinTarget};
 use super::tasks::{self, Group, MiddleClick, PinKeys, TaskClick, TaskWindow, click_action, matches_pin};
 use super::tray::host::Icon;
 use super::{Host, LANG_MS, TIMER_FADE, TIMER_LANG, TIMER_TRAY_MENU, WM_MOUSEHOVER, WM_MOUSELEAVE, badges, bin, icons, lang, point, relaunch, track_leave, winwatch};
-use crate::config::{BarApps, BarHide, Rgba};
+use crate::config::{BarApps, BarHide, Rgba, Theme};
+use crate::controls::wifi::WifiNet;
 use crate::events::AppEvent;
 use crate::layout::{RectF, RectI};
 use crate::log;
 use crate::settings::edit::{save_key, toml_array};
-use crate::ui::painter::{Align, TextStyle};
+use crate::ui::painter::{Align, Painter, TextStyle};
 use crate::window::tray::TrayCommand;
 use crate::i18n::{tr, trf};
 
@@ -48,11 +49,13 @@ const ROW_INDENT: f32 = 12.0;
 const MENU_ICON: f32 = 16.0;
 const MENU_GLYPH: f32 = 14.0;
 const MENU_GAP: f32 = 10.0;
+const LOCK_SIZE: f32 = 11.0;
 /// Segoe Fluent Icons for the menus.
 const GLYPH_PIN: char = '\u{E718}';
 const GLYPH_UNPIN: char = '\u{E77A}';
 const GLYPH_SETTINGS: char = '\u{E713}';
 const GLYPH_OPEN: char = '\u{E8A7}';
+const GLYPH_LOCK: char = '\u{E72E}';
 const GLYPH_BIN: char = '\u{E74D}';
 const GLYPH_TASKBAR: char = '\u{E75B}';
 const GLYPH_PAUSE: char = '\u{E769}';
@@ -69,6 +72,7 @@ const MIN_BAR_MS: u64 = 1500;
 enum TaskLine {
     Pin,
     Unpin,
+    ShowInFolder,
     CloseOne,
     CloseAll,
     /// Ends the app's programs, as Windows' taskbar can.
@@ -80,6 +84,7 @@ impl TaskLine {
         match self {
             TaskLine::Pin => k!("Pin to taskbar"),
             TaskLine::Unpin => k!("Unpin from taskbar"),
+            TaskLine::ShowInFolder => k!("Show in folder"),
             TaskLine::CloseOne => k!("Close window"),
             TaskLine::CloseAll => k!("Close all windows"),
             TaskLine::EndTask => k!("End task"),
@@ -90,21 +95,27 @@ impl TaskLine {
         match self {
             TaskLine::Pin => GLYPH_PIN,
             TaskLine::Unpin => GLYPH_UNPIN,
+            TaskLine::ShowInFolder => '\u{E838}',
             TaskLine::CloseOne | TaskLine::CloseAll => GLYPH_CLOSE,
             TaskLine::EndTask => GLYPH_END,
         }
     }
 }
 
-/// An app's menu: pin or unpin, and close its `windows` that can be closed;
-/// with `end_task` (Windows' own switch for it), end it too.
-fn task_lines(pinned: bool, windows: usize, end_task: bool) -> Vec<TaskLine> {
+/// An app's menu: pin or unpin, optionally show its executable in its folder
+/// (when Shift is held), and close its `windows` that can be closed; with
+/// `end_task` (Windows' own switch for it), end it too.
+fn task_lines(pinned: bool, windows: usize, end_task: bool, show_in_folder: bool) -> Vec<TaskLine> {
     let pin = if pinned { TaskLine::Unpin } else { TaskLine::Pin };
-    let mut v = match windows {
-        0 => vec![pin],
-        1 => vec![pin, TaskLine::CloseOne],
-        _ => vec![pin, TaskLine::CloseAll],
-    };
+    let mut v = vec![pin];
+    if show_in_folder {
+        v.push(TaskLine::ShowInFolder);
+    }
+    match windows {
+        0 => {}
+        1 => v.push(TaskLine::CloseOne),
+        _ => v.push(TaskLine::CloseAll),
+    }
     if windows > 0 && end_task {
         v.push(TaskLine::EndTask);
     }
@@ -278,6 +289,7 @@ fn window_launch(w: &TaskWindow) -> Option<String> {
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum MenuCmd {
     TogglePin(String),
+    ShowInFolder(String),
     CloseAll(String),
     EndTask(String),
     Launch(String),
@@ -291,6 +303,9 @@ pub(super) enum MenuCmd {
     Language(isize),
     OpenBin,
     EmptyBin,
+    JoinWifi(WifiNet),
+    /// A page of Windows' Settings.
+    Page(&'static str),
 }
 
 pub(super) struct MenuItem {
@@ -300,21 +315,80 @@ pub(super) struct MenuItem {
     icon: Option<ID2D1Bitmap1>,
     /// The app in front, in the "more" list.
     bold: bool,
+    /// A lock at the end: a network with a password.
+    locked: bool,
     cmd: Option<MenuCmd>,
 }
 
 impl MenuItem {
-    fn item(label: String, glyph: Option<char>, icon: Option<ID2D1Bitmap1>, bold: bool, cmd: MenuCmd) -> Self {
-        Self { kind: MenuRowKind::Item, label, glyph, icon, bold, cmd: Some(cmd) }
+    pub(super) fn item(label: String, glyph: Option<char>, icon: Option<ID2D1Bitmap1>, bold: bool, cmd: MenuCmd) -> Self {
+        Self { kind: MenuRowKind::Item, label, glyph, icon, bold, locked: false, cmd: Some(cmd) }
     }
 
-    fn header(label: String) -> Self {
-        Self { kind: MenuRowKind::Header, label, glyph: None, icon: None, bold: false, cmd: None }
+    pub(super) fn locked(self, locked: bool) -> Self {
+        Self { locked, ..self }
     }
 
-    fn separator() -> Self {
-        Self { kind: MenuRowKind::Separator, label: String::new(), glyph: None, icon: None, bold: false, cmd: None }
+    pub(super) fn header(label: String) -> Self {
+        Self { kind: MenuRowKind::Header, label, ..Self::separator() }
     }
+
+    pub(super) fn note(label: String) -> Self {
+        Self { kind: MenuRowKind::Note, label, ..Self::separator() }
+    }
+
+    pub(super) fn separator() -> Self {
+        Self { kind: MenuRowKind::Separator, label: String::new(), glyph: None, icon: None, bold: false, locked: false, cmd: None }
+    }
+}
+
+/// Draws a menu's lines, `width` DIP wide.
+fn paint_menu(p: &mut Painter, items: &[MenuItem], width: f32, theme: &Theme) {
+    let kinds: Vec<MenuRowKind> = items.iter().map(|it| it.kind).collect();
+    let (rows, _) = flyout::menu_layout(&kinds, width);
+    for (r, it) in rows.iter().zip(items) {
+        match it.kind {
+            MenuRowKind::Header => {
+                let st = TextStyle { size: HEADER_TEXT, weight: 600, color: theme.subtext, align: Align::Left, ..TextStyle::default() };
+                p.text(&it.label, RectF { x: r.x + ROW_INDENT, y: r.y + 3.0, w: r.w - 2.0 * ROW_INDENT, h: r.h - 3.0 }, &st);
+            }
+            MenuRowKind::Note => {
+                let st = TextStyle { size: ROW_TEXT, color: theme.text, align: Align::Left, ellipsis: false, ..TextStyle::default() };
+                p.text(&it.label, RectF { x: r.x + ROW_INDENT, w: r.w - 2.0 * ROW_INDENT, ..*r }, &st);
+            }
+            MenuRowKind::Separator => {
+                let line = RectF { x: r.x + ROW_INDENT, y: r.y + (r.h - 1.0) / 2.0, w: r.w - 2.0 * ROW_INDENT, h: 1.0 };
+                p.round_rect(line, 0.0, Rgba(theme.text.0, theme.text.1, theme.text.2, SEP_ALPHA));
+            }
+            MenuRowKind::Item => {
+                let lead = RectF { x: r.x + ROW_INDENT, y: r.y + (r.h - MENU_ICON) / 2.0, w: MENU_ICON, h: MENU_ICON };
+                if let Some(bmp) = &it.icon {
+                    p.crisp_image(bmp, lead);
+                } else if let Some(g) = it.glyph {
+                    p.icon(g, lead, MENU_GLYPH, theme.text);
+                }
+                let mut end = r.x + r.w - ROW_INDENT;
+                if it.locked {
+                    p.icon(GLYPH_LOCK, RectF { x: end - MENU_ICON, ..lead }, LOCK_SIZE, theme.subtext);
+                    end -= MENU_ICON + MENU_GAP;
+                }
+                let st = TextStyle { size: ROW_TEXT, weight: if it.bold { 600 } else { 400 }, color: theme.text, align: Align::Left, ..TextStyle::default() };
+                let tx = lead.x + MENU_ICON + MENU_GAP;
+                p.text(&it.label, RectF { x: tx, w: end - tx, ..*r }, &st);
+            }
+        }
+    }
+}
+
+/// A picture of a menu, for looking at.
+#[cfg(test)]
+pub(super) fn menu_shot(name: &str, items: &[MenuItem], width: f32) {
+    let kinds: Vec<MenuRowKind> = items.iter().map(|it| it.kind).collect();
+    let (_, (w, h)) = flyout::menu_layout(&kinds, width);
+    crate::ui::painter::shot::take(name, w as u32, h as u32, |p| {
+        let theme = p.theme.clone();
+        paint_menu(p, items, width, &theme);
+    });
 }
 
 /// The Recycle Bin's menu: nothing to empty, nothing offered.
@@ -654,7 +728,7 @@ impl Host {
 
     /// Right click on app `g`: Jump List (if any), launch new window, pin or
     /// unpin, and close its windows.
-    pub(super) fn task_menu(&mut self, i: usize, g: usize) {
+    pub(super) fn task_menu(&mut self, i: usize, g: usize, shift: bool) {
         let Some(group) = self.bar_groups(i).get(g).cloned() else { return };
         let key = group.key.clone();
         let jl = jumplist::load_for_group(self.first_window(&group), self.pin_entry(&group).as_deref());
@@ -664,7 +738,9 @@ impl Host {
         // Windows lets nobody but an administrator close or end those of a
         // program run as one: not offered, rather than doing nothing (#281).
         let closable = group.windows.iter().filter(|w| !winwatch::is_administrators(**w)).count();
-        let base_lines = task_lines(group.pin.is_some(), closable, windows_offers_end_task());
+        // Only looked for with Shift: the shell is asked, which takes a moment.
+        let folder_target = shift.then(|| self.program_of(&group)).flatten();
+        let base_lines = task_lines(group.pin.is_some(), closable, windows_offers_end_task(), folder_target.is_some());
         let fixed_items = 1 + base_lines.len();
         let section_meta: Vec<(usize, JumpKind, bool)> = jl
             .sections
@@ -724,6 +800,7 @@ impl Host {
         for l in base_lines {
             let cmd = match l {
                 TaskLine::Pin | TaskLine::Unpin => MenuCmd::TogglePin(key.clone()),
+                TaskLine::ShowInFolder => MenuCmd::ShowInFolder(folder_target.clone().unwrap_or_default()),
                 TaskLine::CloseOne | TaskLine::CloseAll => MenuCmd::CloseAll(key.clone()),
                 TaskLine::EndTask => MenuCmd::EndTask(key.clone()),
             };
@@ -732,6 +809,15 @@ impl Host {
 
         let width = if has_jump { flyout::MENU_TASK_W } else { flyout::MENU_W };
         self.toggle_menu(i, MenuOf::Task(key), items, anchor, width);
+    }
+
+    /// The program file behind an app on the dock; none for apps from the Store.
+    fn program_of(&self, group: &Group) -> Option<String> {
+        self.pin_entry(group).as_deref().and_then(pins::program_file).filter(|p| std::path::Path::new(p).is_file()).or_else(|| {
+            self.first_window(group)
+                .filter(|w| !w.aumid.as_deref().is_some_and(|id| id.contains('!')) && !w.exe.to_ascii_lowercase().contains("\\windowsapps\\"))
+                .and_then(|w| pins::program_file(&w.exe))
+        })
     }
 
     /// The apps that didn't fit, with their icons; picking one acts like a
@@ -803,7 +889,7 @@ impl Host {
 
     /// Opens a glass menu beside `anchor`, or closes it when it's already
     /// open (or only just closed).
-    fn toggle_menu(&mut self, i: usize, of: MenuOf, items: Vec<MenuItem>, anchor: Option<RectI>, width: f32) {
+    pub(super) fn toggle_menu(&mut self, i: usize, of: MenuOf, items: Vec<MenuItem>, anchor: Option<RectI>, width: f32) {
         let Some(anchor) = anchor else { return };
         let kind = FlyoutKind::Menu(of);
         if let Some(f) = self.flyout.as_ref().filter(|f| f.flyout.kind == kind) {
@@ -817,6 +903,25 @@ impl Host {
         if !flyout::should_reopen(last, &kind, now_ms()) {
             return;
         }
+        self.show_menu(i, kind, items, anchor, width);
+    }
+
+    /// Other lines for the open menu: drawn in place when they take the same
+    /// room, else on a new sheet of glass.
+    pub(super) fn change_menu(&mut self, items: Vec<MenuItem>) {
+        let Some(f) = self.flyout.as_mut().filter(|f| f.is_menu()) else { return };
+        if f.items.iter().map(|it| it.kind).eq(items.iter().map(|it| it.kind)) {
+            f.items = items;
+            if let Some(f) = &self.flyout {
+                self.draw_menu(f);
+            }
+            return;
+        }
+        let (i, kind, anchor, width) = (f.bar, f.flyout.kind.clone(), f.anchor, f.menu_width);
+        self.show_menu(i, kind, items, anchor, width);
+    }
+
+    fn show_menu(&mut self, i: usize, kind: FlyoutKind, items: Vec<MenuItem>, anchor: RectI, width: f32) {
         let kinds: Vec<MenuRowKind> = items.iter().map(|it| it.kind).collect();
         let (_, size) = flyout::menu_layout(&kinds, width);
         match Flyout::open(&self.dev, &self.theme, kind, anchor, &self.bars[i].monitor, self.side, size) {
@@ -831,34 +936,7 @@ impl Host {
     }
 
     fn draw_menu(&self, f: &OpenFlyout) {
-        let kinds: Vec<MenuRowKind> = f.items.iter().map(|it| it.kind).collect();
-        let (rows, _) = flyout::menu_layout(&kinds, f.menu_width);
-        let theme = &self.theme;
-        let res = f.flyout.draw(&self.dev, &self.text, theme, |p| {
-            for (r, it) in rows.iter().zip(&f.items) {
-                match it.kind {
-                    MenuRowKind::Header => {
-                        let st = TextStyle { size: HEADER_TEXT, weight: 600, color: theme.subtext, align: Align::Left, ..TextStyle::default() };
-                        p.text(&it.label, RectF { x: r.x + ROW_INDENT, y: r.y + 3.0, w: r.w - 2.0 * ROW_INDENT, h: r.h - 3.0 }, &st);
-                    }
-                    MenuRowKind::Separator => {
-                        let line = RectF { x: r.x + ROW_INDENT, y: r.y + (r.h - 1.0) / 2.0, w: r.w - 2.0 * ROW_INDENT, h: 1.0 };
-                        p.round_rect(line, 0.0, Rgba(theme.text.0, theme.text.1, theme.text.2, SEP_ALPHA));
-                    }
-                    MenuRowKind::Item => {
-                        let lead = RectF { x: r.x + ROW_INDENT, y: r.y + (r.h - MENU_ICON) / 2.0, w: MENU_ICON, h: MENU_ICON };
-                        if let Some(bmp) = &it.icon {
-                            p.crisp_image(bmp, lead);
-                        } else if let Some(g) = it.glyph {
-                            p.icon(g, lead, MENU_GLYPH, theme.text);
-                        }
-                        let st = TextStyle { size: ROW_TEXT, weight: if it.bold { 600 } else { 400 }, color: theme.text, align: Align::Left, ..TextStyle::default() };
-                        let tx = lead.x + MENU_ICON + MENU_GAP;
-                        p.text(&it.label, RectF { x: tx, w: r.x + r.w - tx - ROW_INDENT, ..*r }, &st);
-                    }
-                }
-            }
-        });
+        let res = f.flyout.draw(&self.dev, &self.text, &self.theme, |p| paint_menu(p, &f.items, f.menu_width, &self.theme));
         if let Err(e) = res {
             log::debug(&format!("taskbar menu draw failed: {e}"));
         }
@@ -886,6 +964,11 @@ impl Host {
                     groups[g].windows.iter().for_each(|w| winwatch::close(*w));
                 }
             }
+            MenuCmd::ShowInFolder(path) => {
+                if !path.is_empty() {
+                    crate::search::shell::show_in_folder(&path);
+                }
+            }
             MenuCmd::EndTask(key) => {
                 if let Some(g) = find(&key) {
                     self.end_task(&groups[g]);
@@ -910,6 +993,8 @@ impl Host {
             MenuCmd::Start(exe) => crate::controls::system::open(&exe),
             MenuCmd::OpenBin => bin::open(),
             MenuCmd::EmptyBin => bin::empty(),
+            MenuCmd::JoinWifi(net) => self.join_wifi(net),
+            MenuCmd::Page(page) => crate::controls::system::open(page),
             MenuCmd::SetAutohide(on) => self.save("autohide", if on { "true" } else { "false" }),
             MenuCmd::Language(hkl) => {
                 lang::switch_to(self.lang_target, hkl);
@@ -1076,7 +1161,12 @@ impl Host {
         self.launcher_closes();
         if let Some(old) = self.flyout.replace(open) {
             self.tip.hide();
+            let was_launcher = old.is_launcher();
             self.fade(old.flyout);
+            // The dock that came out with Start goes back.
+            if was_launcher {
+                self.refresh_hiding();
+            }
         }
     }
 
@@ -1196,7 +1286,10 @@ impl Host {
                         && let Some(cmd) = f.items.get(k).and_then(|it| it.cmd.clone())
                     {
                         let bar = f.bar;
-                        self.close_flyout();
+                        // The networks stay, to say whether it was joined.
+                        if !matches!(cmd, MenuCmd::JoinWifi(_)) {
+                            self.close_flyout();
+                        }
                         self.run_menu(bar, cmd);
                     }
                     return Some(LRESULT(0));
@@ -1479,16 +1572,17 @@ mod tests {
 
     #[test]
     fn an_apps_menu_offers_pinning_and_closing_what_is_open() {
-        assert_eq!(task_lines(false, 0, false), [TaskLine::Pin]);
-        assert_eq!(task_lines(true, 1, false), [TaskLine::Unpin, TaskLine::CloseOne]);
-        assert_eq!(task_lines(false, 3, false), [TaskLine::Pin, TaskLine::CloseAll]);
+        assert_eq!(task_lines(false, 0, false, false), [TaskLine::Pin]);
+        assert_eq!(task_lines(true, 1, false, false), [TaskLine::Unpin, TaskLine::CloseOne]);
+        assert_eq!(task_lines(false, 3, false, false), [TaskLine::Pin, TaskLine::CloseAll]);
+        assert_eq!(task_lines(true, 1, false, true), [TaskLine::Unpin, TaskLine::ShowInFolder, TaskLine::CloseOne]);
         assert_eq!((TaskLine::Unpin.label(), TaskLine::CloseAll.label()), ("Unpin from taskbar", "Close all windows"));
     }
 
     #[test]
     fn end_task_is_offered_only_when_windows_offers_it_and_something_runs() {
-        assert_eq!(task_lines(false, 1, true), [TaskLine::Pin, TaskLine::CloseOne, TaskLine::EndTask]);
-        assert_eq!(task_lines(true, 0, true), [TaskLine::Unpin], "nothing running to end");
+        assert_eq!(task_lines(false, 1, true, false), [TaskLine::Pin, TaskLine::CloseOne, TaskLine::EndTask]);
+        assert_eq!(task_lines(true, 0, true, false), [TaskLine::Unpin], "nothing running to end");
         assert_eq!(TaskLine::EndTask.label(), "End task");
     }
 

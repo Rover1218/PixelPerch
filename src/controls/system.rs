@@ -11,7 +11,6 @@ use windows::Win32::System::Power::{
     DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS, GetSystemPowerStatus, POWERBROADCAST_SETTING, PowerSettingRegisterNotification, SYSTEM_POWER_STATUS,
 };
 use windows::Win32::System::SystemInformation::GetSystemDirectoryW;
-use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP, SendInput, VIRTUAL_KEY,
 };
@@ -29,9 +28,17 @@ pub const KEYS_CAST: &[u16] = &[VK_LWIN, b'K' as u16];
 pub const KEYS_PROJECT: &[u16] = &[VK_LWIN, b'P' as u16];
 const LIVE_CAPTIONS_EXE: &str = "LiveCaptions.exe";
 const CDP_KEY: windows::core::PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\CDP");
+const CDP_SETTINGS_KEY: windows::core::PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\CDP\SettingsPage");
 const NEAR_SHARE: windows::core::PCWSTR = w!("NearShareChannelUserAuthzPolicy");
-/// Nearby sharing with "My devices only", what Windows' tile turns on.
+const ROME_SDK: windows::core::PCWSTR = w!("RomeSdkChannelUserAuthzPolicy");
+const CDP_SESSION: windows::core::PCWSTR = w!("CdpSessionUserAuthzPolicy");
+/// Nearby sharing with "My devices only", Windows' default when never set.
 const NEAR_SHARE_MY_DEVICES: u32 = 1;
+/// Valid non-zero audience policies: 1 My devices, 2 Everyone nearby, 3 Family.
+const NEAR_SHARE_MAX: u32 = 3;
+/// The notification state Windows' Nearby sharing handler publishes (seen in
+/// SettingsHandlers_SharedExperiences_Rome.dll) so Quick Settings and CDP stay in sync.
+const WNF_NEAR_SHARE_CHANGE: u64 = 0x4196_0A2E_A3BC_5035;
 const NO_BATTERY: u8 = 128;
 const UNKNOWN_PERCENT: u8 = 255;
 
@@ -213,21 +220,71 @@ pub fn set_app_running(exe: &str, on: bool, procs: &mut ProcReader) {
     }
 }
 
+fn valid_nearby_audience(v: Option<u32>) -> Option<u32> {
+    v.filter(|&n| (1..=NEAR_SHARE_MAX).contains(&n))
+}
+
+/// Which audience policy to write when turning Nearby sharing on: keep the
+/// current one if active, else restore what Windows remembered in SettingsPage
+/// (for example "Everyone nearby" = 2), falling back to "My devices only".
+fn nearby_on_value(current: Option<u32>, saved: Option<u32>) -> u32 {
+    valid_nearby_audience(current).or_else(|| valid_nearby_audience(saved)).unwrap_or(NEAR_SHARE_MY_DEVICES)
+}
+
+/// The non-zero audience to keep in `CDP\SettingsPage` so turning Nearby
+/// sharing off and back on restores the user's chosen mode.
+fn nearby_saved_value(on: bool, current: Option<u32>, target: u32) -> Option<u32> {
+    if on { valid_nearby_audience(Some(target)) } else { valid_nearby_audience(current) }
+}
+
+/// `CdpSessionUserAuthzPolicy` stays at the higher of Nearby sharing and the
+/// Rome SDK channel policy, as Windows' handler keeps it.
+fn cdp_session_policy(near_share: u32, rome_sdk: Option<u32>) -> u32 {
+    near_share.max(valid_nearby_audience(rome_sdk).unwrap_or(0))
+}
+
 /// Nearby sharing on (any audience) or off; Some(false) when never set.
 pub fn nearby() -> Option<bool> {
-    let mut v = 0u32;
-    let mut len = size_of::<u32>() as u32;
-    let r = unsafe { RegGetValueW(HKEY_CURRENT_USER, CDP_KEY, NEAR_SHARE, RRF_RT_REG_DWORD, None, Some((&mut v as *mut u32).cast()), Some(&mut len)) };
-    Some(r.is_ok() && v != 0)
+    Some(valid_nearby_audience(super::registry::read_number(CDP_KEY, NEAR_SHARE)).is_some())
 }
 
 pub fn set_nearby(on: bool) -> Result<(), String> {
-    super::registry::write_number(CDP_KEY, NEAR_SHARE, if on { NEAR_SHARE_MY_DEVICES } else { 0 })
+    let current = super::registry::read_number(CDP_KEY, NEAR_SHARE);
+    let saved = super::registry::read_number(CDP_SETTINGS_KEY, NEAR_SHARE);
+    let target = if on { nearby_on_value(current, saved) } else { 0 };
+    super::registry::write_number(CDP_KEY, NEAR_SHARE, target)?;
+    if let Some(remember) = nearby_saved_value(on, current, target) {
+        let _ = super::registry::write_number(CDP_SETTINGS_KEY, NEAR_SHARE, remember);
+    }
+    let rome = super::registry::read_number(CDP_KEY, ROME_SDK);
+    let _ = super::registry::write_number(CDP_KEY, CDP_SESSION, cdp_session_policy(target, rome));
+    if let Err(e) = publish_wnf(WNF_NEAR_SHARE_CHANGE, &target.to_le_bytes()) {
+        crate::log::debug(&format!("nearby sharing notify failed: {e}"));
+    }
+    Ok(())
+}
+
+/// This PC can have Windows Studio Effects. They are a Copilot+ feature, so
+/// an NPU is the tell — asking Windows about `ms-controlcenter:studioeffects`
+/// doesn't do: the answer only says the scheme is known, and even made-up
+/// names come back as available. The effects themselves belong to the camera
+/// driver and can only be read with the camera open, which would light its
+/// lamp; the tile only opens Windows' own panel, it can't be a switch.
+pub fn studio_effects() -> bool {
+    // A property of the PC, not something that comes and goes: ask once.
+    static HAS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *HAS.get_or_init(|| !crate::taskmgr::sys::npu_luids().is_empty())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[ignore]
+    fn live_studio_effects_probe() {
+        println!("studio_effects: {}", studio_effects());
+    }
 
     #[test]
     fn energy_saver_sends_the_settings_switch_values_and_reads_any_saving_level_as_on() {
@@ -265,5 +322,31 @@ mod tests {
         assert_eq!(battery_from(0, UNKNOWN_PERCENT, 0), None);
         assert_eq!(battery_from(8, 83, 1), Some((83, true)));
         assert_eq!(battery_from(0, 40, 0), Some((40, false)));
+    }
+
+    #[test]
+    fn nearby_sharing_preserves_chosen_audience_and_computes_session_policy() {
+        // Never set: defaults to "My devices only" (1).
+        assert_eq!(nearby_on_value(None, None), 1);
+        assert_eq!(nearby_on_value(Some(0), Some(0)), 1);
+        // Restores "Everyone nearby" (2) remembered in SettingsPage after turning off.
+        assert_eq!(nearby_on_value(Some(0), Some(2)), 2);
+        assert_eq!(nearby_on_value(None, Some(2)), 2);
+        // Keeps the active audience if already on.
+        assert_eq!(nearby_on_value(Some(2), Some(1)), 2);
+        // Out-of-range values are ignored.
+        assert_eq!(nearby_on_value(Some(99), Some(2)), 2);
+        assert_eq!(nearby_on_value(Some(0), Some(99)), 1);
+
+        // Remembered value is saved when turning on, or preserved when turning off from an active mode.
+        assert_eq!(nearby_saved_value(true, Some(0), 2), Some(2));
+        assert_eq!(nearby_saved_value(false, Some(2), 0), Some(2));
+        assert_eq!(nearby_saved_value(false, Some(0), 0), None);
+
+        // CdpSessionUserAuthzPolicy matches max(near_share, rome_sdk).
+        assert_eq!(cdp_session_policy(2, Some(1)), 2);
+        assert_eq!(cdp_session_policy(0, Some(1)), 1);
+        assert_eq!(cdp_session_policy(0, None), 0);
+        assert_eq!(cdp_session_policy(1, Some(2)), 2);
     }
 }

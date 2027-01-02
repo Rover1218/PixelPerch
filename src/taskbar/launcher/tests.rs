@@ -19,11 +19,12 @@ fn launcher(what: What, pins: &[&str]) -> Launcher {
 }
 
 #[test]
-fn a_store_app_has_no_run_as_administrator() {
+fn a_store_app_has_run_as_administrator_only_when_shell_supports_it() {
     use AppCmd::*;
-    assert_eq!(commands("shell:AppsFolder\\Microsoft.Paint_8wekyb3d8bbwe!App", None, false), [Open, Pin, ToDock, Uninstall]);
-    assert_eq!(commands("shell:AppsFolder\\Chrome", Some(2), true), [Open, AsAdmin, Unpin, ToFront, OffDock, Uninstall]);
-    assert_eq!(commands("C:\\Tools\\a.exe", Some(0), false), [Open, AsAdmin, Unpin, ToDock, Uninstall], "the first is in front already");
+    assert_eq!(commands(None, false, false, false), [Open, Pin, ToDock, Uninstall]);
+    assert_eq!(commands(Some(2), true, true, false), [Open, AsAdmin, Unpin, ToFront, OffDock, Uninstall]);
+    assert_eq!(commands(Some(0), false, true, false), [Open, AsAdmin, Unpin, ToDock, Uninstall], "the first is in front already");
+    assert_eq!(commands(None, false, true, true), [Open, AsAdmin, ShowInFolder, Pin, ToDock, Uninstall]);
 }
 
 #[test]
@@ -214,7 +215,7 @@ fn the_buttons_grow_into_the_power_row_and_the_account() {
     l.account.mail = None;
     shot("start-local", &mut l);
     assert!(!has(&l, Part::Account, StartAction::Link(Link::Microsoft)) && !has(&l, Part::Account, StartAction::Link(Link::Office)));
-    let cmds = commands(PROGRAMS[2].1, Some(2), true);
+    let cmds = commands(Some(2), true, true, false);
     l.open_card(Card::App { entry: PROGRAMS[2].1.into(), name: "Calculator".into(), cmds, at: (260.0, 300.0) });
     l.hover = Some((Part::Menu, Action::Start(StartAction::Cmd(AppCmd::ToFront))));
     shot("start-menu", &mut l);

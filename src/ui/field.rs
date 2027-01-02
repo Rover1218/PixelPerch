@@ -109,6 +109,13 @@ impl Field {
         self.keys.focus(hwnd);
     }
 
+    /// Takes the keyboard on from another box, so that it still goes back to
+    /// whoever had it first. Letting go and taking it again at once may lose
+    /// that window.
+    pub fn take_over(&mut self, from: &mut Field) {
+        self.keys = std::mem::take(&mut from.keys);
+    }
+
     pub fn has_keyboard(&self) -> bool {
         self.keys.has_keyboard()
     }

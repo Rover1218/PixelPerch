@@ -388,7 +388,7 @@ mod tests {
     fn picture_the_rating_question_in_every_language() {
         use crate::i18n::{Lang, set};
         const H: f32 = 64.0;
-        let rows = Lang::ALL.len() as f32 / 2.0;
+        let rows = Lang::ALL.len().div_ceil(2) as f32;
         crate::ui::painter::shot::take("popup-rate", 780, (rows * H) as u32, |p| {
             for (i, lang) in Lang::ALL.into_iter().enumerate() {
                 set(lang);

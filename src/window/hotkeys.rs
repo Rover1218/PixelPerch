@@ -13,16 +13,30 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 /// What a key does; its number with Windows.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Job {
-    Search = 1,
-    Screenshot = 2,
-    ToggleIsland = 3,
+    Search,
+    Screenshot,
+    ToggleIsland,
+    /// Opens the tab at this place in the row, from 0.
+    Tab(u8),
 }
 
-pub const JOBS: [Job; 3] = [Job::Search, Job::Screenshot, Job::ToggleIsland];
+pub const JOBS: [Job; 12] = [
+    Job::Search, Job::Screenshot, Job::ToggleIsland,
+    Job::Tab(0), Job::Tab(1), Job::Tab(2), Job::Tab(3), Job::Tab(4), Job::Tab(5), Job::Tab(6), Job::Tab(7), Job::Tab(8),
+];
 
 impl Job {
+    fn id(self) -> usize {
+        match self {
+            Job::Search => 1,
+            Job::Screenshot => 2,
+            Job::ToggleIsland => 3,
+            Job::Tab(n) => 4 + usize::from(n),
+        }
+    }
+
     pub fn from_id(id: usize) -> Option<Job> {
-        JOBS.into_iter().find(|j| *j as usize == id)
+        JOBS.into_iter().find(|j| j.id() == id)
     }
 }
 
@@ -59,6 +73,12 @@ fn key_name(vk: u16) -> String {
 }
 
 impl Hotkey {
+    /// Alt+1 for the first tab, Alt+2 for the second…: only for the first
+    /// `on` of the `tabs` there are.
+    pub fn for_tab(n: u8, on: u8, tabs: usize) -> Hotkey {
+        if n < on.min(9) && usize::from(n) < tabs { Hotkey(Some((MOD_ALT.0, u16::from(b'1' + n)))) } else { Hotkey(None) }
+    }
+
     /// `"ctrl+shift+x"`, or `"off"`. A letter alone (or with Shift only)
     /// would be lost for typing, so it is refused.
     pub fn parse(s: &str) -> Option<Hotkey> {
@@ -109,16 +129,18 @@ impl Hotkeys {
     /// Registers `key` for `job` in place of its old one; false when
     /// another program has it.
     pub fn set(&mut self, hwnd: HWND, job: Job, key: Hotkey) -> bool {
-        let slot = &mut self.0[job as usize - 1];
+        let id = job.id();
+        let slot = &mut self.0[id - 1];
+        let id = id as i32;
         if *slot == key {
             return true;
         }
         unsafe {
             if slot.0.is_some() {
-                let _ = UnregisterHotKey(Some(hwnd), job as i32);
+                let _ = UnregisterHotKey(Some(hwnd), id);
             }
             let ours = match key.0 {
-                Some((mods, vk)) => RegisterHotKey(Some(hwnd), job as i32, HOT_KEY_MODIFIERS(mods) | MOD_NOREPEAT, u32::from(vk)).is_ok(),
+                Some((mods, vk)) => RegisterHotKey(Some(hwnd), id, HOT_KEY_MODIFIERS(mods) | MOD_NOREPEAT, u32::from(vk)).is_ok(),
                 None => true,
             };
             // Refused: the next call tries again.
@@ -179,12 +201,24 @@ mod tests {
     }
 
     #[test]
+    fn only_the_chosen_tabs_that_exist_get_a_key() {
+        assert!(Hotkey::for_tab(0, 2, 14).is("alt+1"));
+        assert!(Hotkey::for_tab(1, 2, 14).is("alt+2"));
+        assert!(Hotkey::for_tab(2, 2, 14).is("off"), "other apps keep Alt+3");
+        assert!(Hotkey::for_tab(1, 9, 1).is("off"), "there is no second tab");
+        assert!(Hotkey::for_tab(8, 200, 14).is("alt+9"));
+        assert!(Hotkey::for_tab(0, 0, 14).is("off"));
+    }
+
+    #[test]
     fn jobs_come_back_from_their_numbers() {
         for (slot, j) in JOBS.into_iter().enumerate() {
-            assert_eq!(j as usize - 1, slot);
-            assert_eq!(Job::from_id(j as usize), Some(j));
+            assert_eq!(j.id() - 1, slot);
+            assert_eq!(Job::from_id(j.id()), Some(j));
         }
         assert_eq!(Job::from_id(3), Some(Job::ToggleIsland));
+        assert_eq!(Job::from_id(5), Some(Job::Tab(1)));
+        assert_eq!(Job::from_id(13), None);
         assert_eq!(Job::from_id(0), None);
     }
 }

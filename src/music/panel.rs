@@ -377,6 +377,9 @@ fn draw_seek(p: &mut Painter, r: RectF, frac: f32, phase: Option<f32>, accent: R
 
 /// Lyrics kept for this many recent tracks.
 const LYRICS_CACHE: usize = 20;
+/// A "no lyrics" answer is only kept this long: one failed lookup (a network
+/// error, a slow answer) must not hide lyrics for the whole session.
+const LYRICS_MISS_MS: u64 = 5 * 60 * 1000;
 
 type TrackKey = (String, String);
 
@@ -479,9 +482,13 @@ pub struct MusicPanel {
     lyrics_on: bool,
     closed_lyrics_on: bool,
     pin_closed_lyrics: bool,
-    /// Recent tracks' lyrics (empty = looked up, none found).
-    lyrics: VecDeque<(TrackKey, Vec<LyricLine>)>,
-    lyrics_pending: Option<TrackKey>,
+    lyrics_offset_ms: i32,
+    /// Recent tracks' lyrics and when they were fetched (empty = looked up,
+    /// none found then; retried once the miss is old enough).
+    lyrics: VecDeque<(TrackKey, Vec<LyricLine>, u64)>,
+    /// Tracks a lookup is running for. More than one can be running for
+    /// the same track when it is left and come back to.
+    lyrics_pending: Vec<TrackKey>,
     /// The last button pressed and when, for its fading glow.
     pressed: Option<(MusicAction, u64)>,
     /// The position last shown, for the track it belongs to.
@@ -516,8 +523,9 @@ impl MusicPanel {
             lyrics_on: false,
             closed_lyrics_on: false,
             pin_closed_lyrics: false,
+            lyrics_offset_ms: 0,
             lyrics: VecDeque::new(),
-            lyrics_pending: None,
+            lyrics_pending: Vec::new(),
             pressed: None,
             shown_pos: None,
             audio: None,
@@ -609,7 +617,15 @@ impl MusicPanel {
     }
 
     fn lines_for(&self, key: &TrackKey) -> Option<&Vec<LyricLine>> {
-        self.lyrics.iter().find(|(k, _)| k == key).map(|(_, l)| l)
+        self.lyrics.iter().find(|(k, _, _)| k == key).map(|(_, l, _)| l)
+    }
+
+    /// Whether a cached answer is still good: found lyrics always are, a
+    /// miss only for a while.
+    fn lyrics_fresh(&self, key: &TrackKey, now: u64) -> bool {
+        self.lyrics.iter().find(|(k, _, _)| k == key).is_some_and(|(_, lines, at)| {
+            !lines.is_empty() || now.saturating_sub(*at) < LYRICS_MISS_MS
+        })
     }
 
     /// Asks LRCLIB once per track, only when lyrics are turned on.
@@ -617,16 +633,25 @@ impl MusicPanel {
         self.lyrics_on = ctx.cfg.music.lyrics;
         self.closed_lyrics_on = ctx.cfg.music.closed_lyrics;
         self.pin_closed_lyrics = ctx.cfg.music.pin_closed_lyrics;
+        self.lyrics_offset_ms = ctx.cfg.music.lyrics_offset_ms;
         let Some(s) = &self.snap else { return };
         if !self.lyrics_on || s.title.is_empty() {
             return;
         }
         let key = (s.title.clone(), s.artist.clone());
-        if self.lines_for(&key).is_some() || self.lyrics_pending.as_ref() == Some(&key) {
+        let now = unsafe { GetTickCount64() };
+        if self.lyrics_fresh(&key, now) || self.lyrics_pending.contains(&key) {
             return;
         }
-        self.lyrics_pending = Some(key.clone());
+        self.lyrics.retain(|(k, _, _)| k != &key);
+        self.lyrics_pending.push(key.clone());
         fetch(ctx.tx.clone(), TrackQuery { key, album: s.album.clone(), duration_ms: s.duration_ms });
+    }
+
+    /// The position lyrics are picked at: the player's, shifted by the
+    /// configured offset so late timestamps can be brought forward.
+    fn lyric_pos(&self, pos_ms: u64) -> u64 {
+        (pos_ms as i64 + i64::from(self.lyrics_offset_ms)).max(0) as u64
     }
 
     /// The current and next lyric lines, when lyrics are on and known.
@@ -635,7 +660,8 @@ impl MusicPanel {
             return None;
         }
         let lines = self.lines_for(&(s.title.clone(), s.artist.clone()))?;
-        let i = current_line(lines, pos_ms)?;
+        let pos = self.lyric_pos(pos_ms);
+        let i = current_line(lines, pos)?;
         let next = lines.get(i + 1).map(|l| l.text.clone()).unwrap_or_default();
         Some((lines[i].text.clone(), next))
     }
@@ -890,13 +916,10 @@ impl Panel for MusicPanel {
                 self.snap.is_some()
             }
             AppEvent::Lyrics { key, lines } => {
-                if self.lyrics_pending.as_ref() == Some(key) {
-                    self.lyrics_pending = None;
+                if let Some(i) = self.lyrics_pending.iter().position(|k| k == key) {
+                    self.lyrics_pending.remove(i);
                 }
-                if self.lyrics.len() >= LYRICS_CACHE {
-                    self.lyrics.pop_front();
-                }
-                self.lyrics.push_back((key.clone(), lines.clone()));
+                store_lyrics(&mut self.lyrics, key.clone(), lines.clone(), now_ms());
                 true
             }
             _ => false,
@@ -933,7 +956,7 @@ impl Panel for MusicPanel {
         } else {
             None
         };
-        let (lyric, next_lyric_ms) = lines.map(|l| live_lyric(l, estimate_position(s, now_ms()))).unwrap_or((None, None));
+        let (lyric, next_lyric_ms) = lines.map(|l| live_lyric(l, self.lyric_pos(estimate_position(s, now_ms())))).unwrap_or((None, None));
         Some(Live {
             art: self.art.clone(),
             color: self.art_accent.unwrap_or(Rgba(0xFF, 0xFF, 0xFF, 0xFF)),
@@ -945,6 +968,20 @@ impl Panel for MusicPanel {
             next_lyric_ms,
         })
     }
+}
+
+/// Puts a lookup's answer in the cache. An empty answer never replaces
+/// lyrics already found for the track: two lookups for it can be running
+/// when it is left and come back to, and the older one may fail last.
+fn store_lyrics(cache: &mut VecDeque<(TrackKey, Vec<LyricLine>, u64)>, key: TrackKey, lines: Vec<LyricLine>, now: u64) {
+    if lines.is_empty() && cache.iter().any(|(k, l, _)| k == &key && !l.is_empty()) {
+        return;
+    }
+    cache.retain(|(k, _, _)| k != &key);
+    if cache.len() >= LYRICS_CACHE {
+        cache.pop_front();
+    }
+    cache.push_back((key, lines, now));
 }
 
 /// One wheel detent (`120`) moves the music volume by 2% (matching `taskbar::VOLUME_PER_NOTCH`).
@@ -966,6 +1003,23 @@ mod tests {
         assert_eq!(lyric_note(true, Some(&vec![line])), None);
         assert_eq!(lyric_note(true, None), None);
         assert_eq!(lyric_note(false, Some(&Vec::new())), None);
+    }
+
+    #[test]
+    fn an_older_empty_answer_does_not_replace_lyrics_that_arrived_first() {
+        let key: TrackKey = ("Song".into(), "Artist".into());
+        let found = vec![LyricLine { at_ms: 0, text: "la".into() }];
+        let mut cache = VecDeque::new();
+        store_lyrics(&mut cache, key.clone(), found.clone(), 1_000);
+        store_lyrics(&mut cache, key.clone(), Vec::new(), 2_000);
+        assert_eq!(cache.len(), 1);
+        assert_eq!(cache[0].1, found);
+        // The other way round, the found lyrics replace the empty answer.
+        let mut cache = VecDeque::new();
+        store_lyrics(&mut cache, key.clone(), Vec::new(), 1_000);
+        store_lyrics(&mut cache, key, found.clone(), 2_000);
+        assert_eq!(cache.len(), 1);
+        assert_eq!(cache[0].1, found);
     }
 
     #[test]
@@ -1029,7 +1083,7 @@ mod tests {
         assert!(live.lyric.is_none());
         m.snap.as_mut().unwrap().title = "Another song".into();
         assert!(!m.live().unwrap().has_lyrics);
-        m.lyrics.push_back((("Another song".into(), "The Paper Lanterns".into()), Vec::new()));
+        m.lyrics.push_back((("Another song".into(), "The Paper Lanterns".into()), Vec::new(), 0));
         assert!(!m.live().unwrap().has_lyrics);
     }
 
@@ -1216,7 +1270,7 @@ mod tests {
         m.volume = Some((0.62, false));
         m.lyrics_on = true;
         let line = |at_ms, text: &str| LyricLine { at_ms, text: text.into() };
-        m.lyrics.push_back((("Evening over the hills".into(), "The Paper Lanterns".into()), vec![line(80_000, "And the lights come on below"), line(88_000, "One by one by one")]));
+        m.lyrics.push_back((("Evening over the hills".into(), "The Paper Lanterns".into()), vec![line(80_000, "And the lights come on below"), line(88_000, "One by one by one")], 0));
         m
     }
 

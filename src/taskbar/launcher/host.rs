@@ -123,7 +123,7 @@ impl Host {
         let room = (screen.0 - beside - 2.0 * AWAY, flyout::menu_max_height(anchor, monitor.rect, s, side) - FROM_DOCK);
         let size = l.wanted_size(room, screen);
         let rect = match what {
-            What::Start => start_rect(anchor, size, monitor.rect, s, side),
+            What::Start => start_rect(anchor, size, monitor.rect, s, side, windows_start_centered() && !self.cfg.from_start(false)),
             What::Search => spot_rect(size, monitor.rect, s),
         };
         let dev = self.launcher_dev.get_or_insert_with(|| self.dev.apart());
@@ -321,6 +321,8 @@ impl Host {
                 let _ = SetForegroundWindow(HWND(h as *mut _));
             }
         }
+        // The dock that came out with it goes back.
+        self.refresh_hiding();
     }
 
     /// Its window is about to go, whatever for (a click on the dock, a menu in
@@ -382,13 +384,41 @@ impl Host {
     }
 }
 
-/// Start's window (px): beside its button, with room around it for the
-/// pieces to spring.
-fn start_rect(anchor: RectI, size: (f32, f32), screen: RectI, scale: f32, side: Side) -> RectI {
+/// Whether Windows' taskbar alignment is centred (`TaskbarAl` = 1, the Win11
+/// default) rather than left-aligned (`TaskbarAl` = 0).
+fn windows_start_centered() -> bool {
+    use crate::controls::registry::read_number;
+    use windows::core::w;
+    read_number(w!(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"), w!("TaskbarAl")) != Some(0)
+}
+
+/// Start's window (px): follows Windows' taskbar alignment on horizontal bars
+/// (centred or left-aligned; at the left too over a dock that starts there), or
+/// beside its button on vertical bars, with room around it for the pieces to
+/// spring.
+fn start_rect(anchor: RectI, size: (f32, f32), screen: RectI, scale: f32, side: Side, centered: bool) -> RectI {
     let px = |v: f32| (v * scale).round() as i32;
     let m = px(layout::MARGIN);
     let (w, h) = (px(size.0), px(size.1));
-    let r = geometry::flyout_rect(anchor, w - 2 * m, h - 2 * m, screen, px(FROM_DOCK), side);
+    let (gw, gh) = (w - 2 * m, h - 2 * m);
+    let gap = px(FROM_DOCK);
+    let r = if side.is_vertical() {
+        geometry::flyout_rect(anchor, gw, gh, screen, gap, side)
+    } else {
+        let away = px(AWAY);
+        let raw_left = if centered {
+            screen.left + (screen.width() - gw) / 2
+        } else {
+            screen.left + away
+        };
+        let left = raw_left.min(screen.right - gw).max(screen.left);
+        let top = match side {
+            Side::Bottom => (anchor.top - gap - gh).max(screen.top),
+            Side::Top => (anchor.bottom + gap).min(screen.bottom - gh).max(screen.top),
+            Side::Left | Side::Right => unreachable!(),
+        };
+        RectI { left, top, right: left + gw, bottom: top + gh }
+    };
     RectI { left: r.left - m, top: r.top - m, right: r.left - m + w, bottom: r.top - m + h }
 }
 
@@ -420,9 +450,12 @@ mod tests {
     fn start_comes_from_its_button_and_search_stands_in_the_middle() {
         let screen = RectI { left: 0, top: 0, right: 2560, bottom: 1600 };
         let button = RectI { left: 900, top: 1530, right: 970, bottom: 1600 };
-        let r = start_rect(button, (812.0, 612.0), screen, 1.5, Side::Bottom);
+        let r = start_rect(button, (812.0, 612.0), screen, 1.5, Side::Bottom, true);
         let m = (layout::MARGIN * 1.5) as i32;
         assert_eq!(button.top - (r.bottom - m), (FROM_DOCK * 1.5) as i32, "the glass, not its window, is this far away");
+        assert_eq!(r.left + r.right, screen.left + screen.right, "centred Start stands in the middle of the screen");
+        let left_r = start_rect(button, (812.0, 612.0), screen, 1.5, Side::Bottom, false);
+        assert_eq!(left_r.left + m, screen.left + (AWAY * 1.5).round() as i32, "left-aligned Start aligns to the left edge");
         let s = spot_rect((752.0, 480.0), screen, 1.5);
         assert_eq!(s.left + s.right, 2560);
         assert!(s.top > 200 && s.bottom < 1600);

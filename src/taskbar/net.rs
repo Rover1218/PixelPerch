@@ -1,5 +1,6 @@
 //! The dock's network button: what the connection is, and how fast data
-//! moves through it (shown on a click).
+//! moves through it (shown on a click, in the menu of `netmenu.rs`, or by
+//! itself on a PC without Wi-Fi).
 
 use std::sync::Once;
 use std::sync::atomic::{AtomicIsize, Ordering};
@@ -20,10 +21,12 @@ use crate::i18n::tr;
 use crate::log;
 use crate::taskmgr::sys::net_octets_each_way;
 
-/// The speed popup of a dock's network button: bytes each way at the last
+/// The speed a dock's network button shows: bytes each way at the last
 /// reading, and when.
 pub struct Speed {
     bar: usize,
+    /// On top of the menu, not in a popup of its own.
+    pub in_menu: bool,
     last: (u64, u64),
     at: Instant,
 }
@@ -107,6 +110,11 @@ pub fn rate(bytes_per_sec: f64) -> String {
     }
 }
 
+/// Down and up: "↓ 12.4 Mbps   ↑ 10 Kbps".
+pub fn speed_text((down, up): (f64, f64)) -> String {
+    format!("\u{2193} {}   \u{2191} {}", rate(down), rate(up))
+}
+
 impl Host {
     /// The connection may have changed: the button follows.
     pub(super) fn on_net_changed(&mut self) {
@@ -114,7 +122,9 @@ impl Host {
         if now != self.net {
             self.net = now;
             self.redraw_all();
+            self.refresh_net_menu();
         }
+        self.reread_net_menu();
     }
 
     /// Starts or stops the speed that always shows, as the settings say.
@@ -155,43 +165,69 @@ impl Host {
         }
     }
 
-    /// A click on the network button shows its speed, or hides it.
-    pub(super) fn toggle_speed(&mut self, i: usize) {
-        if self.speed.is_some() {
-            return self.stop_speed();
+    /// The speed in a popup of its own, as long as the pointer is on the button.
+    pub(super) fn show_speed_tip(&mut self, i: usize) {
+        let key = self.bars[i].hwnd.0 as isize;
+        if self.hover != Some((key, BarHit::Net)) {
+            return;
         }
         self.net = link();
-        self.speed = Some(Speed { bar: i, last: net_octets_each_way(), at: Instant::now() });
-        unsafe {
-            SetTimer(Some(self.bars[i].hwnd), TIMER_NET, NET_MS, None);
-        }
+        self.start_speed(i, false);
         self.show_speed(None);
     }
 
+    /// Hides that popup; whether it was up.
+    pub(super) fn stop_speed_tip(&mut self) -> bool {
+        let up = self.speed.as_ref().is_some_and(|s| !s.in_menu);
+        if up {
+            self.stop_speed();
+        }
+        up
+    }
+
+    /// Counts from now on, each second.
+    pub(super) fn start_speed(&mut self, i: usize, in_menu: bool) {
+        self.stop_speed();
+        self.speed = Some(Speed { bar: i, in_menu, last: net_octets_each_way(), at: Instant::now() });
+        unsafe {
+            SetTimer(Some(self.bars[i].hwnd), TIMER_NET, NET_MS, None);
+        }
+    }
+
     /// Each second: the speed since the last reading. It ends once the
-    /// pointer leaves the button.
+    /// pointer leaves the button, or with the menu.
     pub(super) fn on_speed_timer(&mut self) {
+        let menu_open = self.net_menu_open();
         let Some(sp) = &mut self.speed else { return };
+        let in_menu = sp.in_menu;
         let key = self.bars.get(sp.bar).map(|b| b.hwnd.0 as isize);
-        if self.hover.is_none_or(|(h, part)| Some(h) != key || part != BarHit::Net) {
+        let over = self.hover.is_some_and(|(h, part)| Some(h) == key && part == BarHit::Net);
+        if !(if in_menu { menu_open } else { over }) {
             return self.stop_speed();
         }
         let now = net_octets_each_way();
         let secs = sp.at.elapsed().as_secs_f64();
         let rates = (per_second(sp.last.0, now.0, secs), per_second(sp.last.1, now.1, secs));
         (sp.last, sp.at) = (now, Instant::now());
-        self.show_speed(Some(rates));
+        if in_menu {
+            self.net_menu.rates = rates;
+            self.refresh_net_menu();
+        } else {
+            self.show_speed(Some(rates));
+        }
     }
 
     pub(super) fn stop_speed(&mut self) {
-        if let Some(sp) = self.speed.take()
-            && let Some(b) = self.bars.get(sp.bar)
-        {
+        let Some(sp) = self.speed.take() else { return };
+        if let Some(b) = self.bars.get(sp.bar) {
             unsafe {
                 let _ = KillTimer(Some(b.hwnd), TIMER_NET);
             }
         }
-        self.tip.hide();
+        // With the menu, a tip that is up says something else.
+        if !sp.in_menu {
+            self.tip.hide();
+        }
     }
 
     fn show_speed(&mut self, rates: Option<(f64, f64)>) {
@@ -210,7 +246,7 @@ impl Host {
             Net::Offline => return tr("Not connected").into(),
         };
         match rates {
-            Some((down, up)) => format!("{name}\n\u{2193} {}   \u{2191} {}", rate(down), rate(up)),
+            Some(r) => format!("{name}\n{}", speed_text(r)),
             None => name,
         }
     }

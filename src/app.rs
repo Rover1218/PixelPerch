@@ -55,7 +55,7 @@ use crate::ui::tabs::{TAB_ROW_HEIGHT, TabWheel, draw_tabs, draw_update, step_tab
 use crate::ui::touch::{self, Lift, TouchDrag};
 use crate::update::{self, Finished, Status};
 use crate::window::tray::{Tray, TrayCommand};
-use crate::window::hotkeys::{Hotkeys, JOBS, Job, Refused};
+use crate::window::hotkeys::{Hotkey, Hotkeys, JOBS, Job, Refused};
 use crate::window::{foreground, overlay};
 
 /// How strong the highlight under the pointer is (alpha of the text colour).
@@ -336,6 +336,12 @@ fn live_content_area(full: RectF, has_lyric: bool) -> RectF {
 /// Windows key pressed twice would close our Start and open Windows'.
 fn listens_for_caps(popup: bool, size: SizeClass, ours_in_front: bool) -> bool {
     popup && size != SizeClass::Expanded && !ours_in_front
+}
+
+/// Whether the search key opens the dock's own Search instead of the
+/// island's tab (#525). Without the dock it goes on opening the tab.
+fn search_key_opens_dock(c: &Config) -> bool {
+    c.search.key_opens == config::KeyOpens::Dock && c.taskbar.enabled
 }
 
 /// Where the song's title goes, or the clock in its place.
@@ -854,9 +860,10 @@ impl App {
         for job in JOBS {
             let has = |id| self.panels.iter().any(|p| p.id() == id);
             let key = match job {
-                Job::Search if has(PanelId::Search) => self.cfg.current.search.key,
+                Job::Search if has(PanelId::Search) || search_key_opens_dock(&self.cfg.current) => self.cfg.current.search.key,
                 Job::Screenshot if has(PanelId::Tools) => self.cfg.current.screenshots.key,
                 Job::ToggleIsland => self.cfg.current.island.key,
+                Job::Tab(n) => Hotkey::for_tab(n, self.cfg.current.island.tab_keys, self.panels.len()),
                 _ => Default::default(),
             };
             if !self.hotkeys.set(hwnd, job, key) {
@@ -891,8 +898,23 @@ impl App {
         }
     }
 
-    /// The search key: opens the Search tab ready to type, or closes it.
+    /// A tab's key: opens the island on that tab, or closes it there.
+    fn toggle_tab(&mut self, idx: usize) {
+        let Some(id) = self.panels.get(idx).map(|p| p.id()) else { return };
+        if self.size == SizeClass::Expanded && self.active == idx {
+            self.collapse();
+        } else if self.show_tab(id) {
+            self.held_until = Some(Self::now_ms() + DOCK_HOLD_MS);
+        }
+    }
+
+    /// The search key: opens the Search tab ready to type, or closes it; or
+    /// the dock's own Search.
     fn toggle_search(&mut self) {
+        if search_key_opens_dock(&self.cfg.current) && taskbar::enabled() {
+            taskbar::toggle_search();
+            return;
+        }
         let Some(idx) = self.panels.iter().position(|p| p.id() == PanelId::Search) else { return };
         if self.size == SizeClass::Expanded && self.active == idx && self.panels[idx].holds_open() {
             self.collapse();
@@ -1810,7 +1832,7 @@ impl App {
     fn island_px(&self, lparam: LPARAM) -> (i32, i32) {
         let r = island_region(self.target_rect, self.window_rect);
         let x = (lparam.0 & 0xFFFF) as i16 as i32 - r.left;
-        let x = if crate::i18n::rtl() { r.width() - x } else { x };
+        let x = drawn_x(x, r.width(), crate::i18n::rtl());
         (x, ((lparam.0 >> 16) & 0xFFFF) as i16 as i32 - r.top)
     }
 
@@ -1973,6 +1995,7 @@ impl App {
             AppEvent::TrayChanged => crate::settings::window::tray_changed(),
             AppEvent::DockSearch(news) => taskbar::on_launcher_news(news),
             AppEvent::CloseDockSearch => taskbar::close_launcher(),
+            AppEvent::DockWifi(news) => taskbar::on_wifi_news(news),
         }
     }
 
@@ -2705,6 +2728,8 @@ impl App {
                 if c.is_some_and(|c| self.with_active(|p, ctx| p.on_char(c, ctx))) {
                     self.redraw();
                 }
+                // Enter may have put the list back at its top.
+                self.glide_request();
                 Some(LRESULT(0))
             }
             // A keyboard that composes shows what it puts together in a box of
@@ -2786,6 +2811,7 @@ impl App {
                     Some(Job::Search) if self.picker.is_none() => self.toggle_search(),
                     Some(Job::Screenshot) => self.take_shot(false),
                     Some(Job::ToggleIsland) if self.picker.is_none() => self.toggle_island(),
+                    Some(Job::Tab(n)) if self.picker.is_none() => self.toggle_tab(usize::from(n)),
                     _ => {}
                 }
                 Some(LRESULT(0))
@@ -2810,7 +2836,8 @@ impl App {
                 // The wheel tells where on the screen, everything else where in the window.
                 let (sx, sy) = ((lparam.0 & 0xFFFF) as i16 as i32, ((lparam.0 >> 16) & 0xFFFF) as i16 as i32);
                 let s = self.monitor.scale;
-                let (x, y) = ((sx - self.target_rect.left) as f32 / s, (sy - self.target_rect.top) as f32 / s);
+                let x = drawn_x(sx - self.target_rect.left, self.target_rect.width(), crate::i18n::rtl());
+                let (x, y) = (x as f32 / s, (sy - self.target_rect.top) as f32 / s);
                 // Over the tabs it goes from tab to tab: down is the next one.
                 if y < TAB_ROW_HEIGHT {
                     self.turn_tabs(-delta);
@@ -2863,10 +2890,10 @@ impl App {
             // Taken away (another window came up): no button-up follows.
             WM_CAPTURECHANGED => {
                 self.end_tab_drag();
-                if std::mem::take(&mut self.pressed_in) && self.with_active(|p, ctx| p.on_press_end(false, ctx)) {
+                let slid = self.dragging.take().is_some();
+                if (std::mem::take(&mut self.pressed_in) || slid) && self.with_active(|p, ctx| p.on_press_end(false, ctx)) {
                     self.redraw();
                 }
-                self.dragging = None;
                 self.bar_drag = None;
                 self.press = None;
                 // A finger kept the island open; with it gone, close as a
@@ -3183,6 +3210,12 @@ fn island_region(target: RectI, window: RectI) -> RectI {
     RectI { left: target.left - window.left, top: target.top - window.top, right: target.right - window.left, bottom: target.bottom - window.top }
 }
 
+/// How far a point is along the island as it is drawn: from the right when
+/// mirrored.
+fn drawn_x(x: i32, width: i32, mirrored: bool) -> i32 {
+    if mirrored { width - x } else { x }
+}
+
 /// How long the notch, opened from elsewhere, waits for the pointer.
 const DOCK_HOLD_MS: u64 = 5_000;
 
@@ -3254,6 +3287,20 @@ fn music_colour(live: Option<crate::config::Rgba>, on: bool, size: SizeClass) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_search_key_opens_the_docks_search_only_when_chosen_and_the_dock_is_on() {
+        let opens_dock = |text: &str| search_key_opens_dock(&config::parse(text).unwrap());
+        assert!(!opens_dock("") && !opens_dock("[taskbar]\nenabled = true"));
+        assert!(!opens_dock("[search]\nkey_opens = \"dock\""), "no dock, so the island's tab");
+        assert!(opens_dock("[search]\nkey_opens = \"dock\"\n[taskbar]\nenabled = true"));
+    }
+
+    #[test]
+    fn a_mirrored_island_counts_from_the_right() {
+        assert_eq!(drawn_x(30, 500, false), 30);
+        assert_eq!(drawn_x(30, 500, true), 470);
+    }
 
     #[test]
     fn a_config_with_a_mistake_lets_no_screen_time_go() {

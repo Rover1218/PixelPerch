@@ -18,6 +18,7 @@ use crate::layout::RectF;
 use crate::panels::{Ctx, Panel, PanelId};
 use crate::ui::hit::{Action, HitRegion};
 use crate::ui::painter::{Align, Painter, TextStyle};
+use crate::ui::touch;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Slider {
@@ -41,6 +42,7 @@ pub enum TileId {
     Cast,
     Project,
     Mic,
+    StudioEffects,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -98,7 +100,7 @@ pub struct DetailRow {
     pub action: Option<CtlAction>,
 }
 
-const WIFI_BARS: [char; 5] = ['\u{E871}', '\u{E872}', '\u{E873}', '\u{E874}', '\u{E701}'];
+pub(crate) const WIFI_BARS: [char; 5] = ['\u{E871}', '\u{E872}', '\u{E873}', '\u{E874}', '\u{E701}'];
 
 fn row(glyph: char, title: &str, sub: Option<String>, selected: bool, control: RowControl, action: Option<CtlAction>) -> DetailRow {
     DetailRow { glyph, title: title.to_string(), sub, selected, control, action }
@@ -370,6 +372,22 @@ const GLYPH_CHARGING_FULL: char = '\u{EA93}';
 const CHARGING: Rgba = Rgba(0x34, 0xC7, 0x59, 0xFF);
 const CHARGING_ON_LIGHT: Rgba = Rgba(0x24, 0x8A, 0x3D, 0xFF);
 
+/// Windows tells of each brightness late, one after the other: for this long
+/// after a change made here, what it says may be an older step.
+pub const LIGHT_ECHO_MS: u64 = 800;
+/// The same for the volume, which it tells of much sooner.
+const VOLUME_ECHO_MS: u64 = 250;
+
+/// Wheel movement that makes one percent (a notch is 120).
+const WHEEL_PER_PERCENT: i32 = 24;
+
+/// The whole percents in `delta` and what was left over, and the new rest:
+/// a touchpad sends many movements smaller than a percent.
+fn wheel_percent(rest: i32, delta: i32) -> (i32, i32) {
+    let all = rest + delta;
+    (all / WHEEL_PER_PERCENT, all % WHEEL_PER_PERCENT)
+}
+
 /// Whether a slider value goes out now: always on release, otherwise at
 /// most every `SEND_EVERY_MS`.
 pub fn should_send(last: Option<u64>, now: u64, done: bool) -> bool {
@@ -409,7 +427,7 @@ pub fn tiles(st: &ControlsState) -> Vec<TileSpec> {
         Some(m) => switch(Some(!m)),
         None => TileState::Missing,
     };
-    vec![
+    let mut all = vec![
         t(TileId::Wifi, '\u{E701}', wifi_label, switch(st.wifi), TileKind::Split),
         TileSpec { id: TileId::Bluetooth, glyph: '\u{E702}', label: bt_label, suffix: bt_suffix, state: switch(st.bluetooth), kind: TileKind::Split },
         t(TileId::Airplane, '\u{E709}', tr("Airplane mode"), switch(st.airplane), TileKind::Switch),
@@ -422,7 +440,15 @@ pub fn tiles(st: &ControlsState) -> Vec<TileSpec> {
         t(TileId::Cast, '\u{EC15}', tr("Cast"), TileState::Off, TileKind::Open(true)),
         t(TileId::Project, '\u{EBC6}', tr("Project"), TileState::Off, TileKind::Open(true)),
         t(TileId::Mic, if st.mic_muted == Some(true) { '\u{EC54}' } else { '\u{E720}' }, tr("Microphone"), mic, TileKind::Switch),
-    ]
+    ];
+    // Only where the PC has it: not greyed like missing hardware, for then it
+    // would add a page everywhere for nothing. No switch of its own either —
+    // the effects live in the camera driver and reading them would light the
+    // camera's lamp — so it only opens Windows' own panel.
+    if st.studio_effects {
+        all.push(t(TileId::StudioEffects, '\u{E722}', tr("Studio effects"), TileState::Off, TileKind::Open(false)));
+    }
+    all
 }
 
 /// What this PC doesn't have goes to the end; the rest keeps its order.
@@ -451,7 +477,7 @@ fn flip(st: &mut ControlsState, id: TileId) -> Option<ControlAction> {
             st.live_captions = !st.live_captions;
             ControlAction::LiveCaptions(st.live_captions)
         }
-        TileId::Accessibility | TileId::Cast | TileId::Project => return None,
+        TileId::Accessibility | TileId::Cast | TileId::Project | TileId::StudioEffects => return None,
     })
 }
 
@@ -513,6 +539,20 @@ pub struct ControlsPanel {
     apps_scroll: f32,
     over_left: bool,
     left_end_x: f32,
+    /// The volume and brightness cards as last drawn: the wheel over one
+    /// turns its slider.
+    cards: Vec<(Slider, RectF)>,
+    /// The card under the pointer.
+    over_card: Option<Slider>,
+    /// Wheel movement too small for a whole percent yet.
+    wheel_rest: i32,
+    /// The brightness last asked for here, and when.
+    asked_light: Option<(f32, u64)>,
+    /// The volumes asked for here lately, and when.
+    asked_volume: Vec<(f32, u64)>,
+    /// On the way to another screen or output, or just opened: the levels not
+    /// known yet.
+    switching: Vec<Slider>,
     page: usize,
     /// Where the pages are scrolled to while the wheel glides between them
     /// (DIP); none when the page is simply the one chosen.
@@ -536,6 +576,12 @@ impl ControlsPanel {
             apps_scroll: 0.0,
             over_left: false,
             left_end_x: 0.0,
+            cards: Vec::new(),
+            over_card: None,
+            wheel_rest: 0,
+            asked_light: None,
+            asked_volume: Vec::new(),
+            switching: Vec::new(),
             page: 0,
             page_scroll: None,
             detail: None,
@@ -573,11 +619,69 @@ impl ControlsPanel {
         };
         self.dragging = (!done).then_some((s, f));
         let now = tick_ms();
+        if s == Slider::Brightness {
+            // A drag on its way puts an end to what was asked for before.
+            self.asked_light = done.then_some((f, now));
+        }
         if should_send(self.last_send, now, done) {
+            if s == Slider::Volume {
+                self.asked_volume.retain(|(_, at)| now.saturating_sub(*at) < VOLUME_ECHO_MS);
+                self.asked_volume.push((f, now));
+            }
             self.act(action);
             self.last_send = if done { None } else { Some(now) };
         }
         true
+    }
+
+    /// The wheel over a slider's card: 5% a notch.
+    fn wheel_slider(&mut self, s: Slider, delta: i32) -> bool {
+        if self.switching.contains(&s) || self.dragging.is_some() {
+            return false;
+        }
+        let level = self.state.as_ref().and_then(|st| match s {
+            Slider::Volume => st.volume.map(|(v, _)| v),
+            Slider::Brightness => st.brightness,
+            Slider::App(_) => None,
+        });
+        let Some(level) = level else { return false };
+        let (percent, rest) = wheel_percent(self.wheel_rest, delta);
+        self.wheel_rest = rest;
+        if percent == 0 {
+            return false;
+        }
+        let level = (level + percent as f32 / 100.0).clamp(0.0, 1.0);
+        self.slide(s, level, true)
+    }
+
+    /// The brightness just after it was changed here, which stays whatever
+    /// Windows says.
+    fn held_light(&self, now: u64) -> Option<(Slider, f32)> {
+        let light = self.asked_light.filter(|(_, at)| now.saturating_sub(*at) < LIGHT_ECHO_MS);
+        light.map(|(v, _)| (Slider::Brightness, v))
+    }
+
+    /// The volume to show when Windows tells of `level`. One asked for here a
+    /// moment ago stands for the newest: quick notches would otherwise count on
+    /// from an older one and lose a step. Any other was changed elsewhere.
+    fn heard_volume(&self, level: f32, now: u64) -> f32 {
+        let ours = self.asked_volume.iter().any(|(v, at)| (v - level).abs() < 0.005 && now.saturating_sub(*at) < VOLUME_ECHO_MS);
+        self.asked_volume.last().filter(|_| ours).map_or(level, |(v, _)| *v)
+    }
+
+    /// A fresh state from the service.
+    fn take(&mut self, s: ControlsState) {
+        self.switching.clear();
+        // Another screen has a brightness of its own, and a change that failed
+        // shows what the screen really has.
+        if s.error.is_some() || self.state.as_ref().is_some_and(|old| old.screen != s.screen) {
+            self.asked_light = None;
+        }
+        if s.error.is_some() {
+            self.asked_volume.clear();
+        }
+        let light = self.held_light(tick_ms());
+        self.state = Some(merged(merged(s, light), self.dragging));
     }
 
     fn pick_output(&mut self, i: usize) -> bool {
@@ -588,6 +692,8 @@ impl ControlsPanel {
             o.default = n == i;
         }
         self.act(ControlAction::OutputDevice(id));
+        self.switching.push(Slider::Volume);
+        self.asked_volume.clear();
         true
     }
 
@@ -1195,6 +1301,10 @@ impl Panel for ControlsPanel {
         // Dropping the service ends its thread.
         self.service = None;
         self.dragging = None;
+        // What was asked for is the old service's: the next one reads anew.
+        self.asked_light = None;
+        self.asked_volume.clear();
+        self.switching = vec![Slider::Volume, Slider::Brightness];
         self.last_send = None;
         self.outputs_open = false;
         self.outputs_scroll = 0.0;
@@ -1205,6 +1315,7 @@ impl Panel for ControlsPanel {
     }
 
     fn draw(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
+        self.cards.clear();
         let Some(st) = self.state.clone() else {
             let t = TextStyle { size: 12.5, color: p.theme.subtext, align: Align::Center, ..TextStyle::default() };
             return p.text(tr("Loading controls…"), area, &t);
@@ -1222,6 +1333,7 @@ impl Panel for ControlsPanel {
             self.draw_outputs(p, left, &st, hits);
         } else {
             let (volume, brightness) = left_cards(left);
+            self.cards = vec![(Slider::Volume, volume), (Slider::Brightness, brightness)];
             self.draw_volume(p, volume, &st, hits);
             self.draw_brightness(p, brightness, &st, hits);
         }
@@ -1254,6 +1366,7 @@ impl Panel for ControlsPanel {
             CtlAction::PickOutput(i) => self.pick_output(*i),
             CtlAction::SwitchScreen => {
                 self.act(ControlAction::SwitchScreen);
+                self.switching.push(Slider::Brightness);
                 false
             }
             CtlAction::SpeakerMute => {
@@ -1271,6 +1384,10 @@ impl Panel for ControlsPanel {
                 true
             }
             CtlAction::More(id) => {
+                if *id == TileId::StudioEffects {
+                    self.act(ControlAction::Open("ms-controlcenter:studioeffects"));
+                    return false;
+                }
                 match detail_kind_of(*id) {
                     Some(kind) => self.open_detail(kind),
                     None => false,
@@ -1309,12 +1426,18 @@ impl Panel for ControlsPanel {
         }
     }
 
-    fn on_hover(&mut self, x: f32, _y: f32) {
+    fn on_hover(&mut self, x: f32, y: f32) {
         self.over_left = x <= self.left_end_x;
+        // A finger scrolls, also on its way over a card.
+        let over = if touch::from_finger() { None } else { self.cards.iter().find(|(_, r)| r.contains(x, y)).map(|(s, _)| *s) };
+        if over != self.over_card {
+            self.over_card = over;
+            self.wheel_rest = 0;
+        }
     }
 
     fn smooth_wheel(&self) -> bool {
-        true
+        self.over_card.is_none()
     }
 
     fn set_scroll(&mut self, offset: f32) {
@@ -1329,7 +1452,16 @@ impl Panel for ControlsPanel {
         }
     }
 
+    fn on_press_end(&mut self, _let_go: bool, _ctx: &mut Ctx) -> bool {
+        // A drag another window took away: no last value follows.
+        self.dragging = None;
+        false
+    }
+
     fn on_wheel(&mut self, delta: i32) -> bool {
+        if let Some(s) = self.over_card {
+            return self.wheel_slider(s, delta);
+        }
         let step = delta as f32 / 120.0 * WHEEL_STEP;
         if self.detail.is_some() {
             self.detail_scroll = (self.detail_scroll - step).max(0.0);
@@ -1354,17 +1486,19 @@ impl Panel for ControlsPanel {
     fn on_event(&mut self, e: &AppEvent, _ctx: &mut Ctx) -> bool {
         match e {
             AppEvent::Controls(s) => {
-                if self.service.as_ref().is_some_and(|v| v.is_old(s)) {
+                // Also one a closed tab's service still sent.
+                if self.service.as_ref().is_none_or(|v| v.is_old(s)) {
                     return false;
                 }
                 self.pending = None;
-                self.state = Some(merged(s.clone(), self.dragging));
+                self.take(s.clone());
                 true
             }
             AppEvent::Volume { level, muted, .. } => {
+                let level = self.heard_volume(*level, tick_ms());
                 let Some(st) = &mut self.state else { return false };
                 if !matches!(self.dragging, Some((Slider::Volume, _))) {
-                    st.volume = Some((*level, *muted));
+                    st.volume = Some((level, *muted));
                 }
                 true
             }
@@ -1374,8 +1508,10 @@ impl Panel for ControlsPanel {
                 true
             }
             AppEvent::Brightness(b) => {
+                let held = self.dragging.filter(|(s, _)| *s == Slider::Brightness).or(self.held_light(tick_ms()));
                 let Some(st) = &mut self.state else { return false };
-                if !matches!(self.dragging, Some((Slider::Brightness, _))) {
+                // Windows tells of the built-in screen only.
+                if held.is_none() && !matches!(st.screen, Some(super::display::Screen::External(_))) {
                     st.brightness = Some(f32::from(*b) / 100.0);
                 }
                 true
@@ -1471,6 +1607,109 @@ mod tests {
     }
 
     #[test]
+    fn the_wheel_over_a_card_turns_its_slider_and_elsewhere_the_pages() {
+        let mut c = ControlsPanel::new();
+        c.state = Some(ControlsState { volume: Some((0.5, false)), brightness: Some(0.5), ..state() });
+        let area = RectF { x: 0.0, y: 0.0, w: 528.0, h: 202.0 };
+        crate::ui::painter::shot::take("controls-wheel", 528, 202, |p| c.draw(p, area, &mut Vec::new()));
+        let levels = |c: &ControlsPanel| {
+            let st = c.state.as_ref().unwrap();
+            ((st.volume.unwrap().0 * 100.0).round() as i32, (st.brightness.unwrap() * 100.0).round() as i32)
+        };
+        let cards = c.cards.clone();
+        let over = |c: &mut ControlsPanel, r: RectF, delta: i32| {
+            c.on_hover(r.x + r.w / 2.0, r.y + r.h / 2.0);
+            c.on_wheel(delta)
+        };
+        assert!(over(&mut c, cards[0].1, 120));
+        assert_eq!(levels(&c), (55, 50));
+        assert!(over(&mut c, cards[1].1, -120));
+        assert_eq!(levels(&c), (55, 45));
+        assert!(!c.smooth_wheel(), "the pages don't glide with it");
+        assert!(over(&mut c, cards[1].1, -120 * 100));
+        assert_eq!(levels(&c), (55, 0), "it stops at the end");
+        c.on_hover(500.0, 60.0);
+        assert!(c.smooth_wheel());
+        c.on_wheel(-120);
+        assert_eq!(levels(&c), (55, 0), "over the tiles the sliders stay");
+    }
+
+    #[test]
+    fn small_wheel_movements_add_up_to_whole_percents() {
+        assert_eq!(wheel_percent(0, 120), (5, 0));
+        assert_eq!(wheel_percent(0, -240), (-10, 0));
+        assert_eq!(wheel_percent(0, 7), (0, 7));
+        assert_eq!(wheel_percent(20, 8), (1, 4));
+        assert_eq!(wheel_percent(-20, -8), (-1, -4));
+    }
+
+    #[test]
+    fn late_word_of_an_older_brightness_does_not_pull_the_wheel_back() {
+        let mut c = ControlsPanel::new();
+        c.state = Some(state());
+        assert!(c.wheel_slider(Slider::Brightness, 120));
+        let (level, at) = c.asked_light.unwrap();
+        assert!((level - 0.55).abs() < 1e-6);
+        assert_eq!(c.held_light(at + LIGHT_ECHO_MS - 1), Some((Slider::Brightness, level)));
+        assert_eq!(merged(state(), c.held_light(at)).brightness, Some(level));
+        // Later on, a change made elsewhere shows again.
+        assert_eq!(c.held_light(at + LIGHT_ECHO_MS), None);
+        // Dragging the volume meanwhile doesn't let it go.
+        c.dragging = Some((Slider::Volume, 0.3));
+        c.take(ControlsState { volume: Some((0.5, false)), ..state() });
+        let st = c.state.as_ref().unwrap();
+        assert_eq!((st.volume, st.brightness), (Some((0.3, false)), Some(level)));
+    }
+
+    #[test]
+    fn late_word_of_an_older_volume_does_not_lose_a_notch() {
+        let mut c = ControlsPanel::new();
+        c.state = Some(ControlsState { volume: Some((0.5, false)), ..state() });
+        assert!(c.wheel_slider(Slider::Volume, 120) && c.wheel_slider(Slider::Volume, 120));
+        let (level, at) = *c.asked_volume.last().unwrap();
+        assert!((level - 0.6).abs() < 1e-6);
+        assert_eq!(c.heard_volume(0.55, at), level, "the first notch, told late");
+        assert_eq!(c.heard_volume(0.3, at), 0.3, "changed elsewhere");
+        assert_eq!(c.heard_volume(0.55, at + VOLUME_ECHO_MS), 0.55, "later on also to one of those");
+        // Another output has a level of its own.
+        c.switching = vec![Slider::Volume, Slider::Brightness];
+        assert!(!c.wheel_slider(Slider::Volume, 120) && !c.wheel_slider(Slider::Brightness, 120));
+        c.take(state());
+        // A slider being dragged stays with the pointer, whatever the wheel does.
+        c.dragging = Some((Slider::Volume, 0.4));
+        assert!(!c.wheel_slider(Slider::Volume, 120) && !c.wheel_slider(Slider::Brightness, 120));
+        assert_eq!(c.dragging, Some((Slider::Volume, 0.4)));
+    }
+
+    #[test]
+    fn the_brightness_kept_is_the_last_one_and_only_this_screens() {
+        use crate::controls::display::Screen;
+        let on = |screen, level| ControlsState { brightness: Some(level), screen: Some(screen), screens: 2, ..state() };
+        let mut c = ControlsPanel::new();
+        c.state = Some(on(Screen::BuiltIn, 0.5));
+        let light = |c: &ControlsPanel| c.state.as_ref().unwrap().brightness;
+        assert!(c.wheel_slider(Slider::Brightness, 120));
+        // Dragged elsewhere right after: that is what counts.
+        assert!(c.slide(Slider::Brightness, 0.2, false) && c.slide(Slider::Brightness, 0.2, true));
+        c.take(on(Screen::BuiltIn, 0.55));
+        assert_eq!(light(&c), Some(0.2));
+        // A drag another window took away doesn't bring back the one before it.
+        assert!(c.slide(Slider::Brightness, 0.4, false));
+        c.dragging = None;
+        c.take(on(Screen::BuiltIn, 0.4));
+        assert_eq!(light(&c), Some(0.4));
+        // The next screen starts from its own, once that is known.
+        c.switching.push(Slider::Brightness);
+        assert!(!c.wheel_slider(Slider::Brightness, 120));
+        c.take(on(Screen::External(0), 0.8));
+        assert_eq!(light(&c), Some(0.8));
+        // A change that failed isn't kept either.
+        assert!(c.wheel_slider(Slider::Brightness, 120));
+        c.take(ControlsState { error: Some("no".into()), ..on(Screen::External(0), 0.8) });
+        assert_eq!(light(&c), Some(0.8));
+    }
+
+    #[test]
     fn slider_values_go_out_at_most_every_33ms_but_always_on_release() {
         assert!(should_send(None, 1000, false));
         assert!(!should_send(Some(1000), 1020, false));
@@ -1536,6 +1775,18 @@ mod tests {
         assert_eq!(flip(&mut st, TileId::Bluetooth), Some(ControlAction::Bluetooth(true)));
         assert_eq!(st.bluetooth, Some(true));
         assert_eq!(flip(&mut st, TileId::Mic), Some(ControlAction::MicMute(true)));
+    }
+
+    #[test]
+    fn the_studio_effects_tile_is_only_where_the_pc_has_it() {
+        assert!(!tiles(&state()).iter().any(|t| t.id == TileId::StudioEffects));
+        let st = ControlsState { studio_effects: true, ..state() };
+        let tile = tiles(&st).into_iter().find(|t| t.id == TileId::StudioEffects).expect("tile");
+        assert_eq!(tile.kind, TileKind::Open(false));
+        assert_eq!(tile.state, TileState::Off);
+        // Not a switch: flipping it does nothing.
+        let mut st = st;
+        assert_eq!(flip(&mut st, TileId::StudioEffects), None);
     }
 
     #[test]

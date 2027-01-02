@@ -6,7 +6,7 @@
 //! busy Explorer never holds up the bar.
 
 use std::cell::RefCell;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, mpsc};
 use std::thread::JoinHandle;
 use std::time::Duration;
@@ -23,7 +23,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{PCWSTR, w};
 
-use super::parse::{NIF_ICON, NIM_ADD, NIM_MODIFY, TrayId, TrayMsg, parse_icon_query, parse_tray};
+use super::settings::read_settings;
+use super::parse::{NIF_ICON, NIM_ADD, NIM_MODIFY, NIM_SETVERSION, TrayId, TrayMsg, parse_icon_query, parse_tray};
 use super::store::{TrayIcon, TrayStore};
 use super::held::{self, Finder, Whose};
 use super::wide_handle;
@@ -32,18 +33,27 @@ use crate::layout::RectI;
 use crate::log;
 use crate::taskbar::explorer;
 
+static NEXT_ICON_ID: AtomicU64 = AtomicU64::new(1);
+
 /// An icon's picture: our own copy, destroyed with the last reference.
 #[derive(Debug)]
-pub struct OwnedIcon(isize);
+pub struct OwnedIcon {
+    handle: isize,
+    id: u64,
+}
 
 impl OwnedIcon {
     /// Takes over `h`, which must be ours to destroy.
     pub fn new(h: HICON) -> OwnedIcon {
-        OwnedIcon(h.0 as isize)
+        OwnedIcon { handle: h.0 as isize, id: NEXT_ICON_ID.fetch_add(1, Ordering::Relaxed) }
     }
 
     pub fn handle(&self) -> HICON {
-        HICON(self.0 as *mut _)
+        HICON(self.handle as *mut _)
+    }
+
+    pub fn id(&self) -> u64 {
+        self.id
     }
 }
 
@@ -78,6 +88,8 @@ thread_local! {
 /// taken from Windows' taskbar, and then to answer when asked again. Several
 /// times: at sign-in everything starts at once, and slowly.
 const ADOPT_AFTER: [Duration; 4] = [Duration::from_secs(3), Duration::from_secs(5), Duration::from_secs(15), Duration::from_secs(40)];
+/// How often an app that hasn't said where its clicks go is asked after that.
+const ASK_AGAIN: u32 = 3;
 /// After that, how often the icons only Windows' taskbar is told about are
 /// checked: Explorer adds and removes its own (Bluetooth's) without us.
 const FOLLOW_EVERY: Duration = Duration::from_secs(5);
@@ -152,16 +164,22 @@ impl TrayHost {
                 if shared.stopping.load(Ordering::SeqCst) {
                     return;
                 }
+                refresh_adopted(&shared, &mut finder);
                 adopt_missing(&shared, &mut finder);
                 ask_silent(&shared, HWND(hwnd as *mut _));
             }
+            let mut asked = Vec::new();
             for look in 1u32.. {
                 std::thread::sleep(FOLLOW_EVERY);
                 if shared.stopping.load(Ordering::SeqCst) {
                     return;
                 }
                 sweep_dead(&shared);
-                follow_explorer(&shared, HWND(hwnd as *mut _), &mut finder, whose_turn(look));
+                follow_explorer(&shared, &mut finder, whose_turn(look));
+                let silent = lock(&shared.store).silent();
+                if still_to_ask(&silent, &mut asked) {
+                    ask_silent(&shared, HWND(hwnd as *mut _));
+                }
             }
         });
         if let Err(e) = spawned {
@@ -294,10 +312,10 @@ fn link_band(hwnd: HWND) {
 
 /// The answers go to the first `Shell_TrayWnd`, so ours is put there first.
 fn ask_silent(shared: &Shared, hwnd: HWND) {
-    let owners: Vec<u32> = {
+    let owners: Vec<(u32, String)> = {
         let store = lock(&shared.store);
         let silent = store.silent();
-        store.icons().iter().filter(|i| silent.contains(&i.id)).map(|i| i.hwnd).collect()
+        store.icons().iter().filter(|i| silent.contains(&i.id)).map(|i| (i.hwnd, i.exe.clone())).collect()
     };
     if !owners.is_empty() {
         log::debug(&format!("tray: asking about {} icon(s) that can't be clicked", owners.len()));
@@ -306,8 +324,25 @@ fn ask_silent(shared: &Shared, hwnd: HWND) {
     }
 }
 
+/// Whether one of the `silent` icons is still to be asked about, which then
+/// counts in `asked`. What an app says about its icon is several messages, and
+/// any of them can go to Windows' taskbar; but some never answer.
+fn still_to_ask(silent: &[TrayId], asked: &mut Vec<(TrayId, u32)>) -> bool {
+    asked.retain(|(id, _)| silent.contains(id));
+    for id in silent {
+        if !asked.iter().any(|(a, _)| a == id) {
+            asked.push((*id, 0));
+        }
+    }
+    let due = asked.iter().any(|(_, n)| *n < ASK_AGAIN);
+    if due {
+        asked.iter_mut().for_each(|(_, n)| *n += 1);
+    }
+    due
+}
+
 /// Drops the taken icons Explorer let go of and takes any new ones.
-fn follow_explorer(shared: &Shared, hwnd: HWND, finder: &mut Finder, whose: Whose) {
+fn follow_explorer(shared: &Shared, finder: &mut Finder, whose: Whose) {
     let Some(explorer) = explorer::explorer_main_tray() else { return };
     // Asked outside the lock: Explorer may be slow.
     let adopted = lock(&shared.store).adopted();
@@ -323,8 +358,25 @@ fn follow_explorer(shared: &Shared, hwnd: HWND, finder: &mut Finder, whose: Whos
         log::debug(&format!("tray: {} icon(s) Windows' taskbar let go of", gone.len()));
         shared.tx.send(AppEvent::TrayChanged);
     }
-    if adopt_from(shared, explorer, finder, whose) > 0 {
-        ask_silent(shared, hwnd);
+    refresh_adopted(shared, finder);
+    adopt_from(shared, explorer, finder, whose);
+}
+
+/// Re-reads saved `IconSnapshot` / `InitialTooltip` values for adopted icons
+/// that have not received a live `NIM_ICON` yet.
+fn refresh_adopted(shared: &Shared, finder: &mut Finder) {
+    let snapshot_ids = lock(&shared.store).snapshot_backed();
+    let updates = finder.refresh(&snapshot_ids);
+    if updates.is_empty() {
+        return;
+    }
+    let refreshed = {
+        let mut store = lock(&shared.store);
+        updates.into_iter().filter(|(id, icon, tip)| store.refresh_adopted(*id, icon.clone(), tip.clone())).count()
+    };
+    if refreshed > 0 {
+        log::debug(&format!("tray: {refreshed} adopted icon(s) refreshed from Windows' taskbar"));
+        shared.tx.send(AppEvent::TrayChanged);
     }
 }
 
@@ -349,7 +401,23 @@ fn adopt_from(shared: &Shared, explorer: HWND, finder: &mut Finder, whose: Whose
         log::debug(&format!("tray: {added} icon(s) taken from Windows' taskbar"));
         shared.tx.send(AppEvent::TrayChanged);
     }
+    if whose == Whose::Everyone {
+        fill_blank(shared, finder);
+    }
     added
+}
+
+/// Icons that came without a picture get the one Windows keeps of them: at
+/// sign-in it may not have been saved yet when an icon was taken, and an app
+/// seldom sends its picture twice (WhatsApp's slot stayed empty).
+fn fill_blank(shared: &Shared, finder: &Finder) {
+    let blank = lock(&shared.store).blank();
+    let pictures = finder.pictures(&blank);
+    let filled = pictures.into_iter().filter(|(id, p)| lock(&shared.store).fill(*id, p.clone())).count();
+    if filled > 0 {
+        log::debug(&format!("tray: {filled} empty icon(s) given Windows' picture"));
+        shared.tx.send(AppEvent::TrayChanged);
+    }
 }
 
 /// The tray thread: our windows, then their messages until `stop`.
@@ -485,8 +553,12 @@ fn on_icon(m: &TrayMsg, wp: WPARAM, lp: LPARAM) -> LRESULT {
         return forward(WM_COPYDATA, wp, lp);
     };
     let answer = forward(WM_COPYDATA, wp, lp);
+    if !accepted && m.op == NIM_SETVERSION {
+        // Of an icon only Windows' taskbar knows.
+        accepted = answer.0 != 0;
+    }
     if !accepted && m.op == NIM_MODIFY && answer.0 != 0 {
-        let exe = exe_of(m.hwnd);
+        let exe = exe_of_icon(m);
         let taken = SHARED.with_borrow(|s| s.as_ref().is_some_and(|s| lock(&s.store).take_missed(m, icon, &exe)));
         (accepted, changed) = (true, taken);
     }
@@ -504,8 +576,23 @@ fn with_usable_picture(m: &TrayMsg, copied: bool) -> TrayMsg {
 }
 
 fn copy_icon(v: u32) -> Option<Arc<OwnedIcon>> {
-    let copy = unsafe { CopyIcon(HICON(wide_handle(v) as *mut _)) }.ok()?;
-    Some(Arc::new(OwnedIcon(copy.0 as isize)))
+    match unsafe { CopyIcon(HICON(wide_handle(v) as *mut _)) } {
+        Ok(copy) => Some(Arc::new(OwnedIcon::new(copy))),
+        Err(e) => {
+            log::debug(&format!("tray: CopyIcon failed for handle {v:#x}: {e}"));
+            None
+        }
+    }
+}
+
+/// The program of the icon `m` is about. A change may name its GUID alone
+/// (WhatsApp's do): then Windows' settings know the program.
+fn exe_of_icon(m: &TrayMsg) -> String {
+    let exe = exe_of(m.hwnd);
+    match m.guid {
+        Some(g) if exe.is_empty() => read_settings().unwrap_or_default().into_iter().find(|s| s.guid == Some(g)).map(|s| s.exe).unwrap_or_default(),
+        _ => exe,
+    }
 }
 
 /// The program of the window an icon belongs to.
@@ -557,6 +644,18 @@ mod tests {
         assert_eq!(turns.iter().filter(|t| **t == Whose::Everyone).count(), 2);
         assert_eq!((turns[0], turns[5], turns[11]), (Whose::Explorer, Whose::Everyone, Whose::Everyone));
         assert_eq!(FOLLOW_EVERY * EVERYONE, Duration::from_secs(30));
+    }
+
+    #[test]
+    fn an_app_that_never_answers_is_asked_only_a_few_times() {
+        let (a, b) = (TrayId::Window(1, 1), TrayId::Guid(2));
+        let mut asked = Vec::new();
+        assert!(!still_to_ask(&[], &mut asked));
+        let times = (0..10).filter(|_| still_to_ask(&[a], &mut asked)).count();
+        assert_eq!(times, ASK_AGAIN as usize);
+        assert!(still_to_ask(&[a, b], &mut asked), "a new one is asked about");
+        // It answered, and later went silent again.
+        assert!(!still_to_ask(&[], &mut asked) && still_to_ask(&[a], &mut asked));
     }
 
     #[test]

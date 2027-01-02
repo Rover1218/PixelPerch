@@ -146,9 +146,10 @@ settings stay in a `data` folder beside it, and updates replace it where it is.
 ## The island
 
 Point at the pill to open it. Right-click PixelPerch's icon near the clock for
-Settings. Every tab can be switched on or off there. PixelPerch speaks 14
-languages: English, Deutsch, Español, Français, हिन्दी, 日本語, 한국어, Português
-(Brasil), Русский, Türkçe, Tiếng Việt, Українська, 简体中文, 繁體中文 and עברית. It follows
+Settings. Every tab can be switched on or off there. PixelPerch speaks 17
+languages: English, Deutsch, Español, Français, हिन्दी, Italiano, 日本語, 한국어,
+Português (Brasil), Русский, Türkçe, Tiếng Việt, Українська, 简体中文, 繁體中文,
+עברית and فارسی. It follows
 Windows, or pick one in **Settings, General**.
 
 | | |
@@ -156,7 +157,7 @@ Windows, or pick one in **Settings, General**.
 | **Music**: whatever plays on your PC, with a seek bar, volume and, if you like, synced lyrics, on the closed island too, where they can stay over maximised windows. When several apps have something playing, dots switch between them.<br>![Music](docs/pictures/music.png) | **Search** (Alt+Space): apps, settings and files. Windows' own tools such as Device Manager are found too, and an open app comes to the front. Paste a path, and Enter opens that file or folder. With nothing typed, the last 10 things you opened.<br>![Search](docs/pictures/search.png) |
 | **AI**: ChatGPT, Claude, Gemini and others, one click away in your browser. Drag the tiles into your own order.<br>![AI](docs/pictures/ai.png) | **Calendar**: the month, and reminders. Write "call mum 6pm", and the island tells you then.<br>![Calendar](docs/pictures/calendar.png) |
 | **Notes**: write something down. It is saved by itself.<br>![Notes](docs/pictures/notes.png) | **File shelf**: drop files on the island, go to another folder or app, and drag them out again.<br>![File shelf](docs/pictures/shelf.png) |
-| **Widgets**: weather, your drives and a timer.<br>![Widgets](docs/pictures/widgets.png) | **Wallpapers**: sections such as Calm, Nature and Space, cut to your screen. "Daily" brings a new one every day.<br>![Wallpapers](docs/pictures/wallpapers.png) |
+| **Widgets**: weather, your drives and a timer (+ adds your own minutes on top of its list, × takes them off).<br>![Widgets](docs/pictures/widgets.png) | **Wallpapers**: sections such as Calm, Nature and Space, cut to your screen. "Daily" brings a new one every day.<br>![Wallpapers](docs/pictures/wallpapers.png) |
 | **Tools**: screenshots, and files into other formats.<br>![Tools](docs/pictures/tools.png) | **Task Manager**: what your PC is doing (the NPU too, if it has one), and an ✕ to end an app.<br>![Task Manager](docs/pictures/taskmgr.png) |
 | **Screen time**: how long you used each app, today, in the last 7 days, and by month and year if you keep it longer than 2 weeks.<br>![Screen time](docs/pictures/screentime.png) | **Clipboard**: what you copied, to paste, pin, search or drag out.<br>![Clipboard](docs/pictures/clipboard.png) |
 | **Notifications**: the same ones as in Windows' notification centre. A small count on the closed island says how many are new; click one to open its app, or swipe it aside. A button turns Windows' Do Not Disturb on and off; while it is on, nothing pops up.<br>![Notifications](docs/pictures/notifications.png) | **Quick Controls**: volume, brightness, Wi-Fi, Bluetooth, night light and more.<br>![Quick Controls](docs/pictures/controls.png) |
@@ -198,6 +199,7 @@ one, or follow the mouse.
 | Alt+Space | Search. Enter opens, Ctrl+Enter shows the file's folder, Ctrl+Backspace deletes a word, Esc closes |
 | Ctrl+Print Screen | Screenshot: drag over an area or click a window; Enter takes the whole screen, Esc nothing |
 | Ctrl+Shift+Space, or Alt+` | Opens and closes the island. Off at first: **Settings, Behaviour**, "Open island key" |
+| Alt+1, Alt+2… | Opens the first tabs, and closes the island again. Off at first: **Settings, Behaviour**, "Tab keys" says how many tabs get one, up to 9 |
 | Space on a file in Explorer | Preview |
 | Win+1 to Win+9 | The dock's apps, while the dock is on |
 | Windows key, Win+S | The dock's own Start and Search, once you choose them |
@@ -205,6 +207,8 @@ one, or follow the mouse.
 
 Search and screenshots can have other keys, or none, in Settings. Alt+Space
 normally opens a window's menu; that comes back when you pick another key.
+With the dock on, **Settings, Tabs, Search key opens** lets the search key open
+the dock's own Search instead of the island's.
 
 ### Reminders
 
@@ -272,7 +276,7 @@ with a password, and videos Windows can't play, can't be converted.
 
 A click on a tile switches it. The **›** opens a page inside the island: Wi-Fi
 networks, Bluetooth devices, accessibility, projecting and casting. Scroll over
-the tiles for the second page. What your PC doesn't have, such as Wi-Fi on a
+the tiles for the second page, and over volume or brightness to change it. What your PC doesn't have, such as Wi-Fi on a
 desktop with a cable, is grey and comes last. On the sound page, each app has a
 volume and a mute button of its own.
 
@@ -288,9 +292,11 @@ Windows' taskbar:
 - with several screens: all apps on each dock, or only the ones open there
 - tray icons (on the main screen or on every one), battery, microphone, and a
   clock if you want one
+- the Wi-Fi networks around, to switch between, on a click on the network icon
 - unread notifications counted on the apps
 - the Recycle Bin, if you want it: click to open, drop files on it to delete them
 - at the bottom, top, left or right, on one screen or all
+- its icons in the middle, or from the left as in older Windows (**Icon alignment**)
 - hanging from the edge like the island, or floating
 - hidden while a window is maximised, always, or never; an app that flashes for
   attention brings it out for a few seconds, or it stays out until you have seen

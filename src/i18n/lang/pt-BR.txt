@@ -376,7 +376,7 @@ Open data folder	Abrir pasta de dados
 Open height	Altura (aberta)
 Open width	Largura (aberta)
 Open {}	Abrir {}
-Opens the Search tab from any app	Abre a guia Pesquisar de qualquer aplicativo
+Opens Search from any app	Abre a pesquisa de qualquer aplicativo
 Over maximised windows	Sobre janelas maximizadas
 PC screen only	Somente tela do PC
 Paired	Emparelhado
@@ -518,6 +518,7 @@ Sticky keys	Teclas de aderência
 Sticky keys aren't available	Teclas de aderência não disponíveis
 Stopped; the rest wasn't converted	Parado; o resto não foi convertido
 Storage	Armazenamento
+Studio effects	Efeitos de Estúdio
 Sunset	Pôr do sol
 Synced lyrics	Letras sincronizadas
 System properties	Propriedades do sistema
@@ -713,6 +714,8 @@ Wider while music plays, with the title and artist beside the cover	Mais larga e
 Windows go under the dock	Janelas passam sob o dock
 With Auto-hide off: maximised windows fill the screen	Com Ocultar automaticamente desativado: janelas maximizadas ocupam a tela inteira
 Line on Show desktop	Linha no Mostrar área de trabalho
+Live window preview	Prévia ao vivo da janela
+Show the full window while hovering over its dock preview	Mostrar a janela inteira ao passar o ponteiro sobre a prévia no dock
 Without it, the strip lights up only under the pointer	Sem ela, a faixa só se acende sob o ponteiro
 Volume with the wheel	Volume com a roda do mouse
 Scroll over the dock to turn the volume	Role sobre o dock para mudar o volume
@@ -801,6 +804,8 @@ Turn on PixelPerch's taskbar to choose them here.	Ative a barra de tarefas do Pi
 Hidden	Oculta
 Centred	Centralizado
 From the top	No topo
+Icon alignment	Alinhamento dos ícones
+On a dock at the bottom or top: in the middle, or from the left	Em um dock embaixo ou em cima: no meio ou a partir da esquerda
 Icons on a side dock	Ícones em um dock lateral
 Start at the top and add below, or centred along the side	Começar no topo e adicionar embaixo, ou centralizar ao longo da lateral
 Player doesn't report progress	O player não informa o progresso
@@ -845,3 +850,10 @@ Pin lyrics over maximised windows	Fixar a letra sobre janelas maximizadas
 Keep closed-island lyrics visible instead of shrinking to a thin line	A ilha fechada continua mostrando a letra em vez de se reduzir a uma linha fina
 Stay visible on notifications	Manter visível com notificações
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	Com Ocultar automaticamente ativado: mantém o dock visível enquanto um aplicativo tiver notificações não lidas ou piscar
+Tab keys	Teclas das guias
+Tabs that Alt+1, Alt+2… open; 0 is off	Guias que Alt+1, Alt+2… abrem; 0 desativa
+Search key opens	A tecla de pesquisa abre
+The Search tab, or the dock's own Search while the dock is on	A guia Pesquisar ou, com o dock ativado, a pesquisa própria do dock
+Dock	Dock
+Lyrics timing	Sincronização da letra
+Milliseconds to show lyrics earlier; negative shows them later	Milissegundos para mostrar a letra antes; negativo mostra depois

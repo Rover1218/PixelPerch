@@ -262,6 +262,8 @@ LibreOffice isn't there any more	LibreOffice artık yüklü değil
 LibreOffice took too long	LibreOffice çok uzun sürdü
 Light	Açık
 Line on Show desktop	“Masaüstünü göster” çizgisi
+Live window preview	Canlı pencere önizlemesi
+Show the full window while hovering over its dock preview	Dock önizlemesinin üzerine gelince pencerenin tamamını göster
 Links	Bağlantılar
 Live captions	Canlı altyazılar
 Loading controls…	Denetimler yükleniyor…
@@ -395,7 +397,7 @@ Open height	Yükseklik (açık)
 Open network	Açık ağ
 Open width	Genişlik (açık)
 Open {}	{} sayfasını aç
-Opens the Search tab from any app	Arama sekmesini her uygulamadan açar
+Opens Search from any app	Aramayı her uygulamadan açar
 Over maximised windows	Ekranı kaplayan pencerelerin üstünde
 PC screen only	Yalnızca bilgisayar ekranı
 Paired	Eşleştirildi
@@ -507,6 +509,7 @@ Sticky keys	Yapışkan Tuşlar
 Sticky keys aren't available	Yapışkan Tuşlar kullanılamıyor
 Stopped; the rest wasn't converted	Durduruldu; kalanlar dönüştürülmedi
 Storage	Depolama
+Studio effects	Stüdyo efektleri
 Sunset	Gün batımı
 Synced lyrics	Eşitlenmiş şarkı sözleri
 System properties	Sistem özellikleri
@@ -801,6 +804,8 @@ Turn on PixelPerch's taskbar to choose them here.	Buradan seçmek için PixelPer
 Hidden	Gizli
 Centred	Ortada
 From the top	Üstte
+Icon alignment	Simge hizalaması
+On a dock at the bottom or top: in the middle, or from the left	Alttaki veya üstteki dock'ta: ortada ya da soldan başlayarak
 Icons on a side dock	Dikey dock'ta simgeler
 Start at the top and add below, or centred along the side	Üstten başlar, yenileri altına eklenir; ya da kenarın ortasında durur
 Player doesn't report progress	Oynatıcı ilerleme bilgisi bildirmiyor
@@ -845,3 +850,10 @@ Pin lyrics over maximised windows	Şarkı sözlerini ekranı kaplayan pencereler
 Keep closed-island lyrics visible instead of shrinking to a thin line	Kapalı ada ince bir çizgiye dönüşmek yerine şarkı sözlerini göstermeye devam eder
 Stay visible on notifications	Bildirimlerde görünür kal
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	Otomatik gizleme açıkken: bir uygulamanın okunmamış bildirimi varken veya yanıp sönerken görev çubuğunu görünür tutar
+Tab keys	Sekme tuşları
+Tabs that Alt+1, Alt+2… open; 0 is off	Alt+1, Alt+2… ile açılan sekmeler; 0 kapalı
+Search key opens	Arama tuşu şunu açar
+The Search tab, or the dock's own Search while the dock is on	Arama sekmesini veya dock açıkken dock'un kendi aramasını
+Dock	Dock
+Lyrics timing	Şarkı sözü zamanlaması
+Milliseconds to show lyrics earlier; negative shows them later	Sözleri erken göstermek için milisaniye; negatif daha geç gösterir

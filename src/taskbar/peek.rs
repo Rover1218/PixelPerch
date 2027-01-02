@@ -21,6 +21,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{BOOL, PCWSTR, Result, w};
 
 use super::geometry::{self, Side};
+use super::live::LivePreview;
 use crate::config::{Rgba, Theme};
 use crate::layout::{RectF, RectI};
 use crate::log;
@@ -102,6 +103,10 @@ pub enum PeekHit {
 pub fn hit(cards: &[Card], x: f32, y: f32) -> Option<PeekHit> {
     let i = cards.iter().position(|c| c.rect.contains(x, y))?;
     Some(if cards[i].close.contains(x, y) { PeekHit::Close(i) } else { PeekHit::Open(i) })
+}
+
+fn live_target(cards: &[Card], x: f32, y: f32) -> Option<usize> {
+    cards.iter().position(|c| c.picture.contains(x, y))
 }
 
 /// A window's live picture; unregistered when dropped.
@@ -190,6 +195,8 @@ pub struct Peek {
     pub pressed: Option<(PeekHit, bool)>,
     pub failed_close: Option<usize>,
     pub tracking: bool,
+    /// The thumbnail currently under the pointer, while its debounce runs.
+    pub pending_live: Option<usize>,
     /// Looks in a row that found the pointer elsewhere.
     pub away: u32,
     cards: Vec<Card>,
@@ -197,6 +204,7 @@ pub struct Peek {
     scale: f32,
     /// Dropped before the window they are on.
     thumbs: Vec<Option<Thumb>>,
+    live: Option<LivePreview>,
 }
 
 /// What to show and where.
@@ -252,11 +260,13 @@ impl Peek {
             pressed: None,
             failed_close: None,
             tracking: false,
+            pending_live: None,
             away: 0,
             cards,
             visual,
             scale: s,
             thumbs: Vec::new(),
+            live: None,
         };
         peek.add_pictures();
         Ok(peek)
@@ -301,6 +311,44 @@ impl Peek {
     /// What is under a client point (physical px).
     pub fn hit(&self, x: i32, y: i32) -> Option<PeekHit> {
         hit(&self.cards, x as f32 / self.scale, y as f32 / self.scale)
+    }
+
+    /// A thumbnail's picture area, not its title or close button.
+    pub fn live_target(&self, x: i32, y: i32) -> Option<usize> {
+        let (x, y) = (x as f32 / self.scale, y as f32 / self.scale);
+        live_target(&self.cards, x, y)
+    }
+
+    pub fn show_live(&mut self, index: usize, dock: HWND) {
+        let Some(&source) = self.windows.get(index) else { return };
+        if self.live.is_none() {
+            self.live = match LivePreview::new() {
+                Ok(live) => Some(live),
+                Err(e) => {
+                    log::debug(&format!("taskbar live preview window failed: {e}"));
+                    return;
+                }
+            };
+        }
+        let shown = self
+            .live
+            .as_mut()
+            .is_some_and(|live| live.show(HWND(source as *mut _), dock, self.hwnd));
+        if !shown {
+            self.live = None;
+        }
+    }
+
+    pub fn live_shows(&self, index: usize) -> bool {
+        self.windows.get(index).is_some_and(|h| self.live.as_ref().is_some_and(|live| live.shows(*h)))
+    }
+
+    pub fn live_active(&self) -> bool {
+        self.live.as_ref().is_some_and(LivePreview::is_active)
+    }
+
+    pub fn hide_live(&mut self) {
+        self.live = None;
     }
 
     /// Lights up the card, or its close button, under the pointer.
@@ -368,6 +416,9 @@ mod tests {
         assert_eq!(hit(&c, x, y), Some(PeekHit::Close(1)));
         let (x, y) = mid(c[0].picture);
         assert_eq!(hit(&c, x, y), Some(PeekHit::Open(0)));
+        assert_eq!(live_target(&c, x, y), Some(0));
+        let (x, y) = mid(c[0].title);
+        assert_eq!(live_target(&c, x, y), None);
         assert_eq!(hit(&c, 1.0, 1.0), None);
     }
 }

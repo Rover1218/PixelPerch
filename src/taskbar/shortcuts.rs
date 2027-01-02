@@ -191,12 +191,17 @@ pub fn is_shell_host_exe(path: &str) -> bool {
     )
 }
 
+/// Whether `class` is the Windows desktop (`Progman` / `WorkerW`).
+pub fn is_desktop_class(class: &str) -> bool {
+    matches!(class, "Progman" | "WorkerW")
+}
+
 /// Whether `front` is currently a recognised Windows shell panel.
 pub fn is_shell_panel_window(front: HWND) -> bool {
     if front.is_invalid() {
         return false;
     }
-    if winwatch::shell_panel_in_front().is_some() || quick::is_open() {
+    if is_desktop_class(&winwatch::class_of(front)) || winwatch::shell_panel_in_front().is_some() || quick::is_open() {
         return true;
     }
     winwatch::program_of(front.0 as isize).is_some_and(|p| is_shell_host_exe(&p))
@@ -536,5 +541,13 @@ mod tests {
         let raw = hwnd;
         drop(handoff);
         assert!(!unsafe { IsWindow(Some(raw)) }.as_bool(), "must destroy window on drop");
+    }
+
+    #[test]
+    fn desktop_windows_are_recognised_as_shell_surface() {
+        assert!(is_desktop_class("Progman"));
+        assert!(is_desktop_class("WorkerW"));
+        assert!(!is_desktop_class("CabinetWClass"));
+        assert!(!is_desktop_class("Chrome_WidgetWin_1"));
     }
 }

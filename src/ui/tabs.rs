@@ -111,9 +111,13 @@ impl TabWheel {
     }
 }
 
-/// The tab `step` away from `active` among `count`, stopping at the ends.
+/// The tab `step` away from `active` among `count`, wrapping around at the ends.
 pub fn step_tab(active: usize, count: usize, step: i32) -> usize {
-    (active as i64 + step as i64).clamp(0, count.saturating_sub(1) as i64) as usize
+    if count == 0 {
+        return 0;
+    }
+    let n = count as i128;
+    ((active % count) as i128 + i128::from(step)).rem_euclid(n) as usize
 }
 
 #[cfg(test)]
@@ -140,13 +144,19 @@ mod tests {
     }
 
     #[test]
-    fn one_wheel_notch_moves_one_tab_and_stops_at_the_ends() {
+    fn one_wheel_notch_moves_one_tab_and_wraps_at_the_ends() {
         let mut w = TabWheel::default();
         assert_eq!(w.turn(120), 1);
         assert_eq!(step_tab(0, 5, 1), 1);
-        assert_eq!(step_tab(4, 5, 1), 4);
-        assert_eq!(step_tab(0, 5, -1), 0);
+        assert_eq!(step_tab(4, 5, 1), 0);
+        assert_eq!(step_tab(0, 5, -1), 4);
         assert_eq!(step_tab(3, 5, -1), 2);
+        assert_eq!(step_tab(4, 5, 2), 1);
+        assert_eq!(step_tab(1, 5, -3), 3);
+        assert_eq!(step_tab(0, 1, 1), 0);
+        assert_eq!(step_tab(0, 1, -1), 0);
+        assert_eq!(step_tab(0, 0, 1), 0);
+        assert_eq!(step_tab(0, 0, -1), 0);
     }
 
     #[test]

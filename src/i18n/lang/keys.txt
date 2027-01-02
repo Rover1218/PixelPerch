@@ -153,6 +153,7 @@ Disk Management
 Display
 Do not disturb
 Do you like PixelPerch?
+Dock
 Down and up beside the icon, every second
 Drag all
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc
@@ -239,6 +240,7 @@ How quickly the island opens and closes
 How thick the dock is
 How thick the line is over maximised windows
 IME mode
+Icon alignment
 Icon size
 Icon zoom
 Icons by the clock
@@ -295,6 +297,7 @@ Light under the pointer
 Line on Show desktop
 Links
 Live captions
+Live window preview
 Loading controls…
 Local Security Policy
 Local account
@@ -309,6 +312,7 @@ Looking… Windows may ask for your location first
 Lower shows more of what is behind the island and the dock
 Lyrics and colours while something plays
 Lyrics on closed island
+Lyrics timing
 Magnifier
 Main screen
 Make it…
@@ -323,6 +327,7 @@ Microphone mute
 Microphone on the dock
 Microsoft account
 Middle-click closes an app
+Milliseconds to show lyrics earlier; negative shows them later
 Minimal
 Mirror Windows notifications in the island
 Mobile hotspot
@@ -424,6 +429,7 @@ Office took too long
 Older days go at the next start or the next day
 On
 On GitHub, every hour; they are installed when you say so
+On a dock at the bottom or top: in the middle, or from the left
 On the closed island, between the cover and the bars
 On the island, 10 minutes before each one starts
 On the left, under “Settings for my calendars”, pick a calendar.
@@ -448,8 +454,8 @@ Open island key
 Open network
 Open width
 Open {}
+Opens Search from any app
 Opens or closes the island from any app
-Opens the Search tab from any app
 Opens with a click; drop files on it to delete them
 Or copy a website's link or a program's path, then press Paste link.
 Other screen
@@ -543,6 +549,7 @@ Screenshot taken
 Scroll over the dock to turn the volume
 Search
 Search key
+Search key opens
 Search on the dock
 Search opens
 Search the web for “{}”
@@ -565,6 +572,7 @@ Show it
 Show notch
 Show notifications
 Show the current line on the closed island while playing
+Show the full window while hovering over its dock preview
 Show tray icon
 Showers
 Shown beside the time; Windows means your short date
@@ -602,11 +610,14 @@ Sticky keys
 Sticky keys aren't available
 Stopped; the rest wasn't converted
 Storage
+Studio effects
 Sunset
 Support PixelPerch
 Synced lyrics
 System properties
+Tab keys
 Tabs
+Tabs that Alt+1, Alt+2… open; 0 is off
 Task Manager
 Task Manager order
 Task Manager rows
@@ -631,6 +642,7 @@ That picture couldn't be written
 That time is over
 The AI apps on this PC are all in the AI tab.
 The AI tab is full: hide one to add another.
+The Search tab, or the dock's own Search while the dock is on
 The Windows logo in your accent colour, or in Windows' blue
 The backup couldn't be restored. Nothing was changed.
 The backup couldn't be saved.

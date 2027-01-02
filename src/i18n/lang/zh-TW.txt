@@ -376,7 +376,7 @@ Open data folder	開啟資料資料夾
 Open height	展開時高度
 Open width	展開時寬度
 Open {}	開啟 {}
-Opens the Search tab from any app	在任何應用程式中開啟“搜尋”索引標籤
+Opens Search from any app	在任何應用程式中開啟搜尋
 Over maximised windows	視窗最大化時
 PC screen only	僅電腦螢幕
 Paired	已配對
@@ -518,6 +518,7 @@ Sticky keys	相黏鍵
 Sticky keys aren't available	相黏鍵不可用
 Stopped; the rest wasn't converted	已停止；其餘檔案未轉換
 Storage	儲存
+Studio effects	工作室效果
 Sunset	日落
 Synced lyrics	同步歌詞
 System properties	系統屬性
@@ -713,6 +714,8 @@ Wider while music plays, with the title and artist beside the cover	播放音樂
 Windows go under the dock	視窗延伸到工作列下方
 With Auto-hide off: maximised windows fill the screen	關閉自動隱藏時：最大化的視窗佔滿整個螢幕
 Line on Show desktop	顯示桌面上的線條
+Live window preview	即時視窗預覽
+Show the full window while hovering over its dock preview	將指標停在 Dock 預覽上時顯示完整視窗
 Without it, the strip lights up only under the pointer	關閉後，該區域僅在指標經過時亮起
 Volume with the wheel	用滾輪調整音量
 Scroll over the dock to turn the volume	在工作列上捲動以調整音量
@@ -801,6 +804,8 @@ Turn on PixelPerch's taskbar to choose them here.	開啟 PixelPerch 的工作列
 Hidden	隱藏
 Centred	置中
 From the top	頂部
+Icon alignment	圖示對齊方式
+On a dock at the bottom or top: in the middle, or from the left	工作列在底部或頂端時：置中，或從左側開始
 Icons on a side dock	側邊工作列上的圖示
 Start at the top and add below, or centred along the side	從頂部開始並向下新增，或沿側邊置中
 Player doesn't report progress	該播放器未向系統回報進度
@@ -845,3 +850,10 @@ Pin lyrics over maximised windows	在最大化的視窗上方固定歌詞
 Keep closed-island lyrics visible instead of shrinking to a thin line	靈動島收起後仍會顯示歌詞，不會縮成一條細線
 Stay visible on notifications	有通知時保持顯示
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	開啟自動隱藏時：只要應用程式有未讀通知或正在閃爍，就保持 Dock 可見
+Tab keys	索引標籤按鍵
+Tabs that Alt+1, Alt+2… open; 0 is off	用 Alt+1、Alt+2… 開啟的索引標籤數量；0 為關閉
+Search key opens	搜尋快速鍵開啟
+The Search tab, or the dock's own Search while the dock is on	「搜尋」索引標籤，或在工作列開啟時開啟工作列自己的搜尋
+Dock	工作列
+Lyrics timing	歌詞校準
+Milliseconds to show lyrics earlier; negative shows them later	提前顯示歌詞的毫秒數；負數則延後顯示

@@ -5,6 +5,7 @@
 use std::cell::Cell;
 use std::mem::discriminant;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
 
@@ -93,6 +94,8 @@ pub struct ControlsState {
     pub night_light: Option<bool>,
     pub hotspot: Option<bool>,
     pub nearby: Option<bool>,
+    /// This PC has Windows Studio Effects; its tile only opens Windows' panel.
+    pub studio_effects: bool,
     /// (percent, charging); None on a PC without a battery.
     pub battery: Option<(u8, bool)>,
     /// The open list's rows (empty while no list is open).
@@ -106,7 +109,7 @@ pub struct ControlsState {
     /// Windows has been asked for the page's list for long and not answered
     /// yet (its own Bluetooth page may be stuck too).
     pub list_slow: bool,
-    /// How many of the panel's actions this already shows.
+    /// Up to which of the panel's actions this shows, in its service's count.
     pub answered: u64,
     /// Set when the last action could not be done.
     pub error: Option<String>,
@@ -145,6 +148,13 @@ const REFRESH_MS: u64 = 2000;
 /// How often, and how far apart, a Wi-Fi list that fails is asked again.
 const WIFI_TRIES: u32 = 6;
 const WIFI_RETRY_MS: u64 = 1000;
+/// The built-in screen glides to a new brightness: a step this often (ms).
+const GLIDE_MS: u64 = 8;
+/// Everything is read again only once the brightness has rested this long:
+/// reading takes long enough to make the glide stutter.
+const SETTLE_MS: u64 = 150;
+/// Longer than the panel holds on to a brightness it asked for.
+const AGAIN: Duration = Duration::from_millis(super::panel::LIGHT_ECHO_MS + 200);
 /// While Windows is still busy with a list.
 const WAITING_MS: u64 = 250;
 /// Windows usually has a list at once.
@@ -157,24 +167,36 @@ const LOOK_MS: u64 = 100;
 /// An open Wi-Fi list rescans this often (a scan takes a few seconds).
 const RESCAN_SECS: u64 = 10;
 
+/// Every service counts on from far above the one before, so that a state a
+/// closed tab's service still sends is old to the next one.
+static COUNT_FROM: AtomicU64 = AtomicU64::new(0);
+const COUNT_APART: u64 = 1 << 32;
+
 pub struct Service {
     cmd: Sender<ControlAction>,
+    /// The count of actions sent, from this service's own start.
     sent: Cell<u64>,
 }
 
 impl Service {
     pub fn start(tx: EventSender) -> Service {
         let (cmd, rx) = channel();
+        let service = Service::new(cmd);
+        let from = service.sent.get();
         let spawned = std::thread::Builder::new().name("controls".into()).spawn(move || {
             unsafe {
                 let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
             }
-            run(&tx, &rx);
+            run(&tx, &rx, from);
         });
         if let Err(e) = spawned {
             log::debug(&format!("controls thread failed to start: {e}"));
         }
-        Service { cmd, sent: Cell::new(0) }
+        service
+    }
+
+    fn new(cmd: Sender<ControlAction>) -> Service {
+        Service { cmd, sent: Cell::new(COUNT_FROM.fetch_add(COUNT_APART, Ordering::Relaxed)) }
     }
 
     pub fn act(&self, a: ControlAction) {
@@ -183,7 +205,8 @@ impl Service {
         }
     }
 
-    /// `s` is from before the last click: a newer one is on its way.
+    /// `s` is from before the last click, or from a service before this one: a
+    /// newer one is on its way.
     pub fn is_old(&self, s: &ControlsState) -> bool {
         s.answered < self.sent.get()
     }
@@ -374,8 +397,49 @@ impl List {
     }
 }
 
+/// The brightness on its way: where the screen is and where it goes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Glide {
+    at: f32,
+    to: f32,
+}
+
+impl Glide {
+    /// The next step: a third of the way, but at least one percent.
+    fn next(self) -> f32 {
+        let left = self.to - self.at;
+        if left.abs() <= 0.011 { self.to } else { self.at + left.signum() * (left.abs() * 0.35).max(0.01) }
+    }
+}
+
+/// Takes the screen one step on. `None` once it is there; a step that fails
+/// goes the whole way at once, which looks for the screen again, and leaves in
+/// `stuck` what went wrong.
+fn glide_on(d: &mut Devices, g: Glide, stuck: &mut Option<String>) -> Option<Glide> {
+    let at = g.next();
+    if d.display.set_brightness(at) {
+        return (at != g.to).then_some(Glide { at, ..g });
+    }
+    if let Err(e) = finish(d, g) {
+        d.brightness = d.display.brightness().or(d.brightness);
+        *stuck = Some(e);
+    }
+    None
+}
+
+/// Goes the rest of the way at once.
+fn finish(d: &mut Devices, g: Glide) -> Result<(), String> {
+    // Where the screen is, should this fail and nothing can be read.
+    d.brightness = Some(g.at);
+    let done = apply(d, &ControlAction::Brightness(g.to));
+    if let Err(e) = &done {
+        log::debug(&format!("brightness stopped on its way: {e}"));
+    }
+    done
+}
+
 /// Runs until the panel drops its `Service` (the channel disconnects).
-fn run(tx: &EventSender, rx: &Receiver<ControlAction>) {
+fn run(tx: &EventSender, rx: &Receiver<ControlAction>, from: u64) {
     let mut d = Devices {
         audio: Audio::new().ok(),
         display: Display::new(),
@@ -401,20 +465,57 @@ fn run(tx: &EventSender, rx: &Receiver<ControlAction>) {
         known: Vec::new(),
     };
     d.brightness = d.display.brightness();
-    let mut answered = 0;
+    let mut answered = from;
     let mut last = read(&mut d, answered, None);
     tx.send(AppEvent::Controls(last.clone()));
+    let mut glide: Option<Glide> = None;
+    // The panel holds on to what it asked for a moment, over what it is told:
+    // it is told once more after that, also when nothing changed.
+    let mut again: Option<Instant> = None;
+    // The brightness changed and nothing was read since; what went wrong with
+    // it, and with anything else.
+    let mut owed = false;
+    let mut stuck: Option<String> = None;
+    let mut failed: Option<String> = None;
     loop {
-        let wait = if d.asked.is_some() { WAITING_MS } else { REFRESH_MS };
+        let wait = if glide.is_some() {
+            GLIDE_MS
+        } else if owed {
+            SETTLE_MS
+        } else if d.asked.is_some() {
+            WAITING_MS
+        } else {
+            REFRESH_MS
+        };
         let first = match rx.recv_timeout(Duration::from_millis(wait)) {
             Ok(a) => a,
-            Err(RecvTimeoutError::Disconnected) => return,
+            Err(RecvTimeoutError::Disconnected) => {
+                // The tab closed on the way: the screen still gets there.
+                if let Some(g) = glide {
+                    let _ = finish(&mut d, g);
+                }
+                return;
+            }
+            Err(RecvTimeoutError::Timeout) if glide.is_some() => {
+                glide = glide.and_then(|g| glide_on(&mut d, g, &mut stuck));
+                continue;
+            }
+            Err(RecvTimeoutError::Timeout) if owed => {
+                // The keys may have moved it meanwhile.
+                d.brightness = d.display.brightness().or(d.brightness);
+                // One error at a time: a second one is told by the next read.
+                let error = failed.take().or_else(|| stuck.take());
+                owed = stuck.is_some();
+                last = read(&mut d, answered, error);
+                tx.send(AppEvent::Controls(last.clone()));
+                continue;
+            }
             Err(RecvTimeoutError::Timeout) => {
                 d.display.follow_monitors();
                 d.brightness = d.display.brightness().or_else(|| d.display.look_again()).or(d.brightness);
                 d.refresh_list(false);
                 let now = read(&mut d, answered, None);
-                if now != last {
+                if again.take_if(|asked| asked.elapsed() >= AGAIN).is_some() || now != last {
                     tx.send(AppEvent::Controls(now.clone()));
                     last = now;
                 }
@@ -424,15 +525,55 @@ fn run(tx: &EventSender, rx: &Receiver<ControlAction>) {
         let mut batch = vec![first];
         batch.extend(rx.try_iter());
         answered += batch.len() as u64;
+        again = Some(Instant::now());
         let mut error = None;
+        let mut others = false;
         for a in coalesce(batch) {
+            // Only the built-in screen is quick enough to glide.
+            if let (ControlAction::Brightness(to), Some(Screen::BuiltIn), Some(now)) = (&a, d.display.chosen(), d.brightness) {
+                // At rest the brightness keys may have moved it since the last read.
+                let at = match glide {
+                    Some(g) => g.at,
+                    None if owed => now,
+                    None => d.display.brightness().unwrap_or(now),
+                };
+                glide = Some(Glide { at, to: *to });
+                d.brightness = Some(*to);
+                owed = true;
+                stuck = None;
+                continue;
+            }
+            others = true;
+            // Some take seconds: the brightness doesn't wait for them.
+            if let Some(g) = glide.take() && let Err(e) = finish(&mut d, g) {
+                stuck = Some(e);
+            }
+            // An error of the last screen would stand on the next one.
+            if matches!(a, ControlAction::SwitchScreen) {
+                stuck = None;
+            }
             if let Err(e) = apply(&mut d, &a) {
                 log::debug(&format!("control {a:?} failed: {e}"));
                 error = Some(e);
             }
         }
-        last = read(&mut d, answered, error);
-        tx.send(AppEvent::Controls(last.clone()));
+        // Also here: a touchpad may never leave time for the wait to run out.
+        glide = glide.and_then(|g| glide_on(&mut d, g, &mut stuck));
+        if others {
+            // The read once the brightness rests would take the error away:
+            // it is told again there, or this read is that one.
+            failed = error.or(failed);
+            let told = if glide.is_some() {
+                owed = true;
+                failed.clone().or_else(|| stuck.clone())
+            } else {
+                let first = failed.take().or_else(|| stuck.take());
+                owed = stuck.is_some();
+                first
+            };
+            last = read(&mut d, answered, told);
+            tx.send(AppEvent::Controls(last.clone()));
+        }
     }
 }
 
@@ -593,6 +734,7 @@ fn read(d: &mut Devices, answered: u64, error: Option<String>) -> ControlsState 
         night_light: nightlight::read(),
         hotspot: network::hotspot(),
         nearby: system::nearby(),
+        studio_effects: system::studio_effects(),
         battery: system::battery(),
         networks: d.networks.clone(),
         bt_devices: d.bt.clone(),
@@ -718,6 +860,25 @@ mod tests {
     }
 
     #[test]
+    fn the_brightness_glides_to_exactly_where_it_was_sent_in_a_few_steps() {
+        for (from, to) in [(0.4, 0.52), (0.52, 0.4), (0.0, 1.0), (1.0, 0.0), (0.5, 0.5), (0.5, 0.505)] {
+            let mut g = Glide { at: from, to };
+            let mut steps = 0;
+            loop {
+                let next = g.next();
+                assert!((to - next).abs() <= (to - g.at).abs(), "never away from {to}");
+                assert!(next >= f32::min(from, to) && next <= f32::max(from, to), "never past {to}");
+                g.at = next;
+                steps += 1;
+                if g.at == to {
+                    break;
+                }
+            }
+            assert!(steps <= 14, "{from} to {to}: {steps} steps");
+        }
+    }
+
+    #[test]
     fn a_fast_drag_applies_only_the_last_value() {
         let got = coalesce(vec![
             ControlAction::Volume(0.1),
@@ -749,6 +910,17 @@ mod tests {
         s.act(ControlAction::NightLight(false));
         assert!(s.is_old(&state(1)));
         assert!(!s.is_old(&state(2)));
+    }
+
+    #[test]
+    fn a_state_from_a_closed_tabs_service_is_old_to_the_next() {
+        let closed = Service::new(channel().0);
+        let (cmd, _rx) = channel();
+        let next = Service::new(cmd);
+        let state = |answered| ControlsState { answered, ..Default::default() };
+        // Even one that shows many more actions than the next has sent.
+        assert!(next.is_old(&state(closed.sent.get() + 1000)));
+        assert!(!next.is_old(&state(next.sent.get())));
     }
 
     #[test]

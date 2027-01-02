@@ -203,6 +203,9 @@ pub struct IslandCfg {
     pub reserve: bool,
     /// Size of the closed idle clock, in percent (`100..=150`) (#62).
     pub clock_size: f32,
+    /// Alt+1, Alt+2… open the first tabs: how many of them (`0..=9`). Other
+    /// apps don't get those keys, so it is off until chosen.
+    pub tab_keys: u8,
 }
 
 /// Bounds for `[island] clock_size` (percent).
@@ -248,6 +251,7 @@ impl Default for IslandCfg {
             music_title: false,
             reserve: false,
             clock_size: CLOCK_SIZE_MIN,
+            tab_keys: 0,
         }
     }
 }
@@ -405,6 +409,9 @@ pub struct MusicCfg {
     pub closed_lyrics: bool,
     /// Keep lyrics visible over maximised windows.
     pub pin_closed_lyrics: bool,
+    /// Shift synced lyrics by this many milliseconds: positive shows them
+    /// earlier, for lyrics whose timestamps run late.
+    pub lyrics_offset_ms: i32,
     /// The island takes on the music's colour while it plays.
     pub tint: bool,
     /// The player the island follows when several have music: its
@@ -495,6 +502,16 @@ pub enum VerticalAlign {
     Centre,
     /// From the top: new apps are added below the last one.
     Top,
+}
+
+/// Where a dock along the bottom or top starts its icons.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum HorizontalAlign {
+    #[default]
+    Centre,
+    /// From the left, as Windows' taskbar can: new apps are added after the last one.
+    Left,
 }
 
 /// Which monitors get a taskbar (or its tray icons).
@@ -685,6 +702,8 @@ pub struct TaskbarCfg {
     /// Draw our bars over Windows' taskbar without hiding it or taking over
     /// its jobs: for checking the look only.
     pub preview: bool,
+    /// Show a live, full-size picture when a dock preview is hovered.
+    pub live_preview: bool,
     pub monitors: BarMonitors,
     pub shape: BarShape,
     pub edge: BarEdge,
@@ -713,6 +732,8 @@ pub struct TaskbarCfg {
     pub speed: BarSpeed,
     /// On a dock down a side: start its icons at the top or centre them.
     pub vertical_align: VerticalAlign,
+    /// On a dock along the bottom or top: centre its icons or start them at the left (#485).
+    pub horizontal_align: HorizontalAlign,
     /// The Recycle Bin after the apps (#364).
     pub recycle_bin: bool,
     /// A thin strip at the end that shows the desktop.
@@ -723,7 +744,7 @@ pub struct TaskbarCfg {
     pub search: bool,
     /// The microphone's button; a click opens its settings.
     pub mic: bool,
-    /// The network's button; a click shows its speed.
+    /// The network's button; a click shows the Wi-Fi networks and its speed.
     pub network: bool,
     /// The network's speed always shows beside its icon, not only on a click.
     pub net_speed: bool,
@@ -786,6 +807,7 @@ impl Default for TaskbarCfg {
         Self {
             enabled: false,
             preview: false,
+            live_preview: false,
             monitors: BarMonitors::All,
             shape: BarShape::Notch,
             edge: BarEdge::Auto,
@@ -801,6 +823,7 @@ impl Default for TaskbarCfg {
             highlight: true,
             speed: BarSpeed::Normal,
             vertical_align: VerticalAlign::Centre,
+            horizontal_align: HorizontalAlign::Centre,
             recycle_bin: false,
             desktop: false,
             desktop_line: true,
@@ -855,6 +878,12 @@ impl TaskbarCfg {
     /// How much larger than usual the app icons are drawn (1..=1.5).
     pub fn icon_scale(&self) -> f32 {
         self.icons.clamp(100.0, 150.0) / 100.0
+    }
+
+    /// Whether the icons start at the dock's top or left end instead of in the
+    /// middle. Each direction has a choice of its own.
+    pub fn from_start(&self, vertical: bool) -> bool {
+        if vertical { self.vertical_align == VerticalAlign::Top } else { self.horizontal_align == HorizontalAlign::Left }
     }
 
     /// The space between the dock and its edge: none for a notch.
@@ -947,7 +976,19 @@ pub struct ScreenTimeCfg {
 pub struct WidgetsCfg {
     /// The town whose weather to show; none is asked for while empty.
     pub place: String,
+    /// The chosen place itself, so its label need not be looked up again
+    /// in whatever language the interface has since been switched to.
+    /// Empty or out of range: `place` is looked up by name as before.
+    /// The `place` value the saved place below belongs to. The saved
+    /// coordinates are reused only while `place` still equals it, so
+    /// editing `place` by hand is not overridden by a stale choice.
+    pub place_saved_for: String,
+    pub place_name: String,
+    pub place_country: String,
+    pub place_at: Vec<f64>,
     pub units: TempUnit,
+    /// Timers of one's own (minutes), listed with the usual ones.
+    pub timer_minutes: Vec<u32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Default)]
@@ -979,11 +1020,23 @@ impl Default for PreviewCfg {
     }
 }
 
+/// Which Search the search key opens (#525).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum KeyOpens {
+    /// The island's tab.
+    #[default]
+    Island,
+    /// The dock's own, while the dock is on.
+    Dock,
+}
+
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct SearchCfg {
-    /// Opens the Search tab from any app.
+    /// Opens Search from any app.
     pub key: Hotkey,
+    pub key_opens: KeyOpens,
     /// Programs that open a new window from Search while they run, besides
     /// the well-known ones: `["notepad.exe"]`.
     pub new_window: Vec<String>,
@@ -991,7 +1044,7 @@ pub struct SearchCfg {
 
 impl Default for SearchCfg {
     fn default() -> Self {
-        Self { key: Hotkey::parse("alt+space").unwrap_or_default(), new_window: Vec::new() }
+        Self { key: Hotkey::parse("alt+space").unwrap_or_default(), key_opens: KeyOpens::Island, new_window: Vec::new() }
     }
 }
 
@@ -1393,6 +1446,16 @@ speed = \"quick\"
     }
 
     #[test]
+    fn each_direction_of_the_dock_has_its_own_alignment() {
+        let t = parse("").unwrap().taskbar;
+        assert!(!t.from_start(false) && !t.from_start(true), "centred until chosen");
+        let left = parse("[taskbar]\nhorizontal_align = \"left\"\n").unwrap().taskbar;
+        assert!(left.from_start(false) && !left.from_start(true));
+        let top = parse("[taskbar]\nvertical_align = \"top\"\n").unwrap().taskbar;
+        assert!(!top.from_start(false) && top.from_start(true));
+    }
+
+    #[test]
     fn compact_status_icons_are_off_until_enabled() {
         assert!(!parse("").unwrap().taskbar.compact_status_icons);
         assert!(!parse("[taskbar]\ncompact_status_icons = false").unwrap().taskbar.compact_status_icons);
@@ -1404,6 +1467,14 @@ speed = \"quick\"
         assert_eq!(parse("").unwrap().taskbar.tray, BarMonitors::Primary);
         assert_eq!(parse("[taskbar]\ntray = \"all\"\n").unwrap().taskbar.tray, BarMonitors::All);
         assert_eq!(parse("[taskbar]\ntray = \"primary\"\n").unwrap().taskbar.tray, BarMonitors::Primary);
+    }
+
+    #[test]
+    fn live_window_previews_are_off_by_default_and_can_be_enabled() {
+        assert!(!TaskbarCfg::default().live_preview);
+        assert!(!parse("").unwrap().taskbar.live_preview);
+        assert!(!parse("[taskbar]\nlive_preview = false").unwrap().taskbar.live_preview);
+        assert!(parse("[taskbar]\nlive_preview = true").unwrap().taskbar.live_preview);
     }
 
     #[test]
@@ -1527,6 +1598,18 @@ dodge = \"off\"").unwrap().island.dodge, Dodge::Off);
     fn pin_closed_lyrics_defaults_off_and_parses() {
         assert!(!parse("").unwrap().music.pin_closed_lyrics);
         assert!(parse("[music]\npin_closed_lyrics = true\n").unwrap().music.pin_closed_lyrics);
+    }
+
+    #[test]
+    fn the_tab_keys_are_off_until_chosen() {
+        assert_eq!(parse("").unwrap().island.tab_keys, 0);
+        assert_eq!(parse("[island]\ntab_keys = 2\n").unwrap().island.tab_keys, 2);
+    }
+
+    #[test]
+    fn lyrics_offset_defaults_to_zero_and_parses() {
+        assert_eq!(parse("").unwrap().music.lyrics_offset_ms, 0);
+        assert_eq!(parse("[music]\nlyrics_offset_ms = 3000\n").unwrap().music.lyrics_offset_ms, 3000);
     }
 
     #[test]

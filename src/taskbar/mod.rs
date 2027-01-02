@@ -14,6 +14,7 @@
 pub mod appbar;
 mod logos;
 mod net;
+mod netmenu;
 mod ontop;
 pub mod badges;
 pub mod bar;
@@ -30,6 +31,7 @@ pub mod icon_helper;
 pub mod icons;
 pub mod jumplist;
 pub mod launcher;
+mod live;
 pub mod layout;
 pub mod lang;
 pub mod lens;
@@ -126,6 +128,8 @@ const TIMER_RAISE: usize = 18;
 const TIMER_BIN: usize = 19;
 /// Our own Start or Search has been closed for a while.
 const TIMER_REST: usize = 20;
+/// An app that was asked about its tray icon has had time to answer.
+const TIMER_TRAY_ASK: usize = 22;
 /// Longer than Windows takes to bring every window back after Win+D.
 const RAISE_MS: u32 = 700;
 const LANG_MS: u32 = 300;
@@ -170,6 +174,7 @@ fn same_bars(a: &TaskbarCfg, b: &TaskbarCfg) -> bool {
         && a.shape == b.shape
         && a.edge == b.edge
         && a.vertical_align == b.vertical_align
+        && a.horizontal_align == b.horizontal_align
         && a.width == b.width
         && a.height_dip() == b.height_dip()
         && a.gap_dip() == b.gap_dip()
@@ -196,6 +201,8 @@ enum Deferred {
     Pins,
     /// The network connection changed.
     Net,
+    /// For the network button's menu, from the background.
+    WifiNews(WifiNews),
     /// The Recycle Bin changed.
     BinNews,
     /// Whether anything is in it.
@@ -336,6 +343,8 @@ struct Host {
     net: Net,
     /// The network's speed, while its popup shows.
     speed: Option<net::Speed>,
+    /// What its menu lists.
+    net_menu: netmenu::NetMenu,
     /// The speed that always shows, when it is on.
     live: Option<net::Live>,
     /// Whether anything is in the Recycle Bin, as its button last showed it.
@@ -361,6 +370,8 @@ struct Host {
     /// When a right click went to an icon in the "^" flyout (ms since boot):
     /// its menu is coming.
     tray_menu: Option<u64>,
+    /// The icon right-clicked while its app is asked where clicks go.
+    tray_asked: Option<tray::parse::TrayId>,
     /// Closed flyouts still fading out.
     fading: Vec<flyout::Flyout>,
     /// Receives apps' tray icons while ours replaces Windows' bar.
@@ -465,6 +476,11 @@ fn run(job: Deferred) {
             }
         }
         Deferred::Net => slot.iter_mut().for_each(Host::on_net_changed),
+        Deferred::WifiNews(news) => {
+            if let Some(h) = slot.as_mut() {
+                h.on_wifi_news(news);
+            }
+        }
         Deferred::DragLeft(w) => slot.iter_mut().for_each(|h| h.drag_left(HWND(w as *mut _))),
         Deferred::BinNews => slot.iter().for_each(Host::on_bin_news),
         Deferred::BinFull(full) => slot.iter_mut().for_each(|h| h.on_bin_full(full)),
@@ -511,6 +527,9 @@ fn sync_in_place(h: &mut Host, cfg: &Config, pins_changed: bool) {
         h.load_pins();
     }
     h.set_theme(cfg.active_theme());
+    if !h.cfg.live_preview {
+        h.clear_live_preview();
+    }
     h.read_lang();
     h.refresh_tray();
     h.refresh_overflow();
@@ -554,6 +573,16 @@ pub fn on_launcher_news(news: crate::search::News) {
     run(Deferred::LauncherNews(news));
 }
 
+/// Answers for the network button's menu.
+pub fn on_wifi_news(news: WifiNews) {
+    run(Deferred::WifiNews(news));
+}
+
+/// The search key, when it opens the dock's own Search: as Win+S does.
+pub fn toggle_search() {
+    run(Deferred::LauncherKey(launcher::What::Search));
+}
+
 /// Something was opened from them.
 pub fn close_launcher() {
     run(Deferred::LauncherDone);
@@ -579,6 +608,7 @@ pub fn enabled() -> bool {
     ENABLED.get()
 }
 
+pub use netmenu::News as WifiNews;
 pub use ontop::is_topmost;
 pub use traybar::{TrayChoice, same_program};
 
@@ -678,6 +708,13 @@ fn launcher_of(wp: WPARAM) -> launcher::What {
     if wp.0 == numkeys::ASKS_SEARCH { launcher::What::Search } else { launcher::What::Start }
 }
 
+/// Whether Shift is held at a click on the dock. The dock never has the focus,
+/// so its messages don't always know; the keyboard itself does (#557).
+fn shift_held(wp: WPARAM) -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_SHIFT};
+    wp.0 as u32 & windows::Win32::System::SystemServices::MK_SHIFT.0 != 0 || unsafe { GetAsyncKeyState(i32::from(VK_SHIFT.0)) } < 0
+}
+
 /// Client point from a mouse message's lParam (signed 16-bit halves).
 fn point(lp: LPARAM) -> (i32, i32) {
     (i32::from(lp.0 as u16 as i16), i32::from((lp.0 >> 16) as u16 as i16))
@@ -721,6 +758,7 @@ impl Host {
             middle_pressed: None,
             net: net::link(),
             speed: None,
+            net_menu: netmenu::NetMenu::default(),
             live: None,
             bin_full: false,
             bin_watch: None,
@@ -734,6 +772,7 @@ impl Host {
             flyout: None,
             last_close: None,
             tray_menu: None,
+            tray_asked: None,
             fading: Vec::new(),
             tray: None,
             tray_view: traybar::TrayView::default(),
@@ -836,7 +875,7 @@ impl Host {
         self.close_flyout();
         // Previews and the wait before them name a dock by its index, which
         // may be gone (or another one) after the bars are made again.
-        self.peek = None;
+        self.clear_peek();
         self.aim_wait = None;
         self.hover = None;
         self.press = None;
@@ -1158,6 +1197,7 @@ impl Host {
         // Also called as the front window moves: the rest is only for a new one.
         let front = winwatch::foreground();
         if front != self.front {
+            self.clear_live_preview();
             self.front = front;
             self.raise_later();
             self.recheck_tray_settings();
@@ -1198,6 +1238,7 @@ impl Host {
     }
 
     fn on_displays_changed(&mut self) {
+        self.clear_peek();
         let all = monitors::enumerate();
         let wanted = geometry::wanted_monitors(&all, self.cfg.monitors);
         let ids: Vec<String> = self.bars.iter().map(|b| b.monitor.id.clone()).collect();
@@ -1218,7 +1259,6 @@ impl Host {
         self.icons.clear();
         self.launcher_closes();
         self.flyout = None;
-        self.peek = None;
         self.min_bar = None;
         self.fading.clear();
         self.redraw_all();
@@ -1526,6 +1566,7 @@ impl Host {
         let open_before = self.open_flyout();
         match msg {
             WM_TIMER if wp.0 == peekbar::TIMER_PEEK => self.on_peek_timer(i),
+            WM_TIMER if wp.0 == peekbar::TIMER_LIVE => self.on_peek_live_timer(i),
             WM_TIMER if wp.0 == peekbar::TIMER_AIM => self.on_aim_timer(i),
             WM_TIMER if wp.0 == TIMER_LENS => self.on_lens_timer(i),
             WM_APP_NUMBER => self.on_number(wp.0, lp.0 != 0),
@@ -1552,6 +1593,7 @@ impl Host {
             }
             WM_TIMER if wp.0 == TIMER_EXPLORER => self.on_explorer_timer(hwnd),
             WM_TIMER if wp.0 == TIMER_DEAD => self.on_dead_timer(hwnd),
+            WM_TIMER if wp.0 == TIMER_TRAY_ASK => self.on_tray_asked(i),
             // The clock looks for layouts added or removed each minute.
             WM_TIMER if wp.0 == TIMER_LANG_WATCH => {
                 // An input method changes its mode without a word.
@@ -1622,7 +1664,7 @@ impl Host {
                     }
                     Some(BarHit::More) => self.more_menu(i),
                     Some(BarHit::Lang) => self.lang_menu(i),
-                    Some(BarHit::Net) => self.toggle_speed(i),
+                    Some(BarHit::Net) => self.click_net(i),
                     Some(BarHit::Start) => self.open_windows_ui(i, shortcuts::ShellUi::Start),
                     Some(BarHit::Search) => self.open_windows_ui(i, shortcuts::ShellUi::Search),
                     Some(BarHit::Clock) => self.open_windows_ui(i, shortcuts::ShellUi::Notifications),
@@ -1655,7 +1697,7 @@ impl Host {
                 let (x, y) = point(lp);
                 match right_menu(self.bars[i].hit(x, y)) {
                     RightMenu::WinX => self.open_windows_ui(i, shortcuts::ShellUi::QuickLinks),
-                    RightMenu::Task(g) => self.task_menu(i, g),
+                    RightMenu::Task(g) => self.task_menu(i, g, shift_held(wp)),
                     RightMenu::Tray(k) => self.click_tray(i, k, msg),
                     RightMenu::Bin => self.bin_menu(i),
                     RightMenu::Nothing => {}
@@ -1674,6 +1716,7 @@ impl Host {
         // The dock never takes the focus, so a click on it doesn't close an
         // open menu by itself (#187).
         if clicked && left_open(open_before, self.open_flyout()) {
+            self.leave_launcher(false);
             self.close_flyout();
         }
         Some(LRESULT(0))
@@ -1827,7 +1870,7 @@ impl Drop for Host {
         // Apps' icons go back to Windows' bar alone before it returns.
         self.tray = None;
         self.tip.hide();
-        self.peek = None;
+        self.clear_peek();
         self.flyout = None;
         self.fading.clear();
         self.unwatch_power();
@@ -1906,7 +1949,7 @@ mod tests {
 
     #[test]
     fn the_dock_timers_never_share_an_id() {
-        let ids = [TIMER_CLOCK, TIMER_FADE, TIMER_EXPLORER, TIMER_LENS, TIMER_LOOK, TIMER_SPACE, TIMER_DEAD, TIMER_LANG, TIMER_NET, TIMER_LANG_WATCH, TIMER_NET_LIVE, TIMER_TRAY_MENU, TIMER_RAISE, TIMER_BIN, TIMER_REST, peekbar::TIMER_PEEK, peekbar::TIMER_AIM, tuck::TIMER_EDGE, tuck::TIMER_AWAY];
+        let ids = [TIMER_CLOCK, TIMER_FADE, TIMER_EXPLORER, TIMER_LENS, TIMER_LOOK, TIMER_SPACE, TIMER_DEAD, TIMER_LANG, TIMER_NET, TIMER_LANG_WATCH, TIMER_NET_LIVE, TIMER_TRAY_MENU, TIMER_RAISE, TIMER_BIN, TIMER_REST, TIMER_TRAY_ASK, peekbar::TIMER_PEEK, peekbar::TIMER_LIVE, peekbar::TIMER_AIM, tuck::TIMER_EDGE, tuck::TIMER_AWAY];
         let mut seen = std::collections::HashSet::new();
         assert!(ids.iter().all(|i| seen.insert(*i)), "{ids:?}");
         // Win+Space changes it without a reliable word from Windows (#37),

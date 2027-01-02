@@ -376,7 +376,7 @@ Open data folder	डेटा फ़ोल्डर खोलें
 Open height	खुलने पर ऊँचाई
 Open width	खुलने पर चौड़ाई
 Open {}	{} खोलें
-Opens the Search tab from any app	किसी भी ऐप से खोज टैब खोलता है
+Opens Search from any app	किसी भी ऐप से खोज खोलता है
 Over maximised windows	अधिकतम विंडो पर
 PC screen only	केवल PC स्क्रीन
 Paired	युग्मित
@@ -518,6 +518,7 @@ Sticky keys	स्टिकी कुंजियाँ
 Sticky keys aren't available	स्टिकी कुंजियाँ उपलब्ध नहीं हैं
 Stopped; the rest wasn't converted	रोका गया; बाकी कन्वर्ट नहीं हुए
 Storage	संग्रहण
+Studio effects	स्टूडियो इफ़ेक्ट्स
 Sunset	सूर्यास्त
 Synced lyrics	सिंक किए गए बोल
 System properties	सिस्टम गुण
@@ -713,6 +714,8 @@ Wider while music plays, with the title and artist beside the cover	संगी
 Windows go under the dock	विंडो डॉक के नीचे तक जाएँ
 With Auto-hide off: maximised windows fill the screen	स्वतः छिपाएँ बंद होने पर: अधिकतम विंडो पूरी स्क्रीन भरती हैं
 Line on Show desktop	डेस्कटॉप दिखाएँ पर लाइन
+Live window preview	लाइव विंडो पूर्वावलोकन
+Show the full window while hovering over its dock preview	डॉक के पूर्वावलोकन पर पॉइंटर रखने पर पूरी विंडो दिखाएँ
 Without it, the strip lights up only under the pointer	इसके बिना पट्टी सिर्फ़ पॉइंटर के नीचे चमकती है
 Volume with the wheel	व्हील से वॉल्यूम
 Scroll over the dock to turn the volume	वॉल्यूम बदलने के लिए डॉक पर स्क्रॉल करें
@@ -801,6 +804,8 @@ Turn on PixelPerch's taskbar to choose them here.	इन्हें यहा�
 Hidden	छिपा हुआ
 Centred	केंद्रित
 From the top	ऊपर से
+Icon alignment	आइकन का संरेखण
+On a dock at the bottom or top: in the middle, or from the left	नीचे या ऊपर वाले डॉक पर: बीच में, या बाईं ओर से
 Icons on a side dock	किनारे के डॉक पर आइकन
 Start at the top and add below, or centred along the side	ऊपर से शुरू करें और नीचे जोड़ें, या किनारे के साथ केंद्र में रखें
 Player doesn't report progress	प्लेयर प्रगति की जानकारी नहीं देता
@@ -845,3 +850,10 @@ Pin lyrics over maximised windows	अधिकतम आकार की वि�
 Keep closed-island lyrics visible instead of shrinking to a thin line	बंद आइलैंड को पतली लाइन में समेटने के बजाय उस पर गाने के बोल दिखाते रहें
 Stay visible on notifications	सूचनाओं पर दृश्यमान रहें
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	ऑटो-हाइड चालू होने पर: जब तक किसी ऐप में अपठित सूचना हो या वह फ़्लैश कर रहा हो, डॉक को बाहर रखें
+Tab keys	टैब की कुंजियाँ
+Tabs that Alt+1, Alt+2… open; 0 is off	Alt+1, Alt+2… से खुलने वाले टैब; 0 = बंद
+Search key opens	खोज कुंजी से खुलता है
+The Search tab, or the dock's own Search while the dock is on	खोज टैब, या डॉक चालू होने पर डॉक की अपनी खोज
+Dock	डॉक
+Lyrics timing	गीत के बोल का समय
+Milliseconds to show lyrics earlier; negative shows them later	बोल इतने मिलीसेकंड पहले दिखते हैं; ऋणात्मक संख्या पर बाद में

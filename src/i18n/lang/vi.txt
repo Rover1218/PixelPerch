@@ -252,6 +252,8 @@ LibreOffice isn't there any more	LibreOffice không còn ở đó nữa
 LibreOffice took too long	LibreOffice mất quá nhiều thời gian
 Light	Sáng
 Line on Show desktop	Đường kẻ khi Hiện màn hình nền
+Live window preview	Xem trước cửa sổ trực tiếp
+Show the full window while hovering over its dock preview	Hiển thị toàn bộ cửa sổ khi di chuột qua bản xem trước trên thanh dock
 Links	Liên kết
 Live captions	Phụ đề trực tiếp
 Loading controls…	Đang tải các điều khiển…
@@ -379,7 +381,7 @@ Open height	Chiều cao khi mở
 Open network	Mạng mở
 Open width	Chiều rộng khi mở
 Open {}	Mở {}
-Opens the Search tab from any app	Mở tab Tìm kiếm từ mọi ứng dụng
+Opens Search from any app	Mở tìm kiếm từ mọi ứng dụng
 Over maximised windows	Trên cửa sổ phóng to
 PC screen only	Chỉ màn hình PC
 Paired	Đã ghép nối
@@ -487,6 +489,7 @@ Sticky keys	Phím cố định
 Sticky keys aren't available	Phím cố định không khả dụng
 Stopped; the rest wasn't converted	Đã dừng; phần còn lại chưa được chuyển đổi
 Storage	Lưu trữ
+Studio effects	Hiệu ứng studio
 Sunset	Hoàng hôn
 Synced lyrics	Lời bài hát đồng bộ
 System properties	Thuộc tính hệ thống
@@ -801,6 +804,8 @@ Turn on PixelPerch's taskbar to choose them here.	Bật thanh tác vụ của Pi
 Hidden	Ẩn
 Centred	Căn giữa
 From the top	Từ trên xuống
+Icon alignment	Căn chỉnh biểu tượng
+On a dock at the bottom or top: in the middle, or from the left	Trên dock ở dưới hoặc trên: ở giữa, hoặc bắt đầu từ bên trái
 Icons on a side dock	Biểu tượng trên dock cạnh
 Start at the top and add below, or centred along the side	Bắt đầu từ trên và thêm xuống dưới, hoặc căn giữa dọc theo cạnh
 Player doesn't report progress	Trình phát không báo cáo tiến độ
@@ -845,3 +850,10 @@ Pin lyrics over maximised windows	Ghim lời bài hát trên cửa sổ phóng t
 Keep closed-island lyrics visible instead of shrinking to a thin line	Đảo khi đóng vẫn hiển thị lời bài hát thay vì thu lại thành một đường mảnh
 Stay visible on notifications	Giữ hiển thị khi có thông báo
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	Khi bật Tự động ẩn: giữ thanh dock hiển thị trong khi một ứng dụng có thông báo chưa đọc hoặc nhấp nháy
+Tab keys	Phím mở tab
+Tabs that Alt+1, Alt+2… open; 0 is off	Số tab mở bằng Alt+1, Alt+2…; 0 là tắt
+Search key opens	Phím tìm kiếm mở
+The Search tab, or the dock's own Search while the dock is on	Tab Tìm kiếm, hoặc tìm kiếm riêng của dock khi dock đang bật
+Dock	Dock
+Lyrics timing	Căn thời gian lời bài hát
+Milliseconds to show lyrics earlier; negative shows them later	Số mili giây hiện lời sớm hơn; số âm thì hiện muộn hơn

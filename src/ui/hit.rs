@@ -91,7 +91,7 @@ pub fn is_typing_box(a: &Action) -> bool {
             | Action::Cal(CalAction::Write)
             | Action::Clip(ClipAction::FocusSearch)
             | Action::Task(TaskAction::Find)
-            | Action::Widget(WidgetAction::EditPlace)
+            | Action::Widget(WidgetAction::EditPlace | WidgetAction::CustomTime)
             | Action::Search(SearchAction::Focus)
     )
 }

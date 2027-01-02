@@ -376,7 +376,7 @@ Open data folder	Datenordner öffnen
 Open height	Höhe (offen)
 Open width	Breite (offen)
 Open {}	{} öffnen
-Opens the Search tab from any app	Öffnet den Tab „Suche“ aus jeder App
+Opens Search from any app	Öffnet die Suche aus jeder App
 Over maximised windows	Über maximierten Fenstern
 PC screen only	Nur PC-Bildschirm
 Paired	Gekoppelt
@@ -518,6 +518,7 @@ Sticky keys	Einrastfunktion
 Sticky keys aren't available	Einrastfunktion nicht verfügbar
 Stopped; the rest wasn't converted	Angehalten; der Rest wurde nicht konvertiert
 Storage	Speicher
+Studio effects	Studioeffekte
 Sunset	Abendrot
 Synced lyrics	Synchronisierte Songtexte
 System properties	Systemeigenschaften
@@ -713,6 +714,8 @@ Wider while music plays, with the title and artist beside the cover	Breiter, sol
 Windows go under the dock	Fenster reichen unter das Dock
 With Auto-hide off: maximised windows fill the screen	Ohne automatisches Ausblenden: maximierte Fenster füllen den ganzen Bildschirm
 Line on Show desktop	Linie bei Desktop anzeigen
+Live window preview	Live-Fenstervorschau
+Show the full window while hovering over its dock preview	Das ganze Fenster anzeigen, wenn der Mauszeiger auf der Dock-Vorschau steht
 Without it, the strip lights up only under the pointer	Ohne sie leuchtet der Streifen nur unter dem Zeiger auf
 Volume with the wheel	Lautstärke mit dem Mausrad
 Scroll over the dock to turn the volume	Über dem Dock scrollen, um die Lautstärke zu ändern
@@ -801,6 +804,8 @@ Turn on PixelPerch's taskbar to choose them here.	Schalte die Taskleiste von Pix
 Hidden	Ausgeblendet
 Centred	Zentriert
 From the top	Oben
+Icon alignment	Ausrichtung der Symbole
+On a dock at the bottom or top: in the middle, or from the left	Bei einem Dock unten oder oben: in der Mitte oder von links
 Icons on a side dock	Symbole an der Seite des Docks
 Start at the top and add below, or centred along the side	Oben beginnen und unten anfügen, oder an der Seite zentrieren
 Player doesn't report progress	Player meldet keinen Fortschritt
@@ -845,3 +850,10 @@ Pin lyrics over maximised windows	Songtext über maximierten Fenstern anheften
 Keep closed-island lyrics visible instead of shrinking to a thin line	Die geschlossene Insel zeigt den Songtext weiter an, statt zu einer dünnen Linie zu schrumpfen
 Stay visible on notifications	Bei Benachrichtigungen sichtbar bleiben
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	Bei aktivem automatischem Ausblenden: Dock sichtbar lassen, solange eine App ungelesene Benachrichtigungen hat oder blinkt
+Tab keys	Tasten für Tabs
+Tabs that Alt+1, Alt+2… open; 0 is off	Tabs, die Alt+1, Alt+2… öffnen; 0 = aus
+Search key opens	Suchtaste öffnet
+The Search tab, or the dock's own Search while the dock is on	Den Tab „Suche“ oder, solange das Dock an ist, die eigene Suche des Docks
+Dock	Dock
+Lyrics timing	Songtext-Timing
+Milliseconds to show lyrics earlier; negative shows them later	Millisekunden, um Songtexte früher zu zeigen; negativ zeigt sie später

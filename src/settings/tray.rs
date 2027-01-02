@@ -28,6 +28,7 @@ pub struct TrayApp {
     sub: Option<String>,
     /// Windows has it on the taskbar.
     windows: bool,
+    picture_id: Option<u64>,
     picture: Option<ID2D1Bitmap1>,
 }
 
@@ -73,7 +74,8 @@ fn listed(choices: Vec<TrayChoice>, names: &HashMap<String, String>) -> Vec<(Tra
             let called = names.get(&c.exe).cloned().filter(|_| !stem.eq_ignore_ascii_case("explorer"));
             let own = if stem.eq_ignore_ascii_case("explorer") { tip.clone() } else { None };
             let name = own.or(called).or((!stem.is_empty()).then_some(stem)).or(tip).unwrap_or_else(|| "?".into());
-            (TrayApp { key: c.key.clone(), name, sub: None, windows: c.windows, picture: None }, c)
+            let picture_id = c.picture.as_ref().map(|i| i.id());
+            (TrayApp { key: c.key.clone(), name, sub: None, windows: c.windows, picture_id, picture: None }, c)
         })
         .collect();
     let mut count: HashMap<String, usize> = HashMap::new();
@@ -123,7 +125,7 @@ pub fn look(list: &mut Vec<TrayApp>, dev: &RenderDevice, scale: f32, dark: bool,
     let unknown: Vec<String> = choices.iter().map(|c| &c.exe).filter(|e| !e.is_empty() && !names.contains_key(*e)).cloned().collect::<HashSet<_>>().into_iter().collect();
     name_them(unknown, done);
     let new = listed(choices, &names);
-    let same = |a: &TrayApp, b: &TrayApp| (&a.key, &a.name, &a.sub, a.windows) == (&b.key, &b.name, &b.sub, b.windows);
+    let same = |a: &TrayApp, b: &TrayApp| (&a.key, &a.name, &a.sub, a.windows, a.picture_id) == (&b.key, &b.name, &b.sub, b.windows, b.picture_id);
     if new.len() == list.len() && new.iter().zip(list.iter()).all(|((a, _), b)| same(a, b)) {
         return false;
     }
@@ -159,7 +161,7 @@ pub mod tests {
 
     /// A made-up icon: its key, name and whether Windows shows it.
     pub fn app(key: &str, name: &str, sub: Option<&str>, windows: bool) -> TrayApp {
-        TrayApp { key: key.into(), name: name.into(), sub: sub.map(str::to_string), windows, picture: None }
+        TrayApp { key: key.into(), name: name.into(), sub: sub.map(str::to_string), windows, picture_id: None, picture: None }
     }
 
     fn choice(key: &str, exe: &str, tip: &str) -> TrayChoice {
