@@ -11,6 +11,7 @@ use windows::Win32::Storage::FileSystem::{
 use windows::Win32::UI::Shell::StrCmpLogicalW;
 use windows::core::HSTRING;
 
+use super::icons::Source;
 use crate::calendar::dates::Day;
 use crate::log;
 use crate::render::picture;
@@ -59,6 +60,8 @@ pub enum Body {
 pub struct Item {
     pub name: String,
     pub folder: bool,
+    /// What its icon belongs to, if it gets one.
+    pub icon: Option<Source>,
 }
 
 #[derive(Debug)]
@@ -105,7 +108,7 @@ fn as_text(bytes: &[u8], cut: bool) -> Option<String> {
 }
 
 /// Only in the cloud: reading it would download it.
-fn elsewhere(attributes: u32) -> bool {
+pub fn elsewhere(attributes: u32) -> bool {
     attributes & (FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS | FILE_ATTRIBUTE_RECALL_ON_OPEN | FILE_ATTRIBUTE_OFFLINE).0 != 0
 }
 
@@ -190,7 +193,8 @@ fn folder_items(path: &str) -> Option<(Vec<Item>, usize)> {
         .filter_map(|e| {
             // Read with the folder's listing: nothing is opened or downloaded.
             let m = e.metadata().ok()?;
-            (!hidden(m.file_attributes())).then(|| Item { name: e.file_name().to_string_lossy().into_owned(), folder: m.is_dir() })
+            let (name, folder, how) = (e.file_name().to_string_lossy().into_owned(), m.is_dir(), m.file_attributes());
+            (!hidden(how)).then(|| Item { icon: Source::of(&name, folder, how), name, folder })
         })
         .take(FOLDER_COUNT)
         .collect();
@@ -267,7 +271,7 @@ mod tests {
 
     #[test]
     fn a_folder_lists_its_folders_first_in_explorers_order() {
-        let item = |n: &str, folder: bool| Item { name: n.into(), folder };
+        let item = |n: &str, folder: bool| Item { name: n.into(), folder, icon: None };
         let mut v = vec![item("b 10.txt", false), item("Zeta", true), item("b 2.txt", false), item("alpha", true), item("A.txt", false)];
         sort_items(&mut v);
         let names: Vec<&str> = v.iter().map(|i| i.name.as_str()).collect();
@@ -296,7 +300,7 @@ mod tests {
         assert!(matches!(&l.body, Body::Text(t) if t == "one\ntwo"));
         let folder = load(&dir.to_string_lossy());
         assert!(folder.facts.starts_with("Folder with 1 item"));
-        assert!(matches!(&folder.body, Body::Folder(items) if items == &[Item { name: "note.txt".into(), folder: false }]));
+        assert!(matches!(&folder.body, Body::Folder(items) if items == &[Item { name: "note.txt".into(), folder: false, icon: Some(Source::Kind("txt".into())) }]));
         let _ = std::fs::remove_file(&file);
         let _ = std::fs::remove_dir(&dir);
     }
