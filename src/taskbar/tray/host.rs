@@ -7,9 +7,9 @@
 
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, mpsc};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, mpsc};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::{ERROR_CLASS_ALREADY_EXISTS, GetLastError, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::DataExchange::COPYDATASTRUCT;
@@ -75,7 +75,93 @@ struct Shared {
     rects: Mutex<Vec<(TrayId, RectI)>>,
     /// Set by `stop`; any other `WM_CLOSE` is not ours to act on.
     stopping: AtomicBool,
+    held: HeldThread,
     tx: EventSender,
+}
+
+/// Tells the one "tray-held" thread to start over or to end, also while it
+/// waits.
+#[derive(Default)]
+struct HeldThread {
+    orders: Mutex<Orders>,
+    changed: Condvar,
+}
+
+#[derive(Default)]
+struct Orders {
+    started: bool,
+    /// Kept until the next wait, so one that comes during a look isn't lost.
+    restart: bool,
+    stopping: bool,
+}
+
+#[derive(Debug, PartialEq)]
+enum Woken {
+    Due,
+    Restart,
+    Stop,
+}
+
+impl HeldThread {
+    /// Starts the thread with `spawn`, or has the running one start over.
+    /// `spawn` runs under the lock and must not wait for the new thread.
+    fn start_over(&self, spawn: impl FnOnce() -> std::io::Result<()>) -> std::io::Result<()> {
+        let mut orders = lock(&self.orders);
+        if orders.stopping {
+            return Ok(());
+        }
+        if orders.started {
+            orders.restart = true;
+            self.changed.notify_all();
+            return Ok(());
+        }
+        let spawned = spawn();
+        // One that couldn't start is tried again the next time.
+        orders.started = spawned.is_ok();
+        spawned
+    }
+
+    /// Doesn't wait for the thread: it may be asking a slow Explorer.
+    fn stop(&self) {
+        lock(&self.orders).stopping = true;
+        self.changed.notify_all();
+    }
+
+    fn wait(&self, wait: Duration) -> Woken {
+        // A fixed end: a condvar may also wake for no reason.
+        let until = Instant::now() + wait;
+        let mut orders = lock(&self.orders);
+        loop {
+            if orders.stopping {
+                return Woken::Stop;
+            }
+            if std::mem::take(&mut orders.restart) {
+                return Woken::Restart;
+            }
+            let left = until.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return Woken::Due;
+            }
+            orders = self.changed.wait_timeout(orders, left).unwrap_or_else(|e| e.into_inner()).0;
+        }
+    }
+
+    /// Calls `look` after each of the `first` waits (with `None`), then every
+    /// `then` with its number from 1, until stopped. Starting over also starts
+    /// with a new `S`.
+    fn run<S: Default>(&self, first: &[Duration], then: Duration, mut look: impl FnMut(&mut S, Option<u32>)) {
+        'over: loop {
+            let mut state = S::default();
+            let waits = first.iter().map(|w| (*w, None)).chain((1u32..).map(|n| (then, Some(n))));
+            for (wait, n) in waits {
+                match self.wait(wait) {
+                    Woken::Due => look(&mut state, n),
+                    Woken::Restart => continue 'over,
+                    Woken::Stop => return,
+                }
+            }
+        }
+    }
 }
 
 thread_local! {
@@ -122,6 +208,7 @@ impl TrayHost {
             store: Mutex::new(TrayStore::default()),
             rects: Mutex::new(Vec::new()),
             stopping: AtomicBool::new(false),
+            held: HeldThread::default(),
             tx,
         });
         let (ready_tx, ready_rx) = mpsc::channel::<Result<isize, String>>();
@@ -154,34 +241,29 @@ impl TrayHost {
 
     /// Once running apps have had time to add their icons again, takes the
     /// ones only Windows' taskbar has (see `held`), and asks their apps where
-    /// the clicks go.
+    /// the clicks go. Called again (Explorer restarted), it starts over.
     pub fn adopt_missing_later(&self) {
         let (shared, hwnd) = (self.shared.clone(), self.hwnd);
-        let spawned = std::thread::Builder::new().name("tray-held".into()).spawn(move || {
+        let work = move || {
+            // Kept across restarts so already-adopted icons keep their snapshot
+            // tracking for `refresh_adopted`.
             let mut finder = Finder::default();
-            for wait in ADOPT_AFTER {
-                std::thread::sleep(wait);
-                if shared.stopping.load(Ordering::SeqCst) {
+            shared.held.run(&ADOPT_AFTER, FOLLOW_EVERY, |asked: &mut Vec<_>, look| {
+                let Some(look) = look else {
+                    refresh_adopted(&shared, &mut finder);
+                    adopt_missing(&shared, &mut finder);
+                    ask_silent(&shared, HWND(hwnd as *mut _));
                     return;
-                }
-                refresh_adopted(&shared, &mut finder);
-                adopt_missing(&shared, &mut finder);
-                ask_silent(&shared, HWND(hwnd as *mut _));
-            }
-            let mut asked = Vec::new();
-            for look in 1u32.. {
-                std::thread::sleep(FOLLOW_EVERY);
-                if shared.stopping.load(Ordering::SeqCst) {
-                    return;
-                }
+                };
                 sweep_dead(&shared);
                 follow_explorer(&shared, &mut finder, whose_turn(look));
                 let silent = lock(&shared.store).silent();
-                if still_to_ask(&silent, &mut asked) {
+                if still_to_ask(&silent, asked) {
                     ask_silent(&shared, HWND(hwnd as *mut _));
                 }
-            }
-        });
+            });
+        };
+        let spawned = self.shared.held.start_over(|| std::thread::Builder::new().name("tray-held".into()).spawn(work).map(drop));
         if let Err(e) = spawned {
             log::debug(&format!("tray: held icons skipped: {e}"));
         }
@@ -262,6 +344,7 @@ fn sweep_dead(shared: &Shared) {
 impl Drop for TrayHost {
     fn drop(&mut self) {
         self.shared.stopping.store(true, Ordering::SeqCst);
+        self.shared.held.stop();
         unsafe {
             let _ = PostMessageW(Some(self.hwnd()), WM_CLOSE, WPARAM(0), LPARAM(0));
         }
@@ -656,6 +739,119 @@ mod tests {
         assert!(still_to_ask(&[a, b], &mut asked), "a new one is asked about");
         // It answered, and later went silent again.
         assert!(!still_to_ask(&[], &mut asked) && still_to_ask(&[a], &mut asked));
+    }
+
+    /// Far longer than a test may take: only a wake-up gets past it.
+    const LONG: Duration = Duration::from_secs(3600);
+    const SOON: Duration = Duration::from_secs(10);
+
+    /// Runs `held` on a thread. Each look is reported (how many since it last
+    /// started over, and its number) and then lasts until `go` is sent to.
+    fn run_held(held: &Arc<HeldThread>, first: [Duration; 2], then: Duration) -> (mpsc::Receiver<(u32, Option<u32>)>, mpsc::Sender<()>) {
+        let (looks_tx, looks) = mpsc::channel();
+        let (go, going) = mpsc::channel();
+        let theirs = held.clone();
+        let work = move || {
+            theirs.run(&first, then, |count: &mut u32, n| {
+                *count += 1;
+                let _ = looks_tx.send((*count, n));
+                let _ = going.recv();
+            });
+        };
+        held.start_over(|| std::thread::Builder::new().spawn(work).map(drop)).unwrap();
+        (looks, go)
+    }
+
+    fn never_spawned() -> std::io::Result<()> {
+        panic!("a second thread")
+    }
+
+    #[test]
+    fn held_icons_are_looked_for_on_one_thread_only() {
+        let held = HeldThread::default();
+        assert!(held.start_over(|| Err(std::io::Error::other("no thread"))).is_err());
+        let mut spawns = 0;
+        for _ in 0..5 {
+            held.start_over(|| {
+                spawns += 1;
+                Ok(())
+            })
+            .unwrap();
+        }
+        assert_eq!(spawns, 1, "tried again after a failure, then never twice");
+    }
+
+    #[test]
+    fn starting_over_wakes_a_waiting_thread() {
+        let held = Arc::new(HeldThread::default());
+        let (looks, go) = run_held(&held, [Duration::ZERO, LONG], LONG);
+        for _ in 0..3 {
+            assert_eq!(looks.recv_timeout(SOON), Ok((1, None)));
+            go.send(()).unwrap();
+            // Time to fall asleep; it must start over without it too.
+            std::thread::sleep(Duration::from_millis(20));
+            held.start_over(never_spawned).unwrap();
+        }
+        assert_eq!(looks.recv_timeout(SOON), Ok((1, None)));
+        held.stop();
+        go.send(()).unwrap();
+        assert_eq!(looks.recv_timeout(SOON), Err(mpsc::RecvTimeoutError::Disconnected));
+    }
+
+    #[test]
+    fn starting_over_during_a_look_is_not_lost() {
+        let held = Arc::new(HeldThread::default());
+        let (looks, go) = run_held(&held, [Duration::ZERO; 2], Duration::ZERO);
+        let next = || looks.recv_timeout(SOON).unwrap();
+        // Once among the first looks, and once among those that follow.
+        assert_eq!(next(), (1, None));
+        held.start_over(never_spawned).unwrap();
+        for _ in 0..2 {
+            for look in [(1, None), (2, None), (3, Some(1)), (4, Some(2))] {
+                go.send(()).unwrap();
+                assert_eq!(next(), look);
+            }
+            held.start_over(never_spawned).unwrap();
+        }
+        held.stop();
+        go.send(()).unwrap();
+        assert_eq!(looks.recv_timeout(SOON), Err(mpsc::RecvTimeoutError::Disconnected));
+    }
+
+    #[test]
+    fn stopping_ends_a_waiting_thread_for_good() {
+        let held = Arc::new(HeldThread::default());
+        let (looks, _go) = run_held(&held, [LONG; 2], LONG);
+        std::thread::sleep(Duration::from_millis(20));
+        held.stop();
+        assert_eq!(looks.recv_timeout(SOON), Err(mpsc::RecvTimeoutError::Disconnected));
+        held.start_over(never_spawned).unwrap();
+        let unused = HeldThread::default();
+        unused.stop();
+        unused.start_over(never_spawned).unwrap();
+    }
+
+    #[test]
+    fn waking_for_no_reason_changes_no_wait() {
+        let held = HeldThread::default();
+        let (wait, done) = (Duration::from_millis(60), AtomicBool::new(false));
+        let (ready_tx, ready_rx) = mpsc::channel();
+        std::thread::scope(|s| {
+            s.spawn(|| {
+                let _ = ready_tx.send(());
+                let began = Instant::now();
+                while !done.load(Ordering::SeqCst) && began.elapsed() < SOON {
+                    held.changed.notify_all();
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+            });
+            ready_rx.recv_timeout(SOON).unwrap();
+            let began = Instant::now();
+            assert_eq!(held.wait(wait), Woken::Due);
+            let took = began.elapsed();
+            done.store(true, Ordering::SeqCst);
+            assert!(took >= wait && took < SOON, "{took:?}");
+        });
     }
 
     #[test]
