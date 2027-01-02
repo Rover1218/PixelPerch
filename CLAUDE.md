@@ -28,7 +28,8 @@ powershell -ExecutionPolicy Bypass -File scripts\store.ps1      # the Microsoft 
   `picture_...` only draw pictures and are safe.
 - What is handed out (`release.ps1`, `store.ps1`, `install.ps1`) is built by
   `scripts\small.ps1`: Rust's own library is built along, for size and without
-  its report before a crash. It needs `rustup component add rust-src`; without
+  its report before a crash, or the texts of its crash messages. 1.4.3 has 3.09 MB,
+  0.07 more than 1.4.2; look at the size before each release. It needs `rustup component add rust-src`; without
   that it is an ordinary build. After a change of Rust's version, look at the
   size and start the app once.
 - On the owner's PC, Rust is in `E:\Rust` and everything the build writes
@@ -108,7 +109,8 @@ is one that works (#189).
 **Languages** (`i18n/`). English and 15 others. The English text is the key, and
 every word a user sees goes through `tr("...")` or `k!("...")` with a literal.
 `i18n/lang/<code>.txt` has one line per key, a tab between key and translation;
-`build.rs` packs the files with Windows' own compression. After changing a
+`build.rs` packs the files with Windows' own compression, the English texts only
+once for all of them (`keys.packed`): each language has just its own lines. After changing a
 string, add it to every language file, then run
 `NP_WRITE_KEYS=1 cargo test keys_txt`, which writes `keys.txt` again. Hebrew and
 Persian run right to left, and the whole layout is mirrored: draw and place hits as for
@@ -877,7 +879,12 @@ New in 1.4.3 (2027-01-02), and where it is:
 
 Not built yet, and nobody is waiting for an answer:
 
-@@MEM@@
+- **Memory after heavy use**, measured on 2027-01-02: 47 MB in Task Manager at the start
+  with everything on. After Start and Search were opened 20 times each, the app holds 78 to
+  89 MB private (about 43 of it graphics) and stays there: no leak. The same test for both
+  versions (`live_start_gives_its_memory_back`, after its rest): 1.4.2 had 56 and 59 MB,
+  1.4.3 has 56 and 64. Trimming the surfaces that the island and the dock share would give
+  more back, but that is what mixed up the pictures on AMD chips (#519).
 - **Windows' Start needs two clicks with two screens** (#454, DPhngNam): the dock with
   Auto-hide on one screen, the app in front on the other. Not what #455 fixed (only the
   desktop in front); there the front is `FrontKind::Other`, so `HandoffThenSend`.
