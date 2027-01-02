@@ -37,6 +37,11 @@ pub fn want(start: bool, search: bool) {
     WANT_SEARCH.store(search, Ordering::Relaxed);
 }
 
+/// Whether our Start and our Search are wanted (see `want`).
+pub fn wanted() -> (bool, bool) {
+    (WANT_START.load(Ordering::Relaxed), WANT_SEARCH.load(Ordering::Relaxed))
+}
+
 /// Which modifier keys are down.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Mods {

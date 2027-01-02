@@ -356,6 +356,9 @@ struct Host {
     tasks: TaskList,
     /// The window in front when last looked at.
     front: Option<isize>,
+    /// The last app in front, and what of Windows' came over it.
+    last_app: Option<isize>,
+    panel: Option<winwatch::ShellPanel>,
     /// Win+Tab is open.
     task_view: bool,
     /// The click being handled closed it: the window behind it only seemed to
@@ -413,6 +416,9 @@ struct Host {
     launcher_dev: Option<RenderDevice>,
     /// The window that had the keyboard before they opened.
     before_launcher: Option<isize>,
+    /// The administrator's window it is about to open over, in the place of
+    /// Windows' own (`stand_in`).
+    launcher_over: Option<isize>,
     /// How often its memory is still to be given back (`RenderDevice::rest`).
     rests_left: u32,
 }
@@ -706,6 +712,17 @@ pub fn route(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
     enter(|slot| slot.as_mut().and_then(|h| h.on_message(hwnd, msg, wp, lp))).flatten()
 }
 
+/// What of ours opens when `now` of Windows' came to the front, with ours
+/// `wanted` for the Windows key and for Win+S. Typing in Windows' Start
+/// (`before`) leads on to its Search: that stays.
+fn ours_instead(before: Option<winwatch::ShellPanel>, now: Option<winwatch::ShellPanel>, wanted: (bool, bool)) -> Option<launcher::What> {
+    match now? {
+        _ if before.is_some() => None,
+        winwatch::ShellPanel::Start => wanted.0.then_some(launcher::What::Start),
+        winwatch::ShellPanel::Search => wanted.1.then_some(launcher::What::Search),
+    }
+}
+
 /// Which of our own a `WM_APP_LAUNCHER` asks for.
 fn launcher_of(wp: WPARAM) -> launcher::What {
     if wp.0 == numkeys::ASKS_SEARCH { launcher::What::Search } else { launcher::What::Start }
@@ -768,6 +785,8 @@ impl Host {
             power: Vec::new(),
             tasks: TaskList::new(),
             front: None,
+            last_app: None,
+            panel: None,
             task_view: false,
             past_view: false,
             ontop: ontop::OnTop::default(),
@@ -797,6 +816,7 @@ impl Host {
             launcher: None,
             launcher_dev: None,
             before_launcher: None,
+            launcher_over: None,
             rests_left: 0,
         };
         if mode == Mode::Real {
@@ -1221,6 +1241,28 @@ impl Host {
             self.recheck_tray_settings();
             // Each app can keep its own language.
             self.refresh_lang();
+            self.stand_in();
+        }
+    }
+
+    /// Over a window run as administrator the Windows key never reaches us, and
+    /// Windows' own Start comes (#565). Ours then takes its place.
+    fn stand_in(&mut self) {
+        let Some(front) = self.front else { return };
+        let before = std::mem::replace(&mut self.panel, winwatch::shell_panel_in_front());
+        if self.panel.is_none() {
+            let windows_own = winwatch::class_of(HWND(front as *mut _)) == "Shell_TrayWnd";
+            if !windows_own && !self.is_ours(front) {
+                self.last_app = Some(front);
+            }
+            return;
+        }
+        let Some(what) = ours_instead(before, self.panel, numkeys::wanted()) else { return };
+        if let Some(app) = self.last_app.filter(|h| winwatch::is_administrators(*h)) {
+            log::debug("taskbar: ours in the place of Windows' own, over an administrator's window");
+            self.launcher_over = Some(app);
+            self.on_launcher_key(what);
+            self.launcher_over = None;
         }
     }
 
@@ -1944,6 +1986,19 @@ impl Drop for Host {
 mod tests {
     use super::*;
     use windows::Win32::UI::Input::KeyboardAndMouse::VK_LWIN;
+
+    #[test]
+    fn ours_stand_in_only_for_what_they_are_wanted_for() {
+        use launcher::What;
+        use winwatch::ShellPanel::{Search, Start};
+        let both = (true, true);
+        assert_eq!(ours_instead(None, Some(Start), both), Some(What::Start));
+        assert_eq!(ours_instead(None, Some(Search), both), Some(What::Search));
+        assert_eq!(ours_instead(None, None, both), None, "an app came to the front");
+        assert_eq!(ours_instead(None, Some(Start), (false, true)), None, "Windows' own Start was chosen");
+        assert_eq!(ours_instead(None, Some(Search), (true, false)), None);
+        assert_eq!(ours_instead(Some(Start), Some(Search), both), None, "typed in Windows' Start");
+    }
 
     #[test]
     fn a_window_that_flashes_or_comes_forward_before_it_has_a_button_is_read() {

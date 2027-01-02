@@ -108,7 +108,8 @@ impl Host {
 
     fn open_launcher(&mut self, i: usize, what: What) {
         // Whoever has the keyboard gets it back when nothing is opened.
-        let front = unsafe { GetForegroundWindow() };
+        let over = self.launcher_over.take();
+        let front = over.map_or_else(|| unsafe { GetForegroundWindow() }, |h| HWND(h as *mut _));
         self.before_launcher = (!front.is_invalid() && !self.is_ours(front.0 as isize)).then_some(front.0 as isize);
         // A game or a video over the whole screen needs the PC for itself.
         let calm = winwatch::is_fullscreen_window(front) && !crate::monitors::is_desktop(&winwatch::class_of(front));
@@ -145,6 +146,10 @@ impl Host {
                     f.flyout.show();
                 }
                 winwatch::come_to_front(hwnd);
+                if over.is_some() {
+                    // Windows' own closes first: nothing gets past it.
+                    winwatch::focus_flyout(hwnd);
+                }
                 if let Some(l) = &mut self.launcher {
                     l.search.take_keyboard(hwnd);
                     l.mark(Part::Field);
