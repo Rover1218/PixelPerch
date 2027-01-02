@@ -211,6 +211,18 @@ mod tests {
                 std::thread::sleep(std::time::Duration::from_millis(5));
             }
         };
+        let look = || unsafe {
+            let (screen, memory) = (GetDC(None), CreateCompatibleDC(None));
+            let picture = CreateCompatibleBitmap(screen, w, h);
+            let old = SelectObject(memory, picture.into());
+            BitBlt(memory, 0, 0, w, h, Some(screen), x, y, SRCCOPY).unwrap();
+            SelectObject(memory, old);
+            let mut info = BITMAPINFO { bmiHeader: BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: w, biHeight: -h, biPlanes: 1, biBitCount: 32, biCompression: BI_RGB.0, ..Default::default() }, ..Default::default() };
+            let mut px = vec![0u8; (w * h * 4) as usize];
+            GetDIBits(screen, picture, 0, h as u32, Some(px.as_mut_ptr().cast()), &mut info, DIB_RGB_COLORS);
+            let _ = (DeleteObject(picture.into()), DeleteDC(memory), ReleaseDC(None, screen));
+            px
+        };
         unsafe {
             let make = |ex| CreateWindowExW(ex | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST, w!("Static"), w!(""), WS_POPUP | WS_VISIBLE, x, y, w, h, None, None, None, None).unwrap();
             let behind = make(Default::default());
@@ -240,21 +252,26 @@ mod tests {
                     all.push((hwnd, v));
                 }
                 pump(900);
-                let (screen, memory) = (GetDC(None), CreateCompatibleDC(None));
-                let picture = CreateCompatibleBitmap(screen, w, h);
-                let old = SelectObject(memory, picture.into());
-                BitBlt(memory, 0, 0, w, h, Some(screen), x, y, SRCCOPY).unwrap();
-                SelectObject(memory, old);
-                let mut info = BITMAPINFO { bmiHeader: BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: w, biHeight: -h, biPlanes: 1, biBitCount: 32, biCompression: BI_RGB.0, ..Default::default() }, ..Default::default() };
-                let mut px = vec![0u8; (w * h * 4) as usize];
-                GetDIBits(screen, picture, 0, h as u32, Some(px.as_mut_ptr().cast()), &mut info, DIB_RGB_COLORS);
-                let _ = (DeleteObject(picture.into()), DeleteDC(memory), ReleaseDC(None, screen));
-                std::fs::write(std::path::Path::new(&dir).join(format!("glass-{name}-{w}x{h}.raw")), px).unwrap();
+                std::fs::write(std::path::Path::new(&dir).join(format!("glass-{name}-{w}x{h}.raw")), look()).unwrap();
                 for (hwnd, v) in all {
                     drop(v);
                     DestroyWindow(hwnd).unwrap();
                 }
             }
+            // The same on the pieces of Start.
+            let hwnd = make(WS_EX_NOREDIRECTIONBITMAP);
+            let on = BOOL(1);
+            DwmSetWindowAttribute(hwnd, DWMWA_USE_HOSTBACKDROPBRUSH, (&raw const on).cast(), 4).unwrap();
+            let liquid = crate::config::Config::default().themes["liquid"].clone();
+            let mut panes = super::super::panes::Panes::new(&dev, hwnd, 4, &liquid, 1.0, false).unwrap();
+            for (i, (px, py, pw, ph, r)) in [(40.0, 40.0, 620.0, 180.0, 26.0), (40.0, 236.0, 620.0, 300.0, 26.0), (680.0, 40.0, 360.0, 496.0, 26.0), (40.0, 552.0, 1000.0, 48.0, 24.0)].into_iter().enumerate() {
+                panes.place(i, &dev, crate::layout::RectF { x: px, y: py, w: pw, h: ph }, r).unwrap();
+                panes.come(i, (0.0, 30.0), 0.0).unwrap();
+            }
+            pump(1100);
+            std::fs::write(std::path::Path::new(&dir).join(format!("glass-start-{w}x{h}.raw")), look()).unwrap();
+            drop(panes);
+            DestroyWindow(hwnd).unwrap();
             DestroyWindow(behind).unwrap();
         }
     }
