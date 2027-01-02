@@ -754,6 +754,11 @@ Planned for 1.4.3 (the owner's list; not built yet unless it says so):
 - Built already: **Persian and Italian** (pull requests #441 and #510, joined here with the
   30 newer texts, which we wrote; not checked by a native speaker). Persian is laid out
   from right to left like Hebrew: ask `i18n::rtl()`, never for one language.
+- **Ideas we said yes to, without a date** (their discussions are closed, so they are
+  kept here): a small battery beside the time on the closed island, off at first (#546);
+  a choice of what the dock's clock opens, the island or Windows' panel, like the
+  battery's (#523); a short popup when a new song starts, as a switch, and the volume
+  popup also when it is at 100% already (#552).
 - **Memory after use**: 57 MB at the start, 105 MB half an hour later with everything
   closed (private, 2027-01-02, with the pull requests of 1.4.3 in it); 77 MB the day
   before. Find what stays.
