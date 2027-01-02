@@ -915,8 +915,9 @@ mod tests {
     #[test]
     fn every_language_is_offered_after_following_windows() {
         let all = languages();
-        assert_eq!(all.len(), 15);
+        assert_eq!(all.len(), 16);
         assert!(all.iter().any(|&(v, name)| v == "he" && name == "עברית"));
+        assert!(all.iter().any(|&(v, name)| v == "fa" && name == "فارسی"));
         assert_eq!(all[0], ("system", "Same as Windows"));
         assert!(all.iter().any(|&(v, name)| v == "zh-CN" && name == "简体中文"));
         assert!(all.iter().any(|&(v, name)| v == "zh-TW" && name == "繁體中文"));

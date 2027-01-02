@@ -1,0 +1,847 @@
+# PixelPerch translations: فارسی (Persian) (fa)
+#
+# One entry per line: the English text, exactly as in keys.txt, then ONE TAB, then the translation.
+# Keep every {} : a number or a name goes there. You may move it within the sentence,
+# or write {0}, {1}... to put the values in another order.
+# Lines starting with # are comments. Text with no line here shows in English.
+# Don't translate PixelPerch, Windows, or names of other products.
++{} background	+{} پس‌زمینه
++{} more	+{} مورد دیگر
+0 min	۰ دقیقه
+1 event	۱ رویداد
+7 days	۷ روز
+A note before events	یادداشتی پیش از رویدادها
+A thin strip at the end of the dock	نوار باریکی در انتهای داک
+AI	هوش مصنوعی
+About this PC	درباره این رایانه
+Accent colour	رنگ تأکیدی
+Accessibility	دسترس‌پذیری
+Activation	فعال‌سازی
+Add a time, like 6pm or tomorrow	زمانی اضافه کنید، مثل 6pm یا tomorrow
+Airplane mode	حالت هواپیما
+All	همه
+All apps	همه برنامه‌ها
+All day	تمام روز
+Allow it in Windows Settings › Privacy & security › Notifications	آن را در تنظیمات Windows › حریم خصوصی و امنیت › اعلان‌ها مجاز کنید
+Alt+`	Alt+`
+Alt+Space	Alt+Space
+Always	همیشه
+Animation speed	سرعت پویانمایی
+Anime	انیمه
+App	برنامه
+Appearance	ظاهر
+Apps listed in the Task Manager tab	برنامه‌های فهرست‌شده در زبانه «مدیر وظایف»
+Apps on each screen	برنامه‌ها روی هر صفحه
+Apps, Windows settings and your files, by name	برنامه‌ها، تنظیمات Windows و فایل‌هایتان، بر اساس نام
+Area	ناحیه
+Auto	خودکار
+Auto-hide	پنهان‌شدن خودکار
+Background	پس‌زمینه
+Battery opens	باتری چه چیزی را باز کند
+Behaviour	رفتار
+Black	مشکی
+Bluetooth	بلوتوث
+Bluetooth and devices	بلوتوث و دستگاه‌ها
+Bluetooth devices	دستگاه‌های بلوتوث
+Bluetooth is off	بلوتوث خاموش است
+Bottom	پایین
+Brightness	روشنایی
+Built-in screen	صفحه داخلی
+Click	کلیک
+Click here to give it a star on GitHub	برای ثبت ستاره در GitHub اینجا کلیک کنید
+Click here to rate it in the Microsoft Store	برای ثبت امتیاز در Microsoft Store اینجا کلیک کنید
+Ctrl+Shift+Space	Ctrl+Shift+Space
+Cut	برش
+Device Manager	مدیریت دستگاه‌ها
+Disk Management	مدیریت دیسک
+Do you like PixelPerch?	PixelPerch را دوست دارید؟
+Empty Recycle Bin	خالی کردن سطل بازیافت
+Environment variables	متغیرهای محیطی
+Group Policy	سیاست گروهی
+Hover	با قرار دادن نشانگر روی آن
+Local Security Policy	خط‌مشی امنیت محلی
+Network connections	اتصال‌های شبکه
+Open island	باز کردن جزیره
+Open island key	کلید باز کردن جزیره
+Opens or closes the island from any app	جزیره را از هر برنامه‌ای باز یا بسته می‌کند
+Opens with a click; drop files on it to delete them	با کلیک باز می‌شود؛ برای حذف فایل‌ها، آن‌ها را روی آن بیندازید
+Paste	چسباندن
+Point at the closed island, or click it	نشانگر را روی جزیرهٔ بسته نگه دارید یا روی آن کلیک کنید
+Power plans	طرح‌های برق
+Programs and Features	برنامه‌ها و ویژگی‌ها
+Recycle Bin	سطل بازیافت
+Screen {}	صفحهٔ {}
+Brightness can't be changed on this screen	روشنایی این صفحه قابل تغییر نیست
+Busy	مشغول
+CPU	CPU
+Calendar	تقویم
+Calm	آرام
+Camera	دوربین
+Can't be read	خوانده نمی‌شود
+Cancel	لغو
+Caps Lock	Caps Lock
+Cast	انتقال تصویر
+Change	تغییر
+Changing…	در حال تغییر…
+Check for updates	بررسی به‌روزرسانی‌ها
+Checking the link…	در حال بررسی پیوند…
+Choose files	انتخاب فایل‌ها
+City	شهر
+Clear	پاک کردن
+Clear all	پاک کردن همه
+Clear all?	همه پاک شوند؟
+Clear unpinned?	سنجاق‌نشده‌ها پاک شوند؟
+Clear?	پاک شود؟
+Clicking an item also pastes it where you were typing	با کلیک روی هر مورد، آن مورد در محل تایپ شما هم جای‌گذاری می‌شود
+Clipboard	کلیپ‌بورد
+Clipboard history	سابقه کلیپ‌بورد
+Clipboard history, screenshots and wallpapers	سابقه کلیپ‌بورد، اسکرین‌شات‌ها و پس‌زمینه‌ها
+Clipboard settings	تنظیمات کلیپ‌بورد
+Clock	ساعت
+Clock on the dock	ساعت در داک
+Close	بستن
+Close after leaving	بستن پس از دور شدن نشانگر
+Close all windows	بستن همه پنجره‌ها
+Close window	بستن پنجره
+Closed corners	گوشه‌ها در حالت بسته
+Closed height	ارتفاع در حالت بسته
+Clock size	اندازه ساعت
+Closed width	پهنای حالت بسته
+Closing…	در حال بستن…
+Cloudy	ابری
+Color filters	فیلترهای رنگ
+Colors	رنگ‌ها
+Colours of the island	رنگ‌های جزیره
+Connect	اتصال
+Connected	متصل
+Connected, secured	متصل، امن
+Convert	تبدیل
+Convert files	تبدیل فایل‌ها
+Converted	تبدیل شد
+Copied, and kept in the Tools tab	کپی شد و در زبانهٔ ابزارها نگه داشته شد
+Copy	کپی
+Copy screenshots	کپی کردن اسکرین‌شات‌ها
+Copy text, links, pictures or files and they show up here	هر متن، پیوند، تصویر یا فایلی را کپی کنید تا اینجا نمایش داده شود
+Copy the ICS link, then press Paste link.	پیوند ICS را کپی کنید، سپس «چسباندن پیوند» را بزنید.
+Copy the link, then press Paste link.	پیوند را کپی کنید، سپس «چسباندن پیوند» را بزنید.
+Copy “Secret address in iCal format”, then press Paste link.	«نشانی محرمانه در قالب iCal» را کپی کنید، سپس «چسباندن پیوند» را بزنید.
+Couldn't be opened	باز نشد
+Couldn't keep a copy of your own wallpaper, so nothing was changed	ذخیرهٔ نسخه‌ای از پس‌زمینهٔ شما ممکن نشد؛ بنابراین تغییری اعمال نشد
+Couldn't save the picture	تصویر ذخیره نشد
+Couldn't save the picture: {}	تصویر ذخیره نشد: {}
+Counts an app's new notifications on its icon	تعداد اعلان‌های جدید هر برنامه را روی نماد آن نشان می‌دهد
+Ctrl+Print Screen	Ctrl+Print Screen
+Ctrl+Shift+S	Ctrl+Shift+S
+Ctrl+Space	Ctrl+Space
+DISK	دیسک
+Daily	روزانه
+Data & about	داده‌ها و درباره
+Data folder	پوشه داده‌ها
+Data usage	مصرف داده
+Date and time	تاریخ و ساعت
+Date on the island's clock	تاریخ روی ساعت جزیره
+Day and month	روز و ماه
+Default apps	برنامه‌های پیش‌فرض
+Delete it?	حذف شود؟
+Delete settings and history too	تنظیمات و سابقه هم حذف شوند
+Disconnect	قطع اتصال
+Display	نمایش
+Drag all	کشیدن همه
+Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	روی ناحیه‌ای بکشید یا روی پنجره‌ای کلیک کنید  ·  Enter همه را می‌گیرد  ·  Esc
+Drive {}	درایو {}
+Drives	درایوها
+Drizzle	نم‌نم باران
+Drop files here	فایل‌ها را اینجا رها کنید
+Drop pictures, videos or documents here	تصویر، ویدئو یا سند را اینجا رها کنید
+Duplicate	رونوشت
+Dynamic Island and dock	جزیره پویا و داک
+Empty pill	کپسول خالی
+End	پایان
+Energy saver	صرفه‌جوی انرژی
+Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes	Enter باز می‌کند  ·  Ctrl+Enter پوشه را نشان می‌دهد  ·  Esc می‌بندد
+Events from the calendars you use	رویدادهای تقویم‌هایی که استفاده می‌کنید
+Every screen	هر صفحه
+Extend	گسترش
+Fetched from LRCLIB using only the song title and artist	از LRCLIB فقط با عنوان آهنگ و خواننده گرفته شده است
+File shelf	قفسه فایل
+Files	فایل‌ها
+Find “Calendar Subscription URL” (or a project's “Project calendar feed”).	«URL اشتراک تقویم» (یا «خوراک تقویم پروژه» یک پروژه) را پیدا کنید.
+Floating	شناور
+Floating shape only	فقط شکل شناور
+Fog	مه
+Folder	پوشه
+Folder with 1 item	پوشه با ۱ مورد
+Folder with 10,000 items or more	پوشه با ۱۰٬۰۰۰ مورد یا بیشتر
+Folder with {} items	پوشه با {} مورد
+Follow mouse	دنبال کردن نشانگر ماوس
+Fonts	قلم‌ها
+For the weather in the Widgets tab	برای آب‌وهوا در زبانه ابزارک‌ها
+Force end	پایان اجباری
+Forest	جنگل
+Found 1 event in {} ✓	۱ رویداد در {} یافت شد ✓
+Found {} events in {} ✓	{} رویداد در {} یافت شد ✓
+From the section you switch "Daily" on for in the Wallpapers tab	از بخشی که در زبانه پس‌زمینه‌ها «روزانه» را برایش روشن می‌کنید
+GPU	GPU
+Game Mode	حالت بازی
+Games and videos get the whole screen	بازی‌ها و ویدئوها تمام صفحه را می‌گیرند
+Gap from edge	فاصله از لبه
+Gap from top	فاصله از بالا
+General	عمومی
+Get LibreOffice	دریافت LibreOffice
+Getting today's pictures…	در حال دریافت تصویرهای امروز…
+Ghibli	جیبلی
+GitHub couldn't be asked	GitHub پاسخ نداد
+Glass	شیشه‌ای
+Google Calendar, Outlook or Todoist, by their secret link	از طریق پیوند خصوصی Google Calendar، Outlook یا Todoist
+Graphite	خاکستری گرافیتی
+Hang from the edge like the notch, or float above it	از لبه، مانند بریدگی نمایشگر، آویزان شود یا بالای آن شناور بماند
+Hanging	آویزان
+Hanging joins the top edge like a laptop notch	حالت آویزان مانند ناچ لپ‌تاپ به لبه بالا می‌چسبد
+Heavy rain	باران شدید
+Hidden (password). Click to copy it again.	پنهان (گذرواژه). برای کپی دوباره کلیک کنید.
+Hidden on screen and encrypted for your Windows account	روی صفحه پنهان و برای حساب Windows شما رمزنگاری شده است
+Hide in fullscreen	پنهان شدن در تمام‌صفحه
+Hide the dock	پنهان کردن داک
+Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	هنگام روشن بودن، نوار وظیفه Windows را پنهان می‌کند. برای «نمایش نوار وظیفه Windows» روی داک راست‌کلیک کنید.
+Hold it down and drag	آن را نگه دارید و بکشید
+How fast the dock moves	سرعت حرکت داک
+How large the app icons are	اندازه نمادهای برنامه
+How long the pointer rests before it opens	مدت‌زمان مکث نشانگر پیش از باز شدن
+How long volume, caps lock… popups stay	مدت ماندن پنجره‌های بازشوی صدا، Caps Lock و مانند آن
+How quickly the island opens and closes	سرعت باز و بسته شدن جزیره
+How thick the dock is	ضخامت داک
+How thick the line is over maximised windows	ضخامت خط روی پنجره‌های بزرگ‌شده
+Icon size	اندازه نماد
+Icon zoom	بزرگ‌نمایی نماد
+Icons grow under the pointer	نمادها زیر نشانگر بزرگ می‌شوند
+Images	تصاویر
+In Explorer and on the desktop; arrow keys go on, Space or Esc closes	در Explorer و دسکتاپ؛ با کلیدهای جهت‌دار جابه‌جا شوید و با Space یا Esc ببندید
+In {} days	{} روز دیگر
+Install	نصب
+Install and restart	نصب و راه‌اندازی مجدد
+Install update	نصب به‌روزرسانی
+Installed apps	برنامه‌های نصب‌شده
+Installing. Windows asks for your permission for notifications…	در حال نصب. Windows برای اعلان‌ها از شما اجازه می‌خواهد…
+Installing…	در حال نصب…
+Into Word it needs Office or LibreOffice	برای تبدیل به Word به Office یا LibreOffice نیاز است
+Into another format	به قالبی دیگر
+Island	جزیره
+Island in the music's colour	جزیره با رنگ موسیقی
+It couldn't be put in that folder: {}	در آن پوشه قرار نگرفت: {}
+It couldn't be saved	ذخیره نشد
+It couldn't be started: {}	اجرا نشد: {}
+It is in {}	در {} است
+It starts with Windows, for this account only.	فقط برای این حساب، هم‌زمان با Windows اجرا می‌شود.
+It stays on your PC. Off in Settings, Tabs.	اطلاعات روی رایانهٔ شما می‌ماند. می‌توانید آن را از مسیر تنظیمات ← زبانه‌ها خاموش کنید.
+Items to keep	مواردی که باید نگه داشته شوند
+Its settings and history are gone too.	تنظیمات و سابقه آن هم حذف شده‌اند.
+Its settings are kept for the next time.	تنظیمات آن برای دفعه بعد نگه داشته می‌شود.
+Keep on the shelf	روی قفسه نگه دارید
+Keep password copies	نسخه‌های گذرواژه را نگه دارید
+Keep pill	کپسول را نگه دار
+Keep what you copy	مواردی را که کپی می‌کنید نگه دارید
+Kept in the Tools tab	در زبانهٔ ابزارها نگه داشته می‌شود
+Language	زبان
+Language and region	زبان و منطقه
+Last: {}	آخرین: {}
+Last: {} · {}	آخرین: {} · {}
+Left	چپ
+LibreOffice couldn't convert that file	LibreOffice نتوانست آن فایل را تبدیل کند
+LibreOffice isn't there any more	LibreOffice دیگر آنجا نیست
+LibreOffice took too long	LibreOffice بیش از حد طول کشید
+Light	روشن
+Links	پیوندها
+Live captions	زیرنویس زنده
+Loading controls…	در حال بارگذاری کنترل‌ها…
+Location	موقعیت مکانی
+Lock screen	صفحه قفل
+Look for updates	بررسی به‌روزرسانی‌ها
+Looking outside…	در حال نگاه‌کردن به بیرون…
+Looking…	در حال جست‌وجو…
+Looking… Windows may ask for your location first	در حال جست‌وجو… Windows ممکن است اول موقعیت مکانی شما را بخواهد
+Lower shows more of what is behind the island and the dock	مقدار کمتر، بخش بیشتری از پشت جزیره و داک را نشان می‌دهد
+Lyrics and colours while something plays	متن ترانه و رنگ‌ها هنگام پخش
+Magnifier	ذره‌بین
+Main screen	صفحه اصلی
+Make it…	بسازش…
+Make them… (one PDF for all)	بسازشان… (یک PDF برای همه)
+Measuring…	در حال اندازه‌گیری…
+Memory	حافظه
+Microphone	میکروفون
+Microphone in use	میکروفون در حال استفاده
+Microphone is muted	میکروفون بی‌صداست
+Microphone mute	بی‌صدا کردن میکروفون
+Microphone on the dock	میکروفون روی داک
+Middle-click closes an app	کلیک وسط برنامه را می‌بندد
+Minimal	کمینه
+Mirror Windows notifications in the island	اعلان‌های Windows را در جزیره نشان بده
+Mobile hotspot	نقطهٔ اتصال همراه
+Mobile hotspot isn't available on this connection	نقطه اتصال تلفن همراه در این اتصال در دسترس نیست
+Mono audio	صدای مونو
+More Bluetooth settings	تنظیمات بیشتر Bluetooth
+More Wi-Fi settings	تنظیمات بیشتر Wi-Fi
+More accessibility settings	تنظیمات بیشتر دسترس‌پذیری
+More apps	برنامه‌های بیشتر
+More display settings	تنظیمات بیشتر نمایشگر
+More files	فایل‌های بیشتر
+Mostly clear	بیشتر شفاف
+Mouse	ماوس
+Move	انتقال
+Multitasking	چندوظیفگی
+Music	موسیقی
+Muted	بی‌صدا
+Muted apps	برنامه‌های بی‌صداشده
+NET	NET
+NPU	NPU
+Narrator	راوی
+Nature	طبیعت
+Nearby sharing	اشتراک‌گذاری نزدیک
+Needs Office or LibreOffice (free)	به Office یا LibreOffice (رایگان) نیاز دارد
+Needs a password: opening Windows' Wi-Fi list	رمز عبور می‌خواهد: در حال باز کردن فهرست Wi-Fi در Windows
+Network and internet	شبکه و اینترنت
+New note	یادداشت جدید
+New notifications drop down from the island	اعلان‌های جدید از جزیره پایین می‌آیند
+New notifications from your apps show up here	اعلان‌های جدید برنامه‌های شما اینجا نشان داده می‌شوند
+New wallpaper every day	هر روز پس‌زمینه جدید
+Next to the original, which is unchanged	کنار نسخه اصلی، که بدون تغییر می‌ماند
+Next: {}	بعدی: {}
+Night light	نور شب
+Night light can't be changed on this Windows build	نور شب در این نسخه Windows قابل تغییر نیست
+No Wi-Fi adapter	آداپتور Wi-Fi پیدا نشد
+No lyrics for this track	برای این قطعه متن ترانه نیست
+No matches	موردی پیدا نشد
+No more fit	دیگر جا نمی‌شود
+No networks found	هیچ شبکه‌ای پیدا نشد
+No output device	دستگاه خروجی‌ای پیدا نشد
+No paired devices	دستگاه جفت‌شده‌ای نیست
+No place by that name	مکانی با این نام پیدا نشد
+No screenshot	اسکرین‌شاتی وجود ندارد
+No sound device	دستگاه صوتی پیدا نشد
+No wireless displays found	هیچ نمایشگر بی‌سیمی پیدا نشد
+None. Use the bell-off button on a notification to mute its app.	هیچ‌کدام. با دکمه زنگ خاموش روی یک اعلان، برنامه‌اش را بی‌صدا کنید.
+Normal	عادی
+Not adjustable on this screen	در این صفحه قابل تنظیم نیست
+Not all converted	همهٔ فایل‌ها تبدیل نشدند
+Not available	در دسترس نیست
+Not converted	تبدیل نشد
+Not converted: {}	تبدیل نشد: {}
+Not converted: {} and {} more	تبدیل نشد: {} و {} مورد دیگر
+Not read yet	هنوز خوانده نشده
+Not set up	تنظیم نشده
+Not saved. PixelPerch can't write to its folder: {}	ذخیره نشد. PixelPerch نمی‌تواند در پوشه‌اش بنویسد: {}
+Not saved. There is a mistake in config.toml.	ذخیره نشد. در config.toml اشتباهی هست.
+Not supported on this Windows build	در این نسخه Windows پشتیبانی نمی‌شود
+Not there now	اکنون آنجا نیست
+Notch	ناچ
+Notes	یادداشت‌ها
+Nothing came out of that file	از آن فایل چیزی درنیامد
+Nothing copied yet	هنوز چیزی کپی نشده
+Nothing counted here yet	هنوز اینجا چیزی شمرده نشده
+Nothing on this day	در این روز چیزی نیست
+Nothing playing	چیزی پخش نمی‌شود
+Notification access is off	دسترسی به اعلان‌ها خاموش است
+Notifications	اعلان‌ها
+Notifications aren't set up: {}. You can do it later in the Notifications tab.	اعلان‌ها تنظیم نشده‌اند: {}. بعداً در زبانه اعلان‌ها می‌توانید انجامش دهید.
+Notifications couldn't be set up: {}	اعلان‌ها تنظیم نشدند: {}
+Notifications in the island	اعلان‌ها در جزیره
+Notifications need your permission	اعلان‌ها به اجازه شما نیاز دارند
+Notifications: not set up yet: see the Notifications tab	اعلان‌ها: هنوز تنظیم نشده‌اند؛ زبانه اعلان‌ها را ببینید
+Notifications: set up	اعلان‌ها: تنظیم شده‌اند
+Ocean	اقیانوس
+Of the words in the island, the dock and Settings	از واژه‌های جزیره، داک و تنظیمات
+Off	خاموش
+Off: nothing is counted. It never leaves your PC.	خاموش: چیزی شمرده نمی‌شود. هرگز از رایانه شما خارج نمی‌شود.
+Office couldn't be started	Office اجرا نشد
+Office couldn't convert that file	Office نتوانست آن فایل را تبدیل کند
+Office took too long	Office بیش از حد طول کشید
+On	روشن
+On GitHub, every hour; they are installed when you say so	در GitHub، هر ساعت؛ وقتی شما بگویید نصب می‌شوند
+On the island, 10 minutes before each one starts	روی جزیره، ۱۰ دقیقه پیش از شروع هرکدام
+On the left, under “Settings for my calendars”, pick a calendar.	سمت چپ، زیر «تنظیمات تقویم‌های من»، یک تقویم انتخاب کنید.
+One moment	یک لحظه
+Only icons on the buttons	فقط نمادها روی دکمه‌ها
+Only open apps	فقط برنامه‌های باز
+Only read: PixelPerch never changes your calendar.	فقط خواندن: PixelPerch هرگز تقویم شما را تغییر نمی‌دهد.
+Only that screen's	فقط مال آن صفحه
+Opacity	کدری
+Open	باز کردن
+Open Google Calendar's settings with the button below.	تنظیمات Google Calendar را با دکمه زیر باز کنید.
+Open Outlook's shared calendar settings with the button below.	تنظیمات تقویم اشتراکی Outlook را با دکمه زیر باز کنید.
+Open PixelPerch when you sign in	هنگام ورود، PixelPerch را باز کن
+Open Todoist's integration settings with the button below.	تنظیمات یکپارچه‌سازی Todoist را با دکمهٔ زیر باز کنید.
+Open after hovering	باز شدن پس از نگه‌داشتن نشانگر
+Open config file	باز کردن فایل پیکربندی
+Open corners	گوشه‌ها در حالت باز
+Open data folder	باز کردن پوشهٔ داده‌ها
+Open height	ارتفاع در حالت باز
+Open width	عرض در حالت باز
+Open {}	باز کردن {}
+Opens the Search tab from any app	زبانهٔ جست‌وجو را از هر برنامه‌ای باز می‌کند
+Over maximised windows	روی پنجره‌های تمام‌صفحه
+PC screen only	فقط صفحهٔ رایانه
+Paired	جفت‌شده
+Partly cloudy	نیمه‌ابری
+Paste link	چسباندن پیوند
+Paste on click	چسباندن با کلیک
+Pause notch	توقف نمایش ناچ
+Paused	متوقف‌شده
+Permission wasn't given	مجوز داده نشد
+Photos	عکس‌ها
+Pick an area or a window, from any app	یک ناحیه یا پنجره را از هر برنامه‌ای انتخاب کنید
+Pin to taskbar	سنجاق کردن به نوار وظیفه
+Pinned items are always kept	موارد سنجاق‌شده همیشه نگه داشته می‌شوند
+PixelPerch Settings	تنظیمات PixelPerch
+PixelPerch Setup	نصب PixelPerch
+PixelPerch is removed	PixelPerch حذف شد
+PixelPerch is running	PixelPerch در حال اجراست
+PixelPerch is still in use: {}	PixelPerch هنوز در حال استفاده است: {}
+PixelPerch is still running and couldn't be closed: {}	PixelPerch هنوز در حال اجراست و بسته نشد: {}
+PixelPerch isn't in that folder any more	PixelPerch دیگر در آن پوشه نیست
+PixelPerch needs Windows 11, or Windows 10 version 2004 or later.	PixelPerch به Windows 11 یا Windows 10 نسخهٔ ۲۰۰۴ یا جدیدتر نیاز دارد.
+PixelPerch's controls on the island, or Windows' quick settings	کنترل‌های PixelPerch روی جزیره، یا تنظیمات سریع Windows
+PixelPerch's own dock	داک خود PixelPerch
+Popup time	مدت نمایش پنجرهٔ بازشو
+Popups	پنجره‌های بازشو
+Power and battery	برق و باتری
+Press Enter to save	برای ذخیره Enter را بزنید
+Preview files with Space	پیش‌نمایش فایل‌ها با Space
+Printers and scanners	چاپگرها و اسکنرها
+Privacy and security	حریم خصوصی و امنیت
+Project	نمایش روی صفحه دیگر
+Project page	صفحهٔ پروژه
+Push the pointer against the edge to bring the dock back	برای برگرداندن داک، نشانگر را به لبه فشار دهید
+Quick	سریع
+Quick Controls	کنترل‌های سریع
+Quit	خروج
+RAM	RAM
+Rain	باران
+Recent	اخیر
+Recovery	بازیابی
+Reminder	یادآور
+Remote Desktop	دسکتاپ از راه دور
+Remove	حذف
+Remove PixelPerch	حذف PixelPerch
+Remove PixelPerch from this PC?	PixelPerch از این رایانه حذف شود؟
+Removing. Windows may ask for your permission…	در حال حذف. ممکن است Windows اجازهٔ شما را بخواهد…
+Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	برای باز کردن جزیره، نشانگر را روی آن در بالای صفحه نگه دارید. همراه Windows شروع می‌شود؛ این و همه‌چیز دیگر در تنظیمات آن است.
+Restart	راه‌اندازی مجدد
+Right	راست
+Rose	رز
+Same as Windows	همانند Windows
+Saved as {}	با نام {} ذخیره شد
+Saved just now	همین حالا ذخیره شد
+Saved {} ago	{} پیش ذخیره شد
+Say Yes when Windows asks	وقتی Windows پرسید، «بله» را بزنید
+Screen	صفحه
+Screen time	زمان استفاده از صفحه
+Screens	صفحه‌ها
+Screenshot	اسکرین‌شات
+Screenshot key	کلید اسکرین‌شات
+Screenshot taken	اسکرین‌شات گرفته شد
+Search	جست‌وجو
+Search key	کلید جست‌وجو
+Search on the dock	جست‌وجو در داک
+Recently added	تازه اضافه‌شده‌ها
+Account settings	تنظیمات حساب
+Alt+Tab shows	Alt+Tab چه چیزی را نشان دهد
+Apps	برنامه‌ها
+Cloud storage	فضای ذخیره‌سازی ابری
+Good afternoon, {}	عصر بخیر، {}
+Good evening, {}	شب بخیر، {}
+Good morning, {}	صبح بخیر، {}
+Hibernate	خواب زمستانی
+It opens PixelPerch's Start, and Win+S its Search, where chosen above	استارت PixelPerch را باز می‌کند و Win+S جست‌وجوی آن را، در جایی که بالاتر انتخاب شده است
+Local account	حساب محلی
+Lock	قفل
+Microsoft account	حساب مایکروسافت
+Move to front	انتقال به جلو
+My Microsoft account	حساب مایکروسافت من
+Pin to Start	سنجاق کردن به استارت
+PixelPerch's own has live windows gliding past, the chosen one large	نسخهٔ خود PixelPerch پنجره‌های زنده را در حال عبور نشان می‌دهد و انتخاب‌شده را بزرگ
+PixelPerch's own has your pins, all apps, your account and power	نسخهٔ خود PixelPerch سنجاق‌شده‌ها، همهٔ برنامه‌ها، حساب و گزینه‌های خاموش‌کردن را دارد
+PixelPerch's own keeps its history apart from the island's	نسخهٔ خود PixelPerch تاریخچه‌اش را جدا از جزیره نگه می‌دارد
+Right-click an app to pin it here	برای سنجاق کردن یک برنامه اینجا، روی آن راست‌کلیک کنید
+Run as administrator	اجرا به‌عنوان مدیر
+Search opens	جست‌وجو چه چیزی را باز کند
+Show in folder	نمایش در پوشه
+Shut down	خاموش کردن
+Sign out	خروج از حساب
+Sleep	خواب
+Start opens	استارت چه چیزی را باز کند
+The button beside Start	دکمهٔ کنار استارت
+Uninstall	حذف نصب
+Unpin from Start	برداشتن سنجاق از استارت
+View account	مشاهدهٔ حساب
+View my benefits	مشاهدهٔ مزایای من
+What you open here is kept for next time	آنچه اینجا باز می‌کنید برای دفعهٔ بعد نگه داشته می‌شود
+With the Windows key too	با کلید ویندوز هم
+Search the web for “{}”	جست‌وجوی وب برای «{}»
+Second screen only	فقط صفحهٔ دوم
+Secured	امن
+Select all	انتخاب همه
+Set up	راه‌اندازی
+Setting up	در حال آماده‌سازی
+Settings	تنظیمات
+Settings and clipboard history live here	تنظیمات و سابقهٔ کلیپ‌بورد اینجا هستند
+Settings error	خطای تنظیمات
+Shape	شکل
+Show Windows taskbar	نمایش نوار وظیفهٔ Windows
+Show Windows' taskbar	نمایش نوار وظیفهٔ Windows
+Show desktop	نمایش دسکتاپ
+Show hidden icons	نمایش نمادهای مخفی
+Show it	نمایش آن
+Show notch	نمایش ناچ
+Show notifications	نمایش اعلان‌ها
+Show tray icon	نمایش نماد در ناحیهٔ اعلان
+Showers	رگبار
+Shown beside the time; Windows means your short date	کنار ساعت نمایش داده می‌شود؛ منظور Windows تاریخ کوتاه شماست
+Shows when it's muted or in use; a click opens its settings	وقتی بی‌صدا یا در حال استفاده است نمایش داده می‌شود؛ با کلیک تنظیماتش باز می‌شود
+Shrink to a thin line so it never covers tabs	به خطی باریک کوچک شود تا هرگز برگه‌ها را نپوشاند
+Side	سمت
+Sign-in options	گزینه‌های ورود
+Size	اندازه
+Snow	برف
+Solid when closed	یکدست در حالت بسته
+Some files are still in use: {}	برخی فایل‌ها هنوز در حال استفاده‌اند: {}
+Sound	صدا
+Sound devices	دستگاه‌های صدا
+Sound output	خروجی صدا
+Space	فاصله
+Space between an island dock and the screen edge	فاصلهٔ بین داک جزیره و لبهٔ صفحه
+Speakers	بلندگوها
+Start	شروع
+Start settings	تنظیمات شروع
+Start with Windows	شروع همراه Windows
+Startup apps	برنامه‌های راه‌اندازی
+Startup, updates and where the island shows	راه‌اندازی، به‌روزرسانی‌ها و محل نمایش جزیره
+Sticky keys	کلیدهای چسبان
+Sticky keys aren't available	کلیدهای چسبان در دسترس نیستند
+Stopped; the rest wasn't converted	متوقف شد؛ بقیه تبدیل نشد
+Storage	فضای ذخیره‌سازی
+Sunset	غروب آفتاب
+Synced lyrics	متن آهنگ همگام
+System properties	ویژگی‌های سیستم
+Tabs	زبانه‌ها
+Task Manager	مدیریت وظایف
+Task Manager order	ترتیب مدیریت وظایف
+Task Manager rows	ردیف‌های مدیریت وظایف
+Taskbar	نوار وظیفه
+Taskbar settings	تنظیمات نوار وظیفه
+Tasks	کارها
+Temperature	دما
+Text	متن
+Text size	اندازهٔ متن
+That PDF can't be read	آن PDF خوانده نمی‌شود
+That calendar is here already.	آن تقویم از قبل اینجاست.
+That device can only be connected from Windows' Bluetooth settings	آن دستگاه فقط از تنظیمات Bluetooth در Windows قابل اتصال است
+That didn't work	انجام نشد
+That file can't be read	آن فایل خوانده نمی‌شود
+That file has a password	آن فایل رمز عبور دارد
+That file has no name	آن فایل نام ندارد
+That folder can't be written to	در آن پوشه نمی‌توان نوشت
+That isn't a calendar link: copy the link first, then press Paste link.	این پیوند تقویم نیست: اول پیوند را کپی کنید، سپس «چسباندن پیوند» را بزنید.
+That kind of file can't be converted	آن نوع فایل قابل تبدیل نیست
+That link gives a web page, not a calendar: copy the secret (iCal) address.	آن پیوند یک صفحهٔ وب می‌دهد، نه تقویم: نشانی محرمانهٔ (iCal) را کپی کنید.
+That picture couldn't be written	آن تصویر نوشته نشد
+That time is over	آن زمان گذشته است
+The dock sits in the middle of this edge	داک در وسط این لبه قرار می‌گیرد
+The last ones show here	آخرین‌ها اینجا نمایش داده می‌شوند
+The link didn't answer: check the internet connection, or copy it again.	پیوند پاسخ نداد: اتصال اینترنت را بررسی کنید یا دوباره کپی‌اش کنید.
+The notch already shows the time when nothing is playing	ناچ وقتی چیزی پخش نمی‌شود، از قبل ساعت را نشان می‌دهد
+The picture service didn't answer	سرویس تصویر پاسخ نداد
+The shelf is full	قفسه پر است
+The update couldn't be put in place. Nothing has changed.	به‌روزرسانی اعمال نشد. چیزی تغییر نکرده است.
+The update is being fetched again	به‌روزرسانی دوباره دریافت می‌شود
+The weather service didn't answer	سرویس آب‌وهوا پاسخ نداد
+The window couldn't be opened.	پنجره باز نشد.
+Theme	تم
+Theme, shape and size of the island	تم، شکل و اندازه جزیره
+Themes	تم‌ها
+Themes without an accent of their own use it, and follow when it changes	تم‌هایی که رنگ تأکیدی خودشان را ندارند از آن استفاده می‌کنند و با تغییرش هماهنگ می‌شوند
+Then go to another folder or app and drag them out again	بعد به پوشه یا برنامه دیگری بروید و دوباره بیرون بکشیدشان
+There is no room for the pictures	برای عکس‌ها جا نیست
+There is no room to work in	فضای کاری کافی نیست
+There is no update	به‌روزرسانی‌ای نیست
+There is no wallpaper of your own to go back to	پس‌زمینه‌ای از خودتان نیست که به آن برگردید
+These never pop up	این‌ها هرگز باز نمی‌شوند
+Thin line	خط باریک
+Thin line thickness	ضخامت خط باریک
+This file can't be made into that format	این فایل به آن قالب تبدیل نمی‌شود
+This file can't be read: {}	این فایل خوانده نمی‌شود: {}
+This file couldn't be converted	این فایل تبدیل نشد
+This file isn't whole ({} names)	این فایل کامل نیست ({} نام)
+This is PixelPerch {}	این PixelPerch {} است
+This is the newest	این جدیدترین نسخه است
+This needs Microsoft Office or LibreOffice	این کار به Microsoft Office یا LibreOffice نیاز دارد
+Thunderstorm	رعدوبرق
+Time's up	وقت تمام شد
+Timer	تایمر
+To drag out again anywhere	برای بیرون کشیدن دوباره به هر نقطه
+To {}  ·  {}%	تا {}  ·  {}٪
+Today	امروز
+Today {} to {}	امروز {} تا {}
+Today's	برای امروز
+Tomorrow	فردا
+Tools	ابزارها
+Top	بالا
+Touchpad	تاچ‌پد
+Town or city	شهر
+Troubleshoot	عیب‌یابی
+Try again	دوباره تلاش کنید
+Try another word, or another tab	کلمه دیگری یا زبانه دیگری را امتحان کنید
+Turn auto-hide off	پنهان‌سازی خودکار را خاموش کنید
+Turn auto-hide on	پنهان‌سازی خودکار را روشن کنید
+Turn on location for desktop apps to see networks	برای دیدن شبکه‌ها، مکان‌یابی برنامه‌های دسکتاپ را روشن کنید
+Turn on the color filter shortcut in Settings once	میان‌بر فیلتر رنگ را یک بار در تنظیمات روشن کنید
+Type your town to see it here	شهرتان را بنویسید تا اینجا دیده شود
+Typing	در حال نوشتن
+Under “Publish a calendar”, pick a calendar and “Can view all details”, then Publish.	زیر «Publish a calendar»، یک تقویم و «Can view all details» را انتخاب کنید، بعد Publish را بزنید.
+Under the record: the apps' icons, without their names	زیر رکورد: نماد برنامه‌ها، بدون نامشان
+Unknown title	عنوان نامشخص
+Unpin from taskbar	از نوار وظیفه بردارید
+Unread badges	نشان‌های خوانده‌نشده
+Until {}	تا {}
+Untitled window	پنجره بدون عنوان
+Up to 8 calendars can be followed.	حداکثر ۸ تقویم را می‌توان دنبال کرد.
+Update	به‌روزرسانی
+Update ready	به‌روزرسانی آماده است
+Updated	به‌روز شد
+Updates	به‌روزرسانی‌ها
+Updates come from the Microsoft Store	به‌روزرسانی‌ها از Microsoft Store می‌آیند
+Use PixelPerch's taskbar	از نوار وظیفه PixelPerch استفاده کنید
+VPN	VPN
+Version {}	نسخه {}
+Violet	بنفش
+Voice access	دسترسی صوتی
+Volume	صدا
+Volume mixer	میکسر صدا
+Wait for this one first	اول منتظر این یکی بمانید
+Wallpaper	پس‌زمینه
+Wallpapers	پس‌زمینه‌ها
+Weather	آب‌وهوا
+What drops down from the island	آنچه از جزیره پایین باز می‌شود
+What the closed island shows	جزیره بسته چه چیزی نشان می‌دهد
+What you copy, kept for later	آنچه کپی می‌کنید، برای بعد نگه داشته می‌شود
+Whatever you start shows up here	هر کاری را شروع کنید، اینجا نمایش داده می‌شود
+When nothing is playing	وقتی چیزی پخش نمی‌شود
+Where PixelPerch goes	PixelPerch کجا قرار می‌گیرد
+Where things are kept, and the version	محل ذخیرهٔ موارد و شمارهٔ نسخه
+Which monitor shows the island	کدام مانیتور جزیره را نشان می‌دهد
+Which tabs the open island has, and their keys	جزیرهٔ باز کدام زبانه‌ها و کلیدهای میان‌برشان را دارد
+While something plays	هنگام پخش چیزی
+Wi-Fi	Wi-Fi
+Wi-Fi is off	Wi-Fi خاموش است
+Widgets	ابزارک‌ها
+Windows	Windows
+Windows Security	Windows Security
+Windows Update	Windows Update
+Windows accent colour	رنگ تأکیدی Windows
+Windows asks for your permission once	Windows یک بار از شما اجازه می‌گیرد
+Windows asks once; PixelPerch then restarts	Windows یک بار از شما اجازه می‌گیرد؛ سپس PixelPerch دوباره اجرا می‌شود
+Windows behind don't show through; music colours still do	پنجره‌های پشت جزیره دیده نمی‌شوند، اما رنگ‌های موسیقی همچنان نمایش داده می‌شوند
+Windows can't read that picture	Windows نمی‌تواند آن عکس را بخواند
+Windows couldn't join {}	Windows نتوانست به {} وصل شود
+Windows couldn't list Wi-Fi networks	Windows نتوانست شبکه‌های Wi-Fi را فهرست کند
+Windows couldn't switch the display mode	Windows نتوانست حالت نمایش را عوض کند
+Windows didn't allow it just now	Windows همین حالا اجازه نداد
+Windows didn't change the mobile hotspot	Windows نقطهٔ اتصال همراه را تغییر نداد
+Windows didn't take the certificate	Windows گواهی را نپذیرفت
+Windows didn't take the picture	Windows عکس را نپذیرفت
+Windows didn't turn {} on	Windows نتوانست {} را روشن کند
+Windows features	ویژگی‌های Windows
+Windows has no support for this file's format	Windows از قالب این فایل پشتیبانی نمی‌کند
+Windows hasn't found your Bluetooth devices. If its own Bluetooth page keeps searching too, Windows can look for the problem.	Windows دستگاه‌های بلوتوث شما را پیدا نکرده است. اگر صفحهٔ Bluetooth ویندوز هم همچنان در حال جست‌وجو باشد، می‌توانید عیب‌یابی Windows را اجرا کنید.
+Windows kept {} on	{} در Windows روشن ماند
+Windows notifications in the island	اعلان‌های Windows در جزیره
+Windows refused the change	Windows تغییر را رد کرد
+Windows refused the change ({})	Windows تغییر را رد کرد ({})
+Windows tool	ابزار Windows
+Windows' folder wasn't found	پوشه Windows پیدا نشد
+Windows' picture support is missing	پشتیبانی عکس Windows نیست
+Windows' search isn't running, so files are left out	جست‌وجوی Windows در حال اجرا نیست، پس فایل‌ها کنار گذاشته می‌شوند
+With Auto-hide on	وقتی پنهان‌سازی خودکار روشن است
+With more than one screen	با بیش از یک صفحه
+Working on it…	در حال انجام…
+Write something down…	چیزی یادداشت کنید…
+W{}	W{}
+Yesterday	دیروز
+You're all caught up	همه را دیده‌اید
+Your calendars	تقویم‌های شما
+Your info	اطلاعات شما
+Your {} minute timer	تایمر {} دقیقه‌ای شما
+Yours	مال شما
+admin	مدیر
+min	دقیقه
+not on this PC yet	هنوز روی این رایانه نیست
+now	اکنون
+permission wasn't given	مجوز داده نشد
+there is no app to update	برنامه‌ای برای به‌روزرسانی نیست
+under 1 min	کمتر از ۱ دقیقه
+{} PDFs	{} PDF
+{} a day	روزی {}
+{} bytes	{} بایت
+{} days ago	{} روز پیش
+{} documents	{} سند
+{} events	{} رویداد
+{} files saved	{} فایل ذخیره شد
+{} free	{} آزاد
+{} h	{} ساعت
+{} h {} min	{} ساعت و {} دقیقه
+{} is out of range	{} خارج از محدوده است
+{} is ready	{} آماده است
+{} is taken by another app. Pick other keys in Settings.	{} را برنامه دیگری گرفته است. در تنظیمات کلیدهای دیگری انتخاب کنید.
+{} min	{} دقیقه
+{} more, scroll here	{} مورد دیگر، اینجا پیمایش کنید
+{} on the shelf	{} روی قفسه
+{} pictures	{} تصویر
+{} presentations	{} ارائه
+{} sound files	{} فایل صوتی
+{} spreadsheets	{} صفحه‌گسترده
+{} videos	{} ویدئو
+{} — {} windows	{} — {} پنجره
+{}, feels like {}	{}، حس واقعی {}
+{}: open the island and click Update	{}: جزیره را باز کنید و روی به‌روزرسانی کلیک کنید
+{}d	{}ر
+{}h	{}س
+{}m	{}د
+Open network	شبکهٔ باز
+Clear sky	آسمان صاف
+Thin line while music plays	خط باریک هنگام پخش موسیقی
+The closed island stays a thin line; hover it to see the music	جزیرهٔ بسته به صورت خطی باریک می‌ماند؛ برای دیدن موسیقی نشانگر را روی آن نگه دارید
+Song title on the closed island	عنوان آهنگ روی جزیرهٔ بسته
+Wider while music plays, with the title and artist beside the cover	هنگام پخش موسیقی، عریض‌تر می‌شود و عنوان و نام هنرمند کنار تصویر جلد نمایش داده می‌شود
+Windows go under the dock	پنجره‌ها زیر داک می‌روند
+With Auto-hide off: maximised windows fill the screen	وقتی پنهان‌سازی خودکار خاموش است، پنجره‌های بیشینه‌شده تمام صفحه را می‌پوشانند
+Line on Show desktop	خط روی «نمایش دسکتاپ»
+Without it, the strip lights up only under the pointer	بدون آن، نوار فقط زیر اشاره‌گر روشن می‌شود
+Volume with the wheel	صدا با چرخ موس
+Scroll over the dock to turn the volume	برای تغییر میزان صدا، چرخ ماوس را روی داک بچرخانید
+End task	پایان دادن به فرایند
+Keyboard language	زبان صفحه‌کلید
+Shown when you have more than one; a click switches	وقتی بیش از یکی دارید نمایش داده می‌شود؛ با کلیک جابه‌جا می‌شود
+Start button	دکمهٔ شروع
+The Windows logo in your accent colour, or in Windows' blue	نشان Windows با رنگ تأکیدی شما، یا آبی Windows
+Windows blue	آبی Windows
+Keep room for the island	برای جزیره فضا در نظر بگیر
+Maximised and snapped windows stop below it	پنجره‌های بیشینه‌شده و چسبیده، پایین‌تر از آن قرار می‌گیرند
+Volume per app	صدای هر برنامه
+No app is playing sound	هیچ برنامه‌ای صدا پخش نمی‌کند
+Length	طول
+Fitted to its apps, or along the whole edge like Windows' taskbar	متناسب با برنامه‌هایش، یا در امتداد تمام لبه مانند نوار وظیفه Windows
+Fit	متناسب
+Full width	تمام‌عرض
+Full over maximised windows	کامل روی پنجره‌های بزرگ‌شده
+Network on the dock	شبکه در داک
+Wi-Fi or cable; a click shows how fast it is	Wi-Fi یا کابل؛ با کلیک سرعتش دیده می‌شود
+Network speed always shown	سرعت شبکه همیشه نشان داده شود
+Down and up beside the icon, every second	هر ثانیه، پایین و بالا کنار نماد
+Sound on the dock	صدا در داک
+Its level; a click opens the volume, the wheel over it turns it	میزان آن؛ با کلیک، تنظیمات صدا باز می‌شود و با چرخ ماوس می‌توانید میزان صدا را تغییر دهید
+Battery on the dock	باتری در داک
+Its icon and percentage	نماد و درصد آن
+Quick settings	تنظیمات سریع
+Wired	سیمی
+Not connected	متصل نیست
+Mono	مونو
+Quick settings button	دکمهٔ تنظیمات سریع
+Never	هرگز
+Add a reminder, e.g. Meeting 15:30	یادآوری اضافه کنید، مثلاً جلسه 15:30
+Volume, Wi-Fi and more in one click	صدا، Wi-Fi و بیشتر با یک کلیک
+Desktop PCs only	فقط رایانه‌های رومیزی
+Find an app	یافتن برنامه
+No app matches	هیچ برنامهٔ منطبقی پیدا نشد
+Apps not kept	برنامه‌هایی که نگه داشته نشده‌اند
+Their copies stay out of the history	کپی‌هایشان وارد سابقه نمی‌شود
+None. Use the button on a clipboard item to skip its app.	هیچ‌کدام. با دکمه روی یک مورد کلیپ‌بورد، برنامه‌اش را رد کنید.
+Ready to paste; each one is saved in your Screenshots folder too	آمادهٔ چسباندن؛ هرکدام در پوشهٔ Screenshots شما هم ذخیره می‌شود
+Without it, right-click the island for Settings and Quit	بدون آن، برای تنظیمات و خروج روی جزیره راست‌کلیک کنید
+AI apps on this PC, a website, or any program	برنامه‌های هوش مصنوعی روی این رایانه، یک وب‌سایت یا هر برنامه‌ای
+Add a task, e.g. Pay rent friday	کاری اضافه کنید، مثلاً پرداخت اجاره friday
+Add your own	افزودن مورد دلخواه
+Apps show up here once they play something.	برنامه‌ها پس از پخش چیزی اینجا نمایش داده می‌شوند.
+Assistants	دستیارها
+Automatic	خودکار
+Click one to show or hide it in the AI tab	برای نمایش یا پنهان کردن در زبانه هوش مصنوعی، روی یکی کلیک کنید
+Click to add	برای افزودن کلیک کنید
+It is in the AI tab already.	از قبل در زبانهٔ هوش مصنوعی قرار دارد.
+Looking for apps on this PC…	در حال جست‌وجوی برنامه‌ها در این رایانه…
+No AI apps found on this PC.	هیچ برنامه هوش مصنوعی در این رایانه پیدا نشد.
+The AI apps on this PC are all in the AI tab.	برنامه‌های هوش مصنوعی این رایانه همه در زبانهٔ هوش مصنوعی هستند.
+Nothing to do	کاری نیست
+Or copy a website's link or a program's path, then press Paste link.	یا پیوند یک وب‌سایت یا مسیر یک برنامه را کپی کنید، سپس «چسباندن پیوند» را بزنید.
+Other screen	صفحهٔ دیگر
+Player to follow	پخش‌کننده‌ای که دنبال شود
+The AI tab is full: hide one to add another.	زبانهٔ هوش مصنوعی پر است: برای افزودن یکی دیگر، یکی را پنهان کنید.
+The clipboard has no link or program path.	کلیپ‌بورد پیوند یا مسیر برنامه‌ای ندارد.
+The one playing	همان که در حال پخش است
+Website	وب‌سایت
+Weekday	روز هفته
+When several apps have music, the island shows this one	وقتی چند برنامه موسیقی دارند، جزیره این یکی را نشان می‌دهد
+Which assistants the AI tab shows	زبانه AI کدام دستیارها را نشان می‌دهد
+Pop up when Windows' banners are off	وقتی بنرهای Windows خاموش‌اند، نمایش داده شود
+Turn off an app's banners in Windows to see it only here	بنرهای یک برنامه را در Windows خاموش کنید تا فقط اینجا دیده شود
+Support PixelPerch	حمایت از PixelPerch
+Start on the dock	منوی شروع در داک
+Off: it opens a new window, as on Windows' taskbar	خاموش: پنجره جدیدی باز می‌کند، مانند نوار وظیفه Windows
+Off: the Windows key still opens Start	خاموش: کلید Windows همچنان Start را باز می‌کند
+Todo	کارها
+{} done	{} انجام شد
+Clock while music plays	ساعت هنگام پخش موسیقی
+On the closed island, between the cover and the bars	روی جزیره بسته، میان جلد و نوارها
+Disconnected	اتصال قطع است
+When a network connects or disconnects	وقتی شبکه‌ای وصل یا قطع می‌شود
+Bluetooth devices disconnecting	قطع اتصال دستگاه‌های بلوتوث
+Frequent	پرتکرار
+Pinned	سنجاق‌شده
+Tray icons	نمادهای ناحیه اعلان
+Icons by the clock	نمادهای ناحیه اعلان کنار ساعت
+Ticked ones stay on the dock, the others go under ^	تیک‌خورده‌ها روی داک می‌مانند، بقیه زیر ^ می‌روند
+No app has an icon there now.	اکنون هیچ برنامه‌ای آنجا نماد ندارد.
+Turn on PixelPerch's taskbar to choose them here.	نوار وظیفه PixelPerch را روشن کنید تا اینجا انتخابشان کنید.
+Hidden	پنهان
+Centred	وسط‌چین
+From the top	از بالا
+Icons on a side dock	نمادها روی داک کناری
+Start at the top and add below, or centred along the side	از بالا شروع و پایین اضافه شود، یا در امتداد سمت وسط‌چین شود
+Player doesn't report progress	پخش‌کننده پیشرفت را گزارش نمی‌کند
+Lyrics on closed island	متن ترانه روی جزیره بسته
+Show the current line on the closed island while playing	نمایش خط فعلی روی جزیرهٔ بسته هنگام پخش
+Always show clock in fullscreen	نمایش همیشه ساعت در حالت تمام‌صفحه
+Keeps the clock pill visible even when a fullscreen app is open	کپسول ساعت را حتی وقتی برنامه‌ای تمام‌صفحه باز است نمایان نگه می‌دارد
+IME mode	حالت IME
+Whether a Chinese, Japanese or Korean keyboard types its own letters or English	اینکه صفحه‌کلید چینی، ژاپنی یا کره‌ای حروف خودش را تایپ کند یا انگلیسی
+Which one?	کدام یکی؟
+Backup	نسخه پشتیبان
+Settings, notes, tasks and reminders in one file	تنظیمات، یادداشت‌ها، کارها و یادآورها در یک فایل
+Export	برون‌بری
+Restore	بازیابی
+Restore and restart	بازیابی و راه‌اندازی مجدد
+Saved. Anyone who has the file can read the notes in it.	ذخیره شد. هرکس فایل را داشته باشد می‌تواند یادداشت‌های آن را بخواند.
+This replaces your settings, notes, tasks and reminders.	این کار تنظیمات، یادداشت‌ها، کارها و یادآوری‌هایتان را جایگزین می‌کند.
+The backup couldn't be saved.	نسخهٔ پشتیبان ذخیره نشد.
+This is no PixelPerch backup, or it is damaged.	این پشتیبان PixelPerch نیست یا آسیب دیده است.
+The backup couldn't be restored. Nothing was changed.	نسخهٔ پشتیبان بازیابی نشد. چیزی تغییر نکرد.
+What's new	تازه‌ها
+Everything that changed in each version	تمام تغییرات هر نسخه
+Back	بازگشت
+Light under the pointer	نور زیر نشانگر
+The light square behind the icon you point at	مربع روشن پشت نمادی که نشانگر روی آن است
+Do not disturb	مزاحم نشوید
+Month	ماه
+Year	سال
+{}% less	{}٪ کمتر
+{}% more	{}٪ بیشتر
+Same as before	مثل قبل
+Keep screen time	زمان استفاده از صفحه را نگه دار
+Older days go at the next start or the next day	روزهای قدیمی‌تر در شروع بعدی یا روز بعد حذف می‌شوند
+2 weeks	۲ هفته
+3 months	۳ ماه
+1 year	۱ سال
+2 years	۲ سال
+Compact status icons	نمادهای وضعیت با فاصلهٔ کمتر
+Less space between the status icons, without smaller icons	فاصله کمتر میان نمادهای وضعیت، بدون کوچک‌تر شدن نمادها
+Pin lyrics	سنجاق کردن متن آهنگ
+Pin lyrics over maximised windows	سنجاق کردن متن آهنگ روی پنجره‌های تمام‌صفحه
+Keep closed-island lyrics visible instead of shrinking to a thin line	متن ترانه را در جزیرهٔ بسته نمایش بده و آن را به خطی باریک تبدیل نکن
+Stay visible on notifications	هنگام اعلان‌ها قابل مشاهده بماند
+With Auto-hide on: keep the dock out while an app has an unread notification or flashes	با پنهان‌سازی خودکار روشن: تا وقتی برنامه‌ای اعلان خوانده‌نشده دارد یا چشمک می‌زند، داک بیرون بماند

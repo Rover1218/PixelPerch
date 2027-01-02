@@ -89,10 +89,11 @@ pub enum Lang {
     Vi,
     Tr,
     He,
+    Fa,
 }
 
 impl Lang {
-    pub const ALL: [Lang; 14] = [Lang::En, Lang::PtBr, Lang::ZhCn, Lang::ZhTw, Lang::Es, Lang::Fr, Lang::De, Lang::Hi, Lang::Ja, Lang::Ko, Lang::Ru, Lang::Vi, Lang::Tr, Lang::He];
+    pub const ALL: [Lang; 15] = [Lang::En, Lang::PtBr, Lang::ZhCn, Lang::ZhTw, Lang::Es, Lang::Fr, Lang::De, Lang::Hi, Lang::Ja, Lang::Ko, Lang::Ru, Lang::Vi, Lang::Tr, Lang::He, Lang::Fa];
 
     /// Its value for `general.language`.
     pub fn code(self) -> &'static str {
@@ -111,6 +112,7 @@ impl Lang {
             Lang::Vi => "vi",
             Lang::Tr => "tr",
             Lang::He => "he",
+            Lang::Fa => "fa",
         }
     }
 
@@ -131,6 +133,7 @@ impl Lang {
             Lang::Vi => "Tiếng Việt",
             Lang::Tr => "Türkçe",
             Lang::He => "עברית",
+            Lang::Fa => "فارسی",
         }
     }
 
@@ -152,6 +155,7 @@ impl Lang {
             Lang::Vi => "vi-VN",
             Lang::Tr => "tr-TR",
             Lang::He => "he-IL",
+            Lang::Fa => "fa-IR",
         }
     }
 
@@ -177,6 +181,7 @@ impl Lang {
             Lang::Vi => include_bytes!(concat!(env!("OUT_DIR"), "/vi.packed")),
             Lang::Tr => include_bytes!(concat!(env!("OUT_DIR"), "/tr.packed")),
             Lang::He => include_bytes!(concat!(env!("OUT_DIR"), "/he.packed")),
+            Lang::Fa => include_bytes!(concat!(env!("OUT_DIR"), "/fa.packed")),
         };
         match pack::unpack(packed).map(String::from_utf8) {
             Some(Ok(text)) => text.leak(),
@@ -203,9 +208,10 @@ pub fn current() -> Lang {
     Lang::from_u8(CURRENT.load(Ordering::Relaxed))
 }
 
-/// Whether the windows are laid out right to left, mirrored: in Hebrew.
+/// Whether the windows are laid out right to left, mirrored: in Hebrew
+/// and Persian.
 pub fn rtl() -> bool {
-    current() == Lang::He
+    matches!(current(), Lang::He | Lang::Fa)
 }
 
 /// Shows `lang` from now on; whether it is another one than before.
@@ -253,6 +259,7 @@ pub fn from_locale(name: &str) -> Option<Lang> {
         "tr" => Lang::Tr,
         // "iw" is Hebrew's old code, which some systems still give.
         "he" | "iw" => Lang::He,
+        "fa" => Lang::Fa,
         _ => return None,
     })
 }
@@ -431,6 +438,8 @@ mod tests {
         assert_eq!(resolve("vi", "en-US"), Lang::Vi);
         assert_eq!(resolve("system", "tr-TR"), Lang::Tr);
         assert_eq!(resolve("system", "he-IL"), Lang::He);
+        assert_eq!(resolve("system", "fa-IR"), Lang::Fa);
+        assert_eq!(resolve("fa", "en-US"), Lang::Fa);
         assert_eq!(resolve("", "fr-FR"), Lang::Fr);
     }
 
