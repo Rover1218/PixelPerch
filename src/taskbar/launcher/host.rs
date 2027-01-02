@@ -128,8 +128,9 @@ impl Host {
         let beside = if side.is_vertical() { self.bars[i].rect.width() as f32 / s } else { 0.0 };
         let room = (screen.0 - beside - 2.0 * AWAY, flyout::menu_max_height(anchor, monitor.rect, s, side) - FROM_DOCK);
         let size = l.wanted_size(room, screen);
+        let centred = !self.cfg.from_start(side.is_vertical()) && (side.is_vertical() || windows_start_centered());
         let rect = match what {
-            What::Start => start_rect(anchor, size, monitor.rect, s, side, windows_start_centered() && !self.cfg.from_start(false)),
+            What::Start => start_rect(anchor, size, monitor.rect, s, side, centred),
             What::Search => spot_rect(size, monitor.rect, s),
         };
         let dev = self.launcher_dev.get_or_insert_with(|| self.dev.apart());
@@ -413,19 +414,21 @@ fn windows_start_centered() -> bool {
 }
 
 /// Start's window (px): follows Windows' taskbar alignment on horizontal bars
-/// (centred or left-aligned; at the left too over a dock that starts there), or
-/// beside its button on vertical bars, with room around it for the pieces to
-/// spring.
+/// (centred or left-aligned; at the left too over a dock that starts there). Beside
+/// a dock down a side it is where the dock's icons are: in the middle, or at the
+/// top. With room around it for the pieces to spring.
 fn start_rect(anchor: RectI, size: (f32, f32), screen: RectI, scale: f32, side: Side, centered: bool) -> RectI {
     let px = |v: f32| (v * scale).round() as i32;
     let m = px(layout::MARGIN);
     let (w, h) = (px(size.0), px(size.1));
     let (gw, gh) = (w - 2 * m, h - 2 * m);
-    let gap = px(FROM_DOCK);
+    let (gap, away) = (px(FROM_DOCK), px(AWAY));
     let r = if side.is_vertical() {
-        geometry::flyout_rect(anchor, gw, gh, screen, gap, side)
+        let r = geometry::flyout_rect(anchor, gw, gh, screen, gap, side);
+        let raw_top = if centered { screen.top + (screen.height() - gh) / 2 } else { screen.top + away };
+        let top = raw_top.min(screen.bottom - gh).max(screen.top);
+        RectI { top, bottom: top + gh, ..r }
     } else {
-        let away = px(AWAY);
         let raw_left = if centered {
             screen.left + (screen.width() - gw) / 2
         } else {
@@ -464,6 +467,38 @@ mod tests {
         assert_eq!(ours(&t, ShellUi::Start), Some(What::Start));
         assert_eq!(ours(&t, ShellUi::Search), Some(What::Search));
         assert_eq!(ours(&t, ShellUi::QuickLinks), None, "a right click keeps Windows' menu");
+    }
+
+    #[test]
+    fn beside_a_dock_down_a_side_start_is_where_its_icons_are() {
+        let size = (812.0, 612.0);
+        // A usual screen, one left of and above it, and one that is barely tall enough.
+        for (screen, scale) in [
+            (RectI { left: 0, top: 0, right: 1920, bottom: 1080 }, 1.0),
+            (RectI { left: -2560, top: -200, right: 0, bottom: 1240 }, 1.5),
+            (RectI { left: 0, top: 0, right: 1366, bottom: 600 }, 1.0),
+        ] {
+            let m = (layout::MARGIN * scale).round() as i32;
+            let gap = (FROM_DOCK * scale).round() as i32;
+            // Wherever its button is, or the dock's first icon without one.
+            for y in [screen.top + 100, screen.bottom - 160] {
+                let left = RectI { left: screen.left, top: y, right: screen.left + 60, bottom: y + 60 };
+                let right = RectI { left: screen.right - 60, right: screen.right, ..left };
+                for (button, side) in [(left, Side::Left), (right, Side::Right)] {
+                    let mid = start_rect(button, size, screen, scale, side, true);
+                    assert!((mid.top + mid.bottom - screen.top - screen.bottom).abs() <= 1, "in the middle");
+                    let top = start_rect(button, size, screen, scale, side, false);
+                    let away = (AWAY * scale).round() as i32;
+                    let lowest = screen.bottom - (top.height() - 2 * m);
+                    assert_eq!(top.top + m, (screen.top + away).min(lowest), "at the top, clear of the edge");
+                    for r in [mid, top] {
+                        assert!(r.top + m >= screen.top && r.bottom - m <= screen.bottom, "on the screen");
+                        let beside = if side == Side::Left { r.left + m - button.right } else { button.left - (r.right - m) };
+                        assert_eq!(beside, gap, "next to the dock");
+                    }
+                }
+            }
+        }
     }
 
     #[test]
