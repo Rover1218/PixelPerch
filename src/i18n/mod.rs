@@ -167,9 +167,9 @@ impl Lang {
         Lang::ALL.into_iter().find(|l| l.code().eq_ignore_ascii_case(code))
     }
 
-    /// The translations file. Built in packed (build.rs), unpacked when its
-    /// language is first shown.
-    fn file(self) -> &'static str {
+    /// The translations, one line for each of `keys`. Built in packed
+    /// (build.rs), unpacked when its language is first shown.
+    fn words(self) -> &'static str {
         let packed: &[u8] = match self {
             Lang::En => return "",
             Lang::PtBr => include_bytes!(concat!(env!("OUT_DIR"), "/pt-BR.packed")),
@@ -188,13 +188,14 @@ impl Lang {
             Lang::Fa => include_bytes!(concat!(env!("OUT_DIR"), "/fa.packed")),
             Lang::It => include_bytes!(concat!(env!("OUT_DIR"), "/it.packed")),
         };
-        match pack::unpack(packed).map(String::from_utf8) {
-            Some(Ok(text)) => text.leak(),
-            _ => {
-                crate::log::debug("the translations can't be unpacked: English it is");
-                ""
-            }
-        }
+        unpacked(packed)
+    }
+
+    /// The file people write, as it is in the source.
+    #[cfg(test)]
+    pub fn file(self) -> String {
+        let name = format!("{}/src/i18n/lang/{}.txt", env!("CARGO_MANIFEST_DIR"), self.code());
+        std::fs::read_to_string(name).expect("the language's file")
     }
 
     fn from_u8(v: u8) -> Lang {
@@ -290,6 +291,7 @@ fn windows_language() -> String {
 
 /// The entries of a language file: English key to translation. Lines that
 /// aren't `key<TAB>translation` are left out (the tests point them out).
+#[cfg(test)]
 pub fn parse(text: &str) -> HashMap<&str, &str> {
     text.strip_prefix('\u{FEFF}')
         .unwrap_or(text)
@@ -299,6 +301,7 @@ pub fn parse(text: &str) -> HashMap<&str, &str> {
 }
 
 /// One line of a language file as (key, translation).
+#[cfg(test)]
 fn entry(line: &str) -> Option<(&str, &str)> {
     let line = line.trim_end_matches('\r');
     if line.starts_with('#') {
@@ -308,9 +311,26 @@ fn entry(line: &str) -> Option<(&str, &str)> {
     (!key.is_empty() && !text.trim().is_empty() && !text.contains('\t')).then_some((key, text))
 }
 
+/// A packed text, kept from now on.
+fn unpacked(packed: &[u8]) -> &'static str {
+    match pack::unpack(packed).map(String::from_utf8) {
+        Some(Ok(text)) => text.leak(),
+        _ => {
+            crate::log::debug("the translations can't be unpacked: English it is");
+            ""
+        }
+    }
+}
+
+/// The English texts, one in each line: the same for every language.
+fn keys() -> &'static str {
+    static KEYS: OnceLock<&'static str> = OnceLock::new();
+    KEYS.get_or_init(|| unpacked(include_bytes!(concat!(env!("OUT_DIR"), "/keys.packed"))))
+}
+
 fn table(lang: Lang) -> &'static HashMap<&'static str, &'static str> {
     static TABLES: [OnceLock<HashMap<&'static str, &'static str>>; Lang::ALL.len()] = [const { OnceLock::new() }; Lang::ALL.len()];
-    TABLES[lang as usize].get_or_init(|| parse(lang.file()))
+    TABLES[lang as usize].get_or_init(|| keys().lines().zip(lang.words().lines()).filter(|(_, text)| !text.trim().is_empty()).collect())
 }
 
 /// `key` in the current language; `key` itself when there is no translation.

@@ -149,7 +149,8 @@ fn language_files_are_well_formed() {
     let mut problems = Vec::new();
     for lang in Lang::ALL.into_iter().filter(|l| *l != Lang::En) {
         let mut seen = BTreeSet::new();
-        for (n, line) in lang.file().strip_prefix('\u{FEFF}').unwrap_or(lang.file()).lines().enumerate() {
+        let file = lang.file();
+        for (n, line) in file.strip_prefix('\u{FEFF}').unwrap_or(&file).lines().enumerate() {
             let line = line.trim_end_matches('\r');
             let at = format!("{}.txt line {}", lang.code(), n + 1);
             if line.is_empty() || line.starts_with('#') {
@@ -184,7 +185,8 @@ fn every_key_is_translated_in_every_language() {
     let listed = listed_keys();
     let mut report = Vec::new();
     for lang in Lang::ALL.into_iter().filter(|l| *l != Lang::En) {
-        let table = super::parse(lang.file());
+        let file = lang.file();
+        let table = super::parse(&file);
         let missing: Vec<&&str> = listed.iter().filter(|k| !table.contains_key(**k)).collect();
         if !missing.is_empty() {
             report.push(format!("{}: {} of {} missing, e.g. {:?}", lang.code(), missing.len(), listed.len(), &missing[..missing.len().min(5)]));

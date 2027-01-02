@@ -1,5 +1,5 @@
 //! Unpacks what build.rs packed with Windows' own compression (cabinet.dll,
-//! LZMS): the translations take a third of the room that way.
+//! LZMS): the translations take a sixth of the room that way.
 
 use std::ffi::c_void;
 
@@ -34,10 +34,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_language_comes_out_as_it_went_in() {
+    fn every_language_comes_out_as_it_went_in() {
+        use crate::i18n::{Lang, keys, parse, table};
+        for lang in Lang::ALL.into_iter().filter(|l| *l != Lang::En) {
+            assert_eq!(*table(lang), parse(&lang.file()), "{}", lang.native_name());
+        }
+        assert_eq!(keys().lines().count(), table(Lang::De).len(), "one line for each text");
         let packed = include_bytes!(concat!(env!("OUT_DIR"), "/de.packed"));
-        assert_eq!(unpack(packed).as_deref(), Some(include_bytes!("lang/de.txt").as_slice()));
-        assert!(packed.len() * 2 < include_bytes!("lang/de.txt").len());
+        assert!(packed.len() * 4 < include_bytes!("lang/de.txt").len());
         assert_eq!(unpack(b"not packed at all"), None);
     }
 }

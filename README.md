@@ -42,7 +42,9 @@ in the place of the taskbar, and a Start, a Search and an Alt+Tab of its own.
 </tr>
 </table>
 
-New in 1.4.2: **[Start, Search and Alt+Tab](#its-own-start-search-and-alttab)**. All three are off until you switch them on.
+**New in 1.4.3:** folders in Start, a search in Settings, a Liquid Glass theme, the
+battery on the island, Persian and Italian, and more than 30 fixes, above all for
+PCs with AMD graphics and for Windows 10. [All of it](https://github.com/Rover1218/PixelPerch/releases/latest)
 
 <a href="https://discord.gg/HwNubv9J5U"><img src="docs/pictures/discord.png" alt="Join our Discord: get help, show your desktop, and build PixelPerch with us"></a>
 
@@ -54,7 +56,7 @@ New in 1.4.2: **[Start, Search and Alt+Tab](#its-own-start-search-and-alttab)**.
 > **The only official downloads are here on GitHub and in the Microsoft Store.**
 > Other websites aren't ours.
 >
-> **On an older version?** Please update to 1.4.2. Versions before 1.4.1 have two
+> **On an older version?** Please update to 1.4.3. Versions before 1.4.1 have two
 > security problems that are fixed since.
 >
 > **Updates come about once a week.** Issues and pull requests are looked at every
@@ -331,7 +333,7 @@ All three are off at first, and Windows' own stay until you choose these.
 
 | | |
 |---|---|
-| **Start** (Settings, Taskbar, **Start opens**): your desktop's picture with the time, the song that plays, pinned apps on tiles in their own colours, what you installed lately, all apps by letter, and what you opened last. Typing searches.<br>![Start](docs/pictures/start.png) | **Power and account**: the round buttons grow into Lock, Sleep, Hibernate, Shut down and Restart, and into your account with **Sign out**. The Windows key opens this Start too.<br>![The power buttons in Start](docs/pictures/start-power.png) |
+| **Start** (Settings, Taskbar, **Start opens**): your desktop's picture with the time, the song that plays, pinned apps on tiles in their own colours, what you installed lately, all apps by letter (Chinese names by pinyin), and what you opened last. Typing searches.<br>![Start](docs/pictures/start.png) | **Power and account**: the round buttons grow into Lock, Sleep, Hibernate, Shut down and Restart, and into your account with **Sign out**. The Windows key opens this Start too.<br>![The power buttons in Start](docs/pictures/start-power.png) |
 | **Search** (Settings, Taskbar, **Search opens**): a bar in the middle of the screen that grows with what it finds, for apps, files and settings. It keeps its own history (the last 10 things, with **Clear** and an × on each), and Win+S opens it too.<br>![Search on the dock](docs/pictures/dock-search.png) | **Alt+Tab** (Settings, General, **Alt+Tab shows**): your windows glide past as live pictures, the chosen one large in the middle.<br>![Alt+Tab](docs/pictures/alt-tab.png) |
 
 **Folders in Start**: drag a pinned app onto the middle of another and wait a

@@ -96,23 +96,29 @@ A small pill at the top of your screen that opens into music, search, reminders,
 The newest version's text; at most 1,500 characters.
 
 ```text
-PixelPerch 1.4.2 brings its own Start, Search and Alt+Tab. All three are off at first: switch on what you like.
+PixelPerch 1.4.3 repairs what didn't work on some PCs, and brings many wishes. Most of what is new is off at first.
 
 New
-• Start: the time over your wallpaper, the song that plays, your pins and what you opened last (Settings, Taskbar, "Start opens")
-• Search: a bar in the middle of the screen that grows with what it finds (Settings, Taskbar, "Search opens")
-• Alt+Tab: your live windows glide past (Settings, General, "Alt+Tab shows")
-• Lyrics are the large line on the closed island, and can stay over maximised windows
-• A hidden dock can stay out until you have seen a notification
-• A switch for the battery on the dock, and compact status icons
-• Reminders in your own words in Chinese, Japanese, Korean and Turkish too
+• Folders in PixelPerch's own Start: drag one app onto another
+• A search in Settings (Ctrl+F)
+• Liquid Glass, a theme with a line of light around the edge
+• Persian and Italian: 16 languages now
+• The battery beside the time on the island
+• A short popup for a new song, and a paused song can stay
+• Wi-Fi networks, and all icons by the clock, on the dock
+• The dock stays in view with Win+Tab
+• The dock's clock can open the island's tabs
+• Your own music players and timer minutes
+• *.pdf and report* find files in Search
 
 Fixed
-• Settings and screen time survive a file that another program has locked
-• Start, Search and Quick Settings open over a windowed game
-• The dock keeps its height while its icons grow
-• Win+1 to Win+9 work while you type in the island
-• The width and height of the closed island always work
+• Wrong or flickering pictures on PCs with AMD graphics
+• Windows 10: apps come back from the dock at once, and no icons by the clock are missing
+• Notifications over fullscreen apps, when "Hide in fullscreen" is off
+• Start opens where Windows' taskbar alignment says
+• Start and Search open over apps run as administrator
+• Events that go past midnight show in the calendar
+• The volume shows at 100% too
 ```
 
 ### Product features (one per box)
