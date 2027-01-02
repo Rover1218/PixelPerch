@@ -62,7 +62,7 @@ pub fn cover_of(windows: &[Seen], screen: RectI, dock: RectI, mode: BarHide, gam
     // What is behind the desktop can't be seen.
     let windows = windows.split(|w| is_desktop(&w.class)).next().unwrap_or_default();
     // A small always-on-top window floats over a video without ending it.
-    if windows.iter().find(|w| !w.topmost || fills(w)).is_some_and(fills) {
+    if windows.iter().find(|w| !w.topmost || w.maximised || fills(w)).is_some_and(fills) {
         return Cover::Fullscreen;
     }
     let touches = |r: RectI| r.left < dock.right && r.right > dock.left && r.top < dock.bottom && r.bottom > dock.top;
@@ -281,6 +281,10 @@ mod tests {
         for mode in [BarHide::Off, BarHide::Maximized, BarHide::Always] {
             assert_eq!(cover(&[pip.clone(), full.clone()], mode), Cover::Fullscreen, "{mode:?}");
         }
+        // A maximised one is being worked in, always on top or not.
+        let big = Seen { topmost: true, ..win(SCREEN, true, false) };
+        assert_eq!(cover(&[big.clone(), full.clone()], BarHide::Off), Cover::Clear);
+        assert_eq!(cover(&[big, full.clone()], BarHide::Maximized), Cover::Window);
         // On its own, or over an ordinary window, it covers nothing.
         let small = win(RectI { left: 400, top: 200, right: 900, bottom: 600 }, false, false);
         assert_eq!(cover(&[pip.clone()], BarHide::Maximized), Cover::Clear);
