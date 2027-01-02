@@ -1306,7 +1306,8 @@ impl Host {
                     Some(RowHit::Open(r)) => {
                         let (h, bar) = (f.rows[r], f.bar);
                         // Activate first, while the flyout still holds the focus.
-                        self.bring(h, bar);
+                        self.note_button(h, bar);
+                        winwatch::activate(h);
                         self.close_flyout();
                     }
                     Some(RowHit::Close(r)) => winwatch::close(f.rows[r]),
@@ -1367,10 +1368,17 @@ impl Host {
         MOVING.set(self.button_of(h).map(|r| (h, r)));
     }
 
-    /// Brings window `h` forward, out of its button when it is minimised.
+    /// Brings window `h` forward, out of its button when it is minimised: then
+    /// from another thread, as Windows asks this one where the button is before
+    /// it draws the window. While this thread waited for the window itself,
+    /// Windows 10 showed it up to 3 seconds late (#473).
     pub(super) fn bring(&mut self, h: isize, bar: usize) {
         self.note_button(h, bar);
-        winwatch::activate(h);
+        if winwatch::is_minimised(h) {
+            winwatch::activate_aside(h);
+        } else {
+            winwatch::activate(h);
+        }
     }
 
     /// Minimises window `h` into its button.

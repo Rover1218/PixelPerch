@@ -5,7 +5,8 @@
 //! ignore it, and at sign-in others answer while Windows' taskbar is in front
 //! of ours. Explorer still has their icons, and Windows' settings keep each
 //! one's picture and tip, so we take them from there. Where their clicks go
-//! isn't kept anywhere: `ask_again` has their apps say it.
+//! isn't kept anywhere: `ask_again` has their apps say it. Windows 10 has all
+//! of it in its taskbar instead (`toolbar.rs`).
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -19,7 +20,7 @@ use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, Co
 use windows::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows::Win32::UI::Shell::{SHGSI_ICON, SHGetStockIconInfo, SHSTOCKICONINFO, SIID_SHIELD};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateIconFromResourceEx, FindWindowExW, GetShellWindow, GetWindowThreadProcessId, HWND_MESSAGE, LR_DEFAULTCOLOR, PostMessageW, RegisterWindowMessageW,
+    CopyIcon, CreateIconFromResourceEx, FindWindowExW, GetShellWindow, GetWindowThreadProcessId, HICON, HWND_MESSAGE, LR_DEFAULTCOLOR, PostMessageW, RegisterWindowMessageW,
     SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_COPYDATA, WM_MOUSEMOVE, WM_USER,
 };
 
@@ -27,6 +28,7 @@ use super::click::VERSION_3;
 use super::host::{DATA_ICON_RECT, FIRST_REGISTERED, Icon, OwnedIcon, QUERY_SIZE};
 use super::parse::{TrayId, icon_query, icon_query_guid};
 use super::settings::{self, IconSetting, read_look};
+use super::toolbar::{self, Held};
 use super::{wide_handle, windows_sign};
 use crate::events::WM_APP_TRAY;
 use crate::log;
@@ -154,12 +156,91 @@ pub struct Finder {
     names: HashMap<u32, String>,
     /// Registry looks of adopted icons, to pick up updated `IconSnapshot`s.
     adopted_looks: HashMap<TrayId, AdoptedLook>,
+    /// The icons in Windows 10's taskbar at the last look; none on Windows 11.
+    bar: Option<Vec<Held>>,
+    /// Picture and tip of those taken from it, as they were then.
+    bar_looks: HashMap<TrayId, (isize, String)>,
+}
+
+/// An icon we have: what it is known by, its window, and its number there.
+pub type Known = (TrayId, u32, u32);
+
+/// Whether the icon `h` of Windows 10's taskbar is one of ours already. That
+/// taskbar doesn't say a GUID, so an icon known by one counts by its window.
+fn has(known: &[Known], h: &Held) -> bool {
+    known.iter().any(|(id, hwnd, uid)| *hwnd == h.hwnd && (*uid == h.uid || matches!(id, TrayId::Guid(_))))
 }
 
 impl Finder {
+    /// Looks at Windows 10's taskbar, before the others are asked. Windows 11
+    /// has nothing to read there.
+    pub fn look(&mut self, explorer: HWND) {
+        self.bar = if crate::winver::is_11() { None } else { toolbar::held(explorer) };
+    }
+
+    /// Whether Explorer let go of an icon we took from it.
+    pub fn let_go(&self, explorer: HWND, (id, hwnd, uid): Known) -> bool {
+        match id {
+            TrayId::Guid(g) => still_holds_guid(explorer, g) == Some(false),
+            TrayId::Window(..) => match self.on_bar(hwnd, uid) {
+                // One its app has hidden comes back when it shows again.
+                Some(shown) => !shown,
+                None => still_holds(explorer, hwnd, uid) == Some(false),
+            },
+        }
+    }
+
+    /// Whether the icon shows on Windows 10's taskbar, or under its "^";
+    /// `None` when it isn't there at all. One can be in both, hidden in one.
+    fn on_bar(&self, hwnd: u32, uid: u32) -> Option<bool> {
+        let mut all = self.bar.iter().flatten().filter(|h| (h.hwnd, h.uid) == (hwnd, uid)).peekable();
+        all.peek()?;
+        Some(all.any(|h| !h.hidden))
+    }
+
+    /// The icons in Windows 10's taskbar that their apps never sent us. Of
+    /// Explorer's own only Bluetooth's: the dock has the others itself.
+    fn missing_on_bar(&mut self, known: &[Known]) -> Vec<Icon> {
+        let Some(bar) = &self.bar else { return Vec::new() };
+        let shell = process_of(unsafe { GetShellWindow() });
+        let wanted = |h: &Held| {
+            let hwnd = HWND(wide_handle(h.hwnd) as *mut _);
+            process_of(hwnd) != shell || crate::taskbar::winwatch::class_of(hwnd) == BLUETOOTH
+        };
+        let new: Vec<Held> = bar.iter().filter(|h| !h.hidden && !has(known, h) && wanted(h)).cloned().collect();
+        new.into_iter()
+            .map(|h| {
+                let id = TrayId::Window(h.hwnd, h.uid);
+                let exe = sys::exe_path(process_of(HWND(wide_handle(h.hwnd) as *mut _))).unwrap_or_default();
+                self.bar_looks.insert(id, (h.picture, h.tip.clone()));
+                Icon { id, hwnd: h.hwnd, uid: h.uid, callback: h.callback, icon: copied(h.picture), tip: h.tip, hidden: false, version: VERSION_3, exe }
+            })
+            .collect()
+    }
+
+    /// What changed on Windows 10's taskbar about the icons taken from it.
+    fn changed_on_bar(&mut self, ids: &[TrayId]) -> Vec<(TrayId, Option<Arc<OwnedIcon>>, Option<String>)> {
+        self.bar_looks.retain(|id, _| ids.contains(id));
+        let mut out = Vec::new();
+        for h in self.bar.iter().flatten().filter(|h| !h.hidden) {
+            let id = TrayId::Window(h.hwnd, h.uid);
+            let Some((picture, tip)) = self.bar_looks.get_mut(&id) else { continue };
+            let (new_picture, new_tip) = (*picture != h.picture, *tip != h.tip);
+            if new_picture || new_tip {
+                out.push((id, new_picture.then(|| copied(h.picture)).flatten(), new_tip.then(|| h.tip.clone())));
+                (*picture, *tip) = (h.picture, h.tip.clone());
+            }
+        }
+        out
+    }
+
     /// Every icon Explorer holds that isn't among `known`. Runs on a thread
     /// of its own (it waits for Explorer, and sets up COM for the pictures).
-    pub fn missing(&mut self, explorer: HWND, known: &[TrayId], whose: Whose) -> Vec<Icon> {
+    pub fn missing(&mut self, explorer: HWND, known: &[Known], whose: Whose) -> Vec<Icon> {
+        if self.bar.is_some() {
+            return self.missing_on_bar(known);
+        }
+        let known: Vec<TrayId> = known.iter().map(|k| k.0).collect();
         self.read_settings(whose);
         let mut shell = 0u32;
         unsafe { GetWindowThreadProcessId(explorer, Some(&mut shell)) };
@@ -213,6 +294,9 @@ impl Finder {
     /// Re-reads saved `IconSnapshot` and `InitialTooltip` values for adopted
     /// icons that have not received a live `NIM_ICON` yet.
     pub fn refresh(&mut self, snapshot_ids: &[TrayId]) -> Vec<(TrayId, Option<Arc<OwnedIcon>>, Option<String>)> {
+        if self.bar.is_some() {
+            return self.changed_on_bar(snapshot_ids);
+        }
         self.adopted_looks.retain(|id, _| snapshot_ids.contains(id));
         if self.adopted_looks.is_empty() {
             return Vec::new();
@@ -347,6 +431,21 @@ pub fn ask_again(owners: &[(u32, String)]) {
         // Refused by most administrator apps.
         let _ = unsafe { PostMessageW(Some(HWND(wide_handle(h) as *mut _)), created, WPARAM(0), LPARAM(0)) };
     }
+}
+
+fn process_of(h: HWND) -> u32 {
+    let mut pid = 0u32;
+    unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
+    pid
+}
+
+/// The window behind Bluetooth's icon, one of Explorer's.
+const BLUETOOTH: &str = "BluetoothNotificationAreaIconWindowClass";
+
+/// A picture of our own from Explorer's.
+fn copied(picture: isize) -> Option<Arc<OwnedIcon>> {
+    let icon = unsafe { CopyIcon(HICON(picture as *mut _)) }.ok()?;
+    Some(Arc::new(OwnedIcon::new(icon)))
 }
 
 /// Whether the program is Windows Security's, whose icon is a status.
@@ -544,6 +643,39 @@ mod tests {
 
     fn setting(uid: Option<u32>, exe: &str) -> IconSetting {
         IconSetting { key: String::new(), guid: None, uid, exe: exe.into(), promoted: false }
+    }
+
+    #[test]
+    fn an_icon_of_windows_10s_taskbar_is_taken_once() {
+        let held = |hwnd, uid| Held { hwnd, uid, callback: 0x8001, picture: 0, tip: String::new(), hidden: false };
+        let known = [(TrayId::Window(1, 5), 1, 5), (TrayId::Guid(9), 2, 0)];
+        assert!(has(&known, &held(1, 5)));
+        assert!(!has(&known, &held(1, 6)), "the same app's second icon");
+        assert!(has(&known, &held(2, 77)), "known by its GUID, which that taskbar doesn't say");
+        assert!(!has(&known, &held(3, 5)));
+    }
+
+    #[test]
+    fn an_icon_hidden_in_one_toolbar_still_shows_in_the_other() {
+        let held = |uid, hidden| Held { hwnd: 1, uid, callback: 0x8001, picture: 0, tip: String::new(), hidden };
+        let f = Finder { bar: Some(vec![held(5, true), held(6, true), held(5, false)]), ..Finder::default() };
+        assert_eq!((f.on_bar(1, 5), f.on_bar(1, 6), f.on_bar(1, 7)), (Some(true), Some(false), None));
+        assert!(f.let_go(HWND::default(), (TrayId::Window(1, 6), 1, 6)), "its app has hidden it");
+        assert!(!f.let_go(HWND::default(), (TrayId::Window(1, 5), 1, 5)));
+    }
+
+    #[test]
+    fn what_changes_on_windows_10s_taskbar_is_told_once() {
+        let id = TrayId::Window(1, 5);
+        let held = |tip: &str| Held { hwnd: 1, uid: 5, callback: 0x8001, picture: 0, tip: tip.into(), hidden: false };
+        let mut f = Finder { bar: Some(vec![held("2 messages")]), bar_looks: HashMap::from([(id, (0, "1 message".to_string()))]), ..Finder::default() };
+        let told = f.refresh(&[id]);
+        assert_eq!(told.len(), 1);
+        assert!(told[0].0 == id && told[0].1.is_none() && told[0].2.as_deref() == Some("2 messages"));
+        assert!(f.refresh(&[id]).is_empty());
+        // Its app has sent it meanwhile: it isn't followed any more.
+        f.bar = Some(vec![held("3 messages")]);
+        assert!(f.refresh(&[]).is_empty() && f.refresh(&[id]).is_empty());
     }
 
     #[test]

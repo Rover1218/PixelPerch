@@ -366,15 +366,9 @@ fn still_to_ask(silent: &[TrayId], asked: &mut Vec<(TrayId, u32)>) -> bool {
 fn follow_explorer(shared: &Shared, finder: &mut Finder, whose: Whose) {
     let Some(explorer) = explorer::explorer_main_tray() else { return };
     // Asked outside the lock: Explorer may be slow.
+    finder.look(explorer);
     let adopted = lock(&shared.store).adopted();
-    let gone: Vec<TrayId> = adopted
-        .into_iter()
-        .filter(|&(id, hwnd, uid)| match id {
-            TrayId::Guid(g) => held::still_holds_guid(explorer, g) == Some(false),
-            TrayId::Window(..) => held::still_holds(explorer, hwnd, uid) == Some(false),
-        })
-        .map(|(id, ..)| id)
-        .collect();
+    let gone: Vec<TrayId> = adopted.into_iter().filter(|i| finder.let_go(explorer, *i)).map(|(id, ..)| id).collect();
     if !gone.is_empty() && lock(&shared.store).drop_adopted(&gone) {
         log::debug(&format!("tray: {} icon(s) Windows' taskbar let go of", gone.len()));
         shared.tx.send(AppEvent::TrayChanged);
@@ -408,6 +402,7 @@ fn whose_turn(look: u32) -> Whose {
 
 fn adopt_missing(shared: &Shared, finder: &mut Finder) {
     if let Some(tray) = explorer::explorer_main_tray() {
+        finder.look(tray);
         adopt_from(shared, tray, finder, Whose::Everyone);
     }
 }
@@ -415,7 +410,7 @@ fn adopt_missing(shared: &Shared, finder: &mut Finder) {
 /// Takes the icons only Explorer holds; how many.
 fn adopt_from(shared: &Shared, explorer: HWND, finder: &mut Finder, whose: Whose) -> usize {
     // Not under the lock: Explorer may be slow, and apps may be adding.
-    let known: Vec<TrayId> = lock(&shared.store).icons().iter().map(|i| i.id).collect();
+    let known: Vec<held::Known> = lock(&shared.store).icons().iter().map(|i| (i.id, i.hwnd, i.uid)).collect();
     let found = finder.missing(explorer, &known, whose);
     let added = found.into_iter().filter(|i| lock(&shared.store).adopt(i.clone())).count();
     if added > 0 {
