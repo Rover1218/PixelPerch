@@ -498,6 +498,11 @@ pub fn pages() -> Vec<Page> {
                         },
                     },
                 ),
+                row(
+                    k!("Always show all tray icons"),
+                    k!("Keep every icon on the dock instead of hiding any under ^"),
+                    toggle("taskbar", "tray_all", |c| c.taskbar.tray_all),
+                ),
                 row(k!("Icons by the clock"), k!("Ticked ones stay on the dock, the others go under ^"), Control::TrayIcons),
                 row(k!("Unread badges"), k!("Counts an app's new notifications on its icon"), toggle("taskbar", "badges", |c| c.taskbar.badges)).apart(),
                 row(
@@ -869,7 +874,7 @@ mod tests {
             .collect();
         assert_eq!(
             keys,
-            ["enabled", "shape", "width", "edge", "horizontal_align", "vertical_align", "autohide", "hide", "show_on_notification", "under", "monitors", "apps", "live_preview", "tray", "badges", "start_logo", "start", "search", "start_opens", "search_opens", "win_keys", "mic", "network", "net_speed", "sound", "show_battery", "language", "ime", "battery", "quick", "clock", "wheel_volume", "middle_close", "recycle_bin", "desktop", "desktop_line", "zoom", "highlight", "speed", "height", "icons", "compact_status_icons", "gap"]
+            ["enabled", "shape", "width", "edge", "horizontal_align", "vertical_align", "autohide", "hide", "show_on_notification", "under", "monitors", "apps", "live_preview", "tray", "tray_all", "badges", "start_logo", "start", "search", "start_opens", "search_opens", "win_keys", "mic", "network", "net_speed", "sound", "show_battery", "language", "ime", "battery", "quick", "clock", "wheel_volume", "middle_close", "recycle_bin", "desktop", "desktop_line", "zoom", "highlight", "speed", "height", "icons", "compact_status_icons", "gap"]
         );
     }
 

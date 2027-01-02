@@ -879,3 +879,5 @@ How long the pointer rests on a tab before it opens; 0 is off	Durée de survol d
 No internet	Pas d'Internet
 Lyrics timing	Décalage des paroles
 Milliseconds to show lyrics earlier; negative shows them later	Millisecondes pour afficher les paroles plus tôt ; négatif les affiche plus tard
+Always show all tray icons	Toujours afficher toutes les icônes de notification
+Keep every icon on the dock instead of hiding any under ^	Garder toutes les icônes sur le dock au lieu d'en masquer sous ^

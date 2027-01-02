@@ -879,3 +879,5 @@ How long the pointer rests on a tab before it opens; 0 is off	指標在索引標
 No internet	沒有網際網路
 Lyrics timing	歌詞校準
 Milliseconds to show lyrics earlier; negative shows them later	提前顯示歌詞的毫秒數；負數則延後顯示
+Always show all tray icons	一律顯示所有系統匣圖示
+Keep every icon on the dock instead of hiding any under ^	讓所有圖示都留在工作列上，不隱藏到 ^ 下

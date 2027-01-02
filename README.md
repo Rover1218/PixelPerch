@@ -313,7 +313,8 @@ Windows' taskbar:
   an app's notification (**Stay visible on notifications**)
 
 In **Settings, Taskbar**, **Icons by the clock** lists every app's tray icon.
-Ticked ones stay on the dock, and the others go under **^**.
+Ticked ones stay on the dock, and the others go under **^**. Turn on
+**Always show all tray icons** to keep every icon on the dock.
 
 With **Tray icons** set to **Main screen**, only the date and time follow
 the apps on other docks. Choose **Every screen** for all system controls.

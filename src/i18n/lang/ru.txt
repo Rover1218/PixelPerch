@@ -879,3 +879,5 @@ How long the pointer rests on a tab before it opens; 0 is off	Сколько д�
 No internet	Нет интернета
 Lyrics timing	Сдвиг текста
 Milliseconds to show lyrics earlier; negative shows them later	Миллисекунды, чтобы показывать текст раньше; отрицательное значение — позже
+Always show all tray icons	Всегда показывать все значки в трее
+Keep every icon on the dock instead of hiding any under ^	Оставлять все значки в доке, не скрывая их под ^

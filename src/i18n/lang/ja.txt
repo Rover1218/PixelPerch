@@ -879,3 +879,5 @@ How long the pointer rests on a tab before it opens; 0 is off	タブが開くま
 No internet	インターネットなし
 Lyrics timing	歌詞のタイミング
 Milliseconds to show lyrics earlier; negative shows them later	歌詞を早めに表示するミリ秒。負の値では遅く表示します
+Always show all tray icons	すべてのトレイアイコンを常に表示
+Keep every icon on the dock instead of hiding any under ^	^ の中に隠さず、すべてのアイコンをドックに表示したままにします

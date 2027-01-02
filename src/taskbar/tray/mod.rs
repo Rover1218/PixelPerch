@@ -193,4 +193,14 @@ mod tests {
         assert_eq!(shown.iter().map(|t| t.uid).collect::<Vec<_>>(), vec![1, 3]);
         assert!(more.is_empty());
     }
+
+    #[test]
+    fn tray_all_keeps_every_visible_app_icon_on_the_bar() {
+        let volume = TrayIcon { id: TrayId::Guid(settings::guid_from_text("{7820ae73-23e3-4229-82c1-e41cb67d5b9c}").unwrap()), ..icon(4, false) };
+        let all = [icon(1, false), icon(2, true), icon(3, false), volume];
+        let cfg = crate::config::TaskbarCfg { tray_all: true, tray_hidden: vec![choice_key(&all[0])], ..crate::config::TaskbarCfg::default() };
+        let (shown, more) = split_icons(&all, |t| cfg.tray_on_dock(&choice_key(t), false));
+        assert_eq!(shown.iter().map(|t| t.uid).collect::<Vec<_>>(), vec![1, 3]);
+        assert!(more.is_empty());
+    }
 }

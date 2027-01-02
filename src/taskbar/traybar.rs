@@ -17,7 +17,7 @@ use super::tray::host::{Icon, OwnedIcon};
 use super::tray::parse::TrayId;
 use super::tray::settings::{self, IconSetting};
 use super::tray::store::TrayIcon;
-use super::tray::{choice_key, in_order, is_mic_sign, on_dock, order_key, sign_page, split_icons};
+use super::tray::{choice_key, in_order, is_mic_sign, order_key, sign_page, split_icons};
 use super::tuck::{menu_against, rect_of};
 use super::{Host, TIMER_TRAY_ASK, TIMER_TRAY_MENU, clock, icons};
 use crate::config::BarMonitors;
@@ -164,7 +164,7 @@ impl Host {
         }
         let s = view.settings.as_deref();
         let cfg = &self.cfg;
-        let (shown, more) = split_icons(&all, |i| on_dock(&choice_key(i), &cfg.tray_shown, &cfg.tray_hidden, settings::is_promoted(s, guid_of(i.id), i.uid, &i.exe)));
+        let (shown, more) = split_icons(&all, |i| cfg.tray_on_dock(&choice_key(i), settings::is_promoted(s, guid_of(i.id), i.uid, &i.exe)));
         let shown = in_order(shown, &self.cfg.tray_order);
         let more = in_order(more, &self.cfg.tray_order);
         view.mic_use = shown.iter().find(|i| is_mic_sign(i.id)).map(|i| i.tip.clone());

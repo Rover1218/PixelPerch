@@ -16,7 +16,7 @@ use crate::log;
 use crate::render::device::RenderDevice;
 use crate::render::image::sign_bitmap;
 use crate::taskbar::pins::{expand_known_folder, known_folder};
-use crate::taskbar::tray::{chosen, on_dock};
+use crate::taskbar::tray::chosen;
 use crate::taskbar::{TrayChoice, tray_choices};
 use crate::ui::painter::Painter;
 
@@ -147,11 +147,15 @@ pub fn draw(p: &mut Painter, ptr: &Pointer, r: RectF, list: &[TrayApp], cfg: &Ta
         let words = if cfg.enabled { tr("No app has an icon there now.") } else { tr("Turn on PixelPerch's taskbar to choose them here.") };
         return note(p, r, top, words);
     }
+    let idle = Pointer::default();
+    let chip_ptr = if cfg.tray_all { &idle } else { ptr };
     for (i, a) in list.iter().enumerate() {
         let chip = chip_at(r, top, i);
-        let on = on_dock(&a.key, &cfg.tray_shown, &cfg.tray_hidden, a.windows);
-        widgets::picture_chip(p, ptr, chip, a.picture.as_ref(), &a.name, a.sub.as_deref(), on);
-        hits.push((chip, TrayHit { key: a.key.clone(), show: !on, windows: a.windows }));
+        let on = cfg.tray_on_dock(&a.key, a.windows);
+        widgets::picture_chip(p, chip_ptr, chip, a.picture.as_ref(), &a.name, a.sub.as_deref(), on);
+        if !cfg.tray_all {
+            hits.push((chip, TrayHit { key: a.key.clone(), show: !on, windows: a.windows }));
+        }
     }
 }
 

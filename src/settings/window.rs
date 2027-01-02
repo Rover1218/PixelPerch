@@ -1969,6 +1969,16 @@ mod tests {
         // A press on Chat brings it back, and nothing is kept for it any more.
         let Hit::Tray(h) = &hits[0].1 else { panic!("{:?}", hits[0].1) };
         assert_eq!(h.lists(&v.cfg.taskbar), (vec!["vpn.exe|1".to_string()], vec![]));
+        // With tray_all on, every icon stays on the dock and saved lists are left alone.
+        v.cfg.taskbar.tray_all = true;
+        let (_, all_hits) = tray(&v);
+        assert!(all_hits.is_empty());
+        // Turning it off again restores the saved overrides and interactive chips.
+        v.cfg.taskbar.tray_all = false;
+        let (_, back_hits) = tray(&v);
+        assert_eq!(back_hits.len(), 5);
+        assert_eq!(v.cfg.taskbar.tray_hidden, vec!["chat.exe|1".to_string()]);
+        assert_eq!(v.cfg.taskbar.tray_shown, vec!["vpn.exe|1".to_string()]);
     }
 
     #[test]

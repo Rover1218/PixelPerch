@@ -879,3 +879,5 @@ How long the pointer rests on a tab before it opens; 0 is off	टैब खु�
 No internet	इंटरनेट नहीं
 Lyrics timing	गीत के बोल का समय
 Milliseconds to show lyrics earlier; negative shows them later	बोल इतने मिलीसेकंड पहले दिखते हैं; ऋणात्मक संख्या पर बाद में
+Always show all tray icons	हमेशा सभी ट्रे आइकन दिखाएँ
+Keep every icon on the dock instead of hiding any under ^	किसी को ^ के नीचे छिपाने के बजाय हर आइकन डॉक पर रखें

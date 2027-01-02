@@ -1047,6 +1047,10 @@ Since 1.4.2:
   Widgets tab adds typed minutes on top of its list; it doesn't start them.
   Typed again they come up; past `OWN_MOST` the oldest goes. The list scrolls
   past four; only one's own have a ×. Still one countdown at a time.
+- **Always show all tray icons** (`[taskbar] tray_all`, off at first, #540):
+  keeps every visible non-replaced tray icon on the dock instead of under "^",
+  leaving saved `tray_shown`/`tray_hidden` overrides intact for when it is
+  switched back off.
 
 Waiting: #195 and #196 (a folder of your own pictures, and several wallpaper
 sections) are asked to be rebased on `main`. They were tested here on top of

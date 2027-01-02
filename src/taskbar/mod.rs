@@ -2140,6 +2140,12 @@ mod tests {
     }
 
     #[test]
+    fn toggling_tray_all_keeps_the_same_bars() {
+        let base = TaskbarCfg::default();
+        assert!(same_bars(&base, &TaskbarCfg { tray_all: true, ..base.clone() }));
+    }
+
+    #[test]
     fn pins_redraw_but_size_shape_gap_and_edge_rebuild() {
         use crate::config::BarShape;
         let base = TaskbarCfg::default();

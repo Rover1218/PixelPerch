@@ -763,6 +763,8 @@ pub struct TaskbarCfg {
     pub apps: BarApps,
     /// Which screens show the tray icons and "^" button (#112).
     pub tray: BarMonitors,
+    /// Always keep every tray icon on the dock instead of hiding any under "^" (#540).
+    pub tray_all: bool,
     /// Less space between the status icons, without smaller icons.
     pub compact_status_icons: bool,
     /// Unread notifications counted on the app icons.
@@ -860,6 +862,7 @@ impl Default for TaskbarCfg {
             show_on_notification: false,
             apps: BarApps::All,
             tray: BarMonitors::Primary,
+            tray_all: false,
             compact_status_icons: false,
             badges: true,
             zoom: true,
@@ -935,6 +938,11 @@ impl TaskbarCfg {
             BarShape::Notch => 0.0,
             BarShape::Island => self.gap.clamp(0.0, 24.0),
         }
+    }
+
+    /// Whether tray icon `key` stays on the dock (`windows` is Windows' own choice).
+    pub fn tray_on_dock(&self, key: &str, windows: bool) -> bool {
+        self.tray_all || crate::taskbar::tray::on_dock(key, &self.tray_shown, &self.tray_hidden, windows)
     }
 }
 
@@ -1700,5 +1708,18 @@ dodge = \"off\"").unwrap().island.dodge, Dodge::Off);
     fn show_on_notification_defaults_off_and_parses() {
         assert!(!parse("").unwrap().taskbar.show_on_notification);
         assert!(parse("[taskbar]\nshow_on_notification = true\n").unwrap().taskbar.show_on_notification);
+    }
+
+    #[test]
+    fn tray_all_defaults_off_and_overrides_hidden_lists() {
+        let def = parse("").unwrap().taskbar;
+        assert!(!def.tray_all);
+        assert!(parse("[taskbar]\ntray_all = true\n").unwrap().taskbar.tray_all);
+        let hidden = TaskbarCfg { tray_hidden: vec!["a".into()], ..def };
+        assert!(!hidden.tray_on_dock("a", true));
+        assert!(!hidden.tray_on_dock("b", false));
+        let all = TaskbarCfg { tray_all: true, ..hidden };
+        assert!(all.tray_on_dock("a", true));
+        assert!(all.tray_on_dock("b", false));
     }
 }
