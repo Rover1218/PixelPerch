@@ -3,15 +3,22 @@ use windows::Win32::Foundation::HWND;
 use super::*;
 use crate::ui::painter::Painter;
 
+mod together;
+
 fn names(list: &[&str]) -> Vec<String> {
     list.iter().map(|s| s.to_string()).collect()
+}
+
+fn pins_of(list: &[&str]) -> Vec<Slot> {
+    folders::slots(&names(list), &[], &[])
 }
 
 fn launcher(what: What, pins: &[&str]) -> Launcher {
     let (tx, _rx) = EventSender::new(HWND::default());
     let mut l = Launcher::new(&Config::default(), &tx);
     l.what = what;
-    l.pins = names(pins);
+    l.saved = names(pins);
+    l.pins = pins_of(pins);
     l.dock = names(pins);
     l.animate = false;
     l.can = power::Can { sleep: true, standby: false, hibernate: true };
@@ -72,7 +79,11 @@ fn shot_with(name: &str, l: &mut Launcher, ready: impl Fn(&mut Launcher)) {
         let _ = windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_APARTMENTTHREADED);
     }
     let size = l.size;
+    // To look at it in another theme.
+    let theme = std::env::var("NP_THEME").ok().map(|t| crate::config::parse(&format!("theme = \"{t}\"")).unwrap().active_theme().clone());
+    let theme: Option<&'static crate::config::Theme> = theme.map(|t| &*Box::leak(Box::new(t)));
     crate::ui::painter::shot::take(name, size.0 as u32, size.1 as u32, |p: &mut Painter| {
+        p.theme = theme.unwrap_or(p.theme);
         let mut all = Vec::new();
         for (_, e) in PROGRAMS {
             let Ok((w, h, px)) = crate::taskbar::icons::icon_pixels(e, 64) else { continue };
@@ -97,6 +108,9 @@ fn shot_with(name: &str, l: &mut Launcher, ready: impl Fn(&mut Launcher)) {
             let shown = l.arrange();
             l.forget_absent(&shown);
             p.image(&desktop, RectF { x: 0.0, y: 0.0, w: size.0, h: size.1 }, 0.0);
+            if crate::i18n::rtl() && p.mirrored().is_none() {
+                p.mirror(size.0);
+            }
             for (part, (r, radius)) in l.arrange() {
                 let t = p.theme.tint;
                 p.round_rect(r, radius, Rgba(t.0, t.1, t.2, 0xF4));
@@ -291,7 +305,7 @@ fn new_apps_stand_under_the_pins_and_on_top_of_all_apps() {
     shot("start-new", &mut l);
     assert!(has(&l, Part::Main, StartAction::Pin(entry(3))) && has(&l, Part::Main, StartAction::Pin(entry(8))));
     // One that is pinned isn't shown twice.
-    l.pins.push(entry(3));
+    l.pins.push(Slot::App(entry(3)));
     shot("start-new", &mut l);
     assert_eq!(l.new_entries(), [entry(5), entry(8)]);
     l.go(View::Apps);
@@ -353,12 +367,13 @@ fn a_dragged_pin_changes_places_with_the_others() {
     let mut l = sample(What::Start);
     shot("start-drag", &mut l);
     let a = l.pins[0].clone();
-    let r = l.rect_of(&(Part::Main, Action::Start(StartAction::Pin(a.clone())))).unwrap();
+    let r = l.rect_of(&(Part::Main, action_of(&a.key()))).unwrap();
     let from = (r.x + 40.0, r.y + 40.0);
-    l.drag = Some(Drag { entry: a.clone(), place: Some(0), from, at: from, moving: false });
+    l.drag = Some(Drag::new(a.key(), l.pins.clone(), from));
     assert!(l.on_move((from.0 + 3.0, from.1)).todo.is_none());
     assert_eq!(l.pins[0], a, "a shaky click is no drag");
-    l.on_move((from.0 + 210.0, from.1));
+    // Past the middle of the third, the others have made room.
+    l.on_move((from.0 + 230.0, from.1));
     assert_eq!(l.pins[2], a);
     shot("start-drag", &mut l);
 }
@@ -490,8 +505,8 @@ fn picture(name: &str, l: &mut Launcher) {
 
 fn made_up(what: What) -> Launcher {
     let mut l = sample(what);
-    l.pins = MADE_UP.iter().map(|a| a.0.to_string()).collect();
-    l.dock = l.pins.clone();
+    l.pins = MADE_UP.iter().map(|a| Slot::App(a.0.to_string())).collect();
+    l.dock = folders::flat(&l.pins);
     l.names = MADE_UP.iter().map(|a| (a.0.to_string(), a.0.to_string())).collect();
     let apps = MADE_UP.iter().map(|a| AppItem { name: a.0.into(), id: a.0.into() }).collect();
     let mut s = SearchPanel::on_the_dock();
@@ -824,7 +839,7 @@ fn live_a_scrolled_frame_is_quick() {
         l.scroll = k as f32 * 13.7;
         l.glide.jump(l.scroll);
     });
-    l.pins = l.search.apps().iter().take(15).map(entry_of).collect();
+    l.pins = l.search.apps().iter().take(15).map(entry_of).map(Slot::App).collect();
     l.go(View::Home);
     measure(&mut l, "pins", &|_, _| {});
     l.search.typed("app");

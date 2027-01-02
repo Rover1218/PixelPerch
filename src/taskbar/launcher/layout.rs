@@ -43,6 +43,16 @@ const MAIN_END: f32 = 10.0;
 pub const RADIUS: f32 = 26.0;
 /// A menu's and a card's corners.
 pub const CARD_RADIUS: f32 = 22.0;
+/// An open folder: so many apps beside one another, its name over them, and
+/// how near it comes to the edge of the island it lies on.
+const FOLDER_COLS: (usize, usize) = (3, 4);
+pub const FOLDER_HEAD: f32 = 46.0;
+const FOLDER_IN: f32 = 8.0;
+/// So many of its apps show on a folder's tile.
+pub const SMALL_ICONS: usize = 4;
+/// This far from the middle of a pin a dragged one is meant to go onto it,
+/// further out beside it (DIP).
+const ONTO: f32 = 24.0;
 
 /// The pieces of glass, the last in front.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,6 +71,10 @@ pub enum Part {
     Pages,
     Menu,
 }
+
+/// An open folder of Start is in the piece of a button that only Search has:
+/// one more would take memory whether there are folders or not.
+pub const FOLDER: Part = Part::Pages;
 
 pub const PARTS: usize = 12;
 
@@ -221,16 +235,80 @@ pub fn tile(grid: RectF, i: usize, cols: usize) -> RectF {
 }
 
 /// How tall all the pins are.
-pub fn grid_content(pins: usize) -> f32 {
-    pins.div_ceil(COLS) as f32 * TILE_H
+pub fn grid_content(pins: usize, cols: usize) -> f32 {
+    pins.div_ceil(cols) as f32 * TILE_H
 }
 
-/// Which place in the grid a pin dragged to (`x`, `y`) takes, of `n`.
-pub fn slot_at(grid: RectF, scroll: f32, x: f32, y: f32, n: usize) -> usize {
-    let w = grid.w / COLS as f32;
-    let col = (((x - grid.x) / w).floor().max(0.0) as usize).min(COLS - 1);
-    let row = ((y - grid.y + scroll) / TILE_H).floor().max(0.0) as usize;
-    (row * COLS + col).min(n.saturating_sub(1))
+/// Which place in the grid of `cols` a pin dragged to `at` takes, of `n`.
+pub fn slot_at(grid: RectF, cols: usize, scroll: f32, at: (f32, f32), n: usize) -> usize {
+    let w = grid.w / cols as f32;
+    let col = (((at.0 - grid.x) / w).floor().max(0.0) as usize).min(cols - 1);
+    let row = ((at.1 - grid.y + scroll) / TILE_H).floor().max(0.0) as usize;
+    (row * cols + col).min(n.saturating_sub(1))
+}
+
+/// What an app that is dragged over the pins does there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Over {
+    /// It takes this place, and the others make room.
+    Place(usize),
+    /// Let go, it is in a folder with what is at this place.
+    Onto(usize),
+    /// Nothing yet.
+    Stay,
+}
+
+/// The same for one that has place `from` of `n` now. The others make room
+/// once it is past the middle of one, as they would at once if nothing could
+/// be put onto them: a pin that steps aside is never reached. Where the
+/// pointer `rests` it is clear what is meant.
+pub fn over(grid: RectF, scroll: f32, at: (f32, f32), n: usize, from: usize, rests: bool) -> Over {
+    let to = slot_at(grid, COLS, scroll, at, n);
+    if to == from {
+        return Over::Stay;
+    }
+    let r = tile(grid, to, COLS);
+    let r = RectF { y: r.y - scroll, ..r };
+    let aside = at.0 - r.x - r.w / 2.0;
+    let past = if to > from { aside > ONTO } else { aside < -ONTO };
+    // After the last, beside them all, or over a row that is scrolled away.
+    if past || !r.contains(at.0, at.1) || !grid.contains(at.0, at.1) {
+        Over::Place(to)
+    } else if !rests {
+        Over::Stay
+    } else if aside.abs() <= ONTO {
+        Over::Onto(to)
+    } else {
+        Over::Place(to)
+    }
+}
+
+/// How many apps stand beside one another in an open folder.
+pub fn folder_cols(apps: usize) -> usize {
+    apps.clamp(FOLDER_COLS.0, FOLDER_COLS.1)
+}
+
+/// An open folder with so many `apps`: over the island of the pins, as near
+/// to its tile (`from`) as fits. Its apps are as far apart as the pins.
+pub fn folder(island: RectF, from: RectF, apps: usize) -> RectF {
+    let cols = folder_cols(apps);
+    let most = ((island.h - 2.0 * FOLDER_IN - FOLDER_HEAD - MAIN_END) / TILE_H).floor().max(1.0) as usize;
+    let w = cols as f32 * grid(island).w / COLS as f32 + 2.0 * PAD;
+    let h = FOLDER_HEAD + apps.div_ceil(cols).clamp(1, most) as f32 * TILE_H + MAIN_END;
+    let place = |middle: f32, size: f32, start: f32, room: f32| (middle - size / 2.0).min(start + room - FOLDER_IN - size).max(start + FOLDER_IN).round();
+    RectF { x: place(from.x + from.w / 2.0, w, island.x, island.w), y: place(from.y + from.h / 2.0, h, island.y, island.h), w, h }
+}
+
+/// The apps in an open folder.
+pub fn folder_grid(r: RectF) -> RectF {
+    RectF { x: r.x + PAD, y: r.y + FOLDER_HEAD, w: r.w - 2.0 * PAD, h: r.h - FOLDER_HEAD - MAIN_END }
+}
+
+/// The small picture of app `i` on a folder's tile: two by two.
+pub fn small_icon(plate: RectF, i: usize) -> RectF {
+    let (side, gap) = (plate.w * 0.31, plate.w * 0.07);
+    let at = |k: usize| (plate.w - 2.0 * side - gap) / 2.0 + k as f32 * (side + gap);
+    RectF { x: plate.x + at(i % 2), y: plate.y + at(i / 2), w: side, h: side }
 }
 
 /// A menu `size` large with its corner near `at`, kept inside the window.
@@ -328,7 +406,7 @@ mod tests {
         let size = start_size(ROOM);
         let main = body(split(size, false).0, Body::Home).iter().find(|(p, _)| *p == Part::Main).unwrap().1.0;
         assert_eq!(grid(main).h, 3.0 * TILE_H);
-        assert!(grid_content(60) > grid(main).h);
+        assert!(grid_content(60, COLS) > grid(main).h);
         // Under two rows of pins is room for what came lately, not under three.
         let (head, row) = new_row(main, 10).unwrap();
         assert_eq!(head.y, grid(main).y + 2.0 * TILE_H);
@@ -360,11 +438,71 @@ mod tests {
     #[test]
     fn a_dragged_pin_takes_the_place_it_is_over() {
         let grid = RectF { x: 20.0, y: 100.0, w: 500.0, h: 3.0 * TILE_H };
-        assert_eq!(slot_at(grid, 0.0, 25.0, 110.0, 10), 0);
-        assert_eq!(slot_at(grid, 0.0, 325.0, 200.0, 10), 8);
-        assert_eq!(slot_at(grid, 0.0, 500.0, 340.0, 10), 9, "after the last is the last");
-        assert_eq!(slot_at(grid, TILE_H, 25.0, 110.0, 30), 5, "scrolled by a row");
-        assert_eq!(slot_at(grid, 0.0, -50.0, 20.0, 10), 0);
+        let at = |scroll, x, y, n| slot_at(grid, COLS, scroll, (x, y), n);
+        assert_eq!(at(0.0, 25.0, 110.0, 10), 0);
+        assert_eq!(at(0.0, 325.0, 200.0, 10), 8);
+        assert_eq!(at(0.0, 500.0, 340.0, 10), 9, "after the last is the last");
+        assert_eq!(at(TILE_H, 25.0, 110.0, 30), 5, "scrolled by a row");
+        assert_eq!(at(0.0, -50.0, 20.0, 10), 0);
+        assert_eq!(slot_at(grid, 4, 0.0, (400.0, 200.0), 10), 7, "a folder has four beside one another");
+    }
+
+    #[test]
+    fn a_pin_steps_aside_only_once_it_is_passed() {
+        // Tiles are 100 wide: the middle of the second is at 170.
+        let grid = RectF { x: 20.0, y: 100.0, w: 500.0, h: 3.0 * TILE_H };
+        let go = |x: f32, from, rests| over(grid, 0.0, (x, 130.0), 8, from, rests);
+        assert_eq!(go(60.0, 0, true), Over::Stay, "its own place");
+        // From the left: nothing until past the middle.
+        assert_eq!([125.0, 170.0, 190.0].map(|x| go(x, 0, false)), [Over::Stay; 3]);
+        assert_eq!(go(200.0, 0, false), Over::Place(1));
+        // And from the right the same way round.
+        assert_eq!([215.0, 170.0, 150.0].map(|x| go(x, 2, false)), [Over::Stay; 3]);
+        assert_eq!(go(140.0, 2, false), Over::Place(1));
+        // Resting says what is meant: onto it, or to its place.
+        assert_eq!(go(170.0, 0, true), Over::Onto(1));
+        assert_eq!((go(125.0, 0, true), go(215.0, 2, true)), (Over::Place(1), Over::Place(1)));
+    }
+
+    #[test]
+    fn beside_the_pins_and_after_the_last_it_goes_at_once() {
+        let grid = RectF { x: 20.0, y: 100.0, w: 500.0, h: 3.0 * TILE_H };
+        assert_eq!(over(grid, 0.0, (450.0, 200.0), 8, 2, true), Over::Place(7), "after the last one nothing is under it");
+        assert_eq!(over(grid, 0.0, (5.0, 130.0), 8, 2, true), Over::Place(0));
+        assert_eq!(over(grid, 0.0, (170.0, 100.0 + 3.5 * TILE_H), 30, 0, true), Over::Place(16), "onto nothing that doesn't show");
+        // Scrolled by a row, the second row is where the first was.
+        assert_eq!(over(grid, TILE_H, (170.0, 130.0), 30, 0, true), Over::Onto(6));
+    }
+
+    #[test]
+    fn an_open_folder_lies_on_the_pins_near_its_tile() {
+        for room in [ROOM, (1366.0 / 1.5 - 24.0, 768.0 / 1.5 - 80.0)] {
+            let main = body(split(start_size(room), false).0, Body::Home).iter().find(|(p, _)| *p == Part::Main).unwrap().1.0;
+            for i in [0, 4, 7] {
+                for n in [2, 4, 5, 40] {
+                    let from = tile(grid(main), i, COLS);
+                    let r = folder(main, from, n);
+                    assert!(inside(r, main), "{n} apps at {i}: {r:?} in {main:?}");
+                    let g = folder_grid(r);
+                    assert!(inside(g, r) && (g.h / TILE_H).fract() < 0.01, "whole rows");
+                    assert!((g.w / folder_cols(n) as f32 - from.w).abs() < 0.01, "as far apart as the pins");
+                }
+            }
+            let (left, right) = (folder(main, tile(grid(main), 0, COLS), 2), folder(main, tile(grid(main), 4, COLS), 2));
+            assert!(left.x < right.x);
+            // As many rows as there have to be, until they scroll.
+            let h = |n| folder(main, main, n).h;
+            assert!(h(4) == h(2) && h(5) > h(4) && h(40) == h(100));
+        }
+    }
+
+    #[test]
+    fn four_small_icons_stand_apart_on_a_tile() {
+        let plate = RectF { x: 10.0, y: 20.0, w: 58.0, h: 58.0 };
+        let all: Vec<RectF> = (0..SMALL_ICONS).map(|i| small_icon(plate, i)).collect();
+        assert!(all.iter().all(|r| inside(*r, plate)));
+        assert!(all[0].x + all[0].w < all[1].x && all[0].y + all[0].h < all[2].y);
+        assert!((all[0].x - plate.x - (plate.x + plate.w - all[3].x - all[3].w)).abs() < 0.01, "in the middle");
     }
 
     #[test]

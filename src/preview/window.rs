@@ -19,14 +19,17 @@ use windows::core::{BOOL, PCWSTR, Result, w};
 use super::Signal;
 use super::content::{Body, Item, Loaded};
 use super::handler::Shown;
+use super::icons::{Icons, Read};
 use crate::config::{Rgba, Theme};
-use crate::events::WM_APP_PREVIEW;
+use crate::events::{EventSender, WM_APP_PREVIEW};
 use crate::layout::RectF;
 use crate::log;
 use crate::monitors::{self, MonitorInfo};
 use crate::render::device::RenderDevice;
 use crate::render::image::upload_pbgra;
 use crate::render::island::IslandVisual;
+use crate::render::sheet::Picture;
+use crate::taskbar::icons::native_icon_px;
 use crate::ui::painter::{Align, Painter, TextCache, TextStyle, draw_on};
 
 const CLASS: PCWSTR = w!("PixelPerchPreview");
@@ -48,6 +51,7 @@ const ICON: f32 = 128.0;
 const LINE_H: f32 = 18.0;
 /// A folder's rows.
 const ROW_H: f32 = 24.0;
+const ROW_ICON: f32 = 16.0;
 const TEXT: f32 = 13.0;
 /// How far one notch of the wheel goes.
 const WHEEL_LINES: i32 = 3;
@@ -209,24 +213,27 @@ pub struct PreviewWindow {
     scale: f32,
     /// The file as its preview handler shows it, while one does.
     shown: Option<Shown>,
+    /// Of the things in a folder, while one is on view.
+    icons: Option<Icons>,
+    tx: EventSender,
 }
 
 impl PreviewWindow {
-    pub fn open(file: Loaded, explorer: HWND, island: HWND, dev: &RenderDevice, text: &TextCache, theme: &Theme) -> Result<PreviewWindow> {
+    pub fn open(file: Loaded, explorer: HWND, tx: &EventSender, dev: &RenderDevice, text: &TextCache, theme: &Theme) -> Result<PreviewWindow> {
         register_class();
         let ex = WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP;
         let hwnd =
             unsafe { CreateWindowExW(ex, CLASS, w!("PixelPerch preview"), WS_POPUP, 0, 0, 16, 16, None, None, Some(GetModuleHandleW(None)?.into()), None)? };
         let on = BOOL(1);
         unsafe {
-            SetWindowLongPtrW(hwnd, GWLP_USERDATA, island.0 as isize);
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, tx.hwnd().0 as isize);
             let _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_HOSTBACKDROPBRUSH, (&on as *const BOOL).cast(), size_of::<BOOL>() as u32);
         }
         let visual = IslandVisual::new(dev, hwnd).inspect_err(|_| unsafe {
             let _ = DestroyWindow(hwnd);
         })?;
         // From here on dropping it destroys the window.
-        let mut w = PreviewWindow { hwnd, visual, file, picture: None, lines: Vec::new(), back: false, top: 0, size: LEAST, scale: 1.0, shown: None };
+        let mut w = PreviewWindow { hwnd, visual, file, picture: None, lines: Vec::new(), back: false, top: 0, size: LEAST, scale: 1.0, shown: None, icons: None, tx: tx.clone() };
         w.visual.set_theme(&dense(theme))?;
         w.refresh(explorer, dev, text, theme)?;
         let middle = Vector2 { x: w.size.0 * w.scale / 2.0, y: w.size.1 * w.scale / 2.0 };
@@ -275,6 +282,8 @@ impl PreviewWindow {
             Body::Picture(p) | Body::Icon(Some(p)) | Body::Handler(_, Some(p)) => Some(upload_pbgra(dev, p.size.0, p.size.1, &p.data)?),
             Body::Text(_) | Body::Icon(None) | Body::Handler(_, None) | Body::Folder(_) => None,
         };
+        // The last folder's go, and with them whoever reads them.
+        self.icons = matches!(self.file.body, Body::Folder(_)).then(|| Icons::start(&self.file.path, native_icon_px(ROW_ICON, s), &self.tx));
         self.top = 0;
         self.lines = Vec::new();
         let (w, h) = ((self.size.0 * s).round(), (self.size.1 * s).round());
@@ -327,11 +336,24 @@ impl PreviewWindow {
         }
     }
 
+    /// Icons of the folder on view have been read.
+    pub fn take_icons(&mut self, folder: &str, icons: Vec<Read>, dev: &RenderDevice, text: &TextCache, theme: &Theme) {
+        if self.icons.as_mut().is_some_and(|i| i.take(folder, icons, dev))
+            && let Err(e) = self.draw(dev, text, theme)
+        {
+            log::debug(&format!("preview redraw failed: {e}"));
+        }
+    }
+
     fn draw(&mut self, dev: &RenderDevice, text: &TextCache, theme: &Theme) -> Result<()> {
         let body = self.body_rect();
         let mono = TextStyle { size: TEXT, color: theme.text, mono: true, ..TextStyle::default() };
         let (page, top) = (self.page(), self.top);
-        let PreviewWindow { visual, file, picture, lines: shown, size, scale, back, .. } = self;
+        if let (Body::Folder(items), Some(icons)) = (&self.file.body, &mut self.icons) {
+            icons.on_view(items, top, page);
+        }
+        let PreviewWindow { visual, file, picture, lines: shown, size, scale, back, icons, .. } = self;
+        let icons = icons.as_ref();
         draw_on(visual.content_surface(), &dev.dwrite, text, theme, *scale, |p| {
             draw_head(p, size.0, file, *back, theme);
             match (&file.body, &*picture) {
@@ -348,7 +370,7 @@ impl PreviewWindow {
                         p.text(l, RectF { y: inner.y + k as f32 * LINE_H, h: LINE_H, ..inner }, &mono);
                     }
                 }
-                (Body::Folder(items), _) => draw_folder(p, body, items.iter().skip(top).take(page), theme),
+                (Body::Folder(items), _) => draw_folder(p, body, items.iter().skip(top).take(page), |i| icons?.get(i), *scale, theme),
                 _ => {}
             }
         })
@@ -363,14 +385,22 @@ fn fitted(px: (u32, u32), r: RectF, scale: f32) -> RectF {
     RectF { x: r.x + (r.w - w) / 2.0, y: r.y + (r.h - h) / 2.0, w, h }
 }
 
-fn draw_folder<'a>(p: &mut Painter, body: RectF, on_view: impl Iterator<Item = &'a Item>, theme: &Theme) {
+/// `icon`: an item's own; until it is there, a plain glyph.
+fn draw_folder<'a>(p: &mut Painter, body: RectF, on_view: impl Iterator<Item = &'a Item>, icon: impl Fn(&Item) -> Option<&'a Picture>, scale: f32, theme: &Theme) {
     p.round_rect(body, 10.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0E));
     let list = body.inset(PAD);
     let name = TextStyle { size: TEXT, color: theme.text, ..TextStyle::default() };
     for (k, item) in on_view.enumerate() {
         let row = RectF { y: list.y + k as f32 * ROW_H, h: ROW_H, ..list };
-        let (glyph, tint) = if item.folder { (GLYPH_FOLDER, theme.accent) } else { (GLYPH_FILE, theme.subtext) };
-        p.icon(glyph, RectF { w: 20.0, ..row }, 14.0, tint);
+        let place = RectF { w: 20.0, ..row };
+        match icon(item) {
+            // Pixel for pixel: made for this size.
+            Some(pic) => p.picture(pic, pic.at.map_or(place, |at| place.centred_pixels(at.w as u32, at.h as u32, scale)), true),
+            None => {
+                let (glyph, tint) = if item.folder { (GLYPH_FOLDER, theme.accent) } else { (GLYPH_FILE, theme.subtext) };
+                p.icon(glyph, place, 14.0, tint);
+            }
+        }
         p.text(&item.name, RectF { x: row.x + 28.0, w: row.w - 28.0, ..row }, &name);
     }
 }
@@ -480,6 +510,48 @@ mod tests {
         assert_eq!(row_at(list, 3, 30.0, 64.0 + 3.2 * ROW_H), None);
         assert_eq!(row_at(list, 3, 30.0, 60.0), None);
         assert_eq!(row_at(list, 3, 10.0, 70.0), None);
+    }
+
+    /// Windows' own shortcuts, and made-up files. NP_THEME: in another theme.
+    #[test]
+    #[ignore = "pictures to look at"]
+    fn picture_a_folder() {
+        use windows::Win32::Graphics::Direct2D::Common::{D2D_SIZE_U, D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_PIXEL_FORMAT};
+        use windows::Win32::Graphics::Direct2D::D2D1_BITMAP_PROPERTIES1;
+        use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
+        unsafe {
+            let _ = windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_APARTMENTTHREADED);
+        }
+        let dir = std::env::temp_dir().join(format!("np-look-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("Photos")).unwrap();
+        for n in ["Budget.xlsx", "Letter.docx", "notes.txt", "Backup.zip", "LICENSE", "page.html", "song.mp3", "trip.jpg"] {
+            std::fs::write(dir.join(n), "x").unwrap();
+        }
+        let theme = std::env::var("NP_THEME").map_or(Theme::default(), |t| crate::config::parse(&format!("theme = \"{t}\"")).unwrap().active_theme().clone());
+        for (shot, folder) in [("folder-shortcuts", r"C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Administrative Tools".to_string()), ("folder-files", dir.to_string_lossy().into_owned())] {
+            let file = super::super::content::load(&folder);
+            let Body::Folder(items) = &file.body else { continue };
+            let (w, h) = (FOLDER_PAGE.0 + 2.0 * PAD, FOLDER_PAGE.1 + HEAD + PAD);
+            crate::ui::painter::shot::take(shot, w as u32, h as u32, |p| {
+                p.theme = Box::leak(Box::new(theme.clone()));
+                let t = theme.tint;
+                p.round_rect(RectF { x: 0.0, y: 0.0, w, h }, RADIUS, Rgba(t.0, t.1, t.2, 0xFF));
+                let how = D2D1_BITMAP_PROPERTIES1 { pixelFormat: D2D1_PIXEL_FORMAT { format: DXGI_FORMAT_B8G8R8A8_UNORM, alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED }, ..Default::default() };
+                let pictures: std::collections::HashMap<String, Picture> = items
+                    .iter()
+                    .filter_map(|i| {
+                        let path = std::path::Path::new(&folder).join(&i.name);
+                        let (w, h, px) = crate::taskbar::icons::icon_pixels(&path.to_string_lossy(), native_icon_px(ROW_ICON, 2.0)).ok()?;
+                        let on = unsafe { p.ctx.CreateBitmap(D2D_SIZE_U { width: w, height: h }, Some(px.as_ptr().cast()), w * 4, &how) }.ok()?;
+                        Some((i.name.clone(), Picture { on, at: Some(RectF { x: 0.0, y: 0.0, w: w as f32, h: h as f32 }) }))
+                    })
+                    .collect();
+                draw_head(p, w, &file, true, &theme);
+                let body = RectF { x: PAD, y: HEAD, w: w - 2.0 * PAD, h: h - HEAD - PAD };
+                draw_folder(p, body, items.iter().take(20), |i| pictures.get(&i.name), 2.0, &theme);
+            });
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

@@ -858,3 +858,5 @@ Week numbers	सप्ताह संख्या
 ISO: week 1 has the year's first Thursday	ISO: सप्ताह 1 में साल का पहला गुरुवार होता है
 Week 1 has 1 January	सप्ताह 1 में 1 जनवरी
 {} (Admin)	{} (व्यवस्थापक)
+Rename	नाम बदलें
+Ungroup	समूह हटाएँ

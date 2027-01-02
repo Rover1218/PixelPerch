@@ -28,6 +28,7 @@ use crate::config::data_dir;
 use crate::notes::Note;
 use crate::screentime::watch::has_older;
 use crate::settings::edit::{set_value, toml_string};
+use crate::taskbar::launcher::folders;
 use crate::todo::Todo;
 use crate::{kept, log};
 
@@ -42,7 +43,7 @@ const TASKS: &str = "todos.json";
 const REMINDERS: &str = "reminders.json";
 /// Not in a backup, but its settings say how long this is kept.
 const SCREEN_TIME: &str = "screentime.json";
-const FILES: [&str; 4] = [SETTINGS, NOTES, TASKS, REMINDERS];
+const FILES: [&str; 5] = [SETTINGS, NOTES, TASKS, REMINDERS, folders::FILE];
 
 /// The backup that waits for the next start.
 const WAITING: &str = "restore.json";
@@ -64,6 +65,9 @@ pub struct Backup {
     notes: Vec<Note>,
     tasks: Vec<Todo>,
     reminders: Vec<Reminder>,
+    /// Start's folders; backups from before them have none.
+    #[serde(default)]
+    start_folders: Vec<folders::Kept>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -142,6 +146,7 @@ fn collect(dir: &Path) -> io::Result<Backup> {
         notes: list(dir.join(NOTES))?,
         tasks: list(dir.join(TASKS))?,
         reminders: list(dir.join(REMINDERS))?,
+        start_folders: list(dir.join(folders::FILE))?,
     })
 }
 
@@ -231,6 +236,7 @@ fn put(dir: &Path, b: &Backup) -> io::Result<()> {
     kept::save(&dir.join(NOTES), &b.notes)?;
     kept::save(&dir.join(TASKS), &b.tasks)?;
     kept::save(&dir.join(REMINDERS), &b.reminders)?;
+    folders::save(dir, &b.start_folders)?;
     kept::write_plain(&dir.join(SETTINGS), settings.as_bytes())
 }
 
@@ -391,6 +397,7 @@ mod tests {
         let (old, new) = (folder("old"), folder("new"));
         fill(&old, "# mine\ntheme = \"black\"\n", "চা");
         kept::save(&old.join(REMINDERS), &[Reminder { what: "tea".into(), at: 7, said: false, seen: false }]).unwrap();
+        folders::save(&old, &[folders::Kept { name: "Games".into(), apps: vec!["a".into(), "b".into()] }]).unwrap();
         let file = serde_json::to_vec_pretty(&collect(&old).unwrap()).unwrap();
         assert!(String::from_utf8_lossy(&file).contains("Anyone who has this file can read"));
 
@@ -493,6 +500,10 @@ mod tests {
         let as_file = |b: &Backup| serde_json::to_vec(b).unwrap();
         assert!(parse(&as_file(&good)).is_some());
         assert!(parse(b"").is_none() && parse(b"{}").is_none() && parse(b"[1]").is_none());
+        // One from before Start had folders.
+        let mut before: serde_json::Value = serde_json::from_slice(&as_file(&good)).unwrap();
+        before.as_object_mut().unwrap().remove("start_folders").unwrap();
+        assert_eq!(parse(before.to_string().as_bytes()), Some(good.clone()));
         let whole = as_file(&good);
         assert!(parse(&whole[..whole.len() - 5]).is_none(), "cut off");
         assert!(parse(&as_file(&Backup { settings: "theme = ".into(), ..good.clone() })).is_none(), "settings that can't be read");

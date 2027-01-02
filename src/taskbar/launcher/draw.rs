@@ -3,8 +3,9 @@
 //! buttons that turn into menus.
 
 use super::apps::{self, Line};
-use super::layout::{self, COLS, Part, Place, TILE_H};
-use super::{Card, Launcher, Link, StartAction, Under, View, What, power};
+use super::folders::{Folder, Key, Slot};
+use super::layout::{self, COLS, FOLDER, Part, Place, TILE_H};
+use super::{Card, GROWN, Launcher, Link, StartAction, Under, View, What, power};
 use crate::calendar::dates::{Day, Month, week_start};
 use crate::config::Rgba;
 use crate::i18n::{tr, trf};
@@ -33,6 +34,12 @@ const SMALL_PLATE: f32 = 44.0;
 const PLATE_ICON: f32 = 0.62;
 /// How much of it a tile grows under the pointer.
 const GROWTH: f32 = 0.1;
+/// A dragged pin is so much larger, and smaller than all others over one that
+/// it goes into a folder with.
+const HELD: f32 = 1.6;
+const HELD_ONTO: f32 = -2.2;
+/// That one's plate is this much larger then.
+const ONTO_PLATE: f32 = 1.3;
 /// The letters beside "All apps", how far the pointer swells them, and how
 /// much.
 pub const RAIL_W: f32 = 40.0;
@@ -152,15 +159,27 @@ fn entries_height(all: &[Entry]) -> f32 {
 }
 
 /// What a tile shows.
+#[derive(Default)]
 struct Tile<'a> {
     /// Where its picture comes from; a glyph stands in until it is there.
     of: Option<&'a str>,
     glyph: char,
+    /// A folder's: these, small, in place of a picture.
+    inside: &'a [String],
     name: &'a str,
     /// 0..=1 under the pointer, less than 0 pressed.
     grown: f32,
     /// How large its plate is.
     plate: f32,
+}
+
+/// A grid of pins: where it is, and how far it is scrolled of how much.
+struct Grid {
+    part: Part,
+    at: RectF,
+    cols: usize,
+    scroll: f32,
+    content: f32,
 }
 
 impl Launcher {
@@ -197,7 +216,6 @@ impl Launcher {
         let row = |u: &&Under| u.0 == part && matches!(&u.1, Action::Search(SearchAction::Open(_)) | Action::Start(StartAction::App(_)));
         let strip = self.what == What::Search && !self.is_listing();
         let lit = self.hover.as_ref().filter(row).filter(|_| !strip).and_then(|u| self.rect_of(u));
-        let focus = self.focus.as_ref().filter(|u| u.0 == part).and_then(|u| self.rect_of(u));
         self.hits[part.index()].clear();
         if part != Part::Hero && !(part == Part::Now && self.media.is_some()) {
             self.draw_glass(p, r, radius);
@@ -214,6 +232,7 @@ impl Launcher {
             Part::Settings => self.draw_round(p, part, r, GLYPH_SETTINGS, StartAction::Link(Link::Settings)),
             Part::Apps => self.draw_round(p, part, r, Only::Apps.glyph(), StartAction::Only(Only::Apps)),
             Part::Files => self.draw_round(p, part, r, Only::Files.glyph(), StartAction::Only(Only::Files)),
+            FOLDER if self.what == What::Start => self.draw_open_folder(p, r),
             Part::Pages => self.draw_round(p, part, r, Only::Settings.glyph(), StartAction::Only(Only::Settings)),
             Part::Account if self.in_front() == Some(part) => self.draw_card(p, part, r),
             Part::Power if self.in_front() == Some(part) => self.draw_power(p, r),
@@ -226,7 +245,8 @@ impl Launcher {
             }
             Part::Power => self.draw_round(p, part, r, GLYPH_POWER, StartAction::PowerMenu),
         }
-        if part == Part::Main {
+        // An open folder is what scrolls.
+        if part == if self.open.is_some() { FOLDER } else { Part::Main } {
             self.info = scroll::take();
             if let Some(i) = self.info {
                 self.glide.limit(i.max());
@@ -235,7 +255,7 @@ impl Launcher {
                 }
             }
         }
-        if let Some(f) = focus {
+        if let Some(f) = self.focus.as_ref().filter(|u| u.0 == part).and_then(|u| self.rect_of(u)) {
             let c = p.theme.accent;
             p.round_rect_stroke(f, 14.0_f32.min(f.h / 2.0), 2.0, c);
         }
@@ -364,13 +384,29 @@ impl Launcher {
         self.draw_plate(p, RectF { x: cx - side / 2.0, y: cy - side / 2.0, w: side, h: side }, 0.31 * side, own, up);
         let i = t.plate * PLATE_ICON * (1.0 + (GROWTH + 0.05) * t.grown);
         let icon = RectF { x: cx - i / 2.0, y: cy - i / 2.0, w: i, h: i };
-        match t.of.and_then(|of| self.search.picture(of)) {
-            Some(b) => p.picture(&b, icon, true),
-            None => p.icon(t.glyph, icon, 0.41 * side, theme.text),
+        if !t.inside.is_empty() {
+            self.draw_inside(p, RectF { x: cx - side / 2.0, y: cy - side / 2.0, w: side, h: side }, t.inside);
+        } else {
+            match t.of.and_then(|of| self.search.picture(of)) {
+                Some(b) => p.picture(&b, icon, true),
+                None => p.icon(t.glyph, icon, 0.41 * side, theme.text),
+            }
         }
         let small = t.plate < PLATE;
         let st = TextStyle { size: if small { 11.0 } else { 12.0 }, weight: if up > 0.5 { 600 } else { 400 }, color: theme.text, align: Align::Center, ..TextStyle::default() };
         p.text(t.name, RectF { x: r.x + 3.0, y: r.y + t.plate + if small { 9.0 } else { 12.0 }, w: r.w - 6.0, h: 18.0 }, &st);
+    }
+
+    /// The first apps of a folder on its plate: the pictures they have as pins,
+    /// drawn smaller.
+    fn draw_inside(&mut self, p: &mut Painter, plate: RectF, apps: &[String]) {
+        for (i, of) in apps.iter().take(layout::SMALL_ICONS).enumerate() {
+            let at = layout::small_icon(plate, i);
+            match self.search.picture(of) {
+                Some(b) => p.picture(&b, at, true),
+                None => p.icon(GLYPH_APP, at, at.w * 0.8, p.theme.text),
+            }
+        }
     }
 
     fn draw_plate(&self, p: &mut Painter, r: RectF, radius: f32, own: Option<Rgba>, up: f32) {
@@ -474,7 +510,7 @@ impl Launcher {
             self.part(p, i, |s, p| {
                 let of = source_of(&f);
                 let grown = s.growth(Part::Main, &a);
-                s.draw_tile(p, cell, &Tile { of: of.as_deref(), glyph: glyph_for(&f.target), name: f.shown_name(), grown, plate: SMALL_PLATE });
+                s.draw_tile(p, cell, &Tile { of: of.as_deref(), glyph: glyph_for(&f.target), name: f.shown_name(), grown, plate: SMALL_PLATE, ..Tile::default() });
                 s.hits[Part::Main.index()].push(HitRegion { rect: cell, action: a, drag: false });
                 if on {
                     let b = RectF { x: cell.x + cell.w / 2.0 + SMALL_PLATE / 2.0 - 11.0, y: cell.y, w: 20.0, h: 20.0 };
@@ -510,8 +546,19 @@ impl Launcher {
     fn draw_pin(&mut self, p: &mut Painter, r: RectF, entry: &str, part: Part, plate: f32) {
         let a = StartAction::Pin(entry.to_string());
         let (name, grown) = (self.name_of(entry), self.growth(part, &Action::Start(a.clone())));
-        self.draw_tile(p, r, &Tile { of: Some(entry), glyph: GLYPH_APP, name: &name, grown, plate });
+        self.draw_tile(p, r, &Tile { of: Some(entry), glyph: GLYPH_APP, name: &name, grown, plate, ..Tile::default() });
         self.hit(part, r, a);
+    }
+
+    /// An app or a folder on its tile, without anything to click.
+    fn draw_slot(&mut self, p: &mut Painter, r: RectF, slot: &Slot, grown: f32) {
+        match slot {
+            Slot::App(e) => {
+                let name = self.name_of(e);
+                self.draw_tile(p, r, &Tile { of: Some(e), glyph: GLYPH_APP, name: &name, grown, plate: PLATE, ..Tile::default() });
+            }
+            Slot::Folder(f) => self.draw_tile(p, r, &Tile { inside: &f.apps, name: f.shown_name(), grown, plate: PLATE, ..Tile::default() }),
+        }
     }
 
     fn heading(&self, p: &mut Painter, island: RectF, text: &str) {
@@ -539,7 +586,7 @@ impl Launcher {
         self.word_button(p, r, tr("All apps"), GLYPH_ON, StartAction::All);
         self.draw_new(p, r);
         let grid = layout::grid(r);
-        let content = layout::grid_content(self.pins.len());
+        let content = layout::grid_content(self.pins.len(), COLS);
         self.scroll = self.scroll.clamp(0.0, (content - grid.h).max(0.0));
         if content > grid.h {
             scroll::report_paged(grid, self.scroll, content, TILE_H);
@@ -549,30 +596,51 @@ impl Launcher {
             p.text(tr("Right-click an app to pin it here"), grid, &st);
             return;
         }
-        let rows = (grid.h / TILE_H).round() as usize;
-        let first = (self.scroll / TILE_H).floor() as usize;
-        // A glow may reach a little out of the grid; rows scrolled out may not.
-        let scrolls = content > grid.h;
-        if scrolls {
-            p.push_clip(grid);
+        let pins = |s: &Self, from: usize, n: usize| s.pins.iter().skip(from).take(n).cloned().collect();
+        self.draw_grid(p, &Grid { part: Part::Main, at: grid, cols: COLS, scroll: self.scroll, content }, pins);
+        if self.open.is_none() {
+            self.draw_held(p, grid, COLS, self.scroll);
         }
-        let held = self.drag.as_ref().filter(|d| d.moving).map(|d| d.entry.clone());
+    }
+
+    /// The rows of a grid that are on view; `pins`: so many, from that one on.
+    fn draw_grid(&mut self, p: &mut Painter, g: &Grid, pins: impl Fn(&Self, usize, usize) -> Vec<Slot>) {
+        let rows = (g.at.h / TILE_H).round() as usize;
+        let first = (g.scroll / TILE_H).floor() as usize;
+        // A glow may reach a little out of the grid; rows scrolled out may not.
+        let scrolls = g.content > g.at.h;
+        if scrolls {
+            p.push_clip(g.at);
+        }
         for row in first..(first + rows + 1) {
-            let pins: Vec<(usize, String)> = self.pins.iter().cloned().enumerate().skip(row * COLS).take(COLS).collect();
-            for (i, entry) in pins {
-                self.part(p, row - first + i % COLS, |s, p| s.draw_placed_pin(p, grid, i, &entry, held.as_deref()));
+            for (k, slot) in pins(self, row * g.cols, g.cols).into_iter().enumerate() {
+                let i = row * g.cols + k;
+                self.part(p, row - first + k, |s, p| s.draw_placed_pin(p, g, i, &slot));
             }
         }
         if scrolls {
             p.pop_clip();
         }
-        // The one that is dragged is over all others, right at the pointer.
-        if let (Some(entry), Some(d)) = (held, self.drag.as_ref()) {
-            let w = grid.w / COLS as f32;
-            let r = RectF { x: d.at.0 - w / 2.0, y: d.at.1 - TILE_H / 2.0, w, h: TILE_H };
-            self.spots.insert(entry.clone(), (r.x, r.y + self.scroll));
-            let name = self.name_of(&entry);
-            self.draw_tile(p, r, &Tile { of: Some(&entry), glyph: GLYPH_APP, name: &name, grown: 1.6, plate: PLATE });
+    }
+
+    /// The pin that is dragged is over all others, right at the pointer.
+    fn draw_held(&mut self, p: &mut Painter, grid: RectF, cols: usize, scroll: f32) {
+        let Some(d) = self.drag.as_ref().filter(|d| d.moving) else { return };
+        let (what, at, joins) = (d.what.clone(), d.at, d.onto.is_some());
+        let slot = match &what {
+            Key::App(e) => Slot::App(e.clone()),
+            Key::Folder(_) => match self.pins.iter().find(|s| s.is(&what)) {
+                Some(s) => s.clone(),
+                None => return,
+            },
+        };
+        let w = grid.w / cols as f32;
+        let r = RectF { x: at.0 - w / 2.0, y: at.1 - TILE_H / 2.0, w, h: TILE_H };
+        self.spots.insert(what, (r.x, r.y + scroll));
+        match slot {
+            // Only its picture: the name below is that of the other.
+            Slot::App(e) if joins => self.draw_tile(p, r, &Tile { of: Some(&e), glyph: GLYPH_APP, grown: HELD_ONTO, plate: PLATE, ..Tile::default() }),
+            slot => self.draw_slot(p, r, &slot, HELD),
         }
     }
 
@@ -592,23 +660,86 @@ impl Launcher {
     }
 
     /// Pin `i`, where it is on its way to its place; a click finds it there.
-    fn draw_placed_pin(&mut self, p: &mut Painter, grid: RectF, i: usize, entry: &str, held: Option<&str>) {
-        let place = layout::tile(grid, i, COLS);
-        let at = self.spots.entry(entry.to_string()).or_insert((place.x, place.y));
+    fn draw_placed_pin(&mut self, p: &mut Painter, g: &Grid, i: usize, slot: &Slot) {
+        let (place, key) = (layout::tile(g.at, i, g.cols), slot.key());
+        let at = self.spots.entry(key.clone()).or_insert((place.x, place.y));
         if !self.animate {
             *at = (place.x, place.y);
         }
-        let drawn = RectF { x: at.0, y: at.1 - self.scroll, ..place };
-        let a = StartAction::Pin(entry.to_string());
-        if held != Some(entry) {
-            let (name, grown) = (self.name_of(entry), self.growth(Part::Main, &Action::Start(a.clone())));
-            self.draw_tile(p, drawn, &Tile { of: Some(entry), glyph: GLYPH_APP, name: &name, grown, plate: PLATE });
+        let drawn = RectF { x: at.0, y: at.1 - g.scroll, ..place };
+        let a = super::action_of(&key);
+        let held = self.drag.as_ref().filter(|d| d.moving);
+        if held.is_some_and(|d| d.onto.as_ref() == Some(&key)) {
+            self.draw_onto(p, drawn, slot, self.growth(g.part, &a));
+        } else if held.is_none_or(|d| d.what != key) {
+            self.draw_slot(p, drawn, slot, self.growth(g.part, &a));
         }
-        let y = place.y - self.scroll;
-        let (top, bottom) = (y.max(grid.y), (y + place.h).min(grid.y + grid.h));
+        let y = place.y - g.scroll;
+        let (top, bottom) = (y.max(g.at.y), (y + place.h).min(g.at.y + g.at.h));
         if bottom - top > 1.0 {
-            self.hit(Part::Main, RectF { y: top, h: bottom - top, ..place }, a);
+            self.hits[g.part.index()].push(HitRegion { rect: RectF { y: top, h: bottom - top, ..place }, action: a, drag: false });
         }
+    }
+
+    /// A pin that the dragged one goes into a folder with: a folder already,
+    /// in the accent colour, and larger than what is held over it.
+    fn draw_onto(&mut self, p: &mut Painter, r: RectF, slot: &Slot, grown: f32) {
+        let c = p.theme.accent;
+        let side = PLATE * (1.0 + (ONTO_PLATE - 1.0) * (grown / GROWN).clamp(0.0, 1.0));
+        let plate = RectF { x: r.x + (r.w - side) / 2.0, y: r.y + 6.0 + (PLATE - side) / 2.0, w: side, h: side };
+        p.round_rect(plate, 0.31 * side, faint(c, 0x48));
+        p.round_rect_stroke(plate, 0.31 * side, 2.0, c);
+        let (name, apps) = match slot {
+            Slot::App(e) => (self.name_of(e), std::slice::from_ref(e)),
+            Slot::Folder(f) => (f.shown_name().to_string(), f.apps.as_slice()),
+        };
+        self.draw_inside(p, plate, apps);
+        let st = TextStyle { size: 12.0, color: p.theme.text, align: Align::Center, ..TextStyle::default() };
+        p.text(&name, RectF { x: r.x + 3.0, y: r.y + PLATE + 12.0, w: r.w - 6.0, h: 18.0 }, &st);
+    }
+
+    /// An open folder: its name, and its apps as the pins are.
+    fn draw_open_folder(&mut self, p: &mut Painter, r: RectF) {
+        let _ = scroll::take();
+        let Some(f) = self.opened_folder().cloned() else { return };
+        self.hit(FOLDER, r, StartAction::Nothing);
+        let (grid, cols) = (layout::folder_grid(r), layout::folder_cols(f.apps.len()));
+        let content = layout::grid_content(f.apps.len(), cols);
+        let scroll = self.open.as_mut().map_or(0.0, |o| {
+            o.scroll = o.scroll.clamp(0.0, (content - grid.h).max(0.0));
+            o.scroll
+        });
+        if content > grid.h {
+            scroll::report_paged(grid, scroll, content, TILE_H);
+        }
+        let apps = |_: &Self, from: usize, n: usize| f.apps.iter().skip(from).take(n).cloned().map(Slot::App).collect();
+        self.draw_grid(p, &Grid { part: FOLDER, at: grid, cols, scroll, content }, apps);
+        self.draw_folder_name(p, r, &f);
+        self.draw_held(p, grid, cols, scroll);
+    }
+
+    /// A click on it changes it.
+    fn draw_folder_name(&mut self, p: &mut Painter, r: RectF, f: &Folder) {
+        const SIZE: f32 = 16.0;
+        let theme = p.theme.clone();
+        let st = TextStyle { size: SIZE, weight: 600, color: theme.text, ..TextStyle::default() };
+        let most = r.w - 2.0 * 12.0;
+        let typed = self.open.as_ref().and_then(|o| o.name.as_ref());
+        let w = if typed.is_some() { most } else { (p.text_width(f.shown_name(), &st).ceil() + 22.0).min(most) };
+        let b = RectF { x: r.x + 12.0, y: r.y + 9.0, w, h: 32.0 };
+        let words = RectF { x: b.x + 10.0, w: b.w - 20.0, ..b };
+        if let Some(field) = typed {
+            p.round_rect(b, 10.0, faint(theme.text, 0x1C));
+            p.round_rect_stroke(b, 10.0, 1.0, theme.accent);
+            field.draw(p, words, "", SIZE);
+        } else {
+            if self.is_lit(FOLDER, &StartAction::FolderName) {
+                p.round_rect(b, 10.0, faint(theme.text, 0x1C));
+            }
+            p.text(f.shown_name(), RectF { w: words.w + 2.0, ..words }, &st);
+        }
+        // After the apps: the arrow keys come to those first.
+        self.hit(FOLDER, b, StartAction::FolderName);
     }
 
     fn draw_apps(&mut self, p: &mut Painter, r: RectF) {
@@ -771,7 +902,7 @@ impl Launcher {
     fn entries(&self, card: &Card) -> Vec<Entry> {
         match card {
             Card::Power => Vec::new(),
-            Card::App { cmds, .. } => cmds.iter().map(|c| Entry::new(c.glyph(), tr(c.name()), StartAction::Cmd(*c))).collect(),
+            Card::App { cmds, .. } | Card::Folder { cmds, .. } => cmds.iter().map(|c| Entry::new(c.glyph(), tr(c.name()), StartAction::Cmd(*c))).collect(),
             Card::Account => {
                 let mut out = Vec::new();
                 if self.account.mail.is_some() {
@@ -792,7 +923,7 @@ impl Launcher {
         match card {
             Card::Power => (power::offered(self.can).len() as f32 * power_cell(self.can) + 2.0 * 14.0, POWER_H),
             Card::Account => (ACCOUNT_W, lines + HEADER_H + PERSON_H),
-            Card::App { .. } => (MENU_W, lines + MENU_HEAD_H),
+            Card::App { .. } | Card::Folder { .. } => (MENU_W, lines + MENU_HEAD_H),
         }
     }
 
@@ -830,7 +961,12 @@ impl Launcher {
                 self.draw_person(p, part, inner(y, HEADER_H + PERSON_H));
                 y += HEADER_H + PERSON_H;
             }
-            Card::App { name, .. } => {
+            Card::App { .. } | Card::Folder { .. } => {
+                let name = match &card {
+                    Card::App { name, .. } => name.as_str(),
+                    Card::Folder { id, .. } => super::folders::folder(&self.pins, *id).map_or("", Folder::shown_name),
+                    _ => "",
+                };
                 let st = TextStyle { size: 12.5, weight: 600, color: theme.subtext, ..TextStyle::default() };
                 p.text(name, RectF { x: r.x + 20.0, w: r.w - 40.0, ..inner(y, MENU_HEAD_H) }, &st);
                 y += MENU_HEAD_H;

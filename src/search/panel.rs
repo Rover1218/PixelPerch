@@ -969,7 +969,7 @@ impl Panel for SearchPanel {
                 self.refresh();
             }
             // For Start, which asked.
-            News::Names(_) | News::Added(_) | News::Account { .. } | News::Scenery { .. } => return false,
+            News::Names(_) | News::Added(_) | News::Gone(_) | News::Account { .. } | News::Scenery { .. } => return false,
             News::Icons(all) => {
                 let pixels: Vec<_> = all.iter().map(|i| (i.size.0, i.size.1, i.pixels.as_slice())).collect();
                 match together(ctx.dev, &pixels) {

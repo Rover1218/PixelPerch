@@ -86,6 +86,8 @@ pub enum News {
     Names(Vec<(String, String)>),
     /// For the dock's Start: the ids of the apps installed lately.
     Added(Vec<String>),
+    /// For the dock's Start: pins in folders that were uninstalled.
+    Gone(Vec<String>),
     /// For the dock's Start: whose PC this is.
     Account { account: crate::taskbar::launcher::account::Account, picture: Option<crate::taskbar::launcher::account::Picture> },
     /// For the dock's Start: the desktop's picture, when it is another one.

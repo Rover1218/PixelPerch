@@ -768,6 +768,25 @@ Planned for 1.4.3 (the owner's list; not built yet unless it says so):
   was NOT reproduced: with a graphics chip at 100 % Windows still shows 140 frames
   a second, and with all processors busy Start is there in 3 to 17 ms.
 
+- Built already: **folders among Start's pins** (#447, #544, #548). `launcher/folders.rs`
+  has what is in which (pure), `launcher/open.rs` the open one. The pins stay one plain
+  list (`start_pinned`), a folder's apps one after another in it; which belong together is
+  in `data\start-folders.json`, not in `config.toml`: an older version refuses a settings
+  file with a key it doesn't know. A pin that is dragged lets the others make room only
+  once it is past the middle of one, or rests beside it (`layout::over`): if they stepped
+  aside at once, as before, nothing could be put onto them. Let go anywhere, it still has
+  the place it always had. An open folder is in the piece of glass of a button only
+  Search has (`layout::FOLDER`), and its tile draws the pins' own pictures smaller, so
+  without folders nothing is added. Uninstalled apps don't show in their folder from the
+  next opening on (`folders::gone`), but stay in both files (`with_gone`): an app that is
+  being updated looks the same to the shell, and nobody may lose a pin by that.
+- Built already: **icons in the look at a folder** with Space (#539,
+  `preview/icons.rs`). The list is there at once; the icons of the rows on view, and a
+  few more, come after it through the helper, on shared sheets. Only shortcuts,
+  programs and the like are read one by one, all others once for their kind. Thread
+  and pictures go with the look. A program that is only in the cloud keeps its glyph:
+  reading its icon would download it.
+
 New in 1.4.2 (2026-12-28), besides its own Start, Search and Alt+Tab:
 
 - **Typing with a composing keyboard** (#417): `ui/ime.rs` tells Windows where the

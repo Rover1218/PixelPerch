@@ -858,3 +858,5 @@ Week numbers	Numéros de semaine
 ISO: week 1 has the year's first Thursday	ISO : la semaine 1 contient le premier jeudi de l'année
 Week 1 has 1 January	Semaine 1 avec le 1er janvier
 {} (Admin)	{} (administrateur)
+Rename	Renommer
+Ungroup	Dissocier

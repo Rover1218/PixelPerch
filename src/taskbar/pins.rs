@@ -467,6 +467,15 @@ fn current_path(p: &str) -> String {
     moved_to(p, &dirs).filter(|n| std::path::Path::new(n).exists()).unwrap_or_else(|| p.to_string())
 }
 
+/// Whether a pin opens something, also one that `launch` finds in a newer
+/// version folder.
+pub fn still_opens(entry: &str) -> bool {
+    match pin_target(entry) {
+        PinTarget::App(_) => super::icons::opens(entry),
+        PinTarget::Path(p) => super::icons::opens(&current_path(&p)),
+    }
+}
+
 /// Opens a pin (or a new window of an app). False when it couldn't.
 pub fn launch(entry: &str) -> bool {
     let ok = match pin_target(entry) {

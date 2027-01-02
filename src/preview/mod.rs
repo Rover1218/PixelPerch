@@ -5,6 +5,7 @@
 
 pub mod content;
 pub mod handler;
+pub mod icons;
 pub mod keys;
 pub mod selection;
 pub mod window;
@@ -28,7 +29,14 @@ use window::{Hit, PreviewWindow};
 const FOLLOW_MS: u32 = 150;
 
 #[derive(Debug)]
-pub struct News {
+pub enum News {
+    Look(Look),
+    /// Icons of things in this folder.
+    Icons { folder: String, icons: Vec<icons::Read> },
+}
+
+#[derive(Debug)]
+pub struct Look {
     /// Which opening it answers.
     session: u64,
     /// The file to show; `None`: still the same one, or none is selected.
@@ -110,7 +118,7 @@ impl Preview {
                         path.filter(|p| a.shown.as_ref() != Some(p)).map(|p| Box::new(content::load(&p)))
                     }
                 };
-                answer.send(AppEvent::Preview(News { session: a.session, file, went }));
+                answer.send(AppEvent::Preview(News::Look(Look { session: a.session, file, went })));
             }
         });
         if let Err(e) = spawned {
@@ -236,6 +244,17 @@ impl Preview {
     }
 
     pub fn on_news(&mut self, n: News, dev: &RenderDevice, theme: &Theme) {
+        match n {
+            News::Look(l) => self.on_look(l, dev, theme),
+            News::Icons { folder, icons } => {
+                if let Some(w) = &mut self.window {
+                    w.take_icons(&folder, icons, dev, &self.text, theme);
+                }
+            }
+        }
+    }
+
+    fn on_look(&mut self, n: Look, dev: &RenderDevice, theme: &Theme) {
         if n.session != self.session || self.explorer.is_none() {
             return;
         }
@@ -256,7 +275,7 @@ impl Preview {
         let back = !self.trail.is_empty();
         let shown = match &mut self.window {
             Some(w) => w.show(*file, back, explorer, dev, &self.text, theme),
-            None => PreviewWindow::open(*file, explorer, self.tx.hwnd(), dev, &self.text, theme).map(|w| self.window = Some(w)),
+            None => PreviewWindow::open(*file, explorer, &self.tx, dev, &self.text, theme).map(|w| self.window = Some(w)),
         };
         match shown {
             Ok(()) => keys::set_open(true),
