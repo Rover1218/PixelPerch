@@ -857,3 +857,8 @@ Stay visible on notifications	هنگام اعلان‌ها قابل مشاهده
 With Auto-hide on: keep the dock out while an app has an unread notification or flashes	با پنهان‌سازی خودکار روشن: تا وقتی برنامه‌ای اعلان خوانده‌نشده دارد یا چشمک می‌زند، داک بیرون بماند
 Lyrics timing	زمان‌بندی متن ترانه
 Milliseconds to show lyrics earlier; negative shows them later	چند میلی‌ثانیه متن ترانه زودتر نشان داده شود؛ عدد منفی آن را دیرتر نشان می‌دهد
+Hide over these apps	پنهان شدن روی این برنامه‌ها
+No island while one of them is in front	تا وقتی یکی از آن‌ها جلو است، جزیره دیده نمی‌شود
+Open an app to choose it here.	برای انتخاب یک برنامه در اینجا، آن را باز کنید.
+Keep the dock over fullscreen apps	داک روی برنامه‌های تمام‌صفحه بماند
+With Auto-hide on it waits at the edge. Some games still send it away.	با پنهان شدن خودکار، کنار لبه منتظر می‌ماند. برخی بازی‌ها باز هم آن را پنهان می‌کنند.

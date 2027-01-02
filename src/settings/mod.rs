@@ -3,6 +3,7 @@
 pub mod apps;
 pub mod calendars;
 pub mod edit;
+pub mod hide_apps;
 pub mod model;
 pub mod notes;
 pub mod notes_view;

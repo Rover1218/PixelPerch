@@ -857,3 +857,8 @@ under 1 min	meno di 1 min
 {}m	{}m
 Lyrics timing	Sincronizzazione del testo
 Milliseconds to show lyrics earlier; negative shows them later	Millisecondi di anticipo del testo; un valore negativo lo mostra più tardi
+Hide over these apps	Nascondi con queste app
+No island while one of them is in front	Niente isola mentre una di queste è in primo piano
+Open an app to choose it here.	Apri un'app per sceglierla qui.
+Keep the dock over fullscreen apps	Mantieni il dock sopra le app a schermo intero
+With Auto-hide on it waits at the edge. Some games still send it away.	Con Nascondi automaticamente attende al bordo. Alcuni giochi lo nascondono comunque.

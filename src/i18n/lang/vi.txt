@@ -857,3 +857,8 @@ The Search tab, or the dock's own Search while the dock is on	Tab Tìm kiếm, h
 Dock	Dock
 Lyrics timing	Căn thời gian lời bài hát
 Milliseconds to show lyrics earlier; negative shows them later	Số mili giây hiện lời sớm hơn; số âm thì hiện muộn hơn
+Hide over these apps	Ẩn khi dùng các ứng dụng này
+No island while one of them is in front	Không hiện đảo khi một trong số đó ở phía trước
+Open an app to choose it here.	Mở một ứng dụng để chọn ở đây.
+Keep the dock over fullscreen apps	Giữ dock trên ứng dụng toàn màn hình
+With Auto-hide on it waits at the edge. Some games still send it away.	Khi bật tự động ẩn, nó chờ ở cạnh. Một số trò chơi vẫn ẩn nó.

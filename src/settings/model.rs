@@ -56,6 +56,8 @@ pub enum Control {
     Language,
     /// The icons by the clock: on the dock, or under "^" (#399).
     TrayIcons,
+    /// The apps the island hides for.
+    HideApps,
 }
 
 pub struct Row {
@@ -95,6 +97,7 @@ impl Control {
                 | Control::AiAdd
                 | Control::Player
                 | Control::TrayIcons
+                | Control::HideApps
         )
     }
 }
@@ -198,6 +201,7 @@ pub fn pages() -> Vec<Page> {
                 ),
                 row(k!("Keep room for the island"), k!("Maximised and snapped windows stop below it"), toggle("island", "reserve", |c| c.island.reserve)),
                 row(k!("Thin line thickness"), k!("How thick the line is over maximised windows"), slider("island", "slim_h", SLIM_H_MIN, SLIM_H_MAX, 1.0, "", |c| c.island.slim_h.clamp(SLIM_H_MIN, SLIM_H_MAX))),
+                row(k!("Hide over these apps"), k!("No island while one of them is in front"), Control::HideApps),
                 row(
                     k!("When nothing is playing"),
                     k!("What the closed island shows"),
@@ -444,6 +448,7 @@ pub fn pages() -> Vec<Page> {
                     k!("With Auto-hide on: keep the dock out while an app has an unread notification or flashes"),
                     toggle("taskbar", "show_on_notification", |c| c.taskbar.show_on_notification),
                 ),
+                row(k!("Keep the dock over fullscreen apps"), k!("With Auto-hide on it waits at the edge. Some games still send it away."), toggle("taskbar", "over_fullscreen", |c| c.taskbar.over_fullscreen)),
                 row(k!("Windows go under the dock"), k!("With Auto-hide off: maximised windows fill the screen"), toggle("taskbar", "under", |c| c.taskbar.under)),
                 row(
                     k!("Screens"),
@@ -839,7 +844,7 @@ mod tests {
             .collect();
         assert_eq!(
             keys,
-            ["enabled", "shape", "width", "edge", "horizontal_align", "vertical_align", "autohide", "hide", "show_on_notification", "under", "monitors", "apps", "live_preview", "tray", "badges", "start_logo", "start", "search", "start_opens", "search_opens", "win_keys", "mic", "network", "net_speed", "sound", "show_battery", "language", "ime", "battery", "quick", "clock", "wheel_volume", "middle_close", "recycle_bin", "desktop", "desktop_line", "zoom", "highlight", "speed", "height", "icons", "compact_status_icons", "gap"]
+            ["enabled", "shape", "width", "edge", "horizontal_align", "vertical_align", "autohide", "hide", "show_on_notification", "over_fullscreen", "under", "monitors", "apps", "live_preview", "tray", "badges", "start_logo", "start", "search", "start_opens", "search_opens", "win_keys", "mic", "network", "net_speed", "sound", "show_battery", "language", "ime", "battery", "quick", "clock", "wheel_volume", "middle_close", "recycle_bin", "desktop", "desktop_line", "zoom", "highlight", "speed", "height", "icons", "compact_status_icons", "gap"]
         );
     }
 
@@ -870,7 +875,7 @@ mod tests {
 
     #[test]
     fn rows_are_grouped_into_cards() {
-        assert_eq!(cards_of("General"), [0..3, 3..4, 4..10, 10..14, 14..15]);
+        assert_eq!(cards_of("General"), [0..3, 3..4, 4..10, 10..11, 11..15, 15..16]);
         // The theme cards stand alone; sizes and corners each have their own card.
         assert_eq!(cards_of("Appearance"), [0..1, 1..5, 5..10, 10..13]);
         let behaviour = cards_of("Behaviour");

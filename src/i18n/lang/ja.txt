@@ -857,3 +857,8 @@ The Search tab, or the dock's own Search while the dock is on	検索タブ、ま
 Dock	ドック
 Lyrics timing	歌詞のタイミング
 Milliseconds to show lyrics earlier; negative shows them later	歌詞を早めに表示するミリ秒。負の値では遅く表示します
+Hide over these apps	これらのアプリで隠す
+No island while one of them is in front	いずれかが手前にある間はアイランドを表示しません
+Open an app to choose it here.	アプリを開くとここで選べます。
+Keep the dock over fullscreen apps	全画面アプリの上にもドックを表示
+With Auto-hide on it waits at the edge. Some games still send it away.	自動的に隠す設定では画面の端で待機します。一部のゲームでは隠れます。

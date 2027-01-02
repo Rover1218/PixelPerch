@@ -858,3 +858,8 @@ The Search tab, or the dock's own Search while the dock is on	את כרטיסי�
 Dock	תחנת עגינה
 Lyrics timing	תזמון מילים
 Milliseconds to show lyrics earlier; negative shows them later	מילישניות להצגת המילים מוקדם יותר; ערך שלילי מציג מאוחר יותר
+Hide over these apps	הסתר מעל היישומים האלה
+No island while one of them is in front	האי מוסתר כל עוד אחד מהם בחזית
+Open an app to choose it here.	פתחו יישום כדי לבחור אותו כאן.
+Keep the dock over fullscreen apps	השאר את ה-Dock מעל יישומים במסך מלא
+With Auto-hide on it waits at the edge. Some games still send it away.	עם הסתרה אוטומטית הוא ממתין בקצה. יש משחקים שעדיין מסתירים אותו.

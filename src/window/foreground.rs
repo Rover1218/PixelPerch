@@ -49,6 +49,7 @@ fn look_at_move(last: u64, now: u64) -> bool {
 /// An app's window on the island's screen.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AppWindow {
+    pub hwnd: isize,
     pub rect: RectI,
     pub class: String,
     pub zoomed: bool,
@@ -90,6 +91,12 @@ pub fn screen_state(windows: &[AppWindow], screen: RectI) -> (bool, bool) {
     (front.is_some_and(fills), windows.iter().any(|w| w.zoomed || fills(w) || snapped_under_island(w, screen)))
 }
 
+/// The app window in front of `windows`, if any: a small always-on-top one
+/// doesn't count, and with the desktop in front there is none.
+pub fn front_window(windows: &[AppWindow]) -> Option<&AppWindow> {
+    windows.iter().find(|w| !w.topmost).filter(|w| !is_desktop(&w.class))
+}
+
 /// The app windows on the screen at `screen` that can matter to
 /// `screen_state`: the front one, every one covering the screen, and the
 /// desktop.
@@ -125,7 +132,7 @@ pub fn app_windows(screen: RectI) -> Vec<AppWindow> {
             if desktop || counts_as_task(&f) {
                 let framed = GetWindowLongW(hwnd, GWL_STYLE) as u32 & (WS_THICKFRAME.0 | WS_CAPTION.0) != 0;
                 let topmost = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST.0 != 0;
-                walk.found.push(AppWindow { rect, class: f.class, zoomed, framed, topmost, snapped });
+                walk.found.push(AppWindow { hwnd: hwnd.0 as isize, rect, class: f.class, zoomed, framed, topmost, snapped });
             }
         }
         BOOL(1)
@@ -243,7 +250,7 @@ pub fn start(hwnd: HWND) {
     rehook_location_for(None);
 }
 
-/// Stops watching (hide_in_fullscreen and dodge both off, or shutdown).
+/// Stops watching (nothing depends on it, or shutdown).
 pub fn stop() {
     for hook in [&FG_HOOK, &MIN_HOOK, &LOC_HOOK] {
         let old = hook.with(|h| h.replace(0));
@@ -263,7 +270,7 @@ mod tests {
     const SCREEN: RectI = RectI { left: 0, top: 0, right: 1920, bottom: 1080 };
 
     fn app(rect: RectI, zoomed: bool) -> AppWindow {
-        AppWindow { rect, class: "App".into(), zoomed, framed: true, topmost: false, snapped: false }
+        AppWindow { hwnd: 0, rect, class: "App".into(), zoomed, framed: true, topmost: false, snapped: false }
     }
 
     fn snapped(rect: RectI) -> AppWindow {
@@ -339,6 +346,9 @@ mod tests {
     fn nothing_behind_the_lifted_desktop_counts() {
         // "Show desktop": a game isn't minimised, the desktop comes before it.
         let desktop = AppWindow { class: "Progman".into(), ..app(SCREEN, false) };
+        assert_eq!(front_window(&[desktop.clone(), app(SCREEN, true)]), None);
+        let floating = AppWindow { topmost: true, ..app(SCREEN, false) };
+        assert_eq!(front_window(&[floating, app(SCREEN, true), desktop.clone()]), Some(&app(SCREEN, true)));
         let full = app(SCREEN, false);
         let max = app(SCREEN, true);
         assert_eq!(screen_state(&[desktop.clone(), full.clone(), max.clone()], SCREEN), (false, false));

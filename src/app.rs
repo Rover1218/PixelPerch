@@ -42,7 +42,7 @@ use crate::popups::volume_keys::{self, VolumeKeys};
 use crate::setup::identity::Outcome;
 use crate::popups::{self as popup, PopupKind, PopupQueue};
 use crate::preview::{Preview, Signal};
-use crate::presence::{HoverDwell, Presence, ToggleDecision, catch_zone, closed_click_through, hover_zone, opens_on_hover, presence, rest_size_for, should_pin_lyrics, toggle_action, unseen};
+use crate::presence::{HoverDwell, Presence, ToggleDecision, catch_zone, closed_click_through, hides_for, hover_zone, opens_on_hover, presence, rest_size_for, should_pin_lyrics, toggle_action, unseen};
 use crate::rating::{self, Rating};
 use crate::render::device::RenderDevice;
 use crate::render::island::IslandVisual;
@@ -2190,7 +2190,7 @@ impl App {
     /// Foreground hooks run only when something depends on them.
     fn update_foreground_watch(&self) {
         let i = &self.cfg.current.island;
-        if i.hide_in_fullscreen || i.fullscreen_clock || i.dodge != Dodge::Off || taskbar::enabled() {
+        if i.hide_in_fullscreen || !i.hide_in_apps.is_empty() || i.fullscreen_clock || i.dodge != Dodge::Off || taskbar::enabled() {
             foreground::start(self.hwnd());
         } else {
             foreground::stop();
@@ -2200,7 +2200,15 @@ impl App {
     fn compute_presence(&self) -> Presence {
         let cfg = &self.cfg.current.island;
         let screen = self.monitor.rect;
-        let (fullscreen, maximized) = foreground::screen_state(&foreground::app_windows(screen), screen);
+        let windows = foreground::app_windows(screen);
+        // Which program it is, is asked only when one was chosen.
+        if !cfg.hide_in_apps.is_empty()
+            && let Some(w) = foreground::front_window(&windows)
+            && hides_for(&cfg.hide_in_apps, &taskbar::winwatch::process_of(HWND(w.hwnd as *mut _)).1)
+        {
+            return Presence::Hidden;
+        }
+        let (fullscreen, maximized) = foreground::screen_state(&windows, screen);
         presence(fullscreen, maximized, cfg)
     }
 

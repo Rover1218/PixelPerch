@@ -187,6 +187,9 @@ while an app is in fullscreen.
 it from any app too. With two screens it can stay on the main one, on the other
 one, or follow the mouse.
 
+**Hide over these apps** (**Settings, General**): tick an app, and the island is
+gone while a window of that app is in front.
+
 **Drives** in Widgets open in File Explorer with a click.
 
 *The pictures are drawn by the app itself with made-up content.*

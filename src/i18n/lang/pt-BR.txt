@@ -857,3 +857,8 @@ The Search tab, or the dock's own Search while the dock is on	A guia Pesquisar o
 Dock	Dock
 Lyrics timing	Sincronização da letra
 Milliseconds to show lyrics earlier; negative shows them later	Milissegundos para mostrar a letra antes; negativo mostra depois
+Hide over these apps	Ocultar nestes apps
+No island while one of them is in front	Sem ilha enquanto um deles estiver na frente
+Open an app to choose it here.	Abra um app para escolhê-lo aqui.
+Keep the dock over fullscreen apps	Manter o dock sobre apps em tela cheia
+With Auto-hide on it waits at the edge. Some games still send it away.	Com a ocultação automática, ele espera na borda. Alguns jogos ainda o ocultam.

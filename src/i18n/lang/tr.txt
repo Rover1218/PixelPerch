@@ -857,3 +857,8 @@ The Search tab, or the dock's own Search while the dock is on	Arama sekmesini ve
 Dock	Dock
 Lyrics timing	Şarkı sözü zamanlaması
 Milliseconds to show lyrics earlier; negative shows them later	Sözleri erken göstermek için milisaniye; negatif daha geç gösterir
+Hide over these apps	Bu uygulamalarda gizle
+No island while one of them is in front	Biri öndeyken ada görünmez
+Open an app to choose it here.	Burada seçmek için bir uygulama açın.
+Keep the dock over fullscreen apps	Dock tam ekran uygulamaların üstünde kalsın
+With Auto-hide on it waits at the edge. Some games still send it away.	Otomatik gizle açıkken kenarda bekler. Bazı oyunlar onu yine de gizler.

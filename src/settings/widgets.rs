@@ -363,6 +363,11 @@ pub fn picture_chip(p: &mut Painter, ptr: &Pointer, r: RectF, picture: Option<&w
     }
 }
 
+/// A chip with only a name.
+pub fn word_chip(p: &mut Painter, ptr: &Pointer, r: RectF, name: &str, on: bool) {
+    chip_as(p, ptr, r, 0.0, name, None, on.then_some(p.theme.accent), on);
+}
+
 #[allow(clippy::too_many_arguments)]
 fn chip_as(p: &mut Painter, ptr: &Pointer, r: RectF, lead: f32, name: &str, sub: Option<&str>, tone: Option<Rgba>, tick: bool) {
     let look = ptr.look(r);

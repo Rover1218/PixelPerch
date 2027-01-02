@@ -857,3 +857,8 @@ The Search tab, or the dock's own Search while the dock is on	खोज टै�
 Dock	डॉक
 Lyrics timing	गीत के बोल का समय
 Milliseconds to show lyrics earlier; negative shows them later	बोल इतने मिलीसेकंड पहले दिखते हैं; ऋणात्मक संख्या पर बाद में
+Hide over these apps	इन ऐप्स पर छिपाएँ
+No island while one of them is in front	इनमें से कोई सामने हो तो आइलैंड नहीं दिखता
+Open an app to choose it here.	यहाँ चुनने के लिए कोई ऐप खोलें।
+Keep the dock over fullscreen apps	फ़ुल स्क्रीन ऐप्स पर डॉक रखें
+With Auto-hide on it waits at the edge. Some games still send it away.	अपने-आप छिपना चालू हो तो यह किनारे पर रुकता है। कुछ गेम इसे फिर भी छिपा देते हैं।

@@ -36,6 +36,7 @@ use windows::core::{BOOL, HSTRING, Interface, PCWSTR, Result, w};
 
 use super::apps::{self, AppsHit};
 use super::calendars::{self, CalHit, PROVIDERS};
+use super::hide_apps::{self, HideApp};
 use super::edit::{SaveError, toml_array, toml_string};
 use crate::calendar::feeds::{self, Check};
 use super::notes::{self, Release};
@@ -149,6 +150,8 @@ enum Hit {
     Cal(CalHit),
     Apps(AppsHit),
     Tray(TrayHit),
+    /// Hide the island for this app, or no more.
+    HideApp(String),
 }
 
 /// Looks again while a calendar link is being checked.
@@ -208,6 +211,8 @@ struct View {
     notes_h: Cell<f32>,
     /// The icons by the clock, as last looked at.
     tray: Vec<TrayApp>,
+    /// The apps the island can hide for, as last looked at.
+    hide_apps: Vec<HideApp>,
 }
 
 /// Opens the Settings window, or brings it forward if it is already open.
@@ -433,7 +438,7 @@ impl Win {
             content,
             surface,
             text: TextCache::default(),
-            view: View { pages: pages(), page: 0, cfg: read_config(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr: Pointer::default(), size: (0.0, 0.0), flip: None, notes: None, releases: Vec::new(), notes_h: Cell::new(0.0), tray: Vec::new() },
+            view: View { pages: pages(), page: 0, cfg: read_config(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr: Pointer::default(), size: (0.0, 0.0), flip: None, notes: None, releases: Vec::new(), notes_h: Cell::new(0.0), tray: Vec::new(), hide_apps: Vec::new() },
             hits: Vec::new(),
             finger: None,
             tracking: false,
@@ -456,6 +461,8 @@ impl Win {
             WM_ACTIVATE => {
                 // Pick up edits made in the file or the island meanwhile.
                 self.view.cfg = read_config();
+                self.look_at_apps();
+                self.view.clamp_scroll();
                 self.redraw();
                 return None;
             }
@@ -559,7 +566,7 @@ impl Win {
             }
             WM_REDRAW_NOW => self.redraw(),
             WM_TRAY_NOW => {
-                if self.look_at_tray() {
+                if self.look_at_tray() | self.look_at_apps() {
                     self.view.clamp_scroll();
                     self.redraw();
                 }
@@ -691,6 +698,7 @@ impl Win {
                 self.view.apps_said = None;
                 self.view.tray.clear();
                 self.look_at_tray();
+                self.look_at_apps();
                 if self.view.pages[i].rows.iter().any(|r| matches!(r.control, Control::AiAdd)) {
                     // What was installed since is found too.
                     apps::look_again();
@@ -768,6 +776,10 @@ impl Win {
             }
             Hit::Cal(h) => self.on_calendar(h),
             Hit::Apps(h) => self.on_apps(h),
+            Hit::HideApp(key) => {
+                let chosen = hide_apps::pressed(&key, &self.view.cfg.island.hide_in_apps);
+                self.write("island", "hide_in_apps", &toml_array(&chosen));
+            }
             Hit::Tray(h) => {
                 let (shown, hidden) = h.lists(&self.view.cfg.taskbar);
                 self.write_all("taskbar", &[("tray_shown", &toml_array(&shown)), ("tray_hidden", &toml_array(&hidden))]);
@@ -860,6 +872,20 @@ impl Win {
             let _ = PostMessageW(Some(HWND(hwnd as *mut _)), WM_TRAY_NOW, WPARAM(0), LPARAM(0));
         };
         tray::look(&mut v.tray, &self.dev, self.scale, !self.light, named)
+    }
+
+    /// Looks at the open apps again, on the page that lists them; whether the
+    /// list has changed.
+    fn look_at_apps(&mut self) -> bool {
+        let v = &mut self.view;
+        if !v.pages[v.page].rows.iter().any(|r| matches!(r.control, Control::HideApps)) {
+            return false;
+        }
+        let hwnd = self.hwnd.0 as isize;
+        let named = move || unsafe {
+            let _ = PostMessageW(Some(HWND(hwnd as *mut _)), WM_TRAY_NOW, WPARAM(0), LPARAM(0));
+        };
+        hide_apps::look(&mut v.hide_apps, &v.cfg.island.hide_in_apps, named)
     }
 
     fn write(&mut self, table: &str, key: &str, value: &str) {
@@ -967,6 +993,7 @@ impl View {
     fn row_height(&self, r: &Row) -> f32 {
         match r.control {
             Control::TrayIcons => tray::height(&self.tray, self.content_w()),
+            Control::HideApps => hide_apps::height(&self.hide_apps, self.content_w()),
             _ => row_height(r, self.content_w(), &self.cfg),
         }
     }
@@ -1129,6 +1156,11 @@ impl View {
                 let mut cal = Vec::new();
                 calendars::draw(p, &self.ptr, r, self.provider, &mut cal);
                 hits.extend(cal.into_iter().map(|(r, h)| (r, Hit::Cal(h))));
+            }
+            Control::HideApps => {
+                let mut got = Vec::new();
+                hide_apps::draw(p, &self.ptr, r, &self.hide_apps, &self.cfg.island.hide_in_apps, &mut got);
+                hits.extend(got.into_iter().map(|(r, k)| (r, Hit::HideApp(k))));
             }
             Control::TrayIcons => {
                 let mut got = Vec::new();
@@ -1577,7 +1609,7 @@ mod tests {
     fn view(title: &str, ptr: Pointer) -> View {
         let pages = pages();
         let page = pages.iter().position(|p| p.title == title).expect("page");
-        let mut v = View { pages, page, cfg: Config::default(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr, size: (W, H), flip: None, notes: None, releases: Vec::new(), notes_h: Cell::new(0.0), tray: Vec::new() };
+        let mut v = View { pages, page, cfg: Config::default(), scroll: 0.0, drag: None, provider: 0, apps_said: None, unsaved: None, ptr, size: (W, H), flip: None, notes: None, releases: Vec::new(), notes_h: Cell::new(0.0), tray: Vec::new(), hide_apps: Vec::new() };
         v.clamp_scroll();
         v
     }
@@ -1639,6 +1671,20 @@ mod tests {
         // A press on Chat brings it back, and nothing is kept for it any more.
         let Hit::Tray(h) = &hits[0].1 else { panic!("{:?}", hits[0].1) };
         assert_eq!(h.lists(&v.cfg.taskbar), (vec!["vpn.exe|1".to_string()], vec![]));
+    }
+
+    #[test]
+    fn the_apps_the_island_hides_for_can_be_pressed() {
+        let mut v = view("General", Pointer::default());
+        let app = |key: &str, name: &str| HideApp { key: key.into(), name: name.into() };
+        v.hide_apps = vec![app("editor.exe", "An editor"), app("web.exe", "Web Browser with quite a long name"), app("game.exe", "Game")];
+        v.cfg.island.hide_in_apps = vec!["web.exe".into()];
+        let rows = &v.pages[v.page].rows;
+        let i = rows.iter().position(|r| matches!(r.control, Control::HideApps)).expect("its row");
+        let (h, mut hits) = (v.row_height(&rows[i]), Vec::new());
+        crate::ui::painter::shot::take("settings-hide-apps", 720, h as u32, |p| v.draw_row(p, RectF { x: 0.0, y: 0.0, w: v.content_w(), h }, i, &rows[i], &mut hits));
+        assert!(hits.len() == 3 && hits.iter().all(|(r, _)| r.x >= 0.0 && r.x + r.w <= v.content_w() && r.y + r.h <= h));
+        assert!(matches!(&hits[1].1, Hit::HideApp(k) if k == "web.exe"));
     }
 
     #[test]

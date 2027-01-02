@@ -857,3 +857,8 @@ The Search tab, or the dock's own Search while the dock is on	「搜尋」索引
 Dock	工作列
 Lyrics timing	歌詞校準
 Milliseconds to show lyrics earlier; negative shows them later	提前顯示歌詞的毫秒數；負數則延後顯示
+Hide over these apps	在這些應用程式中隱藏
+No island while one of them is in front	其中一個在前景時不顯示動態島
+Open an app to choose it here.	開啟應用程式即可在此選擇。
+Keep the dock over fullscreen apps	在全螢幕應用程式上保留 Dock
+With Auto-hide on it waits at the edge. Some games still send it away.	開啟自動隱藏時，它會在螢幕邊緣等待。某些遊戲仍會將其隱藏。

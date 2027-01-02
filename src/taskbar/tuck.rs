@@ -163,7 +163,7 @@ impl Host {
             let screen = &self.bars[i].monitor;
             // The desktop is one window over all screens.
             let here: Vec<Seen> = windows.iter().filter(|(id, s)| *id == screen.id || monitors::is_desktop(&s.class)).map(|(_, s)| s.clone()).collect();
-            let cover = cover_of(&here, screen.rect, dock, self.cfg.hiding(), game);
+            let cover = cover_of(&here, screen.rect, dock, self.cfg.hiding(), game, self.cfg.over_fullscreen);
             let busy = self.in_use(i);
             let alert = self.bar_has_alert(i);
             let next = self.bars[i]

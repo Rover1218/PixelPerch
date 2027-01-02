@@ -39,6 +39,17 @@ pub fn presence(fullscreen: bool, maximized: bool, cfg: &IslandCfg) -> Presence 
     Presence::Normal
 }
 
+/// A program as `hide_in_apps` names it: its file's name, in small letters.
+pub fn app_key(exe: &str) -> String {
+    exe.rsplit(['\\', '/']).next().unwrap_or(exe).to_lowercase()
+}
+
+/// Whether the island hides for the program `exe`.
+pub fn hides_for(apps: &[String], exe: &str) -> bool {
+    let key = app_key(exe);
+    !key.is_empty() && apps.iter().any(|a| app_key(a) == key)
+}
+
 /// Only a track with synced lyrics can keep the island wide over a maximised window.
 pub fn should_pin_lyrics(presence: Presence, live: bool, has_lyrics: bool, pinned: bool, music_line: bool) -> bool {
     presence == Presence::Slim && live && has_lyrics && pinned && !music_line
@@ -185,6 +196,16 @@ mod tests {
         assert!(Presence::Hidden.blocks_island());
         assert!(!Presence::Slim.blocks_island());
         assert!(!Presence::Normal.blocks_island());
+    }
+
+    #[test]
+    fn hides_for_a_chosen_program_wherever_it_lies() {
+        let apps = ["Chrome.exe".to_string()];
+        assert!(hides_for(&apps, r"C:\Program Files\Google\chrome.exe"));
+        assert!(!hides_for(&apps, r"C:\chrome.exe\other.exe"));
+        assert!(!hides_for(&apps, ""), "a program that can't be read");
+        assert!(!hides_for(&[String::new()], ""));
+        assert!(!hides_for(&[], "chrome.exe"));
     }
 
     #[test]

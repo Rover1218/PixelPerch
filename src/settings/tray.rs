@@ -52,7 +52,7 @@ impl TrayHit {
 static NAMES: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
 static NAMING: AtomicBool = AtomicBool::new(false);
 
-fn file_stem(exe: &str) -> String {
+pub(super) fn file_stem(exe: &str) -> String {
     let name = exe.rsplit(['\\', '/']).next().unwrap_or(exe);
     name.strip_suffix(".exe").or_else(|| name.strip_suffix(".EXE")).unwrap_or(name).to_string()
 }
@@ -116,14 +116,20 @@ fn name_them(exes: Vec<String>, done: impl FnOnce() + Send + 'static) {
     }
 }
 
+/// What is known of the names of `exes`; `done` is called once the others are.
+pub(super) fn names_of<'a>(exes: impl Iterator<Item = &'a String>, done: impl FnOnce() + Send + 'static) -> HashMap<String, String> {
+    let names = NAMES.lock().ok().and_then(|n| n.clone()).unwrap_or_default();
+    let unknown: Vec<String> = exes.filter(|e| !e.is_empty() && !names.contains_key(*e)).cloned().collect::<HashSet<_>>().into_iter().collect();
+    name_them(unknown, done);
+    names
+}
+
 /// Looks at the icons again; whether the list has changed. The pictures are
 /// made for a scale and a dark or light window; `done` is called once names
 /// that aren't known yet are.
 pub fn look(list: &mut Vec<TrayApp>, dev: &RenderDevice, scale: f32, dark: bool, done: impl FnOnce() + Send + 'static) -> bool {
     let Some(choices) = tray_choices() else { return false };
-    let names = NAMES.lock().ok().and_then(|n| n.clone()).unwrap_or_default();
-    let unknown: Vec<String> = choices.iter().map(|c| &c.exe).filter(|e| !e.is_empty() && !names.contains_key(*e)).cloned().collect::<HashSet<_>>().into_iter().collect();
-    name_them(unknown, done);
+    let names = names_of(choices.iter().map(|c| &c.exe), done);
     let new = listed(choices, &names);
     let same = |a: &TrayApp, b: &TrayApp| (&a.key, &a.name, &a.sub, a.windows, a.picture_id) == (&b.key, &b.name, &b.sub, b.windows, b.picture_id);
     if new.len() == list.len() && new.iter().zip(list.iter()).all(|((a, _), b)| same(a, b)) {

@@ -857,3 +857,8 @@ The Search tab, or the dock's own Search while the dock is on	Вкладку «�
 Dock	Док
 Lyrics timing	Сдвиг текста
 Milliseconds to show lyrics earlier; negative shows them later	Миллисекунды, чтобы показывать текст раньше; отрицательное значение — позже
+Hide over these apps	Скрывать в этих приложениях
+No island while one of them is in front	Острова нет, пока одно из них на переднем плане
+Open an app to choose it here.	Откройте приложение, чтобы выбрать его здесь.
+Keep the dock over fullscreen apps	Оставлять док поверх полноэкранных приложений
+With Auto-hide on it waits at the edge. Some games still send it away.	При автоскрытии он ждёт у края. Некоторые игры всё равно его убирают.

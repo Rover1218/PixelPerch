@@ -180,6 +180,9 @@ pub struct IslandCfg {
     /// How long the pointer must rest on the closed island before it opens.
     pub hover_delay_ms: u32,
     pub hide_in_fullscreen: bool,
+    /// Program files ("chrome.exe") the island hides for while one of their
+    /// windows is in front on its screen.
+    pub hide_in_apps: Vec<String>,
     /// Keeps the clock pill visible even when a fullscreen app is open.
     pub fullscreen_clock: bool,
     pub dodge: Dodge,
@@ -239,6 +242,7 @@ impl Default for IslandCfg {
             key: Hotkey::default(),
             hover_delay_ms: 250,
             hide_in_fullscreen: true,
+            hide_in_apps: Vec::new(),
             fullscreen_clock: false,
             dodge: Dodge::Slim,
             idle: Idle::Clock,
@@ -717,6 +721,9 @@ pub struct TaskbarCfg {
     /// With `autohide` on: keep the dock out while an app on it has an
     /// unread notification or flashes for attention.
     pub show_on_notification: bool,
+    /// A fullscreen app counts as a maximised one: the dock stays over it, or
+    /// tucks as `hide` says. A game that holds the screen still sends it away.
+    pub over_fullscreen: bool,
     pub apps: BarApps,
     /// Which screens show the tray icons and "^" button (#112).
     pub tray: BarMonitors,
@@ -815,6 +822,7 @@ impl Default for TaskbarCfg {
             under: false,
             hide: BarHide::Maximized,
             show_on_notification: false,
+            over_fullscreen: false,
             apps: BarApps::All,
             tray: BarMonitors::Primary,
             compact_status_icons: false,
@@ -1616,6 +1624,12 @@ dodge = \"off\"").unwrap().island.dodge, Dodge::Off);
     fn closed_lyrics_defaults_off_and_parses() {
         assert!(!parse("").unwrap().music.closed_lyrics);
         assert!(parse("[music]\nclosed_lyrics = true\n").unwrap().music.closed_lyrics);
+    }
+
+    #[test]
+    fn over_fullscreen_defaults_off_and_parses() {
+        assert!(!parse("").unwrap().taskbar.over_fullscreen);
+        assert!(parse("[taskbar]\nover_fullscreen = true\n").unwrap().taskbar.over_fullscreen);
     }
 
     #[test]

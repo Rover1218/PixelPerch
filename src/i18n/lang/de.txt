@@ -857,3 +857,8 @@ The Search tab, or the dock's own Search while the dock is on	Den Tab „Suche�
 Dock	Dock
 Lyrics timing	Songtext-Timing
 Milliseconds to show lyrics earlier; negative shows them later	Millisekunden, um Songtexte früher zu zeigen; negativ zeigt sie später
+Hide over these apps	Bei diesen Apps ausblenden
+No island while one of them is in front	Keine Insel, solange eine davon im Vordergrund ist
+Open an app to choose it here.	Öffne eine App, um sie hier auszuwählen.
+Keep the dock over fullscreen apps	Dock über Vollbild-Apps behalten
+With Auto-hide on it waits at the edge. Some games still send it away.	Mit automatischem Ausblenden wartet es am Rand. Manche Spiele blenden es trotzdem aus.
