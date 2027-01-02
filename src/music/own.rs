@@ -1,7 +1,7 @@
 //! The user's own players (#481): apps on this PC, programs or websites that
 //! the Music tab offers beside its built-in buttons while nothing plays.
 
-use crate::ai::{APPS_FOLDER, apps_among, has_word, opens};
+use crate::ai::{apps_among, has_word, opens};
 use crate::config::AiApp;
 
 /// The most there is room for beside the built-in ones.
@@ -40,7 +40,7 @@ pub fn after_adding(own: &[AiApp], new: AiApp) -> Option<Vec<AiApp>> {
 /// An app of the Applications folder, as the config names it.
 #[cfg(test)]
 pub fn app(name: &str, id: &str) -> AiApp {
-    AiApp { name: name.into(), target: format!("{APPS_FOLDER}{id}") }
+    AiApp { name: name.into(), target: format!("{}{id}", crate::ai::APPS_FOLDER) }
 }
 
 #[cfg(test)]
