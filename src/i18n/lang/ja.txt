@@ -857,3 +857,4 @@ Shut down or sign out	シャットダウンまたはサインアウト
 Week numbers	週番号
 ISO: week 1 has the year's first Thursday	ISO: その年の最初の木曜日を含む週が第 1 週
 Week 1 has 1 January	1 月 1 日を含む週が第 1 週
+{} (Admin)	{} (管理者)

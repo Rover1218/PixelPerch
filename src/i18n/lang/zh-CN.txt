@@ -857,3 +857,4 @@ Shut down or sign out	关机或注销
 Week numbers	周数
 ISO: week 1 has the year's first Thursday	ISO：第 1 周包含当年第一个星期四
 Week 1 has 1 January	第 1 周包含 1 月 1 日
+{} (Admin)	{}（管理员）

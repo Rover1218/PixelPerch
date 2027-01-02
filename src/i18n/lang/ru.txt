@@ -857,3 +857,4 @@ Shut down or sign out	Завершение работы или выход из �
 Week numbers	Номера недель
 ISO: week 1 has the year's first Thursday	ISO: в неделе 1 — первый четверг года
 Week 1 has 1 January	В неделе 1 — 1 января
+{} (Admin)	{} (администратор)

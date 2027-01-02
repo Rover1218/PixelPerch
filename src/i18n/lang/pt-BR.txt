@@ -857,3 +857,4 @@ Shut down or sign out	Desligar ou sair
 Week numbers	Números das semanas
 ISO: week 1 has the year's first Thursday	ISO: a semana 1 tem a primeira quinta-feira do ano
 Week 1 has 1 January	Semana 1 com 1º de janeiro
+{} (Admin)	{} (administrador)

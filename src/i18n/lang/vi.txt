@@ -857,3 +857,4 @@ Shut down or sign out	Tắt máy hoặc đăng xuất
 Week numbers	Số tuần
 ISO: week 1 has the year's first Thursday	ISO: tuần 1 có thứ Năm đầu tiên của năm
 Week 1 has 1 January	Tuần 1 có ngày 1 tháng 1
+{} (Admin)	{} (Quản trị viên)

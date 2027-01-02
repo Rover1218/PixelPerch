@@ -11,11 +11,12 @@ use super::bar::BarHit;
 use super::buttons::{MenuCmd, MenuItem};
 use super::flyout::{self, MENU_ROW_H, MENU_SEP_H, MenuOf, PAD};
 use super::launcher::power::{self, Power};
-use crate::i18n::tr;
+use crate::i18n::{tr, trf};
 
 /// With fewer entries than this something is wrong: Windows' menu opens.
 const FEWEST: usize = 5;
 const GLYPH_POWER: char = '\u{E7E8}';
+const GLYPH_SHIELD: char = '\u{E7EF}';
 
 /// One entry: its shortcut and group (a folder's name).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -89,11 +90,29 @@ fn item(dir: &Path, e: &Entry, terminal: Option<&str>) -> MenuItem {
     let (name, cmd) = match (console(&e.file), terminal) {
         (None, _) => (own(), MenuCmd::Start(path)),
         (Some(admin), t) => {
-            let (name, what) = t.map_or_else(|| (own(), path.clone()), |t| ("Windows Terminal".to_string(), t.to_string()));
-            if admin { (format!("{name}: {}", tr("Run as administrator")), MenuCmd::Admin(what)) } else { (name, MenuCmd::Start(what)) }
+            let (name, what) = t.map_or_else(|| (own(), path.clone()), |t| ("Terminal".to_string(), t.to_string()));
+            if admin { (trf("{} (Admin)", &[&name]), MenuCmd::Admin(what)) } else { (name, MenuCmd::Start(what)) }
         }
     };
-    MenuItem::item(name, glyph(&e.file), None, false, cmd)
+    let sign = if console(&e.file) == Some(true) { Some(GLYPH_SHIELD) } else { glyph(&e.file) };
+    MenuItem::item(name, sign, None, false, cmd)
+}
+
+fn items(dir: &Path, entries: &[Entry]) -> Vec<MenuItem> {
+    let terminal = terminal();
+    let groups: Vec<&[Entry]> = entries.chunk_by(|a, b| a.group == b.group).collect();
+    let mut out = Vec::new();
+    for (k, group) in groups.iter().enumerate() {
+        if k > 0 {
+            out.push(MenuItem::separator());
+        }
+        // As in Windows' own, between the tools and "Desktop".
+        if k + 1 == groups.len() {
+            out.push(MenuItem::item(tr("Shut down or sign out").into(), Some(GLYPH_POWER), None, false, MenuCmd::PowerMenu));
+        }
+        out.extend(group.iter().map(|e| item(dir, e, terminal.as_deref())));
+    }
+    out
 }
 
 /// How high the menu gets (DIP): `rows` entries and `lines` between groups.
@@ -112,19 +131,7 @@ impl Host {
         if entries.len() < FEWEST || height(entries.len() + 1, groups) > room {
             return false;
         }
-        let terminal = terminal();
-        let mut items = Vec::new();
-        for (k, group) in entries.chunk_by(|a, b| a.group == b.group).enumerate() {
-            // As in Windows' own, between the tools and "Desktop".
-            if k > 0 && k + 1 == groups {
-                items.push(MenuItem::separator());
-                items.push(MenuItem::item(tr("Shut down or sign out").into(), Some(GLYPH_POWER), None, false, MenuCmd::PowerMenu));
-            } else if k > 0 {
-                items.push(MenuItem::separator());
-            }
-            items.extend(group.iter().map(|e| item(&dir, e, terminal.as_deref())));
-        }
-        self.toggle_menu(i, MenuOf::Start, items, Some(anchor), flyout::MENU_TASK_W);
+        self.toggle_menu(i, MenuOf::Start, items(&dir, &entries), Some(anchor), flyout::MENU_TASK_W);
         true
     }
 
@@ -164,6 +171,17 @@ mod tests {
     fn windows_own_entries_have_a_sign_and_others_none() {
         assert_eq!((glyph("08 - PowerAndSleep.lnk"), glyph("01a - Windows PowerShell.lnk")), (Some('\u{E83F}'), Some('\u{E756}')));
         assert_eq!(glyph("My tool.lnk"), None);
+    }
+
+    /// The menu as it is on this PC.
+    #[test]
+    #[ignore = "pictures to look at"]
+    fn picture_start_menu() {
+        unsafe {
+            let _ = windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_APARTMENTTHREADED);
+        }
+        let dir = folder().unwrap();
+        super::super::buttons::menu_shot("start-menu-winx", &items(&dir, &read(&dir)), flyout::MENU_TASK_W);
     }
 
     #[test]

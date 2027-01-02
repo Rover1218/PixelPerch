@@ -858,3 +858,4 @@ Shut down or sign out	כיבוי או יציאה
 Week numbers	מספרי שבועות
 ISO: week 1 has the year's first Thursday	ISO: שבוע 1 כולל את יום חמישי הראשון בשנה
 Week 1 has 1 January	שבוע 1 כולל את 1 בינואר
+{} (Admin)	{} (מנהל מערכת)

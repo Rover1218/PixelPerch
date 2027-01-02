@@ -857,3 +857,4 @@ Shut down or sign out	Kapat veya oturumu kapat
 Week numbers	Hafta numaraları
 ISO: week 1 has the year's first Thursday	ISO: 1. hafta, yılın ilk perşembesinin olduğu haftadır
 Week 1 has 1 January	1 Ocak 1. haftada
+{} (Admin)	{} (Yönetici)
