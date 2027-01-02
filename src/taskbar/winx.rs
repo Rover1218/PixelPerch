@@ -9,9 +9,11 @@ use std::path::{Path, PathBuf};
 use super::Host;
 use super::bar::BarHit;
 use super::buttons::{MenuCmd, MenuItem};
+use super::geometry::Side;
 use super::flyout::{self, MENU_ROW_H, MENU_SEP_H, MenuOf, PAD};
 use super::launcher::power::{self, Power};
 use crate::i18n::{tr, trf};
+use crate::layout::RectI;
 
 /// With fewer entries than this something is wrong: Windows' menu opens.
 const FEWEST: usize = 5;
@@ -120,6 +122,16 @@ fn height(rows: usize, lines: usize) -> f32 {
     2.0 * PAD + rows as f32 * MENU_ROW_H + lines as f32 * MENU_SEP_H
 }
 
+/// Menus end where their button ends, which suits those at the dock's end. This
+/// one stands in the middle above Start: what to place it by (px).
+fn middle(button: RectI, width: f32, scale: f32, side: Side) -> RectI {
+    if side.is_vertical() {
+        return button;
+    }
+    let end = (button.left + button.right + (width * scale).round() as i32) / 2;
+    RectI { left: end, right: end, ..button }
+}
+
 impl Host {
     /// Opens it on dock `i`; false when it can't, and Windows' own has to.
     pub(super) fn start_menu(&mut self, i: usize) -> bool {
@@ -131,6 +143,7 @@ impl Host {
         if entries.len() < FEWEST || height(entries.len() + 1, groups) > room {
             return false;
         }
+        let anchor = middle(anchor, flyout::MENU_TASK_W, b.monitor.scale, self.side);
         self.toggle_menu(i, MenuOf::Start, items(&dir, &entries), Some(anchor), flyout::MENU_TASK_W);
         true
     }
@@ -139,7 +152,7 @@ impl Host {
     /// wrong click doesn't end the day.
     pub(super) fn power_menu(&mut self, i: usize) {
         let items = [Power::SignOut].into_iter().chain(power::offered(power::can())).map(|p: Power| MenuItem::item(tr(p.name()).into(), Some(p.glyph()), None, false, MenuCmd::Power(p))).collect();
-        let anchor = self.bars.get(i).and_then(|b| b.part_on_screen(BarHit::Start));
+        let anchor = self.bars.get(i).and_then(|b| Some(middle(b.part_on_screen(BarHit::Start)?, flyout::MENU_TASK_W, b.monitor.scale, self.side)));
         self.toggle_menu(i, MenuOf::Power, items, anchor, flyout::MENU_TASK_W);
     }
 }
@@ -182,6 +195,15 @@ mod tests {
         }
         let dir = folder().unwrap();
         super::super::buttons::menu_shot("start-menu-winx", &items(&dir, &read(&dir)), flyout::MENU_TASK_W);
+    }
+
+    #[test]
+    fn the_menu_stands_in_the_middle_above_start() {
+        let button = RectI { left: 727, top: 1030, right: 785, bottom: 1080 };
+        let screen = RectI { left: 0, top: 0, right: 1920, bottom: 1080 };
+        let at = crate::taskbar::geometry::flyout_rect(middle(button, 260.0, 1.25, Side::Bottom), 325, 758, screen, 10, Side::Bottom);
+        assert!(((at.left + at.right) - (button.left + button.right)).abs() <= 2, "{at:?}");
+        assert_eq!(middle(button, 260.0, 1.25, Side::Left), button);
     }
 
     #[test]
