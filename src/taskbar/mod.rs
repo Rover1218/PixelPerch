@@ -710,6 +710,13 @@ fn launcher_of(wp: WPARAM) -> launcher::What {
     if wp.0 == numkeys::ASKS_SEARCH { launcher::What::Search } else { launcher::What::Start }
 }
 
+/// Whether Shift is held at a click on the dock. The dock never has the focus,
+/// so its messages don't always know; the keyboard itself does (#557).
+fn shift_held(wp: WPARAM) -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_SHIFT};
+    wp.0 as u32 & windows::Win32::System::SystemServices::MK_SHIFT.0 != 0 || unsafe { GetAsyncKeyState(i32::from(VK_SHIFT.0)) } < 0
+}
+
 /// Client point from a mouse message's lParam (signed 16-bit halves).
 fn point(lp: LPARAM) -> (i32, i32) {
     (i32::from(lp.0 as u16 as i16), i32::from((lp.0 >> 16) as u16 as i16))
@@ -1735,10 +1742,7 @@ impl Host {
                             self.open_windows_ui(i, shortcuts::ShellUi::QuickLinks);
                         }
                     }
-                    RightMenu::Task(g) => {
-                        let shift = (wp.0 as u32 & windows::Win32::System::SystemServices::MK_SHIFT.0) != 0;
-                        self.task_menu(i, g, shift);
-                    }
+                    RightMenu::Task(g) => self.task_menu(i, g, shift_held(wp)),
                     RightMenu::Tray(k) => self.click_tray(i, k, msg),
                     RightMenu::Bin => self.bin_menu(i),
                     RightMenu::Nothing => {}

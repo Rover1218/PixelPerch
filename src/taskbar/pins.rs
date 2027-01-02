@@ -584,6 +584,25 @@ pub fn entry_for_window(w: &TaskWindow) -> String {
 mod tests {
     use super::*;
 
+    /// Live check (run with --ignored): how many of Windows' pins and open
+    /// windows have a program to show in its folder, and how long that takes.
+    /// Counts only.
+    #[test]
+    #[ignore = "reads this PC's pins and windows"]
+    fn live_programs_behind_pins_and_windows() {
+        unsafe {
+            let _ = windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_APARTMENTTHREADED);
+        }
+        let windows = crate::taskbar::winwatch::enum_tasks();
+        let (store, desktop): (Vec<_>, Vec<_>) = windows.iter().partition(|w| w.aumid.as_deref().is_some_and(|id| id.contains('!')));
+        for (of, entries) in [("pins", import_windows_pins()), ("open windows", windows.iter().map(entry_for_window).collect()), ("desktop programs", desktop.iter().map(|w| w.exe.clone()).collect())] {
+            let start = std::time::Instant::now();
+            let found = entries.iter().filter_map(|e| program_file(e)).filter(|p| std::path::Path::new(p).is_file()).count();
+            println!("{of}: {found} of {} have one, {:?}", entries.len(), start.elapsed());
+        }
+        println!("windows from the Store: {}", store.len());
+    }
+
     #[test]
     fn a_pin_into_a_version_folder_that_is_gone_opens_the_newest_one() {
         let dirs = ["app-1.0.9100".to_string(), "app-1.0.10".to_string(), "packages".to_string(), "app-1.0.9213".to_string()];
