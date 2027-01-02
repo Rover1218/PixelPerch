@@ -73,11 +73,6 @@ pub fn new_popups<'a>(known: &HashSet<u32>, items: &'a [NotifItem], muted: &[Str
     items.iter().filter(|i| !known.contains(&i.id) && !is_muted(&i.app, muted) && banner(i)).collect()
 }
 
-/// Whether the panel should queue popup banners for new notifications.
-fn allow_popups(cfg_enabled: bool, suppressed: bool) -> bool {
-    cfg_enabled && !suppressed
-}
-
 /// Resolves displayed DND state from live OS state and an optional in-flight
 /// optimistic toggle `(target, started_ms)`.
 fn resolve_dnd_state(pending: &mut Option<(bool, u64)>, os_dnd: bool, now_ms: u64) -> bool {
@@ -214,10 +209,7 @@ impl NotifPanel {
 
     fn take_list(&mut self, items: &[NotifItem], ctx: &Ctx) {
         let now_ms = tick_ms();
-        let os_dnd = windows_settings::do_not_disturb();
-        let user_quiet = windows_settings::user_notification_state_quiet();
-        let suppressed = windows_settings::popups_suppressed(os_dnd, user_quiet);
-        self.dnd = resolve_dnd_state(&mut self.dnd_pending, os_dnd, now_ms);
+        self.refresh_dnd();
 
         // What was turned off in Windows stays off here too.
         let mut looked: HashMap<String, Allowed> = HashMap::new();
@@ -228,11 +220,12 @@ impl NotifPanel {
             &ctx.cfg.notifications.muted_apps,
             ctx.cfg.notifications.without_banners,
             ctx.cfg.popups.notifications,
-            suppressed,
             &mut allowed,
         );
     }
 
+    /// What is new goes out as a popup; the island asks Windows whether it may
+    /// show one just now (`wants_quiet` in `app.rs`).
     fn apply_snapshot(
         &mut self,
         items: &[NotifItem],
@@ -240,7 +233,6 @@ impl NotifPanel {
         muted: &[String],
         without_banners: bool,
         popups_enabled: bool,
-        suppressed: bool,
         policy: &mut dyn FnMut(&NotifItem) -> Allowed,
     ) {
         let live = self.dismissed.filter(items, now_ms);
@@ -263,7 +255,7 @@ impl NotifPanel {
             }
         }
         let fresh = new_popups(&known, &kept, muted, self.primed, &|i| banners.contains(&i.id));
-        if allow_popups(popups_enabled, suppressed) {
+        if popups_enabled {
             self.popups.extend(fresh.iter().map(|i| PopupKind::Notification {
                 app: i.app.clone(),
                 title: i.title.clone(),
@@ -742,7 +734,7 @@ mod tests {
     #[test]
     fn clear_all_tombstone_blocks_stale_resurrection_but_allows_new_notification() {
         let mut panel = panel_for_test();
-        panel.apply_snapshot(&[n(1, "Mail"), n(2, "Chat")], 1_000, &[], false, true, false, &mut |_| Allowed::Banner);
+        panel.apply_snapshot(&[n(1, "Mail"), n(2, "Chat")], 1_000, &[], false, true, &mut |_| Allowed::Banner);
         panel.popups.clear();
 
         // Simulate Clear All at t=2000.
@@ -751,12 +743,12 @@ mod tests {
         panel.unread = 0;
 
         // Stale snapshot arrives 50ms later with the cleared IDs: must NOT reappear or pop up.
-        panel.apply_snapshot(&[n(1, "Mail"), n(2, "Chat")], 2_050, &[], false, true, false, &mut |_| Allowed::Banner);
+        panel.apply_snapshot(&[n(1, "Mail"), n(2, "Chat")], 2_050, &[], false, true, &mut |_| Allowed::Banner);
         assert!(panel.store.items.is_empty());
         assert!(panel.popups.is_empty());
 
         // Brand-new notification #3 arrives alongside dying #2: #3 appears and pops up, #2 stays hidden.
-        panel.apply_snapshot(&[n(2, "Chat"), n(3, "Slack")], 2_200, &[], false, true, false, &mut |_| Allowed::Banner);
+        panel.apply_snapshot(&[n(2, "Chat"), n(3, "Slack")], 2_200, &[], false, true, &mut |_| Allowed::Banner);
         assert_eq!(panel.store.items.iter().map(|i| i.id).collect::<Vec<_>>(), [3]);
         assert_eq!(panel.popups.len(), 1);
         panel.popups.clear();
@@ -768,24 +760,23 @@ mod tests {
             &[],
             false,
             true,
-            false,
             &mut |_| Allowed::Banner,
         );
         assert!(panel.popups.is_empty(), "previously dismissed item must never fire a duplicate popup");
     }
 
     #[test]
-    fn dnd_suppresses_popups_while_keeping_notifications_in_list() {
+    fn with_popups_off_notifications_still_come_into_the_list() {
         let mut panel = panel_for_test();
         let items = [n(1, "Mail"), n(2, "Chat")];
-        panel.apply_snapshot(&items, 1_000, &[], false, true, true, &mut |_| Allowed::Banner);
-        assert!(panel.popups.is_empty(), "DND must suppress popup banners");
+        panel.apply_snapshot(&items, 1_000, &[], false, false, &mut |_| Allowed::Banner);
+        assert!(panel.popups.is_empty());
         assert_eq!(panel.store.items.len(), 2, "items still appear quietly in the list");
         assert_eq!(panel.unread, 2);
 
-        // When DND turns off, a brand-new notification pops up normally.
+        // Switched on, a brand-new notification pops up, and only that one.
         let more = [n(1, "Mail"), n(2, "Chat"), n(3, "Slack")];
-        panel.apply_snapshot(&more, 1_100, &[], false, true, false, &mut |_| Allowed::Banner);
+        panel.apply_snapshot(&more, 1_100, &[], false, true, &mut |_| Allowed::Banner);
         assert_eq!(panel.popups.len(), 1);
     }
 

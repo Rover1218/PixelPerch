@@ -235,14 +235,17 @@ pub fn user_notification_state_quiet() -> bool {
     unsafe { SHQueryUserNotificationState() }.is_ok_and(|s| notification_state_quiet(s.0))
 }
 
-/// Whether notification popups should be suppressed right now.
-pub fn popups_suppressed(dnd: bool, user_state_quiet: bool) -> bool {
-    dnd || user_state_quiet
+/// Whether notification popups should be suppressed right now. Over a game or
+/// another fullscreen app Windows turns Do Not Disturb on by itself. Where the
+/// island is to stay over the app in front (`stays`), its notifications are
+/// too, so there only what the person turned on counts (`chosen`, #553).
+pub fn popups_suppressed(dnd: bool, user_state_quiet: bool, stays: impl FnOnce() -> bool, chosen: impl FnOnce() -> Option<bool>) -> bool {
+    user_state_quiet || (dnd && !(stays() && chosen() == Some(false)))
 }
 
 /// `popups_suppressed` as Windows stands now.
-pub fn popups_suppressed_now() -> bool {
-    popups_suppressed(do_not_disturb(), user_notification_state_quiet())
+pub fn popups_suppressed_now(stays: impl FnOnce() -> bool) -> bool {
+    popups_suppressed(do_not_disturb(), user_notification_state_quiet(), stays, cloudstore_quiet_hours)
 }
 
 /// The Windows Quiet Hours profile name for turning Do Not Disturb on or off.
@@ -360,10 +363,22 @@ mod tests {
         assert!(!notification_state_quiet(QUNS_ACCEPTS_NOTIFICATIONS.0));
         assert!(notification_state_quiet(QUNS_PRESENTATION_MODE.0));
         assert!(notification_state_quiet(QUNS_QUIET_TIME.0));
-        assert!(!popups_suppressed(false, false));
-        assert!(popups_suppressed(true, false));
-        assert!(popups_suppressed(false, true));
-        assert!(popups_suppressed(true, true));
+        let quiet = |dnd, state| popups_suppressed(dnd, state, || false, || Some(false));
+        assert!(!quiet(false, false));
+        assert!(quiet(true, false));
+        assert!(quiet(false, true));
+        assert!(quiet(true, true));
+    }
+
+    #[test]
+    fn over_a_fullscreen_app_only_the_persons_own_do_not_disturb_counts() {
+        let stays = |chosen| popups_suppressed(true, false, || true, || chosen);
+        assert!(!stays(Some(false)), "Windows turned it on by itself, for the fullscreen app");
+        assert!(stays(Some(true)), "the person did");
+        assert!(stays(None), "nobody knows who did");
+        // Presenting is quiet in any case, and without Do Not Disturb nothing else is asked.
+        assert!(popups_suppressed(true, true, || true, || Some(false)));
+        assert!(!popups_suppressed(false, false, || unreachable!(), || unreachable!()));
     }
 
     #[test]

@@ -645,6 +645,22 @@ fn popup_allowed(popup: &PopupKind, quiet: impl FnOnce() -> bool) -> bool {
     !matches!(popup, PopupKind::Notification { .. }) || !quiet()
 }
 
+/// Whether Windows wants no notification to pop up now. Where the island stays
+/// over fullscreen apps, that one is open is no reason (#553).
+fn wants_quiet(island: &config::IslandCfg) -> bool {
+    windows_settings::popups_suppressed_now(|| stays_over_fullscreen(island) && fullscreen_anywhere())
+}
+
+fn stays_over_fullscreen(island: &config::IslandCfg) -> bool {
+    !presence(true, false, island).blocks_island()
+}
+
+/// Whether an app is fullscreen on one of the screens: Windows goes quiet on
+/// all of them then.
+fn fullscreen_anywhere() -> bool {
+    monitors::enumerate().iter().any(|m| foreground::screen_state(&foreground::app_windows(m.rect), m.rect).0)
+}
+
 /// The app (its id and name) a click on `popup` opens: a notification's,
 /// when known.
 fn app_of_popup(popup: Option<&PopupKind>) -> Option<(&str, &str)> {
@@ -1124,7 +1140,7 @@ impl App {
 
     /// Queues a popup and shows it unless the island is open, hidden or paused.
     fn push_popup(&mut self, k: PopupKind) {
-        if !popup_allowed(&k, windows_settings::popups_suppressed_now) {
+        if !popup_allowed(&k, || wants_quiet(&self.cfg.current.island)) {
             return;
         }
         if !allows_island_action(self.paused, self.presence) || self.size == SizeClass::Expanded {
@@ -1153,9 +1169,8 @@ impl App {
     fn current_popup(&mut self, now: u64) -> Option<&PopupKind> {
         let before = self.popups.deadline();
         let mut quiet = None;
-        self.popups.current_allowed(now, |k| {
-            popup_allowed(k, || *quiet.get_or_insert_with(windows_settings::popups_suppressed_now))
-        });
+        let island = &self.cfg.current.island;
+        self.popups.current_allowed(now, |k| popup_allowed(k, || *quiet.get_or_insert_with(|| wants_quiet(island))));
         if before.is_some() && self.popups.deadline() != before {
             unsafe {
                 SetTimer(Some(self.hwnd()), TIMER_POPUP, 1, None);
@@ -4063,6 +4078,15 @@ mod tests {
         assert!(!check(&notice("a.b"), true));
         assert!(check(&notice("a.b"), false));
         assert_eq!(asked.get(), 2);
+    }
+
+    #[test]
+    fn notifications_stay_over_fullscreen_apps_only_where_the_island_does() {
+        let stays = |text: &str| stays_over_fullscreen(&config::parse(text).unwrap().island);
+        assert!(!stays(""), "it hides");
+        assert!(stays("[island]\nhide_in_fullscreen = false"));
+        assert!(stays("[island]\nhide_in_fullscreen = false\ndodge = \"slim\""));
+        assert!(!stays("[island]\nhide_in_fullscreen = false\nfullscreen_clock = true"), "only the clock does");
     }
 
     #[test]
