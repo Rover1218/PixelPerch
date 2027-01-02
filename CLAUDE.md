@@ -1050,7 +1050,9 @@ branch does: GitHub's `main` doesn't have it yet.
 Not taken up for now: TrafficMonitor's taskbar window (#294). It finds our own
 `Shell_TrayWnd` first (`taskbar/tray/host.rs`, which must stay first for the
 tray icons), puts itself inside it, and places itself by children ours lacks
-("Start", a real `TrayNotifyWnd`; see its `Win11TaskbarDlg.cpp`).
+("Start", a real `TrayNotifyWnd`; see its `Win11TaskbarDlg.cpp`). BatteryHub's
+widget ends up in our window the same way and can't be seen (#452); its own "Show as
+notification-area icons" makes icons by the clock of it, which the dock shows.
 
 Updates come about once a week. Open issues and pull requests are looked at
 every 7 days. A pull request does one thing and names its issue (`Fixes #123`).
