@@ -865,3 +865,4 @@ No more music apps found on this PC.	Không tìm thấy thêm ứng dụng nhạ
 It is there already.	Đã có rồi.
 Switch tabs by pointing	Chuyển tab bằng cách trỏ chuột
 How long the pointer rests on a tab before it opens; 0 is off	Thời gian con trỏ dừng trên tab trước khi mở; 0 là tắt
+No internet	Không có Internet

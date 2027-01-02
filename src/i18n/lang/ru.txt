@@ -865,3 +865,4 @@ No more music apps found on this PC.	Других музыкальных при�
 It is there already.	Уже добавлено.
 Switch tabs by pointing	Переключать вкладки наведением
 How long the pointer rests on a tab before it opens; 0 is off	Сколько держать указатель на вкладке до открытия; 0 — выкл.
+No internet	Нет интернета

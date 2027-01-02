@@ -865,3 +865,4 @@ No more music apps found on this PC.	Bu PC'de başka müzik uygulaması bulunama
 It is there already.	Zaten var.
 Switch tabs by pointing	Sekmeleri üzerine gelerek değiştir
 How long the pointer rests on a tab before it opens; 0 is off	Açılmadan önce işaretçinin sekmede ne kadar bekleyeceği; 0 kapalı
+No internet	İnternet yok

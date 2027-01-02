@@ -865,3 +865,4 @@ No more music apps found on this PC.	このPCにはほかの音楽アプリが�
 It is there already.	すでに追加されています。
 Switch tabs by pointing	ポインターを置いてタブを切り替え
 How long the pointer rests on a tab before it opens; 0 is off	タブが開くまでポインターを置いておく時間。0 でオフ
+No internet	インターネットなし

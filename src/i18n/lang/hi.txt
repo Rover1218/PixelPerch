@@ -865,3 +865,4 @@ No more music apps found on this PC.	इस PC पर और कोई संग
 It is there already.	यह पहले से मौजूद है।
 Switch tabs by pointing	इशारे से टैब बदलें
 How long the pointer rests on a tab before it opens; 0 is off	टैब खुलने से पहले पॉइंटर उस पर कितनी देर रुके; 0 = बंद
+No internet	इंटरनेट नहीं

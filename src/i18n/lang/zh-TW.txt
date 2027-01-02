@@ -865,3 +865,4 @@ No more music apps found on this PC.	在這台電腦上找不到更多音樂應�
 It is there already.	已經有了。
 Switch tabs by pointing	指向即切換索引標籤
 How long the pointer rests on a tab before it opens; 0 is off	指標在索引標籤上停留多久後開啟；0 為關閉
+No internet	沒有網際網路

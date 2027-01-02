@@ -34,13 +34,20 @@ pub struct Speed {
 /// The connection Windows uses for the internet, as the button shows it.
 pub fn link() -> Net {
     let Ok(p) = NetworkInformation::GetInternetConnectionProfile() else { return Net::Offline };
-    if p.GetNetworkConnectivityLevel().is_ok_and(|l| l == NetworkConnectivityLevel::None) {
-        return Net::Offline;
-    }
-    if p.IsWlanConnectionProfile().unwrap_or(false) {
-        Net::Wifi(p.GetSignalBars().ok().and_then(|b| b.Value().ok()))
-    } else {
-        Net::Wired
+    let bars = || p.GetSignalBars().ok().and_then(|b| b.Value().ok());
+    connection(p.GetNetworkConnectivityLevel().ok(), p.IsWlanConnectionProfile().unwrap_or(false), bars)
+}
+
+/// What a connection is by how far it reaches (`None`: Windows doesn't say).
+/// "Constrained" is a network that wants a sign-in on a page of its own first.
+fn connection(reach: Option<NetworkConnectivityLevel>, wifi: bool, bars: impl FnOnce() -> Option<u8>) -> Net {
+    let local = matches!(reach, Some(NetworkConnectivityLevel::LocalAccess | NetworkConnectivityLevel::ConstrainedInternetAccess));
+    match (wifi, local) {
+        _ if reach == Some(NetworkConnectivityLevel::None) => Net::Offline,
+        (true, true) => Net::LocalWifi(bars()),
+        (true, false) => Net::Wifi(bars()),
+        (false, true) => Net::LocalWired,
+        (false, false) => Net::Wired,
     }
 }
 
@@ -115,16 +122,28 @@ pub fn speed_text((down, up): (f64, f64)) -> String {
     format!("\u{2193} {}   \u{2191} {}", rate(down), rate(up))
 }
 
+impl Net {
+    /// Joined, but without internet.
+    pub fn is_local(self) -> bool {
+        matches!(self, Net::LocalWifi(_) | Net::LocalWired)
+    }
+}
+
 impl Host {
     /// The connection may have changed: the button follows.
     pub(super) fn on_net_changed(&mut self) {
+        self.take_link();
+        self.reread_net_menu();
+    }
+
+    /// Asks Windows for the connection; the button shows another one at once.
+    fn take_link(&mut self) {
         let now = link();
         if now != self.net {
             self.net = now;
             self.redraw_all();
             self.refresh_net_menu();
         }
-        self.reread_net_menu();
     }
 
     /// Starts or stops the speed that always shows, as the settings say.
@@ -171,7 +190,7 @@ impl Host {
         if self.hover != Some((key, BarHit::Net)) {
             return;
         }
-        self.net = link();
+        self.take_link();
         self.start_speed(i, false);
         self.show_speed(None);
     }
@@ -241,10 +260,11 @@ impl Host {
     /// The network's name, and its speed each way when given.
     pub(super) fn speed_tip(&self, rates: Option<(f64, f64)>) -> String {
         let name = match self.net {
-            Net::Wifi(_) => crate::controls::network::wifi_name().unwrap_or_else(|| tr("Wi-Fi").into()),
-            Net::Wired => tr("Wired").into(),
+            Net::Wifi(_) | Net::LocalWifi(_) => crate::controls::network::wifi_name().unwrap_or_else(|| tr("Wi-Fi").into()),
+            Net::Wired | Net::LocalWired => tr("Wired").into(),
             Net::Offline => return tr("Not connected").into(),
         };
+        let name = if self.net.is_local() { format!("{name} · {}", tr("No internet")) } else { name };
         match rates {
             Some(r) => format!("{name}\n{}", speed_text(r)),
             None => name,
@@ -255,6 +275,22 @@ impl Host {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_connection_without_internet_is_told_from_one_with_it() {
+        use NetworkConnectivityLevel as Reach;
+        let wifi = |reach| connection(reach, true, || Some(3));
+        let wired = |reach| connection(reach, false, || panic!("a cable has no bars"));
+        for reach in [Reach::LocalAccess, Reach::ConstrainedInternetAccess] {
+            assert_eq!((wifi(Some(reach)), wired(Some(reach))), (Net::LocalWifi(Some(3)), Net::LocalWired));
+            assert!(wifi(Some(reach)).is_local() && wired(Some(reach)).is_local());
+        }
+        for reach in [Some(Reach::InternetAccess), None] {
+            assert_eq!((wifi(reach), wired(reach)), (Net::Wifi(Some(3)), Net::Wired));
+        }
+        assert_eq!((connection(Some(Reach::None), true, || panic!("not asked")), wired(Some(Reach::None))), (Net::Offline, Net::Offline));
+        assert!(!Net::Offline.is_local());
+    }
 
     #[test]
     fn speeds_read_in_bits_like_windows_shows_them() {

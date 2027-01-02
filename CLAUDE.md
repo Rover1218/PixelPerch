@@ -773,6 +773,10 @@ Planned for 1.4.3 (the owner's list; not built yet unless it says so):
   (#483): the chip is as wide as its words, and where there is little room it says
   only the screen's number (`screen_heading` in `controls/panel.rs`).
 
+- Built already: **no internet on the dock's network button** (#486; `connection` in
+  `taskbar/net.rs`): a crossed globe when nothing is connected, and the Wi-Fi or cable
+  sign with a warning where Windows reaches no internet. Windows is asked as before.
+
 New in 1.4.2 (2026-12-28), besides its own Start, Search and Alt+Tab:
 
 - **Typing with a composing keyboard** (#417): `ui/ime.rs` tells Windows where the

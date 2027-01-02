@@ -865,3 +865,4 @@ No more music apps found on this PC.	이 PC에서 다른 음악 앱을 찾지 �
 It is there already.	이미 있습니다.
 Switch tabs by pointing	가리켜서 탭 전환
 How long the pointer rests on a tab before it opens; 0 is off	탭이 열리기 전 포인터를 올려 둘 시간, 0은 끔
+No internet	인터넷 없음

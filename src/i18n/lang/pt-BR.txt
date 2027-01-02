@@ -865,3 +865,4 @@ No more music apps found on this PC.	Nenhum outro app de música encontrado nest
 It is there already.	Já está lá.
 Switch tabs by pointing	Trocar de guia ao apontar
 How long the pointer rests on a tab before it opens; 0 is off	Quanto tempo o ponteiro fica na guia antes de abri-la; 0 desativa
+No internet	Sem Internet

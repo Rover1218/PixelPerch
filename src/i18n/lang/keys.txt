@@ -379,6 +379,7 @@ No Wi-Fi adapter
 No app has an icon there now.
 No app is playing sound
 No app matches
+No internet
 No lyrics for this track
 No matches
 No more fit
