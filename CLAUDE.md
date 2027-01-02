@@ -885,10 +885,10 @@ Not built yet, and nobody is waiting for an answer:
   versions (`live_start_gives_its_memory_back`, after its rest): 1.4.2 had 56 and 59 MB,
   1.4.3 has 56 and 64. Trimming the surfaces that the island and the dock share would give
   more back, but that is what mixed up the pictures on AMD chips (#519).
-- **Windows' Start needs two clicks with two screens** (#454, DPhngNam): the dock with
-  Auto-hide on one screen, the app in front on the other. Not what #455 fixed (only the
-  desktop in front); there the front is `FrontKind::Other`, so `HandoffThenSend`.
-  With the Windows key, or the app on the dock's screen, it works.
+- **Windows' Start with two screens** (#454): with the app in front on another screen than
+  the dock, Start's key sent right after the focus handoff opened Start hidden (cloaked).
+  `Dispatch::HandoffThenStart` now waits `SETTLE_MS` first. Measured on one PC (build
+  26300): 0 ms failed 3 of 3, 50 ms worked 4 of 4, 100 ms 5 of 5; 100 is used.
 
 New in 1.4.2 (2026-12-28), besides its own Start, Search and Alt+Tab:
 

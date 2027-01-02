@@ -9,6 +9,7 @@
 //! without altering topmost Z-order (#194, #197, #423).
 
 use std::sync::Once;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
@@ -33,6 +34,11 @@ const FOCUS_CLASS: PCWSTR = w!("PixelPerchFocus");
 /// Safety timer to hide the handoff helper if no Windows panel takes focus.
 const TIMER_HIDE: usize = 1;
 const HIDE_MS: u32 = 450;
+/// Sends Start's key after the handoff once Windows has settled on the new screen.
+const TIMER_SEND: usize = 2;
+const SETTLE_MS: u32 = 100;
+/// Whether the helper has a pending `TIMER_SEND` (only used on the UI thread).
+static SEND_PENDING: AtomicBool = AtomicBool::new(false);
 
 pub const KEYS_START: [u16; 1] = [VK_LWIN.0];
 pub const KEYS_SEARCH: [u16; 2] = [VK_LWIN.0, b'S' as u16];
@@ -61,6 +67,8 @@ pub enum FrontKind {
     ShellPanel,
     /// A fullscreen app covering its monitor (not an ordinary maximised window).
     Fullscreen,
+    /// An ordinary window on another screen than the clicked dock.
+    Elsewhere,
     /// Any other application window (ordinary window, windowed game or elevated app).
     Other,
     /// No foreground window.
@@ -82,6 +90,9 @@ pub enum Dispatch {
     /// shortcut. When `start_fallback` is set, fall back to Explorer's
     /// `SC_TASKLIST` if handoff or `SendInput` fails.
     HandoffThenSend { keys: &'static [u16], start_fallback: bool },
+    /// Move foreground to our non-topmost handoff window, wait briefly for
+    /// Windows to settle on the new screen, then send Start's key.
+    HandoffThenStart,
     /// Ask Explorer to open Start directly (#209 for fullscreen apps).
     ExplorerStart,
     /// Toggle the desktop via `IShellDispatch4::ToggleDesktop` without key
@@ -90,7 +101,7 @@ pub enum Dispatch {
 }
 
 /// Pure foreground classification for `plan`.
-pub fn classify_front(has_front: bool, is_ours: bool, is_shell_panel: bool, is_fullscreen: bool) -> FrontKind {
+pub fn classify_front(has_front: bool, is_ours: bool, is_shell_panel: bool, is_fullscreen: bool, elsewhere: bool) -> FrontKind {
     if !has_front {
         FrontKind::None
     } else if is_ours {
@@ -99,9 +110,16 @@ pub fn classify_front(has_front: bool, is_ours: bool, is_shell_panel: bool, is_f
         FrontKind::ShellPanel
     } else if is_fullscreen {
         FrontKind::Fullscreen
+    } else if elsewhere {
+        FrontKind::Elsewhere
     } else {
         FrontKind::Other
     }
+}
+
+/// Whether the front window's monitor is a known screen different from the dock's.
+pub fn is_elsewhere(front_monitor: Option<&str>, dock_monitor: &str) -> bool {
+    front_monitor.is_some_and(|id| id != dock_monitor)
 }
 
 /// Pure dispatch plan for a dock click on Windows' own UI.
@@ -120,6 +138,7 @@ pub fn plan(ui: ShellUi, front: FrontKind, was_open: bool, open_now: bool, is_wi
             match front {
                 FrontKind::Fullscreen => Dispatch::ExplorerStart,
                 FrontKind::Ours | FrontKind::ShellPanel => Dispatch::SendDirect(&KEYS_START),
+                FrontKind::Elsewhere => Dispatch::HandoffThenStart,
                 FrontKind::Other | FrontKind::None => Dispatch::HandoffThenSend { keys: &KEYS_START, start_fallback: true },
             }
         }
@@ -129,7 +148,7 @@ pub fn plan(ui: ShellUi, front: FrontKind, was_open: bool, open_now: bool, is_wi
             }
             match front {
                 FrontKind::Ours | FrontKind::ShellPanel => Dispatch::SendDirect(&KEYS_SEARCH),
-                FrontKind::Other | FrontKind::Fullscreen | FrontKind::None => Dispatch::HandoffThenSend { keys: &KEYS_SEARCH, start_fallback: false },
+                FrontKind::Other | FrontKind::Elsewhere | FrontKind::Fullscreen | FrontKind::None => Dispatch::HandoffThenSend { keys: &KEYS_SEARCH, start_fallback: false },
             }
         }
         ShellUi::QuickSettings => {
@@ -141,19 +160,19 @@ pub fn plan(ui: ShellUi, front: FrontKind, was_open: bool, open_now: bool, is_wi
             }
             match front {
                 FrontKind::Ours | FrontKind::ShellPanel => Dispatch::SendDirect(&KEYS_QUICK),
-                FrontKind::Other | FrontKind::Fullscreen | FrontKind::None => Dispatch::HandoffThenSend { keys: &KEYS_QUICK, start_fallback: false },
+                FrontKind::Other | FrontKind::Elsewhere | FrontKind::Fullscreen | FrontKind::None => Dispatch::HandoffThenSend { keys: &KEYS_QUICK, start_fallback: false },
             }
         }
         ShellUi::Notifications => {
             let keys: &'static [u16] = if is_win11 { &KEYS_NOTIFICATIONS_11 } else { &KEYS_QUICK };
             match front {
                 FrontKind::Ours | FrontKind::ShellPanel => Dispatch::SendDirect(keys),
-                FrontKind::Other | FrontKind::Fullscreen | FrontKind::None => Dispatch::HandoffThenSend { keys, start_fallback: false },
+                FrontKind::Other | FrontKind::Elsewhere | FrontKind::Fullscreen | FrontKind::None => Dispatch::HandoffThenSend { keys, start_fallback: false },
             }
         }
         ShellUi::QuickLinks => match front {
             FrontKind::Ours | FrontKind::ShellPanel => Dispatch::SendDirect(&KEYS_QUICK_LINKS),
-            FrontKind::Other | FrontKind::Fullscreen | FrontKind::None => Dispatch::HandoffThenSend { keys: &KEYS_QUICK_LINKS, start_fallback: false },
+            FrontKind::Other | FrontKind::Elsewhere | FrontKind::Fullscreen | FrontKind::None => Dispatch::HandoffThenSend { keys: &KEYS_QUICK_LINKS, start_fallback: false },
         },
         ShellUi::Desktop => Dispatch::ToggleDesktop,
     }
@@ -226,6 +245,8 @@ impl FocusHandoff {
     pub fn take_foreground(&mut self, at: (i32, i32)) -> bool {
         let Some(hwnd) = self.ensure_window(at) else { return false };
         unsafe {
+            let _ = KillTimer(Some(hwnd), TIMER_SEND);
+            SEND_PENDING.store(false, Ordering::SeqCst);
             let _ = KillTimer(Some(hwnd), TIMER_HIDE);
             let _ = SetWindowPos(hwnd, None, at.0, at.1, 1, 1, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
             let _ = SetForegroundWindow(hwnd);
@@ -278,6 +299,8 @@ impl Drop for FocusHandoff {
     fn drop(&mut self) {
         if let Some(h) = self.hwnd.take() {
             unsafe {
+                let _ = KillTimer(Some(h), TIMER_SEND);
+                SEND_PENDING.store(false, Ordering::SeqCst);
                 let _ = KillTimer(Some(h), TIMER_HIDE);
                 let _ = DestroyWindow(h);
             }
@@ -304,6 +327,8 @@ unsafe extern "system" fn focus_wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LP
     match msg {
         WM_ACTIVATE if (wp.0 & 0xFFFF) as u32 == WA_INACTIVE => {
             unsafe {
+                let _ = KillTimer(Some(hwnd), TIMER_SEND);
+                SEND_PENDING.store(false, Ordering::SeqCst);
                 let _ = KillTimer(Some(hwnd), TIMER_HIDE);
                 let _ = ShowWindow(hwnd, SW_HIDE);
             }
@@ -311,13 +336,30 @@ unsafe extern "system" fn focus_wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LP
         }
         WM_TIMER if wp.0 == TIMER_HIDE => {
             unsafe {
+                let _ = KillTimer(Some(hwnd), TIMER_SEND);
+                SEND_PENDING.store(false, Ordering::SeqCst);
                 let _ = KillTimer(Some(hwnd), TIMER_HIDE);
                 let _ = ShowWindow(hwnd, SW_HIDE);
             }
             LRESULT(0)
         }
+        WM_TIMER if wp.0 == TIMER_SEND => {
+            unsafe {
+                let _ = KillTimer(Some(hwnd), TIMER_SEND);
+                SEND_PENDING.store(false, Ordering::SeqCst);
+                if GetForegroundWindow() == hwnd {
+                    let input = send_keys_checked(&KEYS_START);
+                    if !input.all_sent() {
+                        let _ = explorer_start();
+                    }
+                }
+            }
+            LRESULT(0)
+        }
         WM_CLOSE => {
             unsafe {
+                let _ = KillTimer(Some(hwnd), TIMER_SEND);
+                SEND_PENDING.store(false, Ordering::SeqCst);
                 let _ = KillTimer(Some(hwnd), TIMER_HIDE);
                 let _ = ShowWindow(hwnd, SW_HIDE);
             }
@@ -366,10 +408,31 @@ pub fn toggle_desktop() -> bool {
     }
 }
 
+/// Sends the shortcut after a handoff attempt, falling back to Explorer for Start.
+fn send_after_handoff(handoff_ok: bool, keys: &[u16], start_fallback: bool) {
+    let input = if handoff_ok || !start_fallback { Some(send_keys_checked(keys)) } else { None };
+    if after_handoff(handoff_ok, input, start_fallback) == HandoffOutcome::FallbackExplorer
+        && !explorer_start()
+        && input.is_none()
+    {
+        let _ = send_keys_checked(keys);
+    }
+}
+
 /// Executes a `Dispatch` plan for a dock click. `run_desktop` lets the caller
 /// step PixelPerch's proxy `Shell_TrayWnd` aside so `ToggleDesktop` talks to
 /// Explorer directly.
 pub fn execute(dispatch: Dispatch, handoff: &mut FocusHandoff, at: (i32, i32), run_desktop: impl FnOnce() -> bool) {
+    // A second Start click while the settle timer is pending lets the timer send.
+    if SEND_PENDING.load(Ordering::SeqCst) && matches!(dispatch, Dispatch::SendDirect(keys) if keys == &KEYS_START[..]) {
+        return;
+    }
+    if let Some(hwnd) = handoff.hwnd {
+        unsafe {
+            let _ = KillTimer(Some(hwnd), TIMER_SEND);
+        }
+    }
+    SEND_PENDING.store(false, Ordering::SeqCst);
     match dispatch {
         Dispatch::Nothing => {}
         Dispatch::CloseEscape => {
@@ -386,12 +449,16 @@ pub fn execute(dispatch: Dispatch, handoff: &mut FocusHandoff, at: (i32, i32), r
         }
         Dispatch::HandoffThenSend { keys, start_fallback } => {
             let handoff_ok = handoff.take_foreground(at);
-            let input = if handoff_ok || !start_fallback { Some(send_keys_checked(keys)) } else { None };
-            if after_handoff(handoff_ok, input, start_fallback) == HandoffOutcome::FallbackExplorer
-                && !explorer_start()
-                && input.is_none()
-            {
-                let _ = send_keys_checked(keys);
+            send_after_handoff(handoff_ok, keys, start_fallback);
+        }
+        Dispatch::HandoffThenStart => {
+            let handoff_ok = handoff.take_foreground(at);
+            let armed = handoff_ok
+                && handoff.hwnd.is_some_and(|hwnd| unsafe { SetTimer(Some(hwnd), TIMER_SEND, SETTLE_MS, None) != 0 });
+            if armed {
+                SEND_PENDING.store(true, Ordering::SeqCst);
+            } else {
+                send_after_handoff(handoff_ok, &KEYS_START, true);
             }
         }
         Dispatch::ExplorerStart => {
@@ -505,11 +572,32 @@ mod tests {
 
     #[test]
     fn front_classification_prioritises_ours_and_shell_before_fullscreen() {
-        assert_eq!(classify_front(false, false, false, false), FrontKind::None);
-        assert_eq!(classify_front(true, true, true, true), FrontKind::Ours);
-        assert_eq!(classify_front(true, false, true, true), FrontKind::ShellPanel);
-        assert_eq!(classify_front(true, false, false, true), FrontKind::Fullscreen);
-        assert_eq!(classify_front(true, false, false, false), FrontKind::Other);
+        assert_eq!(classify_front(false, false, false, false, false), FrontKind::None);
+        assert_eq!(classify_front(true, true, true, true, true), FrontKind::Ours);
+        assert_eq!(classify_front(true, false, true, true, true), FrontKind::ShellPanel);
+        assert_eq!(classify_front(true, false, false, true, true), FrontKind::Fullscreen);
+        assert_eq!(classify_front(true, false, false, false, true), FrontKind::Elsewhere);
+        assert_eq!(classify_front(true, false, false, false, false), FrontKind::Other);
+    }
+
+    #[test]
+    fn only_a_known_different_monitor_counts_as_elsewhere() {
+        assert!(!is_elsewhere(Some("\\\\.\\DISPLAY1"), "\\\\.\\DISPLAY1"));
+        assert!(is_elsewhere(Some("\\\\.\\DISPLAY2"), "\\\\.\\DISPLAY1"));
+        assert!(!is_elsewhere(None, "\\\\.\\DISPLAY1"));
+    }
+
+    #[test]
+    fn a_window_on_another_screen_delays_only_start() {
+        assert_eq!(plan(ShellUi::Start, FrontKind::Elsewhere, false, false, true), Dispatch::HandoffThenStart);
+        for ui in [ShellUi::Search, ShellUi::QuickSettings, ShellUi::Notifications, ShellUi::QuickLinks] {
+            assert_eq!(
+                plan(ui, FrontKind::Elsewhere, false, false, true),
+                plan(ui, FrontKind::Other, false, false, true)
+            );
+        }
+        assert_eq!(plan(ShellUi::Start, FrontKind::Elsewhere, true, true, true), Dispatch::CloseEscape);
+        assert_eq!(plan(ShellUi::Start, FrontKind::Elsewhere, true, false, true), Dispatch::Nothing);
     }
 
     #[test]

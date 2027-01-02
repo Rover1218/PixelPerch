@@ -68,6 +68,7 @@ pub(super) fn pace() -> f32 {
 use std::collections::{HashMap, VecDeque};
 
 use windows::Win32::Foundation::{HANDLE, HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONEAREST, MonitorFromWindow};
 use windows::Win32::System::Power::{HPOWERNOTIFY, RegisterPowerSettingNotification, UnregisterPowerSettingNotification};
 use windows::Win32::System::SystemServices::{GUID_ACDC_POWER_SOURCE, GUID_BATTERY_PERCENTAGE_REMAINING, MK_LBUTTON};
 use windows::Win32::UI::Input::KeyboardAndMouse::{TME_HOVER, TME_LEAVE, TRACKMOUSEEVENT, TRACKMOUSEEVENT_FLAGS, TrackMouseEvent};
@@ -1865,7 +1866,17 @@ impl Host {
                 let is_ours = self.is_ours(h);
                 let is_shell = !is_ours && shortcuts::is_shell_panel_window(hwnd);
                 let is_full = !is_ours && !is_shell && winwatch::is_fullscreen_window(hwnd);
-                shortcuts::classify_front(true, is_ours, is_shell, is_full)
+                let elsewhere = if is_ours || is_shell || is_full {
+                    false
+                } else {
+                    let monitor = unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) };
+                    let front_monitor = monitors::info_for(monitor);
+                    shortcuts::is_elsewhere(
+                        front_monitor.as_ref().map(|m| m.id.as_str()),
+                        self.bars[bar].monitor.id.as_str(),
+                    )
+                };
+                shortcuts::classify_front(true, is_ours, is_shell, is_full, elsewhere)
             }
         };
         let (was_open, open_now) = match ui {
