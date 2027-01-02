@@ -175,6 +175,11 @@ takes its colour from your desktop picture and changes with it. **Windows accent
 colour** uses the one you picked in Windows, and **Opacity** sets how much of
 what is behind shows through the island and the dock.
 
+**Liquid Glass** is one of them: clearer glass with a line of light around its edge,
+for the island, the dock, Start and Search. It looks best with Windows' own
+**Transparency effects** on (Windows' Settings, Personalisation, Colours), which
+blur what is behind it.
+
 **When nothing is playing**, the closed island can show a clock, a thin line, an
 empty pill, or nothing at all until you point at it (**Hidden**, good for OLED
 screens). That is in **Settings** too.
@@ -327,9 +332,10 @@ the folder to take it apart (**Ungroup**).
 Right-click PixelPerch's tray icon to switch between the Windows taskbar
 and PixelPerch's dock.
 
-Drag apps to reorder them. Drop a file on an app to open it there.
-Right-click the Start button for Windows' quick links menu (as Win+X), and an
-app for its Jump List (recent items and tasks), plus **End task** when it is on in Windows' settings. To get
+Drag apps to reorder them. Drop a file on an app to open it there. The dock also
+stays in view with Win+Tab, and a click on it works there.
+Right-click the Start button for what Windows has under Win+X, above the button
+and in the dock's own glass, and an app for its Jump List (recent items and tasks), plus **End task** when it is on in Windows' settings. To get
 Windows' own taskbar back, right-click the dock or PixelPerch's tray icon.
 Right-clicking the dock also gives Windows' Task Manager, Settings, Pause
 notch, Restart and Quit,
