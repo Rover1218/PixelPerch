@@ -754,6 +754,10 @@ Planned for 1.4.3 (the owner's list; not built yet unless it says so):
 - Built already: **Persian and Italian** (pull requests #441 and #510, joined here with the
   30 newer texts, which we wrote; not checked by a native speaker). Persian is laid out
   from right to left like Hebrew: ask `i18n::rtl()`, never for one language.
+- Built already: **Chinese names in Start's list by pinyin** (#581, `launcher/apps.rs`):
+  under A to Z like Latin ones, when Windows or PixelPerch is in Simplified Chinese;
+  elsewhere they share one heading. Windows sorts them by pinyin itself, so the table only
+  has the first character of each letter (measured against a dictionary, see `PINYIN`).
 - Built already, from discussions: **the battery beside the island's clock**
   (`[island] battery`, #546; only where there is one, `shows_battery`, and only with the
   clock, not beside a song. Drawn each minute with the time and when the charger comes or
