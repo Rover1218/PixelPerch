@@ -321,6 +321,7 @@ Looking… Windows may ask for your location first
 Lower shows more of what is behind the island and the dock
 Lyrics and colours while something plays
 Lyrics on closed island
+Lyrics timing
 Magnifier
 Main screen
 Make it…
@@ -335,6 +336,7 @@ Microphone mute
 Microphone on the dock
 Microsoft account
 Middle-click closes an app
+Milliseconds to show lyrics earlier; negative shows them later
 Minimal
 Mirror Windows notifications in the island
 Mobile hotspot

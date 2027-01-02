@@ -702,6 +702,11 @@ pub fn pages() -> Vec<Page> {
                     k!("Keep closed-island lyrics visible instead of shrinking to a thin line"),
                     toggle("music", "pin_closed_lyrics", |c| c.music.pin_closed_lyrics),
                 ),
+                row(
+                    k!("Lyrics timing"),
+                    k!("Milliseconds to show lyrics earlier; negative shows them later"),
+                    slider("music", "lyrics_offset_ms", -5000.0, 5000.0, 100.0, " ms", |c| c.music.lyrics_offset_ms as f32),
+                ),
                 row(k!("Island in the music's colour"), k!("While something plays"), toggle("music", "tint", |c| c.music.tint)),
                 row(k!("Clock while music plays"), k!("On the closed island, between the cover and the bars"), toggle("music", "clock", |c| c.music.clock)),
                 row(k!("Keep a paused song"), k!("It stays on the closed island for 10 minutes, its bars standing still"), toggle("music", "keep_paused", |c| c.music.keep_paused)),

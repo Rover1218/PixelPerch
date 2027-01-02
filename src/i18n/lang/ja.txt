@@ -877,3 +877,5 @@ It is there already.	すでに追加されています。
 Switch tabs by pointing	ポインターを置いてタブを切り替え
 How long the pointer rests on a tab before it opens; 0 is off	タブが開くまでポインターを置いておく時間。0 でオフ
 No internet	インターネットなし
+Lyrics timing	歌詞のタイミング
+Milliseconds to show lyrics earlier; negative shows them later	歌詞を早めに表示するミリ秒。負の値では遅く表示します

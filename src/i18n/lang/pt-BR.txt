@@ -877,3 +877,5 @@ It is there already.	Já está lá.
 Switch tabs by pointing	Trocar de guia ao apontar
 How long the pointer rests on a tab before it opens; 0 is off	Quanto tempo o ponteiro fica na guia antes de abri-la; 0 desativa
 No internet	Sem Internet
+Lyrics timing	Sincronização da letra
+Milliseconds to show lyrics earlier; negative shows them later	Milissegundos para mostrar a letra antes; negativo mostra depois

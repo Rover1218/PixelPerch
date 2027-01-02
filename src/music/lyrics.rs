@@ -125,15 +125,56 @@ fn strip_noise(s: &str) -> String {
     out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// Bracketed endings that name a version of the song, not the song itself:
+/// "(#23 Mix)", "(TV Size)", "[Remix]". Only at the very end, so a bracket
+/// that is part of the title stays.
+fn strip_version_suffix(title: &str) -> String {
+    let mut t = title.trim().to_string();
+    loop {
+        let Some(open) = t.rfind(['(', '[', '（', '【']) else { break };
+        let close = match t[open..].chars().next() {
+            Some('(') => ')',
+            Some('[') => ']',
+            Some('（') => '）',
+            _ => '】',
+        };
+        if !t.ends_with(close) {
+            break;
+        }
+        let inner = t[open..].to_lowercase();
+        let version = ["mix", "version", "ver.", "tv size", "remix", "edit", "single"]
+            .iter()
+            .any(|w| inner.contains(w));
+        if !version {
+            break;
+        }
+        t.truncate(open);
+        t = t.trim_end().to_string();
+    }
+    t
+}
+
+/// "Song feat. Someone" and "Artist ft. Someone" without the guest: LRCLIB
+/// usually files the song under the main artist alone.
+fn strip_featured(s: &str) -> String {
+    let lower = s.to_ascii_lowercase();
+    for mark in [" feat. ", " feat ", " ft. ", " ft ", " featuring "] {
+        if let Some(i) = lower.find(mark) {
+            return s[..i].trim_end().to_string();
+        }
+    }
+    s.to_string()
+}
+
 /// Song and artist from a video-style title: "Artist - Song (Official
 /// Video)" by channel "ArtistVEVO" becomes ("Song", "Artist"). Used for a
 /// second search when the plain title and artist find nothing.
 pub fn clean_terms(title: &str, artist: &str) -> (String, String) {
-    let mut t = strip_noise(title);
+    let mut t = strip_featured(&strip_version_suffix(&strip_noise(title)));
     if let Some((left, _)) = t.split_once(" | ") {
         t = left.trim().to_string();
     }
-    let mut a = artist.trim().trim_end_matches(" - Topic").to_string();
+    let mut a = strip_featured(artist.trim().trim_end_matches(" - Topic"));
     if a.len() > 4 && a.to_ascii_lowercase().ends_with("vevo") {
         a.truncate(a.len() - 4);
         a = a.trim().to_string();
@@ -289,6 +330,16 @@ mod tests {
         let (song, artist) = clean_terms("Ada — June - Live (Official Audio)", "channel");
         assert_eq!(artist, "Ada");
         assert_eq!(song, "June - Live");
+    }
+
+    #[test]
+    fn version_suffixes_and_guests_are_cleaned_for_a_second_search() {
+        let c = |t: &str, a: &str| clean_terms(t, a);
+        assert_eq!(c("U&I(#23 Mix)", "Ho-kago Tea Time"), ("U&I".into(), "Ho-kago Tea Time".into()));
+        assert_eq!(c("Song (TV Size)", "Artist"), ("Song".into(), "Artist".into()));
+        assert_eq!(c("Song feat. Guest", "Artist ft. Guest"), ("Song".into(), "Artist".into()));
+        assert_eq!(c("Song (Birthday Mix) [HD]", "Artist"), ("Song".into(), "Artist".into()));
+        assert_eq!(c("Song (Reprise)", "Artist"), ("Song (Reprise)".into(), "Artist".into()));
     }
 
     #[test]

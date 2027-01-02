@@ -877,3 +877,5 @@ It is there already.	Das ist schon da.
 Switch tabs by pointing	Tabs durch Zeigen wechseln
 How long the pointer rests on a tab before it opens; 0 is off	Verweildauer des Zeigers auf einem Tab, bevor er sich öffnet; 0 = aus
 No internet	Kein Internet
+Lyrics timing	Songtext-Timing
+Milliseconds to show lyrics earlier; negative shows them later	Millisekunden, um Songtexte früher zu zeigen; negativ zeigt sie später

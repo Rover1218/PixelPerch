@@ -878,3 +878,5 @@ It is there already.	זה כבר שם.
 Switch tabs by pointing	מעבר בין כרטיסיות בהצבעה
 How long the pointer rests on a tab before it opens; 0 is off	כמה זמן המצביע נח על כרטיסייה לפני שהיא נפתחת; 0 = כבוי
 No internet	אין אינטרנט
+Lyrics timing	תזמון מילים
+Milliseconds to show lyrics earlier; negative shows them later	מילישניות להצגת המילים מוקדם יותר; ערך שלילי מציג מאוחר יותר

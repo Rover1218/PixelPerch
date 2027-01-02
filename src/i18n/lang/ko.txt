@@ -877,3 +877,5 @@ It is there already.	이미 있습니다.
 Switch tabs by pointing	가리켜서 탭 전환
 How long the pointer rests on a tab before it opens; 0 is off	탭이 열리기 전 포인터를 올려 둘 시간, 0은 끔
 No internet	인터넷 없음
+Lyrics timing	가사 타이밍
+Milliseconds to show lyrics earlier; negative shows them later	가사를 일찍 표시할 밀리초; 음수는 늦게 표시합니다

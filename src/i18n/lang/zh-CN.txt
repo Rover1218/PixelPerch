@@ -877,3 +877,5 @@ It is there already.	已经有了。
 Switch tabs by pointing	指向即切换标签页
 How long the pointer rests on a tab before it opens; 0 is off	指针在标签页上停留多久后打开；0 为关闭
 No internet	无 Internet
+Lyrics timing	歌词校准
+Milliseconds to show lyrics earlier; negative shows them later	提前显示歌词的毫秒数；负数则延后显示

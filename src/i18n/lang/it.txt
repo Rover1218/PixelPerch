@@ -878,3 +878,5 @@ under 1 min	meno di 1 min
 {}d	{}g
 {}h	{}h
 {}m	{}m
+Lyrics timing	Sincronizzazione del testo
+Milliseconds to show lyrics earlier; negative shows them later	Millisecondi di anticipo del testo; un valore negativo lo mostra più tardi

@@ -426,6 +426,9 @@ pub struct MusicCfg {
     pub closed_lyrics: bool,
     /// Keep lyrics visible over maximised windows.
     pub pin_closed_lyrics: bool,
+    /// Shift synced lyrics by this many milliseconds: positive shows them
+    /// earlier, for lyrics whose timestamps run late.
+    pub lyrics_offset_ms: i32,
     /// The island takes on the music's colour while it plays.
     pub tint: bool,
     /// The player the island follows when several have music: its
@@ -1679,6 +1682,12 @@ dodge = \"off\"").unwrap().island.dodge, Dodge::Off);
     fn a_paused_song_is_kept_only_when_chosen() {
         assert!(!parse("").unwrap().music.keep_paused);
         assert!(parse("[music]\nkeep_paused = true\n").unwrap().music.keep_paused);
+    }
+
+    #[test]
+    fn lyrics_offset_defaults_to_zero_and_parses() {
+        assert_eq!(parse("").unwrap().music.lyrics_offset_ms, 0);
+        assert_eq!(parse("[music]\nlyrics_offset_ms = 3000\n").unwrap().music.lyrics_offset_ms, 3000);
     }
 
     #[test]

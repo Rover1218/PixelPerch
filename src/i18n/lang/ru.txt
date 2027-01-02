@@ -877,3 +877,5 @@ It is there already.	Уже добавлено.
 Switch tabs by pointing	Переключать вкладки наведением
 How long the pointer rests on a tab before it opens; 0 is off	Сколько держать указатель на вкладке до открытия; 0 — выкл.
 No internet	Нет интернета
+Lyrics timing	Сдвиг текста
+Milliseconds to show lyrics earlier; negative shows them later	Миллисекунды, чтобы показывать текст раньше; отрицательное значение — позже

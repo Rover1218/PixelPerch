@@ -878,3 +878,5 @@ under 1 min	کمتر از ۱ دقیقه
 {}d	{}ر
 {}h	{}س
 {}m	{}د
+Lyrics timing	زمان‌بندی متن ترانه
+Milliseconds to show lyrics earlier; negative shows them later	چند میلی‌ثانیه متن ترانه زودتر نشان داده شود؛ عدد منفی آن را دیرتر نشان می‌دهد

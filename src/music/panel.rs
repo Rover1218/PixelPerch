@@ -396,6 +396,9 @@ fn draw_seek(p: &mut Painter, r: RectF, frac: f32, phase: Option<f32>, accent: R
 
 /// Lyrics kept for this many recent tracks.
 const LYRICS_CACHE: usize = 20;
+/// A "no lyrics" answer is only kept this long: one failed lookup (a network
+/// error, a slow answer) must not hide lyrics for the whole session.
+const LYRICS_MISS_MS: u64 = 5 * 60 * 1000;
 
 type TrackKey = (String, String);
 
@@ -501,8 +504,10 @@ pub struct MusicPanel {
     /// A paused song stays on the closed island, and since when it is paused.
     keep_paused: bool,
     paused_at: Option<u64>,
-    /// Recent tracks' lyrics (empty = looked up, none found).
-    lyrics: VecDeque<(TrackKey, Vec<LyricLine>)>,
+    lyrics_offset_ms: i32,
+    /// Recent tracks' lyrics and when they were fetched (empty = looked up,
+    /// none found then; retried once the miss is old enough).
+    lyrics: VecDeque<(TrackKey, Vec<LyricLine>, u64)>,
     lyrics_pending: Option<TrackKey>,
     /// The last button pressed and when, for its fading glow.
     pressed: Option<(MusicAction, u64)>,
@@ -540,6 +545,7 @@ impl MusicPanel {
             pin_closed_lyrics: false,
             keep_paused: false,
             paused_at: None,
+            lyrics_offset_ms: 0,
             lyrics: VecDeque::new(),
             lyrics_pending: None,
             pressed: None,
@@ -642,7 +648,15 @@ impl MusicPanel {
     }
 
     fn lines_for(&self, key: &TrackKey) -> Option<&Vec<LyricLine>> {
-        self.lyrics.iter().find(|(k, _)| k == key).map(|(_, l)| l)
+        self.lyrics.iter().find(|(k, _, _)| k == key).map(|(_, l, _)| l)
+    }
+
+    /// Whether a cached answer is still good: found lyrics always are, a
+    /// miss only for a while.
+    fn lyrics_fresh(&self, key: &TrackKey, now: u64) -> bool {
+        self.lyrics.iter().find(|(k, _, _)| k == key).is_some_and(|(_, lines, at)| {
+            !lines.is_empty() || now.saturating_sub(*at) < LYRICS_MISS_MS
+        })
     }
 
     /// Asks LRCLIB once per track, only when lyrics are turned on.
@@ -652,16 +666,25 @@ impl MusicPanel {
         self.pin_closed_lyrics = ctx.cfg.music.pin_closed_lyrics;
         // The thin line has no room for a song.
         self.keep_paused = ctx.cfg.music.keep_paused && !ctx.cfg.island.music_line;
+        self.lyrics_offset_ms = ctx.cfg.music.lyrics_offset_ms;
         let Some(s) = &self.snap else { return };
         if !self.lyrics_on || s.title.is_empty() {
             return;
         }
         let key = (s.title.clone(), s.artist.clone());
-        if self.lines_for(&key).is_some() || self.lyrics_pending.as_ref() == Some(&key) {
+        let now = unsafe { GetTickCount64() };
+        if self.lyrics_fresh(&key, now) || self.lyrics_pending.as_ref() == Some(&key) {
             return;
         }
+        self.lyrics.retain(|(k, _, _)| k != &key);
         self.lyrics_pending = Some(key.clone());
         fetch(ctx.tx.clone(), TrackQuery { key, album: s.album.clone(), duration_ms: s.duration_ms });
+    }
+
+    /// The position lyrics are picked at: the player's, shifted by the
+    /// configured offset so late timestamps can be brought forward.
+    fn lyric_pos(&self, pos_ms: u64) -> u64 {
+        (pos_ms as i64 + i64::from(self.lyrics_offset_ms)).max(0) as u64
     }
 
     /// The current and next lyric lines, when lyrics are on and known.
@@ -670,7 +693,8 @@ impl MusicPanel {
             return None;
         }
         let lines = self.lines_for(&(s.title.clone(), s.artist.clone()))?;
-        let i = current_line(lines, pos_ms)?;
+        let pos = self.lyric_pos(pos_ms);
+        let i = current_line(lines, pos)?;
         let next = lines.get(i + 1).map(|l| l.text.clone()).unwrap_or_default();
         Some((lines[i].text.clone(), next))
     }
@@ -931,10 +955,11 @@ impl Panel for MusicPanel {
                 if self.lyrics_pending.as_ref() == Some(key) {
                     self.lyrics_pending = None;
                 }
+                self.lyrics.retain(|(k, _, _)| k != key);
                 if self.lyrics.len() >= LYRICS_CACHE {
                     self.lyrics.pop_front();
                 }
-                self.lyrics.push_back((key.clone(), lines.clone()));
+                self.lyrics.push_back((key.clone(), lines.clone(), unsafe { GetTickCount64() }));
                 true
             }
             _ => false,
@@ -969,7 +994,7 @@ impl Panel for MusicPanel {
         } else {
             None
         };
-        let (lyric, next_lyric_ms) = lines.map(|l| live_lyric(l, estimate_position(s, now_ms()))).unwrap_or((None, None));
+        let (lyric, next_lyric_ms) = lines.map(|l| live_lyric(l, self.lyric_pos(estimate_position(s, now_ms())))).unwrap_or((None, None));
         Some(Live {
             art: self.art.clone(),
             color: self.art_accent.unwrap_or(Rgba(0xFF, 0xFF, 0xFF, 0xFF)),
@@ -1101,7 +1126,7 @@ mod tests {
         assert!(live.lyric.is_none());
         m.snap.as_mut().unwrap().title = "Another song".into();
         assert!(!m.live().unwrap().has_lyrics);
-        m.lyrics.push_back((("Another song".into(), "The Paper Lanterns".into()), Vec::new()));
+        m.lyrics.push_back((("Another song".into(), "The Paper Lanterns".into()), Vec::new(), 0));
         assert!(!m.live().unwrap().has_lyrics);
     }
 
@@ -1288,7 +1313,7 @@ mod tests {
         m.volume = Some((0.62, false));
         m.lyrics_on = true;
         let line = |at_ms, text: &str| LyricLine { at_ms, text: text.into() };
-        m.lyrics.push_back((("Evening over the hills".into(), "The Paper Lanterns".into()), vec![line(80_000, "And the lights come on below"), line(88_000, "One by one by one")]));
+        m.lyrics.push_back((("Evening over the hills".into(), "The Paper Lanterns".into()), vec![line(80_000, "And the lights come on below"), line(88_000, "One by one by one")], 0));
         m
     }
 

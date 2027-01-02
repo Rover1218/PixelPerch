@@ -877,3 +877,5 @@ It is there already.	Đã có rồi.
 Switch tabs by pointing	Chuyển tab bằng cách trỏ chuột
 How long the pointer rests on a tab before it opens; 0 is off	Thời gian con trỏ dừng trên tab trước khi mở; 0 là tắt
 No internet	Không có Internet
+Lyrics timing	Căn thời gian lời bài hát
+Milliseconds to show lyrics earlier; negative shows them later	Số mili giây hiện lời sớm hơn; số âm thì hiện muộn hơn
