@@ -1735,7 +1735,10 @@ impl Host {
                             self.open_windows_ui(i, shortcuts::ShellUi::QuickLinks);
                         }
                     }
-                    RightMenu::Task(g) => self.task_menu(i, g),
+                    RightMenu::Task(g) => {
+                        let shift = (wp.0 as u32 & windows::Win32::System::SystemServices::MK_SHIFT.0) != 0;
+                        self.task_menu(i, g, shift);
+                    }
                     RightMenu::Tray(k) => self.click_tray(i, k, msg),
                     RightMenu::Bin => self.bin_menu(i),
                     RightMenu::Nothing => {}

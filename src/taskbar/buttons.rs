@@ -733,7 +733,7 @@ impl Host {
 
     /// Right click on app `g`: Jump List (if any), launch new window, pin or
     /// unpin, and close its windows.
-    pub(super) fn task_menu(&mut self, i: usize, g: usize) {
+    pub(super) fn task_menu(&mut self, i: usize, g: usize, shift: bool) {
         let Some(group) = self.bar_groups(i).get(g).cloned() else { return };
         let key = group.key.clone();
         let jl = jumplist::load_for_group(self.first_window(&group), self.pin_entry(&group).as_deref());
@@ -743,9 +743,6 @@ impl Host {
         // Windows lets nobody but an administrator close or end those of a
         // program run as one: not offered, rather than doing nothing (#281).
         let closable = group.windows.iter().filter(|w| !winwatch::is_administrators(**w)).count();
-        let shift = unsafe {
-            windows::Win32::UI::Input::KeyboardAndMouse::GetKeyState(i32::from(windows::Win32::UI::Input::KeyboardAndMouse::VK_SHIFT.0)) < 0
-        };
         // Only looked for with Shift: the shell is asked, which takes a moment.
         let folder_target = shift.then(|| self.program_of(&group)).flatten();
         let base_lines = task_lines(group.pin.is_some(), closable, windows_offers_end_task(), folder_target.is_some());
@@ -821,7 +818,7 @@ impl Host {
 
     /// The program file behind an app on the dock; none for apps from the Store.
     fn program_of(&self, group: &Group) -> Option<String> {
-        self.pin_entry(group).as_deref().and_then(pins::program_file).or_else(|| {
+        self.pin_entry(group).as_deref().and_then(pins::program_file).filter(|p| std::path::Path::new(p).is_file()).or_else(|| {
             self.first_window(group)
                 .filter(|w| !w.aumid.as_deref().is_some_and(|id| id.contains('!')) && !w.exe.to_ascii_lowercase().contains("\\windowsapps\\"))
                 .and_then(|w| pins::program_file(&w.exe))
