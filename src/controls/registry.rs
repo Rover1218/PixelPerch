@@ -4,7 +4,7 @@ use std::os::windows::process::CommandExt;
 use std::process::{Command, Stdio};
 
 use windows::Win32::Foundation::ERROR_SUCCESS;
-use windows::Win32::System::Registry::{HKEY_CURRENT_USER, REG_BINARY, REG_DWORD, REG_VALUE_TYPE, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegGetValueW, RegSetKeyValueW};
+use windows::Win32::System::Registry::{HKEY_CURRENT_USER, REG_BINARY, REG_DWORD, REG_VALUE_TYPE, RRF_RT_REG_DWORD, RegGetValueW, RegSetKeyValueW};
 use windows::Win32::System::Threading::CREATE_NO_WINDOW;
 use windows::core::PCWSTR;
 
@@ -16,14 +16,6 @@ pub fn read_number(key: PCWSTR, name: PCWSTR) -> Option<u32> {
     let mut len = 4u32;
     let r = unsafe { RegGetValueW(HKEY_CURRENT_USER, key, name, RRF_RT_REG_DWORD, None, Some((&mut v as *mut u32).cast()), Some(&mut len)) };
     (r == ERROR_SUCCESS).then_some(v)
-}
-
-/// Whether a text of the user's is exactly `text` (up to 31 characters).
-pub fn text_is(key: PCWSTR, name: PCWSTR, text: &str) -> bool {
-    let mut buf = [0u16; 32];
-    let mut len = size_of_val(&buf) as u32;
-    let r = unsafe { RegGetValueW(HKEY_CURRENT_USER, key, name, RRF_RT_REG_SZ, None, Some(buf.as_mut_ptr().cast()), Some(&mut len)) };
-    r == ERROR_SUCCESS && buf.iter().take_while(|c| **c != 0).copied().eq(text.encode_utf16())
 }
 
 pub fn write_number(key: PCWSTR, name: PCWSTR, v: u32) -> Result<(), String> {

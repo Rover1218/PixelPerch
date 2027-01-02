@@ -2,8 +2,7 @@
 //! new window). Windows' own taskbar keeps these keys even while hidden and
 //! counts by its own order, so a low-level keyboard hook on its own thread
 //! takes them first. The Windows key by itself and Win+S are taken too while
-//! they open the dock's own Start and Search (`want`), and so is the Copilot
-//! key where Windows' settings have it open Search. Every other key passes
+//! they open the dock's own Start and Search (`want`). Every other key passes
 //! straight through.
 
 use std::cell::Cell;
@@ -15,16 +14,14 @@ use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::{GetCurrentThread, GetCurrentThreadId, SetThreadPriority, THREAD_PRIORITY_TIME_CRITICAL};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, SendInput, VIRTUAL_KEY, VK_CONTROL, VK_F23,
-    VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
+    GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, SendInput, VIRTUAL_KEY, VK_CONTROL, VK_LWIN,
+    VK_MENU, VK_RWIN, VK_SHIFT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, GetMessageW, HC_ACTION, KBDLLHOOKSTRUCT, LLKHF_INJECTED, LLKHF_UP, MSG, PM_NOREMOVE, PeekMessageW, PostMessageW,
     PostThreadMessageW, SetWindowsHookExW, UnhookWindowsHookEx, WH_KEYBOARD_LL, WM_QUIT,
 };
-use windows::core::w;
 
-use crate::controls::registry;
 use crate::events::{WM_APP_LAUNCHER, WM_APP_NUMBER};
 
 /// `WM_APP_LAUNCHER`'s wParam: our own Start, or Search.
@@ -63,18 +60,6 @@ pub fn number(vk: u32, m: Mods) -> Option<usize> {
 /// Whether `vk` asks for Search: S or Q with Win alone, as in Windows.
 fn is_search(vk: u32, m: Mods) -> bool {
     (vk == u32::from(b'S') || vk == u32::from(b'Q')) && m.win && !m.other && !m.shift
-}
-
-/// Whether it is the Copilot key of newer keyboards, which says Win+Shift+F23.
-fn is_copilot(vk: u32, m: Mods) -> bool {
-    vk == u32::from(VK_F23.0) && m.win && m.shift && !m.other
-}
-
-/// Whether that key opens Search by Windows' settings (Personalisation, Text
-/// input). It can also open Copilot or another app, which isn't ours to take
-/// (#574). Read when it is pressed: nothing says when it changes.
-fn copilot_opens_search() -> bool {
-    registry::text_is(w!(r"Software\Microsoft\Windows\Shell\BrandedKey"), w!("BrandedKeyChoiceType"), "Search")
 }
 
 /// Whether the Windows key was pressed and let go with nothing in between.
@@ -230,7 +215,7 @@ unsafe extern "system" fn hook_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESUL
             return LRESULT(1);
         }
         let digit = (u32::from(b'1')..=u32::from(b'9')).contains(&k.vkCode);
-        let search = WANT_SEARCH.load(Ordering::Relaxed) && [u32::from(b'S'), u32::from(b'Q'), u32::from(VK_F23.0)].contains(&k.vkCode);
+        let search = WANT_SEARCH.load(Ordering::Relaxed) && (k.vkCode == u32::from(b'S') || k.vkCode == u32::from(b'Q'));
         if real && (digit || search) {
             let held = HELD.load(Ordering::Relaxed) == k.vkCode;
             if up {
@@ -251,7 +236,7 @@ unsafe extern "system" fn hook_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESUL
                     tell(WM_APP_NUMBER, n, isize::from(m.shift));
                     return LRESULT(1);
                 }
-                if is_search(k.vkCode, m) || (is_copilot(k.vkCode, m) && copilot_opens_search()) {
+                if is_search(k.vkCode, m) {
                     HELD.store(k.vkCode, Ordering::Relaxed);
                     press_nothing();
                     tell(WM_APP_LAUNCHER, ASKS_SEARCH, 0);
@@ -303,18 +288,6 @@ mod tests {
         assert!(!is_search(u32::from(b'S'), Mods { shift: true, ..win }));
         assert!(!is_search(u32::from(b'S'), Mods::default()));
         assert!(!is_search(u32::from(b'A'), win));
-    }
-
-    #[test]
-    fn the_copilot_key_is_win_shift_and_f23() {
-        let f23 = u32::from(VK_F23.0);
-        let copilot = Mods { win: true, shift: true, other: false };
-        assert!(is_copilot(f23, copilot));
-        // F23 by itself or in another shortcut, and Win+Shift+S, are not it.
-        assert!(!is_copilot(f23, Mods::default()));
-        assert!(!is_copilot(f23, Mods { shift: false, ..copilot }) && !is_copilot(f23, Mods { other: true, ..copilot }));
-        assert!(!is_copilot(u32::from(b'S'), copilot));
-        assert!(!is_search(f23, copilot), "what it opens is asked first");
     }
 
     #[test]
