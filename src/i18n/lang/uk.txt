@@ -1,0 +1,858 @@
+# PixelPerch translations: Українська (Ukrainian) (uk)
+#
+# One entry per line: the English text, exactly as in keys.txt, then ONE TAB, then the translation.
+# Keep every {} : a number or a name goes there. Keep product names and keyboard shortcuts unchanged.
+# Lines starting with # are comments. Text with no line here shows in English.
+# Don't translate PixelPerch, Windows, or names of other products.
++{} background	+{} фон
++{} more	+{} ще
+0 min	0 хв
+1 event	1 подія
+1 year	1 рік
+2 weeks	2 тижні
+2 years	2 роки
+3 months	3 місяці
+7 days	7 днів
+A note before events	Примітка перед початком заходів
+A thin strip at the end of the dock	Тонка смужка на краю дока
+AI	ШІ
+AI apps on this PC, a website, or any program	Застосунки ШІ на цьому ПК, вебсайт або будь-яка програма
+About this PC	Про цей ПК
+Accent colour	Акцентний колір
+Accessibility	Доступність
+Account settings	Налаштування облікового запису
+Activation	Активація
+Add a reminder, e.g. Meeting 15:30	Додати нагадування, наприклад: «Зустріч о 15:30»
+Add a task, e.g. Pay rent friday	Додати завдання, наприклад: «Оплатити оренду friday»
+Add a time, like 6pm or tomorrow	Вкажіть час, наприклад, 6pm або tomorrow
+Add your own	Додайте своє
+Airplane mode	Режим «У літаку»
+All	Усі
+All apps	Усі застосунки
+All day	Цілий день
+Allow it in Windows Settings › Privacy & security › Notifications	Увімкніть цю функцію в параметрах Windows › Конфіденційність і безпека › Сповіщення
+Alt+Space	Alt+Space
+Alt+Tab shows	Alt+Tab показує
+Alt+`	Alt+`
+Always	Завжди
+Always show clock in fullscreen	Завжди відображати годинник у повноекранному режимі
+Animation speed	Швидкість анімації
+Anime	Аніме
+App	Застосунок
+Appearance	Зовнішній вигляд
+Apps	Застосунки
+Apps listed in the Task Manager tab	Застосунки на вкладці «Диспетчер завдань»
+Apps not kept	Застосунки, які не зберігаються
+Apps on each screen	Застосунки на кожному екрані
+Apps show up here once they play something.	Застосунки з’являються тут, щойно вони щось відтворюють.
+Apps, Windows settings and your files, by name	Застосунки, параметри Windows і файли — за назвою
+Area	Площа
+Assistants	Асистенти
+Auto	Авто
+Auto-hide	Автоматичне приховування
+Automatic	Автоматичний
+Back	Назад
+Background	Фон
+Backup	Резервне копіювання
+Battery on the dock	Індикатор акумулятора на доку
+Battery opens	Натискання піктограми акумулятора відкриває елементи керування PixelPerch на острівці або швидкі налаштування Windows
+Behaviour	Поведінка
+Black	Чорний
+Bluetooth	Bluetooth
+Bluetooth and devices	Bluetooth та пристрої
+Bluetooth devices	Пристрої Bluetooth
+Bluetooth devices disconnecting	Відключення пристроїв Bluetooth
+Bluetooth is off	Bluetooth вимкнено
+Bottom	Внизу
+Brightness	Яскравість
+Brightness can't be changed on this screen	На цьому екрані неможливо змінити яскравість
+Built-in screen	Вбудований екран
+Busy	Зайнятий
+CPU	Процесор
+Calendar	Календар
+Calm	Спокій
+Camera	Камера
+Can't be read	Неможливо прочитати
+Cancel	Скасувати
+Caps Lock	Caps Lock
+Cast	Трансляція
+Centred	По центру
+Change	Змінити
+Changing…	Змінюється…
+Check for updates	Перевірити наявність оновлень
+Checking the link…	Перевіряю посилання…
+Choose files	Виберіть файли
+City	Місто
+Clear	Очистити
+Clear all	Очистити все
+Clear all?	Відхилити всі сповіщення?
+Clear sky	Ясне небо
+Clear unpinned?	Видалити всі незакріплені елементи?
+Clear?	Очистити історію?
+Click	Натисніть
+Click here to give it a star on GitHub	Натисніть тут, щоб поставити оцінку на GitHub
+Click here to rate it in the Microsoft Store	Натисніть тут, щоб поставити оцінку в Microsoft Store
+Click one to show or hide it in the AI tab	Натисніть, щоб показати або приховати застосунок на вкладці «ШІ»
+Click to add	Натисніть, щоб додати
+Clicking an item also pastes it where you were typing	Якщо натиснути на елемент, він також вставляється в те місце, де ви вводили текст
+Clipboard	Буфер обміну
+Clipboard history	Історія буфера обміну
+Clipboard history, screenshots and wallpapers	Історія буфера обміну, знімки екрана та фонові зображення
+Clipboard settings	Налаштування буфера обміну
+Clock	Годинник
+Clock on the dock	Годинник на доку
+Clock size	Розмір годинника
+Clock while music plays	Годинник під час відтворення музики
+Close	Закрити
+Close after leaving	Закрити після виходу
+Close all windows	Закрити всі вікна
+Close window	Закрити вікно
+Closed corners	Закриті кути
+Closed height	Висота у складеному стані
+Closed width	Ширина у складеному стані
+Closing…	Завершення…
+Cloud storage	Хмарне сховище
+Cloudy	Хмарно
+Color filters	Кольорові фільтри
+Colors	Кольори
+Colours of the island	Кольори острівця
+Compact status icons	Компактні піктограми стану
+Connect	Підключитися
+Connected	Підключено
+Connected, secured	Підключено, захищено
+Convert	Перетворити
+Convert files	Конвертувати файли
+Converted	Перетворено
+Copied, and kept in the Tools tab	Скопійовано та збережено на вкладці «Інструменти»
+Copy	Копіювати
+Copy screenshots	Скопіювати скріншоти
+Copy text, links, pictures or files and they show up here	Скопіюйте текст, посилання, зображення або файли — і вони з’являться тут
+Copy the ICS link, then press Paste link.	Скопіюйте посилання ICS, а потім натисніть «Вставити посилання».
+Copy the link, then press Paste link.	Скопіюйте посилання, а потім натисніть «Вставити посилання».
+Copy “Secret address in iCal format”, then press Paste link.	Скопіюйте «Прихована адреса у форматі iCal», а потім натисніть «Вставити посилання».
+Couldn't be opened	Не вдалося відкрити
+Couldn't keep a copy of your own wallpaper, so nothing was changed	Не вдалося зберегти копію ваших власних шпалер, тому нічого не змінилося
+Couldn't save the picture	Не вдалося зберегти зображення
+Couldn't save the picture: {}	Не вдалося зберегти зображення: {}
+Counts an app's new notifications on its icon	Підраховує кількість нових сповіщень застосунку на його іконці
+Ctrl+Print Screen	Ctrl+Print Screen
+Ctrl+Shift+S	Ctrl+Shift+S
+Ctrl+Shift+Space	Ctrl+Shift+Пробіл
+Ctrl+Space	Ctrl+Пробіл
+Cut	Вирізати
+DISK	DISK
+Daily	Щодня
+Data & about	Дані та інформація
+Data folder	Папка «Дані»
+Data usage	Використання даних
+Date and time	Дата та час
+Date on the island's clock	Дата на годиннику острівця
+Day and month	День і місяць
+Default apps	Стандартні програми
+Delete it?	Видалити?
+Delete settings and history too	Видалити також налаштування та історію
+Desktop PCs only	Тільки настільні ПК
+Device Manager	Диспетчер пристроїв
+Disconnect	Відключити
+Disconnected	Відключено
+Disk Management	Управління дисками
+Display	Дисплей
+Do not disturb	Не турбувати
+Do you like PixelPerch?	Вам подобається PixelPerch?
+Down and up beside the icon, every second	Вниз і вгору поруч із іконою, кожну секунду
+Drag all	Виділити все
+Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	Проведіть курсором по області або клацніть у вікні  ·  Клавіша Enter виділяє все  ·  Esc
+Drive {}	Диск {}
+Drives	Накопичувачі
+Drizzle	Мряка
+Drop files here	Перетягніть файли сюди
+Drop pictures, videos or documents here	Завантажте тут фотографії, відео або документи
+Duplicate	Дублікат
+Dynamic Island and dock	Dynamic Island і док
+Empty Recycle Bin	Очистити кошик
+Empty pill	Порожня таблетка
+End	Кінець
+End task	Завершити завдання
+Energy saver	Енергозберігаючий пристрій
+Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes	Enter — відкрити  ·  Ctrl+Enter — показати папку  ·  Esc — закрити
+Environment variables	Змінні середовища
+Events from the calendars you use	Події з календарів, якими ви користуєтеся
+Every screen	Кожен екран
+Everything that changed in each version	Усі зміни в кожній версії
+Export	Експорт
+Extend	Розгорнути
+Fetched from LRCLIB using only the song title and artist	Отримано з LRCLIB лише за назвою пісні та виконавцем
+File shelf	Полиця файлів
+Files	Файли
+Find an app	Знайти застосунок
+Find “Calendar Subscription URL” (or a project's “Project calendar feed”).	Знайдіть «URL-адресу підписки на календар» (або «Канал календаря проєкту»).
+Fit	Підходить
+Fitted to its apps, or along the whole edge like Windows' taskbar	Розміщується у його застосункух або вздовж усього краю, як панель завдань у Windows
+Floating	Плавучий
+Floating shape only	Тільки плаваюча форма
+Fog	Туман
+Folder	Папка
+Folder with 1 item	Папка з 1 елементом
+Folder with 10,000 items or more	Папка, що містить 10 000 або більше елементів
+Folder with {} items	Папка з {} елементами
+Follow mouse	Слідувати за курсором миші
+Fonts	Шрифти
+For the weather in the Widgets tab	Про погоду на вкладці «Віджети»
+Force end	Примусове завершення
+Forest	Ліс
+Found 1 event in {} ✓	Знайдено 1 подію в {} ✓
+Found {} events in {} ✓	Знайдено {} подій у {} ✓
+Frequent	Часті
+From the section you switch "Daily" on for in the Wallpapers tab	У розділі, де ви вмикаєте опцію «Щодня» на вкладці «Шпалери»
+From the top	З самого початку
+Full over maximised windows	Повні вікна з максимальною площею
+Full width	На всю ширину
+GPU	Графічний процесор
+Game Mode	Ігровий режим
+Games and videos get the whole screen	Ігри та відео займають весь екран
+Gap from edge	Відстань від краю
+Gap from top	Відстань від верхнього краю
+General	Загальні відомості
+Get LibreOffice	Завантажте LibreOffice
+Getting today's pictures…	Завантажую сьогоднішні фотографії…
+Ghibli	«Гіблі»
+GitHub couldn't be asked	GitHub не можна було запитати
+Glass	Скло
+Good afternoon, {}	Добрий день, {}
+Good evening, {}	Добрий вечір, {}
+Good morning, {}	Доброго ранку, {}
+Google Calendar, Outlook or Todoist, by their secret link	Google Calendar, Outlook або Todoist — за їхнім секретним посиланням
+Graphite	Графіт
+Group Policy	Групова політика
+Hang from the edge like the notch, or float above it	Висіти на краю, як на виїмці, або парити над ним
+Hanging	Підвішування
+Hanging joins the top edge like a laptop notch	Підвісна конструкція приєднується до верхнього краю, як виріз у ноутбуці
+Heavy rain	Сильний дощ
+Hibernate	Гібернація
+Hidden	Приховано
+Hidden (password). Click to copy it again.	Приховано (пароль). Натисніть, щоб скопіювати його ще раз.
+Hidden on screen and encrypted for your Windows account	Приховано на екрані та зашифровано для вашого облікового запису Windows
+Hide in fullscreen	Приховати у повноекранному режимі
+Hide the dock	Сховати док
+Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	Під час увімкнення приховує панель завдань Windows. Щоб відобразити панель завдань Windows, клацніть правою кнопкою миші на док-панелі.
+Hold it down and drag	Утримуйте кнопку та перетягніть
+Hover	Навести курсор
+How fast the dock moves	Швидкість руху дока
+How large the app icons are	Який розмір мають іконки застосунків
+How long the pointer rests before it opens	Як довго покажчик залишається на місці, перш ніж відкритися
+How long volume, caps lock… popups stay	Як довго відображаються спливаючі вікна гучності, Caps Lock тощо
+How quickly the island opens and closes	Швидкість відкриття та закриття острівця
+How thick the dock is	Товщина дока
+How thick the line is over maximised windows	Якою є товщина лінії над вікнами, що розгорнуті на весь екран
+IME mode	Режим IME
+Icon alignment	Вирівнювання піктограм
+Icon size	Розмір піктограми
+Icon zoom	Збільшення іконки
+Icons by the clock	Піктограми біля годинника
+Icons grow under the pointer	Під курсором з’являються піктограми
+Icons on a side dock	Піктограми на бічному доку
+Images	Зображення
+In Explorer and on the desktop; arrow keys go on, Space or Esc closes	У Провіднику та на робочому столі: клавіші зі стрілками — для переходу вперед, клавіші «Пробіл» або «Esc» — для закриття
+In {} days	Через {} днів
+Install	Встановити
+Install and restart	Встановити та перезапустити
+Install update	Встановити оновлення
+Installed apps	Встановлені програми
+Installing. Windows asks for your permission for notifications…	Встановлення. Windows запитує ваш дозвіл на отримання сповіщень…
+Installing…	Встановлення…
+Into Word it needs Office or LibreOffice	Для відкриття у Word потрібні Office або LibreOffice
+Into another format	У інший формат
+Island	Острівець
+Island in the music's colour	Острівець у кольорі музики
+It couldn't be put in that folder: {}	Цей файл не вдалося помістити в цю папку: {}
+It couldn't be saved	Його не вдалося врятувати
+It couldn't be started: {}	Не вдалося запустити: {}
+It is in the AI tab already.	Цей застосунок уже є на вкладці «ШІ».
+It is in {}	Це знаходиться в {}
+It opens PixelPerch's Start, and Win+S its Search, where chosen above	Ця комбінація відкриває меню «Пуск» у PixelPerch, а Win+S — вікно пошуку, яке було обрано вище
+It starts with Windows, for this account only.	Система запускається під Windows, але лише для цього облікового запису.
+It stays on your PC. Off in Settings, Tabs.	Вона зберігається на вашому ПК. Вимкнути можна в розділі «Налаштування», у вкладці «Вкладки».
+Items to keep	Речі, які слід зберегти
+Its icon and percentage	Його піктограма та відсоток
+Its level; a click opens the volume, the wheel over it turns it	Його рівень; одним клацанням відкривається вікно гучності, а колесо над ним регулює гучність
+Its settings and history are gone too.	Налаштування та історія також зникли.
+Its settings are kept for the next time.	Налаштування зберігаються для наступного разу.
+Keep closed-island lyrics visible instead of shrinking to a thin line	Залишати текст пісні на закритому острівці видимим, а не згортати його до тонкої лінії
+Keep on the shelf	Зберігати на полиці
+Keep password copies	Зберігайте копії паролів
+Keep pill	Зберігайте таблетку
+Keep room for the island	Залиште місце для острівця
+Keep screen time	Слідкуйте за часом, проведеним за екраном
+Keep what you copy	Зберігайте те, що копіюєте
+Keeps the clock pill visible even when a fullscreen app is open	Забезпечує видимість іконки годинника навіть під час роботи повноекранного застосунку
+Kept in the Tools tab	Знаходиться на вкладці «Інструменти»
+Keyboard language	Мова клавіатури
+Language	Мова
+Language and region	Мова та регіон
+Last: {}	Останнє: {}
+Last: {} · {}	Останнє: {} · {}
+Left	Ліворуч
+Length	Довжина
+Less space between the status icons, without smaller icons	Менший проміжок між піктограмами стану, без зменшення розміру піктограм
+LibreOffice couldn't convert that file	LibreOffice не зміг перетворити цей файл
+LibreOffice isn't there any more	LibreOffice більше немає
+LibreOffice took too long	LibreOffice працював занадто довго
+Light	Світло
+Light under the pointer	Світло під вказівником
+Line on Show desktop	Рядок «Показати робочий стіл»
+Links	Посилання
+Live captions	Субтитри в реальному часі
+Loading controls…	Завантаження елементів керування…
+Local Security Policy	Місцева політика безпеки
+Local account	Місцевий обліковий запис
+Location	Місцезнаходження
+Lock	Замок
+Lock screen	Екран блокування
+Look for updates	Слідкуйте за оновленнями
+Looking for apps on this PC…	Шукаю програми на цьому ПК…
+Looking outside…	Дивлюся у вікно…
+Looking…	Шукаю…
+Looking… Windows may ask for your location first	Під час пошуку… Windows може спочатку запитати про ваше місцезнаходження
+Lower shows more of what is behind the island and the dock	Нижче значення — більше видно того, що розташовано за острівцем і доком
+Lyrics and colours while something plays	Тексти пісень і кольори, поки щось грає
+Lyrics on closed island	Текст пісні на закритому острівці
+Lyrics timing	Синхронізація тексту пісень
+Milliseconds to show lyrics earlier; negative shows them later	Мілісекунди, на які показувати текст пісні раніше; від’ємне значення показує його пізніше
+Magnifier	Лупа
+Main screen	Головний екран
+Make it…	Зробіть так, щоб…
+Make them… (one PDF for all)	Створіть їх… (один PDF-файл для всіх)
+Maximised and snapped windows stop below it	Розгорнуті та прив’язані вікна зупиняються нижче цього елемента
+Measuring…	Вимірювання…
+Memory	Пам'ять
+Microphone	Мікрофон
+Microphone in use	Мікрофон увімкнено
+Microphone is muted	Мікрофон вимкнено
+Microphone mute	Вимкнення мікрофона
+Microphone on the dock	Мікрофон на доку
+Microsoft account	Обліковий запис Microsoft
+Middle-click closes an app	Натискання середньої кнопки миші закриває програму
+Minimal	Мінімальний
+Mirror Windows notifications in the island	Відображення сповіщень Windows у «острівці»
+Mobile hotspot	Мобільний точка доступу
+Mobile hotspot isn't available on this connection	Мобільний хотспот недоступний для цього підключення
+Mono	Моно
+Mono audio	Монозвук
+Month	Місяць
+More Bluetooth settings	Додаткові налаштування Bluetooth
+More Wi-Fi settings	Додаткові налаштування Wi-Fi
+More accessibility settings	Додаткові параметри доступності
+More apps	Більше застосунків
+More display settings	Додаткові налаштування екрана
+More files	Більше файлів
+Mostly clear	Переважно ясно
+Mouse	Миша
+Move	Перемістити
+Move to front	Перемістити на передній план
+Multitasking	Багатозадачність
+Music	Музика
+Muted	Приглушений
+Muted apps	Приглушені програми
+My Microsoft account	Мій обліковий запис Microsoft
+NET	NET
+NPU	НПУ
+Narrator	Оповідач
+Nature	Природа
+Nearby sharing	Обмін файлами поблизу
+Needs Office or LibreOffice (free)	Потрібен Office або LibreOffice (безкоштовний)
+Needs a password: opening Windows' Wi-Fi list	Потрібен пароль: відкриття списку мереж Wi-Fi в Windows
+Network and internet	Мережа та Інтернет
+Network connections	Мережеві підключення
+Network on the dock	Мережа на доку
+Network speed always shown	Швидкість мережі завжди відображається
+Never	Ніколи
+New note	Нова примітка
+New notifications drop down from the island	З острівця з’являються нові сповіщення
+New notifications from your apps show up here	Тут з’являються нові сповіщення від ваших застосунків
+New wallpaper every day	Щодня нові шпалери
+Next to the original, which is unchanged	Поряд з оригіналом, який залишився без змін
+Next: {}	Далі: {}
+Night light	Нічник
+Night light can't be changed on this Windows build	У цій збірці Windows налаштування нічного освітлення змінити неможливо
+No AI apps found on this PC.	На цьому ПК не знайдено застосунків ШІ
+No Wi-Fi adapter	Немає Wi-Fi-адаптера
+No app has an icon there now.	Зараз там немає іконки жодного застосунку.
+No app is playing sound	Жоден застосунок не відтворює звук
+No app matches	Застосунків не знайдено
+No lyrics for this track	Для цього треку немає тексту пісні
+No matches	Результатів немає
+No more fit	Більше не підходить
+No networks found	Мереж не знайдено
+No output device	Відсутність пристрою виводу
+No paired devices	Немає підключених пристроїв
+No place by that name	Такого місця немає
+No screenshot	Знімок екрана відсутній
+No sound device	Відсутнє звукове обладнання
+No wireless displays found	Бездротових дисплеїв не знайдено
+None. Use the bell-off button on a notification to mute its app.	Немає. Натисніть кнопку вимкнення сповіщень, щоб приховати сповіщення від цього застосунку.
+None. Use the button on a clipboard item to skip its app.	Немає. Щоб пропустити застосунок, скористайтеся кнопкою на елементі буфера обміну.
+Normal	Звичайний
+Not adjustable on this screen	На цьому екрані не можна налаштувати
+Not all converted	Не всі файли перетворено
+Not available	Недоступно
+Not connected	Не підключено
+Not converted	Не перетворено
+Not converted: {}	Не перетворено: {}
+Not converted: {} and {} more	Не перетворено: {} та {} ще
+Not read yet	Ще не прочитано
+Not saved. PixelPerch can't write to its folder: {}	Не збережено. PixelPerch не може записати дані у свою папку: {}
+Not saved. There is a mistake in config.toml.	Не збережено. У файлі config.toml є помилка.
+Not set up	Не налаштовано
+Not supported on this Windows build	Не підтримується в цій версії Windows
+Not there now	Зараз мене там немає
+Notch	Notch
+Notes	Примітки
+Nothing came out of that file	З того файлу нічого не вийшло
+Nothing copied yet	Поки що нічого не скопійовано
+Nothing counted here yet	Тут поки що нічого не враховано
+Nothing on this day	Цього дня нічого не відбулося
+Nothing playing	Нічого не відтворюється
+Nothing to do	Нічого робити
+Notification access is off	Доступ до сповіщень вимкнено
+Notifications	Сповіщення
+Notifications aren't set up: {}. You can do it later in the Notifications tab.	Сповіщення не налаштовано: {}. Ви можете зробити це пізніше на вкладці «Сповіщення».
+Notifications couldn't be set up: {}	Не вдалося налаштувати сповіщення: {}
+Notifications in the island	Сповіщення на острівці
+Notifications need your permission	Для сповіщень потрібен ваш дозвіл
+Notifications: not set up yet: see the Notifications tab	Сповіщення: ще не налаштовано: див. вкладку «Сповіщення»
+Notifications: set up	Налаштувати сповіщення
+Ocean	Океан
+Of the words in the island, the dock and Settings	Мова тексту в острівці, доку та налаштуваннях
+Off	Вимкнено
+Off: it opens a new window, as on Windows' taskbar	Вимкнено: відкривається нове вікно, як на панелі завдань Windows
+Off: nothing is counted. It never leaves your PC.	Вимкнено: нічого не враховується. Дані ніколи не залишають ваш ПК.
+Off: the Windows key still opens Start	Вимкнено: клавіша Windows як і раніше відкриває меню «Пуск»
+Office couldn't be started	Не вдалося запустити Office
+Office couldn't convert that file	Office не зміг перетворити цей файл
+Office took too long	Office не вклався у відведений час
+Older days go at the next start or the next day	Минулі дні зникають під час наступного старту або наступного дня
+On	Увімкнено
+On GitHub, every hour; they are installed when you say so	На GitHub — щогодини; вони встановлюються, коли ви цього забажаєте
+On a dock at the bottom or top: in the middle, or from the left	Для дока внизу або вгорі: по центру або від лівого краю
+On the closed island, between the cover and the bars	На закритому острівці, між обкладинкою та смужками
+On the island, 10 minutes before each one starts	На острівці — за 10 хвилин до початку кожного з них
+On the left, under “Settings for my calendars”, pick a calendar.	Зліва, у розділі «Налаштування моїх календарів», виберіть календар.
+One moment	Хвилинку
+Only icons on the buttons	Тільки піктограми на кнопках
+Only open apps	Тільки відкриті програми
+Only read: PixelPerch never changes your calendar.	Тільки для ознайомлення: PixelPerch ніколи не вносить змін у ваш календар.
+Only that screen's	Тільки на цьому екрані
+Opacity	Непрозорість
+Open	Відкрити
+Open Google Calendar's settings with the button below.	Відкрийте налаштування «Календаря Google» за допомогою кнопки нижче.
+Open Outlook's shared calendar settings with the button below.	Відкрийте налаштування спільного календаря в Outlook за допомогою кнопки нижче.
+Open PixelPerch when you sign in	Відкрийте PixelPerch під час входу в систему
+Open Todoist's integration settings with the button below.	Відкрийте налаштування інтеграції Todoist за допомогою кнопки нижче.
+Open after hovering	Відкрити після наведення курсору
+Open config file	Відкрити файл конфігурації
+Open corners	Відкриті кути
+Open data folder	Відкрити папку з даними
+Open height	Висота у відкритому стані
+Open island	Відкрити острівець
+Open island key	Клавіша відкриття острівця
+Open network	Відкрита мережа
+Open width	Ширина у розкладеному вигляді
+Open {}	Відкрити {}
+Opens or closes the island from any app	Увімкнення або вимкнення «острівця» з будь-якого застосунку
+Opens Search from any app	Відкриває пошук з будь-якого застосунку
+Opens with a click; drop files on it to delete them	Відкривається одним клацанням; перетягніть на нього файли, щоб видалити їх
+Or copy a website's link or a program's path, then press Paste link.	Або скопіюйте посилання на вебсайт або шлях до програми, а потім натисніть «Вставити посилання».
+Other screen	Інший екран
+Over maximised windows	Вікна, розмір яких перевищує максимально допустимий
+PC screen only	Тільки екран ПК
+Paired	У парі
+Partly cloudy	Частково хмарно
+Paste	Вставити
+Paste link	Вставити посилання
+Paste on click	Вставити при натисканні
+Pause notch	Позначка паузи
+Paused	Призупинено
+Permission wasn't given	Дозвіл не було надано
+Photos	Фотографії
+Pick an area or a window, from any app	Виберіть область або вікно в будь-якому застосунку
+Pin lyrics	Додати текст пісні
+Pin lyrics over maximised windows	Закріпити текст пісні над вікнами, розгорнутими на весь екран
+Pin to Start	Додати до стартового екрана
+Pin to taskbar	Прикріпити до панелі завдань
+Pinned	Прикріплено
+Pinned items are always kept	Закріплені елементи завжди зберігаються
+PixelPerch Settings	Налаштування PixelPerch
+PixelPerch Setup	Налаштування PixelPerch
+PixelPerch is removed	PixelPerch видалено
+PixelPerch is running	PixelPerch працює
+PixelPerch is still in use: {}	PixelPerch досі використовується: {}
+PixelPerch is still running and couldn't be closed: {}	PixelPerch все ще працює, і його не вдалося закрити: {}
+PixelPerch isn't in that folder any more	PixelPerch більше немає в цій папці
+PixelPerch needs Windows 11, or Windows 10 version 2004 or later.	Для роботи PixelPerch потрібна Windows 11 або Windows 10 версії 2004 чи пізнішої.
+PixelPerch's controls on the island, or Windows' quick settings	Елементи керування PixelPerch на острівці або швидкі налаштування Windows
+PixelPerch's own dock	Власний док PixelPerch
+PixelPerch's own has live windows gliding past, the chosen one large	У грі PixelPerch повз ковзають «живі» вікна, а одне з них — велике
+PixelPerch's own has your pins, all apps, your account and power	У власному застосунку PixelPerch зберігаються ваші позначки, усі застосунки, ваш обліковий запис та налаштування живлення
+PixelPerch's own keeps its history apart from the island's	Історія компанії PixelPerch не перетинається з історією острівця
+Player doesn't report progress	Програвач не повідомляє про перебіг відтворення
+Player to follow	Програвач, за яким слід стежити
+Point at the closed island, or click it	Наведіть вказівник на закритий острівець або клацніть його
+Pop up when Windows' banners are off	Відображати, коли банери Windows вимкнені
+Popup time	Час відображення спливаючого вікна
+Popups	Спливаючі вікна
+Power and battery	Живлення та акумулятор
+Power plans	Енергетичні плани
+Press Enter to save	Натисніть Enter, щоб зберегти
+Preview files with Space	Перегляд файлів за допомогою клавіші пробілу
+Printers and scanners	Принтери та сканери
+Privacy and security	Конфіденційність та безпека
+Programs and Features	Програми та функції
+Project	Проєктування
+Project page	Сторінка проєкту
+Push the pointer against the edge to bring the dock back	Притисніть вказівник до краю, щоб повернути док на місце
+Quick	Швидко
+Quick Controls	Швидкі елементи керування
+Quick settings	Швидкі налаштування
+Quick settings button	Кнопка швидких налаштувань
+Quit	Вийти
+RAM	RAM
+Rain	Дощ
+Ready to paste; each one is saved in your Screenshots folder too	Готові до вставки; кожна з них також збережена у вашій папці «Знімки екрана»
+Recent	Останні
+Recently added	Нещодавно додано
+Recovery	Відновлення
+Recycle Bin	Кошик
+Reminder	Нагадування
+Remote Desktop	Віддалений робочий стіл
+Remove	Видалити
+Remove PixelPerch	Видалити PixelPerch
+Remove PixelPerch from this PC?	Видалити PixelPerch з цього ПК?
+Removing. Windows may ask for your permission…	Видалення. Windows може запитати у вас дозволу…
+Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	Наведіть курсор на острівець у верхній частині екрана, щоб відкрити його. Все починається з Windows; це та все інше можна знайти в його налаштуваннях.
+Restart	Перезапустити
+Restore	Відновити
+Restore and restart	Відновити та перезапустити
+Right	Праворуч
+Right-click an app to pin it here	Клацніть правою кнопкою миші на програмі, щоб закріпити її тут
+Rose	Роза
+Run as administrator	Запустити від імені адміністратора
+Same as Windows	Так само, як у Windows
+Same as before	Як і раніше
+Saved as {}	Збережено як {}
+Saved just now	Щойно збережено
+Saved {} ago	Збережено {} тому
+Saved. Anyone who has the file can read the notes in it.	Збережено. Кожен, у кого є цей файл, може прочитати нотатки, що містяться в ньому.
+Say Yes when Windows asks	Відповідайте «Так», коли Windows запитає
+Screen	Екран
+Screen time	Час, проведений за екраном
+Screen {}	Екран {}
+Screens	Екрани
+Screenshot	Знімок екрана
+Screenshot key	Клавіша для створення знімка екрана
+Screenshot taken	Зроблено знімок екрана
+Scroll over the dock to turn the volume	Прокручуйте колесо миші над доком, щоб змінити гучність
+Search	Пошук
+Search key	Клавіша пошуку
+Search on the dock	Пошук на доку
+Search opens	Що відкриває пошук
+Search the web for “{}”	Здійснити пошук у мережі за запитом «{}»
+Second screen only	Тільки другий екран
+Secured	Захищений
+Select all	Виділити все
+Set up	Налаштування
+Setting up	Налаштування
+Settings	Налаштування
+Settings and clipboard history live here	Тут знаходяться налаштування та історія буфера обміну
+Settings error	Помилка налаштувань
+Settings, notes, tasks and reminders in one file	Налаштування, нотатки, завдання та нагадування в одному файлі
+Shape	Форма
+Show Windows taskbar	Показати панель завдань Windows
+Show Windows' taskbar	Показати панель завдань Windows
+Show desktop	Показати робочий стіл
+Show hidden icons	Показати приховані піктограми
+Show in folder	Показати у папці
+Show it	Показати це
+Show notch	Показати виріз
+Show notifications	Показати сповіщення
+Show the current line on the closed island while playing	Під час відтворення показувати поточний рядок на закритому острівці
+Show tray icon	Показати значок у треї
+Showers	Зливи
+Shown beside the time; Windows means your short date	Показано поруч із часом; «Windows» означає, що дата вказана у скороченому форматі
+Shown when you have more than one; a click switches	Відображається, коли їх більше одного; клацанням можна перемикатися
+Shows when it's muted or in use; a click opens its settings	Показує, чи пристрій вимкнено чи використовується; клацанням відкриваються його налаштування
+Shrink to a thin line so it never covers tabs	Зменшити до тонкої лінії, щоб вона ніколи не закривала вкладки
+Shut down	Вимкнути
+Side	Бічна сторона
+Sign out	Вийти
+Sign-in options	Варіанти входу
+Size	Розмір
+Sleep	Сон
+Snow	Сніг
+Solid when closed	У закритому стані — міцний
+Some files are still in use: {}	Деякі файли все ще використовуються: {}
+Song title on the closed island	Назва пісні на відокремленому острівці
+Sound	Звук
+Sound devices	Аудіопристрої
+Sound on the dock	Звук на доку
+Sound output	Вихід звуку
+Space	Космос
+Space between an island dock and the screen edge	Відстань між доком острівця та краєм екрана
+Speakers	Динаміки
+Start	Пуск
+Start at the top and add below, or centred along the side	Почніть зверху і додайте текст нижче або вирівняйте по центру вздовж сторони
+Start button	Кнопка «Пуск»
+Start on the dock	Кнопка «Пуск» на доку
+Start opens	Кнопка «Пуск» відкриває
+Start settings	Налаштування меню «Пуск»
+Start with Windows	Почніть з Windows
+Startup apps	Застосунки автозавантаження
+Startup, updates and where the island shows	Запуск, оновлення та розташування острівця
+Stay visible on notifications	Залишайтеся на виду у сповіщеннях
+Sticky keys	Функція «Застряглі клавіші»
+Sticky keys aren't available	Функція «застряглі клавіші» недоступна
+Stopped; the rest wasn't converted	Зупинилося; решта не була перетворена
+Storage	Зберігання
+Sunset	Захід сонця
+Support PixelPerch	Підтримайте PixelPerch
+Synced lyrics	Синхронізовані тексти пісень
+System properties	Властивості системи
+Tabs	Вкладки
+Task Manager	Диспетчер завдань
+Task Manager order	Порядок у диспетчері завдань
+Task Manager rows	Рядки диспетчера завдань
+Taskbar	Панель завдань
+Taskbar settings	Налаштування панелі завдань
+Tasks	Завдання
+Temperature	Температура
+Text	Текст
+Text size	Розмір тексту
+That PDF can't be read	Цей PDF-файл неможливо відкрити
+That calendar is here already.	Цей календар уже тут.
+That device can only be connected from Windows' Bluetooth settings	Цей пристрій можна підключити лише через налаштування Bluetooth в Windows
+That didn't work	Це не спрацювало
+That file can't be read	Цей файл неможливо прочитати
+That file has a password	Цей файл захищений паролем
+That file has no name	Цей файл не має назви
+That folder can't be written to	У цю папку неможливо записувати дані
+That isn't a calendar link: copy the link first, then press Paste link.	Це не посилання на календар: спочатку скопіюйте посилання, а потім натисніть «Вставити посилання».
+That kind of file can't be converted	Такий файл неможливо конвертувати
+That link gives a web page, not a calendar: copy the secret (iCal) address.	Це посилання веде на веб-сторінку, а не на календар: скопіюйте приховану (iCal) адресу.
+That picture couldn't be written	Не вдалося зберегти зображення
+That time is over	Ці часи минули
+The AI apps on this PC are all in the AI tab.	Усі застосунки ШІ на цьому ПК відображаються на вкладці «ШІ».
+The AI tab is full: hide one to add another.	Вкладка «ШІ» заповнена: приховайте один застосунок, щоб додати інший.
+The Windows logo in your accent colour, or in Windows' blue	Логотип Windows у вашому акцентному кольорі або у синьому кольорі Windows
+The backup couldn't be restored. Nothing was changed.	Резервну копію не вдалося відновити. Нічого не змінювалося.
+The backup couldn't be saved.	Резервну копію не вдалося зберегти.
+The button beside Start	Кнопка поруч із кнопкою «Пуск»
+The clipboard has no link or program path.	У буфері обміну немає посилання або шляху до програми.
+The closed island stays a thin line; hover it to see the music	Закритий острівець залишається тонкою лінією; наведіть на нього вказівник, щоб побачити інформацію про музику
+The dock sits in the middle of this edge	Док розташований посередині цього краю
+The last ones show here	Останні з них показано тут
+The light square behind the icon you point at	Світлий квадрат за іконою, на яку ви вказуєте
+The link didn't answer: check the internet connection, or copy it again.	Посилання не відкрилося: перевірте підключення до Інтернету або скопіюйте його ще раз.
+The notch already shows the time when nothing is playing	У вирізі вже відображається час, навіть коли нічого не відтворюється
+The one playing	Той, хто грає
+The picture service didn't answer	Служба обробки зображень не відповіла
+The shelf is full	Полиця заповнена
+The update couldn't be put in place. Nothing has changed.	Оновлення не вдалося встановити. Нічого не змінилося.
+The update is being fetched again	Оновлення завантажується знову
+The weather service didn't answer	Метеорологічна служба не відповіла
+The window couldn't be opened.	Вікно не вдалося відкрити.
+Their copies stay out of the history	Їхні копії не входять до історії
+Theme	Тема
+Theme, shape and size of the island	Тема, форма та розмір острівця
+Themes	Теми
+Themes without an accent of their own use it, and follow when it changes	Теми без власного акцентного кольору використовують системний і змінюються разом із ним
+Then go to another folder or app and drag them out again	Потім перейдіть до іншої папки або програми та знову перетягніть їх звідти
+There is no room for the pictures	Для цих зображень немає місця
+There is no room to work in	Тут немає місця для роботи
+There is no update	Оновлень немає
+There is no wallpaper of your own to go back to	У тебе немає власних шпалер, до яких можна повернутися
+These never pop up	Вони ніколи не з’являються
+Thin line	Тонка лінія
+Thin line thickness	Невелика товщина лінії
+Thin line while music plays	Тонка лінія під час відтворення музики
+This file can't be made into that format	Цей файл неможливо перетворити у цей формат
+This file can't be read: {}	Цей файл не вдається прочитати: {}
+This file couldn't be converted	Цей файл не вдалося перетворити
+This file isn't whole ({} names)	Цей файл неповний ({} імен)
+This is PixelPerch {}	Це PixelPerch {}
+This is no PixelPerch backup, or it is damaged.	Це не резервна копія PixelPerch, або вона пошкоджена.
+This is the newest	Це найновіший
+This needs Microsoft Office or LibreOffice	Для цього потрібен Microsoft Office або LibreOffice
+This replaces your settings, notes, tasks and reminders.	Це замінить ваші налаштування, нотатки, завдання та нагадування.
+Thunderstorm	Гроза
+Ticked ones stay on the dock, the others go under ^	Позначені залишаються на доку, решта — у прихованих піктограмах під стрілкою ^
+Time's up	Час скінчився
+Timer	Таймер
+To drag out again anywhere	Щоб знову перетягнути куди завгодно
+To {}  ·  {}%	До {}  ·  {}%
+Today	Сьогодні
+Today {} to {}	Сьогодні від {} до {}
+Today's	Сьогоднішній
+Todo	Список справ
+Tomorrow	Завтра
+Tools	Інструменти
+Top	Нагору
+Touchpad	Тачпад
+Town or city	Містечко чи місто
+Tray icons	Піктограми на панелі завдань
+Troubleshoot	Усунення несправностей
+Try again	Спробуйте ще раз
+Try another word, or another tab	Спробуйте інше слово або іншу вкладку
+Turn auto-hide off	Вимкнути автоматичне приховування
+Turn auto-hide on	Увімкнути автоматичне приховування
+Turn off an app's banners in Windows to see it only here	Вимкніть банери програми в Windows, щоб бачити її лише тут
+Turn on PixelPerch's taskbar to choose them here.	Увімкніть панель завдань PixelPerch, щоб вибрати їх тут.
+Turn on location for desktop apps to see networks	Увімкніть визначення місцезнаходження для настільних застосунків, щоб переглянути мережі
+Turn on the color filter shortcut in Settings once	Один раз увімкніть ярлик «Кольоровий фільтр» у налаштуваннях
+Type your town to see it here	Введіть назву свого міста, щоб побачити його тут
+Typing	Набір тексту
+Under the record: the apps' icons, without their names	Під зображенням: іконки застосунків без їхніх назв
+Under “Publish a calendar”, pick a calendar and “Can view all details”, then Publish.	У розділі «Опублікувати календар» виберіть календар і опцію «Можна переглядати всі деталі», а потім натисніть «Опублікувати».
+Uninstall	Видалити
+Unknown title	Назва невідома
+Unpin from Start	Зняти з панелі «Пуск»
+Unpin from taskbar	Відкріпити від панелі завдань
+Unread badges	Значки непрочитаних повідомлень
+Until {}	До {}
+Untitled window	Вікно без назви
+Up to 8 calendars can be followed.	Можна підписатися на 8 календарів.
+Update	Оновлення
+Update ready	Готово до оновлення
+Updated	Оновлено
+Updates	Оновлення
+Updates come from the Microsoft Store	Оновлення надходять із Microsoft Store
+Use PixelPerch's taskbar	Використовуйте панель завдань PixelPerch
+VPN	VPN
+Version {}	Версія {}
+View account	Переглянути обліковий запис
+View my benefits	Переглянути мої пільги
+Violet	Фіолетовий
+Voice access	Голосовий доступ
+Volume	Гучність
+Volume mixer	Регулятор гучності
+Volume per app	Гучність окремих застосунків
+Volume with the wheel	Гучність коліщатком
+Volume, Wi-Fi and more in one click	Гучність, Wi-Fi та інші функції — одним клацанням
+Wait for this one first	Спочатку дочекайтеся цього
+Wallpaper	Шпалери
+Wallpapers	Шпалери
+Weather	Погода
+Website	Веб-сайт
+Weekday	Будні
+What drops down from the island	Що спадає з острівця
+What the closed island shows	Що показує закритий острівець
+What you copy, kept for later	Те, що ви скопіювали, збережено на потім
+What you open here is kept for next time	Те, що ви відкриваєте тут, зберігається до наступного разу
+What's new	Що нового
+Whatever you start shows up here	Все, що ви починаєте, відображається тут
+When a network connects or disconnects	Коли мережа підключається або відключається
+When nothing is playing	Коли нічого не відтворюється
+When several apps have music, the island shows this one	Якщо музика є в декількох застосункух, на «острівці» відображається саме цей застосунок
+Where PixelPerch goes	Куди рухається PixelPerch
+Where things are kept, and the version	Місце зберігання даних та версія
+Whether a Chinese, Japanese or Korean keyboard types its own letters or English	Чи вводить китайська, японська чи корейська клавіатура власні літери чи англійські
+Which assistants the AI tab shows	Які помічники відображаються на вкладці «ШІ»
+Which monitor shows the island	На якому моніторі показувати острівець
+Which one?	Який саме?
+Which tabs the open island has, and their keys	Вкладки відкритого острівця та клавіші для них
+While something plays	Під час відтворення
+Wi-Fi	Wi-Fi
+Wi-Fi is off	Wi-Fi вимкнено
+Wi-Fi or cable; a click shows how fast it is	Wi-Fi чи кабельне підключення; одним кліком можна перевірити швидкість
+Wider while music plays, with the title and artist beside the cover	Ширше під час відтворення музики, з назвою та виконавцем поруч із обкладинкою
+Widgets	Віджети
+Windows	Windows
+Windows Security	Безпека Windows
+Windows Update	Windows Update
+Windows accent colour	Колір акценту в Windows
+Windows asks for your permission once	Windows один раз запитує у вас дозвіл
+Windows asks once; PixelPerch then restarts	Windows запитує один раз; після цього PixelPerch перезапускається
+Windows behind don't show through; music colours still do	Вікна позаду не проглядаються; кольори музики — так
+Windows blue	Синій колір Windows
+Windows can't read that picture	Windows не може відкрити це зображення
+Windows couldn't join {}	Windows не вдалося приєднатися до {}
+Windows couldn't list Wi-Fi networks	Windows не зміг відобразити список мереж Wi-Fi
+Windows couldn't switch the display mode	Windows не вдалося змінити режим відображення
+Windows didn't allow it just now	Windows щойно не дозволив це зробити
+Windows didn't change the mobile hotspot	Windows не змінив налаштування мобільного хотспоту
+Windows didn't take the certificate	Windows не прийняв сертифікат
+Windows didn't take the picture	Windows не зробив цей знімок
+Windows didn't turn {} on	Windows не увімкнув {}
+Windows features	Функції Windows
+Windows go under the dock	Вікна розташовуються під доком
+Windows has no support for this file's format	Windows не підтримує цей формат файлу
+Windows hasn't found your Bluetooth devices. If its own Bluetooth page keeps searching too, Windows can look for the problem.	Windows не знайшла ваші пристрої Bluetooth. Якщо на власній сторінці Bluetooth також триває пошук, Windows може спробувати виявити причину проблеми.
+Windows kept {} on	Windows залишив {} увімкненим
+Windows notifications in the island	Сповіщення Windows на острівці
+Windows refused the change	Windows відхилив цю зміну
+Windows refused the change ({})	Windows відхилив цю зміну ({})
+Windows tool	Інструмент Windows
+Windows' folder wasn't found	Не вдалося знайти папку «Windows»
+Windows' picture support is missing	Відсутня підтримка зображень у Windows
+Windows' search isn't running, so files are left out	Пошук у Windows не працює, тому деякі файли не відображаються
+Wired	Wired
+With Auto-hide off: maximised windows fill the screen	Якщо функція «Автоматичне приховування» вимкнена: вікна, розгорнуті на весь екран, заповнюють екран
+With Auto-hide on	З увімкненою функцією «Автоматичне приховування»
+With Auto-hide on: keep the dock out while an app has an unread notification or flashes	Якщо увімкнено функцію «Автоматичне приховування»: док залишається видимим, поки у застосунку є непрочитане сповіщення або він блимає
+With more than one screen	При наявності більше ніж одного екрана
+With the Windows key too	Також за допомогою клавіші Windows
+Without it, right-click the island for Settings and Quit	Якщо його немає, клацніть правою кнопкою миші на острівці, щоб відкрити «Налаштування» та «Вийти»
+Without it, the strip lights up only under the pointer	Без нього смуга світиться лише під курсором
+Working on it…	Працюю над цим…
+Write something down…	Запиши щось…
+W{}	W{}
+Year	Рік
+Yesterday	Вчора
+You're all caught up	Ви вже все наздогнали
+Your calendars	Ваші календарі
+Your info	Ваші дані
+Your {} minute timer	Ваш таймер на {} хвилин
+Yours	Власні
+Dock	Док
+Live window preview	Попередній перегляд вікна наживо
+Search key opens	Клавіша пошуку відкриває
+Show the full window while hovering over its dock preview	Показувати повне вікно під час наведення на його мініатюру на доку
+Studio effects	Студійні ефекти
+Tab keys	Клавіші вкладок
+Tabs that Alt+1, Alt+2… open; 0 is off	Вкладки, які відкриваються клавішами Alt+1, Alt+2…; 0 — вимкнено
+The Search tab, or the dock's own Search while the dock is on	Вкладка «Пошук» або власний пошук доку, якщо док увімкнено
+admin	адміністратор
+min	хв
+not on this PC yet	на цьому ПК ще немає
+now	зараз
+permission wasn't given	дозвіл не було надано
+there is no app to update	немає застосунку для оновлення
+under 1 min	менше 1 хвилини
+{} PDFs	{} PDF-файли
+{} a day	{} на день
+{} bytes	{} байт
+{} days ago	{} днів тому
+{} documents	{} документів
+{} done	{} готово
+{} events	{} події
+{} files saved	{} файлів збережено
+{} free	Вільно: {}
+{} h	{} h
+{} h {} min	{} год {} хв
+{} is out of range	{} виходить за межі діапазону
+{} is ready	{} готовий
+{} is taken by another app. Pick other keys in Settings.	{} зайнято іншим застосунком. Оберіть інші клавіші в налаштуваннях.
+{} min	{} хв
+{} more, scroll here	{} більше — прокрутіть сюди
+{} on the shelf	{} на полиці
+{} pictures	{} фотографій
+{} presentations	{} презентації
+{} sound files	{} звукові файли
+{} spreadsheets	{} електронні таблиці
+{} videos	{} відео
+{} — {} windows	{} — {} вікна
+{}% less	{}% менше
+{}% more	{}% більше
+{}, feels like {}	{}, здається, що {}
+{}: open the island and click Update	{}: відкрийте «Острів» і натисніть «Оновити»
+{}d	{}d
+{}h	{}h
+{}m	{}м

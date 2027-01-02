@@ -146,9 +146,10 @@ settings stay in a `data` folder beside it, and updates replace it where it is.
 ## The island
 
 Point at the pill to open it. Right-click PixelPerch's icon near the clock for
-Settings. Every tab can be switched on or off there. PixelPerch speaks 16
-languages: English, Deutsch, Español, Français, Italiano, हिन्दी, 日本語, 한국어, Português
-(Brasil), Русский, Türkçe, Tiếng Việt, 简体中文, 繁體中文, עברית and فارسی. It follows
+Settings. Every tab can be switched on or off there. PixelPerch speaks 17
+languages: English, Deutsch, Español, Français, हिन्दी, Italiano, 日本語, 한국어,
+Português (Brasil), Русский, Türkçe, Tiếng Việt, Українська, 简体中文, 繁體中文,
+עברית and فارسی. It follows
 Windows, or pick one in **Settings, General**.
 
 | | |
