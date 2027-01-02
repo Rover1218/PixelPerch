@@ -2918,6 +2918,8 @@ impl App {
                 if c.is_some_and(|c| self.with_active(|p, ctx| p.on_char(c, ctx))) {
                     self.redraw();
                 }
+                // Enter may have put the list back at its top.
+                self.glide_request();
                 Some(LRESULT(0))
             }
             // A keyboard that composes shows what it puts together in a box of

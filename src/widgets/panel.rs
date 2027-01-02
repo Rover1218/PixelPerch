@@ -10,7 +10,7 @@ use super::drives::{self, Drive, LINE_H};
 use super::sky::{self, Sky};
 use super::timer::{self, State, Timer, left_text, now_ms};
 use super::weather::{self, Choice, DAYS, DayAhead, Report, Trouble, degrees, degrees_unit};
-use crate::config::{Rgba, TempUnit, Theme};
+use crate::config::{Rgba, TempUnit, Theme, WidgetsCfg};
 use crate::events::AppEvent;
 use crate::i18n::{tr, trf};
 use crate::layout::RectF;
@@ -19,6 +19,7 @@ use crate::panels::{Ctx, Panel, PanelId};
 use crate::popups::PopupKind;
 use crate::settings::edit::{save_key, save_keys, toml_string};
 use crate::ui::field::Field;
+use crate::ui::glide::Request;
 use crate::ui::hit::{Action, HitRegion};
 use crate::ui::painter::{Align, Painter, TextStyle};
 
@@ -44,6 +45,8 @@ const PAD: f32 = 14.0;
 const RADIUS: f32 = 16.0;
 const TILE_ALPHA: u8 = 0x12;
 const BUTTON_ALPHA: u8 = 0x1C;
+/// Behind typed minutes that couldn't be saved.
+const UNSAVED: Rgba = Rgba(0xFF, 0x6B, 0x62, 0x70);
 /// A drive's card: its corners, and the room beside its words.
 const CARD_RADIUS: f32 = 9.0;
 const CARD_SIDE: f32 = 10.0;
@@ -118,6 +121,8 @@ pub struct WidgetsPanel {
     timer: Timer,
     /// The minutes being typed, while they are.
     custom: Option<Field>,
+    /// They couldn't be saved: they stay, to try again.
+    unsaved: bool,
     /// Minutes typed before, the newest first; kept in the settings.
     own: Vec<u32>,
     /// The list of minutes: how far it is scrolled, how far a notch takes
@@ -126,6 +131,8 @@ pub struct WidgetsPanel {
     step: f32,
     list: RectF,
     over_list: bool,
+    /// What adding minutes asks of the glide.
+    request: Option<Request>,
     popups: Vec<PopupKind>,
 }
 
@@ -230,6 +237,11 @@ fn own_minutes(saved: &[u32]) -> Vec<u32> {
     own
 }
 
+/// Writes the minutes of one's own to the settings; false when it failed.
+fn save_own(own: &[u32]) -> bool {
+    save_key("widgets", "timer_minutes", &format!("{own:?}")).inspect_err(|e| log::debug(&e.to_string())).is_ok()
+}
+
 /// `own` with `m` on top, also when it was further down. With too many, the
 /// oldest goes.
 fn with_minutes(own: &[u32], m: u32) -> Vec<u32> {
@@ -251,7 +263,7 @@ impl WidgetsPanel {
     fn follow(&mut self, ctx: &Ctx) {
         let w = &ctx.cfg.widgets;
         self.units = w.units;
-        self.own = own_minutes(&w.timer_minutes);
+        self.follow_minutes(w);
         let chosen = weather::saved_choice(&w.place, &w.place_saved_for, &w.place_name, &w.place_country, &w.place_at);
         if self.place != w.place.trim() || self.chosen != chosen {
             self.place = w.place.trim().to_string();
@@ -260,6 +272,12 @@ impl WidgetsPanel {
             self.trouble = None;
             self.asked = None;
         }
+    }
+
+    /// The list as the settings have it now: a change made there while the tab
+    /// is open must not be written over by the next one made here.
+    fn follow_minutes(&mut self, w: &WidgetsCfg) {
+        self.own = own_minutes(&w.timer_minutes);
     }
 
     fn ask(&mut self, ctx: &Ctx) {
@@ -279,6 +297,7 @@ impl WidgetsPanel {
     }
 
     fn stop_typing_minutes(&mut self) {
+        self.unsaved = false;
         if let Some(mut f) = self.custom.take() {
             f.release();
         }
@@ -298,22 +317,19 @@ impl WidgetsPanel {
         }
     }
 
-    /// Keeps `own` as the minutes of one's own.
-    fn save_own(&mut self, own: Vec<u32>) {
-        match save_key("widgets", "timer_minutes", &format!("{own:?}")) {
-            Ok(_) => self.own = own,
-            Err(e) => log::debug(&e.to_string()),
+    /// Puts `m` on top of the list, where it can be seen. What can't be saved
+    /// stays in the field, to try again.
+    fn add_minutes(&mut self, m: u32, save: impl FnOnce(&[u32]) -> bool) {
+        let own = with_minutes(&self.own, m);
+        if own != self.own && !save(&own) {
+            self.unsaved = true;
+            return;
         }
-    }
-
-    /// Puts `m` on top of the list, where it can be seen.
-    fn add_minutes(&mut self, m: u32) {
+        self.own = own;
         self.stop_typing_minutes();
         self.scroll = 0.0;
-        let own = with_minutes(&self.own, m);
-        if own != self.own {
-            self.save_own(own);
-        }
+        // A glide still on its way would scroll the list down again.
+        self.request = Some(Request::Stop);
     }
 
     fn draw_weather(&self, p: &mut Painter, r: RectF, hits: &mut Vec<HitRegion>) {
@@ -472,7 +488,7 @@ impl WidgetsPanel {
         let head = RectF { y: inner.y - 2.0, h: 22.0, ..inner };
         match &self.custom {
             Some(f) => {
-                p.round_rect(head, head.h / 2.0, faint(theme.text, 0x2C));
+                p.round_rect(head, head.h / 2.0, if self.unsaved { UNSAVED } else { faint(theme.text, 0x2C) });
                 f.draw(p, RectF { x: head.x + 10.0, w: head.w - 20.0, ..head }, "", 12.5);
             }
             None => {
@@ -630,7 +646,12 @@ impl Panel for WidgetsPanel {
                 f.focus(ctx.hwnd);
                 self.custom = Some(f);
             }
-            WidgetAction::Forget(m) => self.save_own(self.own.iter().copied().filter(|o| o != m).collect()),
+            WidgetAction::Forget(m) => {
+                let own: Vec<u32> = self.own.iter().copied().filter(|o| o != m).collect();
+                if save_own(&own) {
+                    self.own = own;
+                }
+            }
             WidgetAction::PauseOrGoOn => {
                 self.timer = self.timer.pause_or_go_on(now_ms());
                 timer::wait(self.timer, ctx.tx.clone());
@@ -675,6 +696,10 @@ impl Panel for WidgetsPanel {
                 }
                 true
             }
+            AppEvent::ConfigChanged => {
+                self.follow_minutes(&ctx.cfg.widgets);
+                true
+            }
             AppEvent::TimerEnded(run) => {
                 let Some(t) = self.timer.ended(*run) else { return false };
                 self.timer = t;
@@ -699,10 +724,11 @@ impl Panel for WidgetsPanel {
 
     fn on_char(&mut self, c: char, ctx: &mut Ctx) -> bool {
         if let Some(f) = &mut self.custom {
+            self.unsaved = false;
             match c {
                 '\r' => {
                     if let Some(m) = typed_minutes(&f.text) {
-                        self.add_minutes(m);
+                        self.add_minutes(m, save_own);
                     }
                 }
                 '\u{1b}' => self.stop_typing_minutes(),
@@ -743,6 +769,10 @@ impl Panel for WidgetsPanel {
 
     fn set_scroll(&mut self, v: f32) {
         self.scroll = v;
+    }
+
+    fn glide_request(&mut self) -> Option<Request> {
+        self.request.take()
     }
 
     fn on_wheel(&mut self, delta: i32) -> bool {
@@ -886,6 +916,33 @@ mod tests {
         let more = with_minutes(&many, 7);
         assert_eq!((more.len(), more[0], more.contains(many.last().unwrap())), (OWN_MOST, 7, false));
         assert_eq!(own_minutes(&[90, 0, 5, 1000, 10, 90]), [90, 10]);
+    }
+
+    #[test]
+    fn minutes_that_cannot_be_saved_stay_typed() {
+        let mut w = WidgetsPanel { own: vec![10], custom: Some(Field::typed("90")), scroll: 30.0, ..WidgetsPanel::new() };
+        w.add_minutes(90, |_| false);
+        assert!(w.unsaved && w.own == [10]);
+        assert_eq!(w.custom.as_ref().map(|f| f.text.as_str()), Some("90"));
+        crate::ui::painter::shot::take("timer-unsaved", 97, 202, |p| w.draw_timer(p, RectF { x: 0.0, y: 0.0, w: 97.0, h: 202.0 }, &mut Vec::new()));
+        w.add_minutes(90, |own| own == [90, 10]);
+        assert!(!w.unsaved && w.custom.is_none() && w.own == [90, 10]);
+    }
+
+    #[test]
+    fn added_minutes_are_in_view_though_the_list_was_gliding() {
+        let mut w = WidgetsPanel { own: vec![10, 45], scroll: 60.0, ..WidgetsPanel::new() };
+        w.add_minutes(90, |_| true);
+        assert_eq!((w.scroll, w.glide_request()), (0.0, Some(Request::Stop)));
+        assert_eq!(w.glide_request(), None, "asked for once");
+    }
+
+    #[test]
+    fn a_list_changed_in_the_settings_is_what_the_next_one_is_added_to() {
+        let mut w = WidgetsPanel { own: vec![10], ..WidgetsPanel::new() };
+        w.follow_minutes(&WidgetsCfg { timer_minutes: vec![45], ..WidgetsCfg::default() });
+        w.add_minutes(90, |_| true);
+        assert_eq!(w.own, [90, 45]);
     }
 
     #[test]
