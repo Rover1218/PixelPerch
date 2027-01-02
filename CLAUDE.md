@@ -726,6 +726,17 @@ Planned for 1.4.3 (the owner's list; not built yet unless it says so):
   has above the button, read each time from the shortcuts in `%LocalAppData%\Microsoft\
   Windows\WinX`; Windows' own menu can't be moved from its corner. "Shut down or sign
   out" opens a second menu. Too little room, or an odd folder: Windows' own opens.
+- Built already: **room for the island beside the dock** (#566, `past_ours` in
+  `taskbar/tray/host.rs`): whoever asks Windows for room asks the first `Shell_TrayWnd`,
+  and with our dock on that is ours. Anything of ours that sends `SHAppBarMessage` has to
+  go through `past_ours` (or `TrayHost::aside`), or Windows says yes and keeps nothing.
+  After Explorer restarts the island asks again.
+- Built already: **our Start over windows run as administrator** (#565, `stand_in` in
+  `taskbar/mod.rs`): their keys never reach the hook, so Windows' own Start comes, and
+  ours takes its place. Only over such a window, and only while the Windows key is ours.
+- Built already: **Persian and Italian** (pull requests #441 and #510, joined here with the
+  30 newer texts, which we wrote; not checked by a native speaker). Persian is laid out
+  from right to left like Hebrew: ask `i18n::rtl()`, never for one language.
 - **Memory after use**: 57 MB at the start, 105 MB half an hour later with everything
   closed (private, 2027-01-02, with the pull requests of 1.4.3 in it); 77 MB the day
   before. Find what stays.
