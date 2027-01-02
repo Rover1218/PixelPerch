@@ -295,7 +295,8 @@ struct WorkerSlot;
 
 impl WorkerSlot {
     fn acquire() -> Option<Self> {
-        try_take_worker_slot(&FRONT_WORKERS, MAX_FRONT_WORKERS).then_some(Self)
+        // Only made once there is room: dropping one gives its room back.
+        try_take_worker_slot(&FRONT_WORKERS, MAX_FRONT_WORKERS).then(|| Self)
     }
 }
 
@@ -1041,6 +1042,15 @@ mod tests {
         active.fetch_sub(1, Ordering::Release);
         assert!(try_take_worker_slot(&active, 2));
         assert_eq!(active.load(Ordering::Acquire), 2);
+    }
+
+    #[test]
+    fn a_worker_without_room_takes_none_from_the_others() {
+        let held: Vec<WorkerSlot> = std::iter::from_fn(WorkerSlot::acquire).collect();
+        assert!(WorkerSlot::acquire().is_none());
+        assert_eq!(FRONT_WORKERS.load(Ordering::Acquire), MAX_FRONT_WORKERS);
+        drop(held);
+        assert!(WorkerSlot::acquire().is_some());
     }
 
     #[test]
