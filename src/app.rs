@@ -2701,6 +2701,7 @@ impl App {
                     }
                 }
                 self.on_foreground();
+                taskbar::recheck_covers();
                 Some(LRESULT(0))
             }
             WM_TIMER if wparam.0 == TIMER_SETTLE => {

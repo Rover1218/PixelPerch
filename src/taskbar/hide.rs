@@ -45,6 +45,8 @@ pub struct Seen {
     pub snapped: bool,
     /// Has a resizable border or a title bar, even one it draws itself.
     pub framed: bool,
+    /// Always on top (picture-in-picture, floating widgets).
+    pub topmost: bool,
     pub class: String,
 }
 
@@ -59,7 +61,8 @@ pub fn cover_of(windows: &[Seen], screen: RectI, dock: RectI, mode: BarHide, gam
     let fills = |w: &Seen| is_fullscreen(w.rect, screen, &w.class) && (!w.maximised || (!w.framed && w.rect == screen) || game);
     // What is behind the desktop can't be seen.
     let windows = windows.split(|w| is_desktop(&w.class)).next().unwrap_or_default();
-    if windows.first().is_some_and(fills) {
+    // A small always-on-top window floats over a video without ending it.
+    if windows.iter().find(|w| !w.topmost || fills(w)).is_some_and(fills) {
         return Cover::Fullscreen;
     }
     let touches = |r: RectI| r.left < dock.right && r.right > dock.left && r.top < dock.bottom && r.bottom > dock.top;
@@ -203,7 +206,7 @@ mod tests {
     const DOCK: RectI = RectI { left: 0, top: 310, right: 50, bottom: 770 };
 
     fn win(rect: RectI, maximised: bool, snapped: bool) -> Seen {
-        Seen { rect, maximised, snapped, framed: true, class: "App".into() }
+        Seen { rect, maximised, snapped, framed: true, topmost: false, class: "App".into() }
     }
 
     fn cover(windows: &[Seen], mode: BarHide) -> Cover {
@@ -269,6 +272,22 @@ mod tests {
         // With another window in front of it, the person is using that one.
         assert_eq!(cover(&[small.clone(), full.clone()], BarHide::Off), Cover::Clear);
         assert_eq!(cover(&[small, full], BarHide::Maximized), Cover::Window);
+    }
+
+    #[test]
+    fn a_small_window_always_on_top_does_not_bring_the_dock_over_a_fullscreen_app() {
+        let full = win(SCREEN, false, false);
+        let pip = Seen { topmost: true, ..win(RectI { left: 1400, top: 700, right: 1880, bottom: 970 }, false, false) };
+        for mode in [BarHide::Off, BarHide::Maximized, BarHide::Always] {
+            assert_eq!(cover(&[pip.clone(), full.clone()], mode), Cover::Fullscreen, "{mode:?}");
+        }
+        // On its own, or over an ordinary window, it covers nothing.
+        let small = win(RectI { left: 400, top: 200, right: 900, bottom: 600 }, false, false);
+        assert_eq!(cover(&[pip.clone()], BarHide::Maximized), Cover::Clear);
+        assert_eq!(cover(&[pip.clone(), small, full], BarHide::Off), Cover::Clear);
+        // A game is often always on top itself.
+        let game = Seen { topmost: true, ..win(SCREEN, false, false) };
+        assert_eq!(cover(&[pip, game], BarHide::Off), Cover::Fullscreen);
     }
 
     #[test]
