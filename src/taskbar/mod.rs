@@ -1444,7 +1444,8 @@ impl Host {
         self.watch_launcher_keys();
     }
 
-    /// The Windows key and Win+S are ours only while they open something of ours.
+    /// Take Win for our Start and Win+S and Win+Q for our Search.
+    /// The Copilot key follows them only when set to Search in Windows.
     fn watch_launcher_keys(&self) {
         let on = |o: crate::config::Opens| self.mode == Mode::Real && self.cfg.win_keys && o == crate::config::Opens::PixelPerch;
         numkeys::want(on(self.cfg.start_opens), on(self.cfg.search_opens));

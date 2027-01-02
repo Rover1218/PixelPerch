@@ -1,12 +1,11 @@
 //! Win+1 to Win+9 for the dock's apps, in the dock's order (with Shift, a
 //! new window). Windows' own taskbar keeps these keys even while hidden and
 //! counts by its own order, so a low-level keyboard hook on its own thread
-//! takes them first. The Windows key by itself and Win+S are taken too while
-//! they open the dock's own Start and Search (`want`). Every other key passes
-//! straight through.
+//! takes them first. Win alone can open our Start, Win+S and Win+Q our
+//! Search. So can the Copilot key (Win+Shift+F23) when set to Search in Windows.
 
 use std::cell::Cell;
-use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 use std::sync::mpsc::Sender;
 use std::thread::JoinHandle;
 
@@ -14,21 +13,23 @@ use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::{GetCurrentThread, GetCurrentThreadId, SetThreadPriority, THREAD_PRIORITY_TIME_CRITICAL};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, SendInput, VIRTUAL_KEY, VK_CONTROL, VK_LWIN,
+    GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, SendInput, VIRTUAL_KEY, VK_CONTROL, VK_F23, VK_LWIN,
     VK_MENU, VK_RWIN, VK_SHIFT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, GetMessageW, HC_ACTION, KBDLLHOOKSTRUCT, LLKHF_INJECTED, LLKHF_UP, MSG, PM_NOREMOVE, PeekMessageW, PostMessageW,
     PostThreadMessageW, SetWindowsHookExW, UnhookWindowsHookEx, WH_KEYBOARD_LL, WM_QUIT,
 };
+use windows::core::w;
 
+use crate::controls::registry;
 use crate::events::{WM_APP_LAUNCHER, WM_APP_NUMBER};
 
 /// `WM_APP_LAUNCHER`'s wParam: our own Start, or Search.
 pub const ASKS_START: usize = 0;
 pub const ASKS_SEARCH: usize = 1;
 
-/// Whether the Windows key opens our Start, and Win+S our Search.
+/// Whether the dock takes Windows' Start and Search keys.
 static WANT_START: AtomicBool = AtomicBool::new(false);
 static WANT_SEARCH: AtomicBool = AtomicBool::new(false);
 
@@ -58,8 +59,46 @@ pub fn number(vk: u32, m: Mods) -> Option<usize> {
 }
 
 /// Whether `vk` asks for Search: S or Q with Win alone, as in Windows.
-fn is_search(vk: u32, m: Mods) -> bool {
+fn is_search_chord(vk: u32, m: Mods) -> bool {
     (vk == u32::from(b'S') || vk == u32::from(b'Q')) && m.win && !m.other && !m.shift
+}
+
+fn is_copilot_search(vk: u32, m: Mods) -> bool {
+    vk == u32::from(VK_F23.0) && m.win && m.shift && !m.other
+}
+
+fn copilot_choice_opens_search(choice: Option<&str>) -> bool {
+    choice.is_some_and(|s| s.trim().eq_ignore_ascii_case("search"))
+}
+
+fn copilot_key_opens_search() -> bool {
+    let choice = registry::read_string(w!("Software\\Microsoft\\Windows\\Shell\\BrandedKey"), w!("BrandedKeyChoiceType"));
+    copilot_choice_opens_search(choice.as_deref())
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum KeyAction {
+    Pass,
+    Swallow,
+    Number(usize),
+    Search,
+}
+
+fn key_action(vk: u32, m: Mods, up: bool, held: bool, want_search: bool, copilot: impl FnOnce() -> bool) -> KeyAction {
+    // Finish a press even if the settings changed since it began.
+    if up {
+        return if held { KeyAction::Swallow } else { KeyAction::Pass };
+    }
+    if held && m.win {
+        return KeyAction::Swallow;
+    }
+    if let Some(n) = number(vk, m) {
+        return KeyAction::Number(n);
+    }
+    if want_search && (is_search_chord(vk, m) || (is_copilot_search(vk, m) && copilot())) {
+        return KeyAction::Search;
+    }
+    KeyAction::Pass
 }
 
 /// Whether the Windows key was pressed and let go with nothing in between.
@@ -87,16 +126,15 @@ impl WinAlone {
 }
 
 thread_local! {
-    /// On the hook's thread only.
+    /// A second shortcut mustn't lose the first one's release.
+    static HELD: [Cell<bool>; 256] = const { [const { Cell::new(false) }; 256] };
     static ALONE: Cell<WinAlone> = const { Cell::new(WinAlone(false)) };
 }
 
 /// The window told about a press (`WM_APP_NUMBER`).
 static TARGET: AtomicIsize = AtomicIsize::new(0);
-/// The digit taken and still held, whose repeats do nothing.
-static HELD: AtomicU32 = AtomicU32::new(0);
 /// A key Windows gives no meaning: pressed while Win is down, it keeps
-/// Start from opening when Win is let go (the digit itself never arrives).
+/// Start from opening when Win is let go (the key itself never arrives).
 const VK_NOTHING: VIRTUAL_KEY = VIRTUAL_KEY(0xE8);
 
 /// The hook and its thread; dropping it gives the keys back to Windows.
@@ -214,30 +252,26 @@ unsafe extern "system" fn hook_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESUL
             tell(WM_APP_LAUNCHER, ASKS_START, 0);
             return LRESULT(1);
         }
-        let digit = (u32::from(b'1')..=u32::from(b'9')).contains(&k.vkCode);
-        let search = WANT_SEARCH.load(Ordering::Relaxed) && (k.vkCode == u32::from(b'S') || k.vkCode == u32::from(b'Q'));
+        let vk = k.vkCode;
+        let digit = (u32::from(b'1')..=u32::from(b'9')).contains(&vk);
+        let search = vk == u32::from(b'S') || vk == u32::from(b'Q') || vk == u32::from(VK_F23.0);
         if real && (digit || search) {
-            let held = HELD.load(Ordering::Relaxed) == k.vkCode;
-            if up {
-                if held {
-                    // Its press never arrived anywhere; nor does this.
-                    HELD.store(0, Ordering::Relaxed);
-                    return LRESULT(1);
-                }
-            } else if held && mods().win {
-                return LRESULT(1);
-            } else {
-                // One held as the PC was locked was never let go here.
-                HELD.store(0, Ordering::Relaxed);
-                let m = mods();
-                if let Some(n) = number(k.vkCode, m) {
-                    HELD.store(k.vkCode, Ordering::Relaxed);
+            let held = HELD.with(|keys| keys[vk as usize].get());
+            let want_search = WANT_SEARCH.load(Ordering::Relaxed);
+            let m = if up || (!digit && !want_search && !held) { Mods::default() } else { mods() };
+            // A press left to Windows can repeat too. Only read its choice once.
+            let action = key_action(vk, m, up, held, want_search, || !down(VK_F23) && copilot_key_opens_search());
+            // A key held as the PC was locked may never have been let go here.
+            HELD.with(|keys| keys[vk as usize].set(!up && action != KeyAction::Pass));
+            match action {
+                KeyAction::Pass => {}
+                KeyAction::Swallow => return LRESULT(1),
+                KeyAction::Number(n) => {
                     press_nothing();
                     tell(WM_APP_NUMBER, n, isize::from(m.shift));
                     return LRESULT(1);
                 }
-                if is_search(k.vkCode, m) {
-                    HELD.store(k.vkCode, Ordering::Relaxed);
+                KeyAction::Search => {
                     press_nothing();
                     tell(WM_APP_LAUNCHER, ASKS_SEARCH, 0);
                     return LRESULT(1);
@@ -281,13 +315,76 @@ mod tests {
     }
 
     #[test]
+    fn the_copilot_key_never_opens_start() {
+        for shift_first in [false, true] {
+            let mut a = WinAlone::default();
+            if shift_first {
+                a.on_key(false, false, true, false);
+            }
+            a.on_key(true, false, true, shift_first);
+            if !shift_first {
+                a.on_key(false, false, true, false);
+            }
+            a.on_key(false, false, true, false); // F23 down
+            a.on_key(false, true, false, false); // F23 up
+            a.on_key(false, true, false, false); // Shift up
+            assert!(!a.on_key(true, true, false, false));
+        }
+    }
+
+    #[test]
     fn win_and_s_or_q_asks_for_search() {
         let win = Mods { win: true, ..Mods::default() };
-        assert!(is_search(u32::from(b'S'), win) && is_search(u32::from(b'Q'), win));
-        // Win+Shift+S takes a screenshot.
-        assert!(!is_search(u32::from(b'S'), Mods { shift: true, ..win }));
-        assert!(!is_search(u32::from(b'S'), Mods::default()));
-        assert!(!is_search(u32::from(b'A'), win));
+        for vk in [u32::from(b'S'), u32::from(b'Q')] {
+            assert!(is_search_chord(vk, win));
+            assert!(!is_search_chord(vk, Mods::default()));
+            assert!(!is_search_chord(vk, Mods { other: true, ..win }));
+            // Win+Shift+S takes a screenshot.
+            let shifted = Mods { shift: true, ..win };
+            assert!(!is_search_chord(vk, shifted));
+            assert!(!is_copilot_search(vk, shifted));
+        }
+        assert!(!is_search_chord(u32::from(b'A'), win));
+    }
+
+    #[test]
+    fn only_win_shift_f23_can_be_the_copilot_key() {
+        let vk = u32::from(VK_F23.0);
+        let both = Mods { win: true, shift: true, other: false };
+        assert!(is_copilot_search(vk, both));
+        assert!(!is_search_chord(vk, both));
+        assert!(!is_copilot_search(vk, Mods::default()));
+        assert!(!is_copilot_search(vk, Mods { shift: false, ..both }));
+        assert!(!is_copilot_search(vk, Mods { win: false, ..both }));
+        assert!(!is_copilot_search(vk, Mods { other: true, ..both })); // Ctrl or Alt
+    }
+
+    #[test]
+    fn only_an_explicit_search_choice_takes_the_copilot_key() {
+        for choice in ["Search", "search", " SEARCH "] {
+            assert!(copilot_choice_opens_search(Some(choice)));
+        }
+        for choice in [None, Some(""), Some("App"), Some("AppEnforcedByPolicy")] {
+            assert!(!copilot_choice_opens_search(choice));
+        }
+    }
+
+    #[test]
+    fn the_copilot_choice_is_asked_only_on_the_first_press() {
+        let vk = u32::from(VK_F23.0);
+        let m = Mods { win: true, shift: true, other: false };
+        let never = || -> bool { panic!("unexpected registry read") };
+        assert_eq!(key_action(vk, m, false, false, true, || true), KeyAction::Search);
+        assert_eq!(key_action(vk, m, false, false, true, || false), KeyAction::Pass);
+        assert_eq!(key_action(vk, m, false, false, false, never), KeyAction::Pass);
+        for enabled in [true, false] {
+            assert_eq!(key_action(vk, m, false, true, enabled, never), KeyAction::Swallow);
+            assert_eq!(key_action(vk, Mods::default(), true, true, enabled, never), KeyAction::Swallow);
+            assert_eq!(key_action(vk, m, true, false, enabled, never), KeyAction::Pass);
+        }
+        let win = Mods { shift: false, ..m };
+        assert_eq!(key_action(vk, win, false, false, true, never), KeyAction::Pass);
+        assert_eq!(key_action(u32::from(b'S'), win, false, false, true, never), KeyAction::Search);
     }
 
     #[test]

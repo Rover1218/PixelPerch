@@ -948,7 +948,9 @@ New in 1.4.1 (2026-12-27):
   never let one turn off the PC.
 - **The Windows key by itself** (`numkeys.rs`): its letting go is taken, and
   sent again after a key without meaning, or Windows' Start opens too. Keys
-  other programs send go to Windows' Start. Windows doesn't call our keyboard
+  other programs send go to Windows' Start. So does the Copilot key
+  (`Win+Shift+F23`), which opens our Search only when `win_keys` and our Search
+  are on and Windows' `BrandedKeyChoiceType` is `Search`. Windows doesn't call our keyboard
   hooks while we listen for Caps Lock (raw input) and one of our windows has the
   keyboard, so that stops meanwhile (`listens_for_caps` in `app.rs`).
 - **The Copilot key** (`numkeys.rs`, #574) says Win+Shift+F23. It opens our Search
