@@ -852,3 +852,5 @@ Tabs that Alt+1, Alt+2… open; 0 is off	Вкладки по Alt+1, Alt+2…; 0 
 Search key opens	Клавиши поиска открывают
 The Search tab, or the dock's own Search while the dock is on	Вкладку «Поиск» или, пока док включён, собственный поиск дока
 Dock	Док
+Rename	Переименовать
+Ungroup	Разгруппировать

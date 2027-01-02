@@ -315,6 +315,11 @@ All three are off at first, and Windows' own stay until you choose these.
 | **Start** (Settings, Taskbar, **Start opens**): your desktop's picture with the time, the song that plays, pinned apps on tiles in their own colours, what you installed lately, all apps by letter, and what you opened last. Typing searches.<br>![Start](docs/pictures/start.png) | **Power and account**: the round buttons grow into Lock, Sleep, Hibernate, Shut down and Restart, and into your account with **Sign out**. The Windows key opens this Start too.<br>![The power buttons in Start](docs/pictures/start-power.png) |
 | **Search** (Settings, Taskbar, **Search opens**): a bar in the middle of the screen that grows with what it finds, for apps, files and settings. It keeps its own history (the last 10 things, with **Clear** and an × on each), and Win+S opens it too.<br>![Search on the dock](docs/pictures/dock-search.png) | **Alt+Tab** (Settings, General, **Alt+Tab shows**): your windows glide past as live pictures, the chosen one large in the middle.<br>![Alt+Tab](docs/pictures/alt-tab.png) |
 
+**Folders in Start**: drag a pinned app onto the middle of another and wait a
+moment until it lights up, then let go. A click opens the folder; drag apps in
+it to reorder them, or out of it. Click its name to change it, and right-click
+the folder to take it apart (**Ungroup**).
+
 Right-click PixelPerch's tray icon to switch between the Windows taskbar
 and PixelPerch's dock.
 
@@ -396,6 +401,7 @@ the Store has a folder of its own, which **Settings, Data & about** opens.
 | Screenshots, until you delete them | `screenshots\` |
 | Wallpapers you picked, and a copy of your own one | `wallpapers\` |
 | The last things opened from Search | `search.json`, and `dock-search.json` for the dock's own Start and Search |
+| Which pinned apps are together in a folder of the dock's own Start | `start-folders.json` |
 | Notes | `notes.json` |
 | Reminders, until a week after their time | `reminders.json` |
 | The links of the calendars you follow, always encrypted (their events are not kept) | `calendars.json` |

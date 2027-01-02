@@ -5,8 +5,8 @@
 use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
 use windows::Win32::Graphics::Gdi::ClientToScreen;
 use windows::Win32::UI::Input::Ime::{
-    CANDIDATEFORM, CFS_EXCLUDE, CFS_POINT, COMPOSITIONFORM, IMECHARPOSITION, IMR_QUERYCHARPOSITION, ImmGetContext, ImmReleaseContext, ImmSetCandidateWindow,
-    ImmSetCompositionWindow,
+    CANDIDATEFORM, CFS_EXCLUDE, CFS_POINT, COMPOSITIONFORM, CPS_CANCEL, IMECHARPOSITION, IMR_QUERYCHARPOSITION, ImmGetContext, ImmNotifyIME, ImmReleaseContext, ImmSetCandidateWindow,
+    ImmSetCompositionWindow, NI_COMPOSITIONSTR,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::GetFocus;
 use windows::Win32::UI::WindowsAndMessaging::{CreateCaret, DestroyCaret, SetCaretPos};
@@ -103,6 +103,17 @@ impl Cursor {
             (*place).rcDocument = RECT { left: top_left.x, top: top_left.y, right: top_left.x + r.width(), bottom: top_left.y + r.height() };
         }
         true
+    }
+}
+
+/// Ends what is being composed without typing it: its box is gone.
+pub fn give_up(hwnd: HWND) {
+    unsafe {
+        let ctx = ImmGetContext(hwnd);
+        if !ctx.is_invalid() {
+            let _ = ImmNotifyIME(ctx, NI_COMPOSITIONSTR, CPS_CANCEL, 0);
+            let _ = ImmReleaseContext(hwnd, ctx);
+        }
     }
 }
 

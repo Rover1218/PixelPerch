@@ -852,3 +852,5 @@ Tabs that Alt+1, Alt+2… open; 0 is off	Tabs, die Alt+1, Alt+2… öffnen; 0 = 
 Search key opens	Suchtaste öffnet
 The Search tab, or the dock's own Search while the dock is on	Den Tab „Suche“ oder, solange das Dock an ist, die eigene Suche des Docks
 Dock	Dock
+Rename	Umbenennen
+Ungroup	Gruppierung aufheben

@@ -852,3 +852,5 @@ Tabs that Alt+1, Alt+2… open; 0 is off	Alt+1、Alt+2… で開くタブの数�
 Search key opens	検索のキーで開くもの
 The Search tab, or the dock's own Search while the dock is on	検索タブ、またはドックがオンの間はドックの検索
 Dock	ドック
+Rename	名前の変更
+Ungroup	グループ解除

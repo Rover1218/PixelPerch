@@ -11,8 +11,10 @@ pub mod account;
 pub mod added;
 mod apps;
 mod draw;
+pub mod folders;
 mod host;
 pub mod layout;
+mod open;
 pub mod power;
 pub mod scenery;
 #[cfg(test)]
@@ -21,7 +23,7 @@ mod tests;
 pub use host::ours;
 
 use std::collections::HashMap;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
@@ -34,7 +36,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 use self::account::Account;
 use self::apps::{Line, Section};
-use self::layout::{Body, PARTS, Part, Place, Way};
+use self::folders::{Kept, Key, Slot, moved};
+use self::layout::{Body, COLS, FOLDER, Over, PARTS, Part, Place, Way};
+use self::open::{Open, folder_commands};
 use self::power::Power;
 use super::pins::{self, PinTarget};
 use crate::app::{ime_steps, ime_string, joined};
@@ -90,7 +94,7 @@ impl Link {
     }
 }
 
-/// A line of the menu an app has on a right click.
+/// A line of the menu an app or a folder has on a right click.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AppCmd {
     Open,
@@ -102,6 +106,9 @@ pub enum AppCmd {
     ToDock,
     OffDock,
     Uninstall,
+    /// A folder's: another name, and its apps among the pins again.
+    Rename,
+    Ungroup,
 }
 
 impl AppCmd {
@@ -116,6 +123,8 @@ impl AppCmd {
             AppCmd::ToDock => k!("Pin to taskbar"),
             AppCmd::OffDock => k!("Unpin from taskbar"),
             AppCmd::Uninstall => k!("Uninstall"),
+            AppCmd::Rename => k!("Rename"),
+            AppCmd::Ungroup => k!("Ungroup"),
         }
     }
 
@@ -128,6 +137,8 @@ impl AppCmd {
             AppCmd::Unpin | AppCmd::OffDock => '\u{E77A}',
             AppCmd::ToFront => '\u{E898}',
             AppCmd::Uninstall => '\u{E74D}',
+            AppCmd::Rename => '\u{E8AC}',
+            AppCmd::Ungroup => '\u{E80A}',
         }
     }
 }
@@ -136,6 +147,10 @@ impl AppCmd {
 pub enum StartAction {
     /// A pinned app, by its entry.
     Pin(String),
+    /// A folder among the pins.
+    Folder(u32),
+    /// The name of the open folder: it is typed there.
+    FolderName,
     /// An app of "All apps".
     App(usize),
     All,
@@ -164,6 +179,8 @@ enum Card {
     Account,
     /// Of an app (its entry and name), opened at a point.
     App { entry: String, name: String, cmds: Vec<AppCmd>, at: (f32, f32) },
+    /// The same of a folder.
+    Folder { id: u32, cmds: Vec<AppCmd>, at: (f32, f32) },
 }
 
 impl Card {
@@ -172,7 +189,7 @@ impl Card {
         match self {
             Card::Power => Part::Power,
             Card::Account => Part::Account,
-            Card::App { .. } => Part::Menu,
+            Card::App { .. } | Card::Folder { .. } => Part::Menu,
         }
     }
 }
@@ -183,7 +200,8 @@ pub enum Todo {
     Close,
     /// Something was opened: what comes gets the keyboard.
     Opened,
-    SavePins(Vec<String>),
+    /// All of the pins, and the folders among them when those have changed.
+    SavePins(Vec<String>, Option<Vec<Kept>>),
     /// Puts this entry on the dock, or takes it off.
     Dock(String, bool),
     Power(Power),
@@ -209,17 +227,41 @@ impl Reply {
 
 /// A pin held down, or dragged to another place.
 struct Drag {
-    entry: String,
-    /// The place it had.
-    place: Option<usize>,
+    what: Key,
+    /// The pins as they were.
+    before: Vec<Slot>,
     /// Where it was pressed, and where the pointer is.
     from: (f32, f32),
     at: (f32, f32),
     moving: bool,
+    /// Where the pointer rests, and since when.
+    rests: ((f32, f32), Instant),
+    /// What it goes into a folder with when it is let go.
+    onto: Option<Key>,
+}
+
+impl Drag {
+    fn new(what: Key, before: Vec<Slot>, at: (f32, f32)) -> Drag {
+        Drag { what, before, from: at, at, moving: false, rests: (at, Instant::now()), onto: None }
+    }
+
+    fn to(&mut self, at: (f32, f32)) {
+        self.at = at;
+        self.moving |= apart(at, self.from) > DRAG_FROM;
+        if apart(at, self.rests.0) > RESTS_WITHIN {
+            self.rests = (at, Instant::now());
+        }
+    }
 }
 
 /// How far a held pin moves before it is dragged (DIP).
 const DRAG_FROM: f32 = 6.0;
+/// A dragged pin rests after this long, within so much (DIP): over the middle
+/// of another it is then meant to go into a folder with it.
+const RESTS_AFTER: Duration = Duration::from_millis(350);
+const RESTS_WITHIN: f32 = 4.0;
+/// This far out of an open folder (DIP), an app is taken out of it.
+const TAKEN_OUT: f32 = 12.0;
 /// How fast things settle where they belong: the part of the way left after
 /// a second is e^-this.
 const SETTLE: f32 = 18.0;
@@ -239,7 +281,15 @@ pub struct Launcher {
     view: View,
     /// Something is typed: results show in place of the view.
     typed: bool,
-    pins: Vec<String>,
+    pins: Vec<Slot>,
+    /// What they are made of, as it is kept: the plain list, the folders, and
+    /// which apps in those are gone from this PC.
+    saved: Vec<String>,
+    folders: Vec<Kept>,
+    gone: Vec<String>,
+    /// The same as it was heard while someone was at the pins: for the next time.
+    gone_since: Option<Vec<String>>,
+    open: Option<Open>,
     /// The dock's own pins.
     dock: Vec<String>,
     /// What pins are called.
@@ -278,7 +328,7 @@ pub struct Launcher {
     /// How much larger things are drawn now: they grow under the pointer.
     grown: Vec<(Under, f32)>,
     /// Where each pin is drawn: they glide to a new place.
-    spots: HashMap<String, (f32, f32)>,
+    spots: HashMap<Key, (f32, f32)>,
     drag: Option<Drag>,
     /// The letters beside "All apps" are pulled along.
     on_rail: bool,
@@ -315,14 +365,9 @@ fn entry_of(app: &AppItem) -> String {
     format!("shell:AppsFolder\\{}", app.id)
 }
 
-/// `list` with the entry at `from` moved to `to`.
-fn moved(list: &[String], from: usize, to: usize) -> Vec<String> {
-    let mut out = list.to_vec();
-    if from < out.len() {
-        let e = out.remove(from);
-        out.insert(to.min(out.len()), e);
-    }
-    out
+/// The further of the two ways, across and down.
+fn apart(a: (f32, f32), b: (f32, f32)) -> f32 {
+    (a.0 - b.0).abs().max((a.1 - b.1).abs())
 }
 
 /// The menu of an app: `pinned` is its place among Start's pins. Packaged apps
@@ -344,6 +389,22 @@ fn commands(pinned: Option<usize>, on_dock: bool, can_admin: bool, show_in_folde
     out
 }
 
+/// The pin a click on `a` would open.
+fn pin_of(a: &Action) -> Option<Key> {
+    match a {
+        Action::Start(StartAction::Pin(e)) => Some(Key::App(e.clone())),
+        Action::Start(StartAction::Folder(id)) => Some(Key::Folder(*id)),
+        _ => None,
+    }
+}
+
+fn action_of(k: &Key) -> Action {
+    Action::Start(match k {
+        Key::App(e) => StartAction::Pin(e.clone()),
+        Key::Folder(id) => StartAction::Folder(*id),
+    })
+}
+
 fn key_down(k: VIRTUAL_KEY) -> bool {
     unsafe { GetKeyState(i32::from(k.0)) < 0 }
 }
@@ -358,6 +419,11 @@ impl Launcher {
             view: View::Home,
             typed: false,
             pins: Vec::new(),
+            saved: Vec::new(),
+            folders: Vec::new(),
+            gone: Vec::new(),
+            gone_since: None,
+            open: None,
             dock: Vec::new(),
             names: HashMap::new(),
             shades: HashMap::new(),
@@ -409,6 +475,11 @@ impl Launcher {
         self.cfg = cfg.clone();
     }
 
+    /// The folders among the pins, as they were kept.
+    pub fn set_folders(&mut self, all: Vec<Kept>) {
+        self.folders = all;
+    }
+
     pub fn what(&self) -> What {
         self.what
     }
@@ -424,7 +495,10 @@ impl Launcher {
     pub fn prepare(&mut self, what: What, dev: &RenderDevice, own: Option<&[String]>, dock: &[String]) {
         self.what = what;
         self.dock = dock.to_vec();
-        self.pins = own.unwrap_or(dock).to_vec();
+        self.saved = own.unwrap_or(dock).to_vec();
+        self.gone = self.gone_since.take().unwrap_or(std::mem::take(&mut self.gone));
+        self.pins = folders::slots(&self.saved, &self.folders, &self.gone);
+        self.open = None;
         self.view = View::Home;
         self.typed = false;
         self.card = None;
@@ -446,6 +520,7 @@ impl Launcher {
         self.ask_names();
         if what == What::Start {
             let (tx, seen) = (self.tx.clone(), self.scenery.clone());
+            let together: Vec<String> = self.folders.iter().flat_map(|f| f.apps.iter().cloned()).collect();
             std::thread::spawn(move || {
                 unsafe {
                     let _ = windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_APARTMENTTHREADED);
@@ -454,6 +529,10 @@ impl Launcher {
                 tx.send(AppEvent::DockSearch(News::Account { account, picture }));
                 if let Some((seen, picture)) = scenery::look(seen.as_ref()) {
                     tx.send(AppEvent::DockSearch(News::Scenery { seen, picture }));
+                }
+                // Last: a network folder that doesn't answer takes its time.
+                if !together.is_empty() {
+                    tx.send(AppEvent::DockSearch(News::Gone(folders::gone(together, pins::still_opens, std::path::Path::exists))));
                 }
             });
         }
@@ -481,7 +560,7 @@ impl Launcher {
     }
 
     fn ask_names(&mut self) {
-        let missing: Vec<String> = self.pins.iter().chain(&self.dock).filter(|e| !self.names.contains_key(*e)).cloned().collect();
+        let missing: Vec<String> = folders::all(&self.pins).chain(&self.dock).filter(|e| !self.names.contains_key(*e)).cloned().collect();
         if !missing.is_empty() {
             self.search.ask_names(missing);
         }
@@ -510,6 +589,7 @@ impl Launcher {
         self.frames = None;
         self.last_frame = None;
         self.drag = None;
+        self.close_folder();
         self.bar_drag = None;
         self.composed.clear();
         self.cursor.lost_keyboard(hwnd);
@@ -536,6 +616,14 @@ impl Launcher {
         self.marked[part.index()] = true;
     }
 
+    /// Everything that has pins in it.
+    fn mark_pins(&mut self) {
+        self.mark(Part::Main);
+        if self.open.is_some() {
+            self.mark(FOLDER);
+        }
+    }
+
     fn mark_all(&mut self) {
         self.marked = [true; PARTS];
     }
@@ -550,7 +638,7 @@ impl Launcher {
         if self.what == What::Search {
             let found = self.is_listing().then(|| self.search.found().len());
             let mut all = layout::spot(self.size, found.is_some(), found);
-            if let Some(menu @ Card::App { .. }) = &self.card {
+            if let Some(menu @ (Card::App { .. } | Card::Folder { .. })) = &self.card {
                 all.push((Part::Menu, self.card_place(menu)));
             }
             return all;
@@ -559,6 +647,9 @@ impl Launcher {
         let one = self.typed || self.view == View::Apps;
         let mut all = layout::body(area, if one { Body::One } else { Body::Home });
         all.extend(layout::bar(bar));
+        if let Some(r) = self.folder_place() {
+            all.push((FOLDER, (r, layout::CARD_RADIUS)));
+        }
         if let Some(card) = &self.card {
             let (part, place) = (card.part(), self.card_place(card));
             match all.iter_mut().find(|(p, _)| *p == part) {
@@ -582,7 +673,7 @@ impl Launcher {
         let size = self.card_size(card);
         let (_, bar) = layout::split(self.size, self.bar_first);
         let r = match card {
-            Card::App { at, .. } => layout::menu_at(*at, size, self.size),
+            Card::App { at, .. } | Card::Folder { at, .. } => layout::menu_at(*at, size, self.size),
             Card::Account => layout::grown(bar, size, false, self.bar_first),
             Card::Power => layout::grown(bar, size, true, self.bar_first),
         };
@@ -595,7 +686,38 @@ impl Launcher {
 
     /// The piece that everything else steps back for.
     pub fn in_front(&self) -> Option<Part> {
-        self.card.as_ref().map(Card::part)
+        self.card.as_ref().map(Card::part).or(self.open.as_ref().map(|_| FOLDER))
+    }
+
+    /// Takes what is open in front away.
+    fn close_front(&mut self) -> bool {
+        self.close_card() || self.close_folder()
+    }
+
+    /// The pins have changed: they are kept as they are now.
+    fn save_pins(&mut self) -> Todo {
+        let (pins, now) = folders::with_gone(&self.pins, &self.saved, &self.folders, &self.gone);
+        let changed = (now != self.folders).then(|| now.clone());
+        (self.saved, self.folders) = (pins, now);
+        Todo::SavePins(self.saved.clone(), changed)
+    }
+
+    /// Those in a folder that can't be opened any more don't show in it. They
+    /// stay with the pins that are kept: an app that is just being updated, or
+    /// a PC that has just started, looks the same.
+    fn take_gone(&mut self, gone: Vec<String>) -> bool {
+        if gone == self.gone {
+            return false;
+        }
+        if self.drag.is_some() || self.open.is_some() || self.card.is_some() {
+            self.gone_since = Some(gone);
+            return false;
+        }
+        self.gone = gone;
+        self.pins = folders::slots(&self.saved, &self.folders, &self.gone);
+        self.spots.clear();
+        self.mark(Part::Main);
+        true
     }
 
     fn start_frames(&mut self, hwnd: HWND) {
@@ -629,6 +751,7 @@ impl Launcher {
                 self.mark(Part::Main);
                 true
             }
+            News::Gone(list) => self.take_gone(list),
             News::Account { account, picture } => {
                 self.account = account;
                 self.picture = picture.and_then(|(w, h, px)| crate::render::image::upload_pbgra(dev, w, h, &px).ok());
@@ -652,7 +775,7 @@ impl Launcher {
                     self.search.ask_added();
                     self.sort_apps();
                 }
-                self.mark(Part::Main);
+                self.mark_pins();
                 if !icon {
                     self.mark(Part::Field);
                 }
@@ -671,7 +794,7 @@ impl Launcher {
 
     /// What came lately and isn't pinned: entries for one row.
     fn new_entries(&self) -> Vec<String> {
-        self.new.iter().map(|id| format!("shell:AppsFolder\\{id}")).filter(|e| !self.pins.iter().any(|p| p.eq_ignore_ascii_case(e))).take(layout::COLS).collect()
+        self.new.iter().map(|id| format!("shell:AppsFolder\\{id}")).filter(|e| !folders::all(&self.pins).any(|p| p.eq_ignore_ascii_case(e))).take(COLS).collect()
     }
 
     fn name_of(&self, entry: &str) -> String {
@@ -693,6 +816,18 @@ impl Launcher {
 
     /// Messages of its window. `at`: the pointer in DIP, for those of the mouse.
     pub fn on_message(&mut self, dev: &RenderDevice, hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM, at: impl Fn(LPARAM) -> (f32, f32)) -> Reply {
+        // A click anywhere else keeps the name that is typed.
+        let named = match msg {
+            WM_LBUTTONDOWN | WM_RBUTTONUP if self.is_naming() && !self.is_on_name(at(lp)) => {
+                // A word that isn't done is in the name; it mustn't go on in the search.
+                if !std::mem::take(&mut self.composed).is_empty() {
+                    crate::ui::ime::give_up(hwnd);
+                    self.cursor.composing(hwnd, false);
+                }
+                self.keep_name()
+            }
+            _ => None,
+        };
         let mut reply = match msg {
             WM_APP_FRAME => self.on_frame(),
             WM_MOUSEMOVE => self.on_move(at(lp)),
@@ -713,6 +848,7 @@ impl Launcher {
             },
             _ => self.on_composing(dev, hwnd, msg, wp, lp),
         };
+        reply.todo = reply.todo.or(named);
         // While frames come, the next one draws it all: many moves of the mouse
         // or icons between two frames would only make both late.
         if reply.redraw && self.frames.is_some() && matches!(msg, WM_MOUSEMOVE | WM_MOUSEWHEEL | super::WM_MOUSELEAVE) {
@@ -732,7 +868,7 @@ impl Launcher {
                     self.frames = None;
                     self.last_frame = None;
                     // The last picture is of everything at rest.
-                    self.mark(Part::Main);
+                    self.mark_pins();
                     reply.redraw = true;
                 }
             }
@@ -800,6 +936,10 @@ impl Launcher {
         if std::mem::take(&mut self.done_as_key) && matches!(c, ESC | '\r' | '\n') {
             return false;
         }
+        if let Some(name) = self.open.as_mut().and_then(|o| o.name.as_mut()) {
+            name.on_char(c, hwnd);
+            return true;
+        }
         if !self.typed && c == BACK && self.search.only().is_some() {
             self.search.set_only(None);
             self.enter();
@@ -810,6 +950,8 @@ impl Launcher {
             return false;
         }
         self.close_card();
+        self.drop_held();
+        self.close_folder();
         let changed = self.with_search(dev, hwnd, |s, ctx| s.on_char(c, ctx));
         self.show_typed();
         changed
@@ -840,6 +982,9 @@ impl Launcher {
             // Alt+F4 and the like stay Windows'.
             return Reply::default();
         }
+        if self.is_naming() {
+            return self.on_naming_key(key);
+        }
         if self.is_listing() && self.card.is_none() && (self.typed || key != VK_ESCAPE) {
             // Esc, Enter and letters come as characters.
             let changed = self.with_search(dev, hwnd, |s, ctx| s.on_key(key, ctx));
@@ -849,7 +994,11 @@ impl Launcher {
         match key {
             VK_ESCAPE => self.back(),
             VK_RETURN => match self.focus.clone() {
-                Some(u) => self.act(&u.1, dev, hwnd),
+                Some(u) => {
+                    let reply = self.act(&u.1, dev, hwnd);
+                    self.focus_first_in_folder();
+                    reply
+                }
                 None => Reply::done(false),
             },
             VK_TAB => Reply::done(self.next_focus(key_down(VK_SHIFT))),
@@ -870,7 +1019,8 @@ impl Launcher {
 
     /// Esc: one step back, and at last it closes.
     fn back(&mut self) -> Reply {
-        if self.close_card() {
+        self.drop_held();
+        if self.close_front() {
             return Reply::done(true);
         }
         if self.search.only().is_some() {
@@ -888,6 +1038,7 @@ impl Launcher {
     }
 
     fn go(&mut self, view: View) {
+        self.close_folder();
         self.scroll = 0.0;
         self.glide = Glide::default();
         self.view = view;
@@ -921,7 +1072,7 @@ impl Launcher {
             let to = info.offset_for(info.along(at.0, at.1) - into);
             self.glide.jump(to);
             self.set_scroll(to);
-            self.mark(Part::Main);
+            self.mark_pins();
             return Reply::done(true);
         }
         if self.on_rail {
@@ -929,12 +1080,11 @@ impl Launcher {
             return Reply::done(true);
         }
         if let Some(d) = &mut self.drag {
-            d.at = at;
-            d.moving |= (at.0 - d.from.0).abs().max((at.1 - d.from.1).abs()) > DRAG_FROM;
+            d.to(at);
             if d.moving {
                 self.pressed = None;
                 self.follow_drag();
-                self.mark(Part::Main);
+                self.mark_pins();
                 return Reply::done(true);
             }
         }
@@ -965,15 +1115,84 @@ impl Launcher {
         self.glide_to(k);
     }
 
-    /// The pins make room where one is dragged.
+    /// The pins make room where one is dragged; where an app rests on another,
+    /// they stay, and it is meant to go into a folder with that.
     fn follow_drag(&mut self) {
-        let grid = self.grid();
-        let Some(d) = self.drag.as_ref().filter(|d| d.moving) else { return };
-        let to = layout::slot_at(grid, self.scroll, d.at.0, d.at.1, self.pins.len());
-        if let Some(from) = self.pins.iter().position(|e| *e == d.entry)
+        let Some((what, at)) = self.drag.as_ref().filter(|d| d.moving).map(|d| (d.what.clone(), d.at)) else { return };
+        if self.open.is_some() && !self.is_taken_out(&what, at) {
+            return;
+        }
+        let Some(from) = self.pins.iter().position(|s| s.is(&what)) else { return };
+        let to = self.slot_under(at);
+        let over = match what {
+            // No folder goes into another.
+            Key::Folder(_) => Over::Place(to),
+            Key::App(_) => layout::over(self.grid(), self.scroll, at, self.pins.len(), from, self.rests_on(to)),
+        };
+        if let Over::Place(to) = over
             && from != to
         {
             self.pins = moved(&self.pins, from, to);
+        }
+        let onto = if let Over::Onto(i) = over { self.pins.get(i).map(Slot::key) } else { None };
+        // It grows, as under the pointer.
+        if let Some(u) = onto.as_ref().map(|k| (Part::Main, action_of(k))).filter(|u| !self.grown.iter().any(|(g, _)| g == u)) {
+            self.grown.push((u, 0.0));
+        }
+        if let Some(d) = &mut self.drag {
+            d.onto = onto;
+        }
+    }
+
+    /// The place among the pins that is at a point.
+    fn slot_under(&self, at: (f32, f32)) -> usize {
+        layout::slot_at(self.grid(), COLS, self.scroll, at, self.pins.len())
+    }
+
+    /// Whether the dragged pin rests, or does already on what is at `to`.
+    fn rests_on(&self, to: usize) -> bool {
+        let Some(d) = &self.drag else { return false };
+        d.rests.1.elapsed() >= RESTS_AFTER || d.onto.as_ref().is_some_and(|k| self.pins.get(to).is_some_and(|s| s.is(k)))
+    }
+
+    /// In an open folder the dragged app changes places with the others; out
+    /// of it, it is among the pins again (true).
+    fn is_taken_out(&mut self, what: &Key, at: (f32, f32)) -> bool {
+        let (Key::App(entry), Some(r), Some(f)) = (what, self.folder_place(), self.opened_folder()) else { return false };
+        if r.inset(-TAKEN_OUT).contains(at.0, at.1) {
+            let scroll = self.open.as_ref().map_or(0.0, |o| o.scroll);
+            let to = layout::slot_at(layout::folder_grid(r), layout::folder_cols(f.apps.len()), scroll, at, f.apps.len());
+            if let Some(from) = f.apps.iter().position(|e| e == entry)
+                && from != to
+            {
+                self.pins = folders::moved_within(&self.pins, f.id, from, to);
+            }
+            return false;
+        }
+        let last = folders::taken_out(&self.pins, entry, usize::MAX);
+        let to = layout::slot_at(self.grid(), COLS, self.scroll, at, last.len());
+        self.pins = moved(&last, last.len() - 1, to);
+        self.close_folder();
+        if let Some(d) = &mut self.drag {
+            d.rests = (at, Instant::now());
+        }
+        true
+    }
+
+    /// The pins after the dragged one was let go.
+    fn dropped(&mut self, d: &Drag) -> Vec<Slot> {
+        let Some(from) = self.pins.iter().position(|s| s.is(&d.what)) else { return self.pins.clone() };
+        match (&d.what, &d.onto) {
+            (Key::App(entry), Some(onto)) => {
+                let now = folders::joined(&self.pins, entry, onto);
+                // A new folder is where the pin was that it is made of.
+                if let (Some(at), Some(w)) = (self.spots.get(onto).copied(), folders::find(&now, |e| e == entry)) {
+                    self.spots.insert(now[w.slot].key(), at);
+                }
+                now
+            }
+            // On its way past another: it has that place, as if it had rested.
+            _ => moved(&self.pins, from, self.slot_under(d.at)),
         }
     }
 
@@ -1018,8 +1237,8 @@ impl Launcher {
         }
         self.pressed = self.hover.clone();
         match &self.pressed {
-            Some((Part::Main, Action::Start(StartAction::Pin(entry)))) if self.what == What::Start => {
-                self.drag = Some(Drag { entry: entry.clone(), place: self.pins.iter().position(|p| p == entry), from: at, at, moving: false });
+            Some((Part::Main | FOLDER, a)) if self.what == What::Start && pin_of(a).is_some() => {
+                self.drag = pin_of(a).map(|what| Drag::new(what, self.pins.clone(), at));
             }
             Some((_, Action::Start(StartAction::Letter(_)))) => {
                 self.on_rail = true;
@@ -1047,8 +1266,8 @@ impl Launcher {
         if let Some(d) = drag {
             // The end of a drag isn't a click; dropped where it was, the pins
             // go on being the dock's.
-            let stays = self.pins.iter().position(|p| *p == d.entry) == d.place;
-            return if stays { Reply::done(true) } else { Reply::asks(Todo::SavePins(self.pins.clone())) };
+            self.pins = self.dropped(&d);
+            return if self.pins == d.before { Reply::done(true) } else { Reply::asks(self.save_pins()) };
         }
         match self.hover.clone() {
             Some(u) if pressed.as_ref() == Some(&u) => self.act(&u.1, dev, hwnd),
@@ -1062,7 +1281,7 @@ impl Launcher {
         self.pointer = Some(at);
         self.find_hover();
         match self.hover.clone() {
-            Some((_, Action::Start(StartAction::CloseCard))) => Reply::done(self.close_card()),
+            Some((_, Action::Start(StartAction::CloseCard))) => Reply::done(self.close_front()),
             Some((_, a)) if self.card.is_none() => Reply::done(self.menu_of(&a, at)),
             _ => Reply::done(false),
         }
@@ -1073,10 +1292,15 @@ impl Launcher {
         Reply::done(self.menu_of(&u.1, (r.x + r.w / 2.0, r.y + r.h / 2.0)))
     }
 
-    /// The menu of the app `a` stands for, if it is one.
+    /// The menu of the app or folder `a` stands for, if it is one.
     fn menu_of(&mut self, a: &Action, at: (f32, f32)) -> bool {
         let entry = match a {
             Action::Start(StartAction::Pin(e)) => e.clone(),
+            Action::Start(StartAction::Folder(id)) => {
+                let Some(i) = self.pins.iter().position(|s| s.is(&Key::Folder(*id))) else { return false };
+                self.open_card(Card::Folder { id: *id, cmds: folder_commands(i), at });
+                return true;
+            }
             Action::Start(StartAction::App(i)) => match self.search.apps().get(*i) {
                 Some(app) => entry_of(app),
                 None => return false,
@@ -1088,7 +1312,7 @@ impl Launcher {
             _ => return false,
         };
         let known = pins::Known::new(pins::keys_for);
-        let pinned = self.pins.iter().position(|p| known.same_app(p, &entry));
+        let pinned = folders::find(&self.pins, |p| known.same_app(p, &entry)).map(|w| w.within.unwrap_or(w.slot));
         let on_dock = self.dock.iter().any(|p| known.same_app(p, &entry));
         let name = self.name_of(&entry);
         let show_in_folder = key_down(VK_SHIFT) && pins::program_file(&entry).is_some();
@@ -1135,12 +1359,16 @@ impl Launcher {
     }
 
     fn scroll_now(&self) -> f32 {
-        if self.is_listing() { self.search.scrolled() } else { self.scroll }
+        if let Some(o) = &self.open {
+            o.scroll
+        } else if self.is_listing() { self.search.scrolled() } else { self.scroll }
     }
 
     fn set_scroll(&mut self, at: f32) {
         let at = on_pixel(at, self.scale);
-        if self.is_listing() {
+        if let Some(o) = &mut self.open {
+            o.scroll = at;
+        } else if self.is_listing() {
             self.search.set_scroll(at);
         } else {
             self.scroll = at;
@@ -1234,6 +1462,11 @@ impl Launcher {
                 let name = self.name_of(entry);
                 self.open(entry, &name)
             }
+            StartAction::Folder(id) => Reply::done(self.open_folder(*id)),
+            StartAction::FolderName => {
+                self.start_naming(hwnd);
+                Reply::done(true)
+            }
             StartAction::App(i) => match self.search.apps().get(*i).cloned() {
                 Some(app) => self.open(&entry_of(&app), &app.name),
                 None => Reply::done(false),
@@ -1275,8 +1508,11 @@ impl Launcher {
                 crate::controls::system::open(l.address());
                 Reply::asks(Todo::Opened)
             }
-            StartAction::Cmd(c) => self.command(*c),
-            StartAction::CloseCard => Reply::done(self.close_card()),
+            StartAction::Cmd(c) => match self.card {
+                Some(Card::Folder { id, .. }) => self.folder_command(id, *c, hwnd),
+                _ => self.command(*c),
+            },
+            StartAction::CloseCard => Reply::done(self.close_front()),
             StartAction::Nothing => Reply::done(false),
         }
     }
@@ -1323,7 +1559,7 @@ impl Launcher {
         let Some(Card::App { entry, name, .. }) = self.card.clone() else { return Reply::done(false) };
         self.close_card();
         let known = pins::Known::new(pins::keys_for);
-        let at = self.pins.iter().position(|p| known.same_app(p, &entry));
+        let at = folders::find(&self.pins, |p| known.same_app(p, &entry));
         match c {
             AppCmd::Open => return self.open(&entry, &name),
             AppCmd::AsAdmin => {
@@ -1351,12 +1587,22 @@ impl Launcher {
                 self.dock.retain(|p| !known.same_app(p, &entry));
                 return Reply::asks(Todo::Dock(entry, false));
             }
-            AppCmd::Pin => self.pins = pins::pinned_with(&self.pins, &entry),
-            AppCmd::Unpin => self.pins = at.map_or(self.pins.clone(), |i| pins::pinned_without(&self.pins, i)),
-            AppCmd::ToFront => self.pins = at.map_or(self.pins.clone(), |i| moved(&self.pins, i, 0)),
+            AppCmd::Pin => {
+                if at.is_none() && !entry.is_empty() {
+                    self.pins.push(Slot::App(entry));
+                }
+            }
+            AppCmd::Unpin => {
+                // As it is written among the pins, which can be another way.
+                let pin = folders::all(&self.pins).find(|p| known.same_app(p, &entry)).cloned();
+                self.pins = pin.map_or(self.pins.clone(), |p| folders::without(&self.pins, &p));
+            }
+            AppCmd::ToFront => self.pins = at.map_or(self.pins.clone(), |w| folders::to_front(&self.pins, w)),
+            AppCmd::Rename | AppCmd::Ungroup => return Reply::done(false),
         }
+        self.leave_lost_folder();
         self.ask_names();
-        Reply::asks(Todo::SavePins(self.pins.clone()))
+        Reply::asks(self.save_pins())
     }
 
     // ---- moving ----
@@ -1368,7 +1614,10 @@ impl Launcher {
     }
 
     fn wanted_growth(&self, u: &Under) -> f32 {
-        if self.pressed.as_ref() == Some(u) {
+        let onto = self.drag.as_ref().and_then(|d| d.onto.as_ref()).is_some_and(|k| pin_of(&u.1).as_ref() == Some(k));
+        if onto {
+            GROWN
+        } else if self.pressed.as_ref() == Some(u) {
             PRESSED
         } else if self.hover.as_ref() == Some(u) {
             GROWN
@@ -1381,10 +1630,13 @@ impl Launcher {
         self.drag.as_ref().is_some_and(|d| d.moving) || self.spots.iter().any(|(e, at)| self.spot_of(e).is_some_and(|to| (to.0 - at.0).abs() + (to.1 - at.1).abs() > 0.5))
     }
 
-    /// Where a pin belongs (the grid unscrolled).
-    fn spot_of(&self, entry: &str) -> Option<(f32, f32)> {
-        let i = self.pins.iter().position(|e| e == entry)?;
-        let r = layout::tile(self.grid(), i, layout::COLS);
+    /// Where a pin belongs (the grid unscrolled), also in the open folder.
+    fn spot_of(&self, k: &Key) -> Option<(f32, f32)> {
+        let inside = self.opened_folder().and_then(|f| Some((f.apps.iter().position(|e| matches!(k, Key::App(a) if a == e))?, f.apps.len())));
+        let r = match inside {
+            Some((i, n)) => layout::tile(layout::folder_grid(self.folder_place()?), i, layout::folder_cols(n)),
+            None => layout::tile(self.grid(), self.pins.iter().position(|s| s.is(k))?, COLS),
+        };
         Some((r.x, r.y))
     }
 
@@ -1399,7 +1651,7 @@ impl Launcher {
             self.set_scroll(at);
             // Less than a pixel further nothing looks different.
             if self.scroll_now() != was {
-                self.mark(Part::Main);
+                self.mark_pins();
             }
         }
         if self.came.elapsed().as_secs_f32() < draw::ENTRANCE_S * self.pace + 0.1 {
@@ -1418,10 +1670,12 @@ impl Launcher {
             k += 1;
             wanted[k - 1] != 0.0 || v.abs() > 0.01
         });
+        // Held still, a pin comes to rest without a word from the mouse.
+        self.follow_drag();
         if self.spots_moving() {
-            self.mark(Part::Main);
+            self.mark_pins();
         }
-        let targets: Vec<(String, (f32, f32))> = self.spots.keys().filter_map(|e| Some((e.clone(), self.spot_of(e)?))).collect();
+        let targets: Vec<(Key, (f32, f32))> = self.spots.keys().filter_map(|e| Some((e.clone(), self.spot_of(e)?))).collect();
         for (e, to) in targets {
             if let Some(at) = self.spots.get_mut(&e) {
                 at.0 += (to.0 - at.0) * part;
@@ -1463,7 +1717,7 @@ fn let_come_forward() {
 /// Whether something grows a little under the pointer.
 fn grows(a: &Action) -> bool {
     match a {
-        Action::Start(a) => matches!(a, StartAction::Pin(_) | StartAction::Account | StartAction::PowerMenu | StartAction::Do(_) | StartAction::Only(_) | StartAction::Link(Link::Settings)),
+        Action::Start(a) => matches!(a, StartAction::Pin(_) | StartAction::Folder(_) | StartAction::Account | StartAction::PowerMenu | StartAction::Do(_) | StartAction::Only(_) | StartAction::Link(Link::Settings)),
         Action::Music(_) => true,
         // Those in one row under Search; long rows light up instead.
         Action::Search(SearchAction::Open(_)) => true,

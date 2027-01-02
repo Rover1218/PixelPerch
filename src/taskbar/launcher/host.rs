@@ -7,9 +7,8 @@ use windows::Win32::UI::Input::KeyboardAndMouse::TME_LEAVE;
 use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, KillTimer, SetForegroundWindow, SetTimer, WM_CLOSE, WM_MOUSEMOVE};
 
 use super::layout::{self, PARTS, Part};
-use super::power;
-use super::{Launcher, Todo, What};
-use crate::config::{Opens, TaskbarCfg};
+use super::{Launcher, Todo, What, folders, power};
+use crate::config::{Opens, TaskbarCfg, data_dir};
 use crate::layout::{RectF, RectI};
 use crate::log;
 use crate::music::MediaSnapshot;
@@ -117,7 +116,11 @@ impl Host {
         let anchor = self.launcher_anchor(i, what);
         let (monitor, side) = (self.bars[i].monitor.clone(), self.bars[i].side);
         let s = monitor.scale;
-        let mut l = self.launcher.take().unwrap_or_else(|| Box::new(Launcher::new(&self.whole, &self.tx)));
+        let mut l = self.launcher.take().unwrap_or_else(|| {
+            let mut l = Box::new(Launcher::new(&self.whole, &self.tx));
+            l.set_folders(folders::load(&data_dir()));
+            l
+        });
         l.prepare(what, &self.dev, self.cfg.start_pinned.as_deref(), self.cfg.pinned.as_deref().unwrap_or_default());
         l.set_media(MEDIA.with_borrow(Clone::clone), &self.dev);
         let screen = (monitor.rect.width() as f32 / s, monitor.rect.height() as f32 / s);
@@ -229,7 +232,7 @@ impl Host {
             if let Err(e) = res {
                 log::debug(&format!("taskbar: drawing Start failed: {e}"));
             }
-            if part == Part::Field {
+            if part == l.typed_in() {
                 l.cursor.drawn(f.flyout.hwnd, cursor.map(|c| crate::ui::ime::in_window(c, f.flyout.scale(), (0, 0))));
             }
         }
@@ -286,11 +289,16 @@ impl Host {
         match todo {
             Todo::Close => self.leave_launcher(true),
             Todo::Opened => self.leave_launcher(false),
-            Todo::SavePins(list) => {
-                if let Err(e) = save_key("taskbar", "start_pinned", &toml_array(&list)) {
+            Todo::SavePins(list, folders) => {
+                if self.cfg.start_pinned.as_ref() != Some(&list)
+                    && let Err(e) = save_key("taskbar", "start_pinned", &toml_array(&list))
+                {
                     log::debug(&format!("taskbar: {e}"));
                 }
                 self.cfg.start_pinned = Some(list);
+                if let Some(Err(e)) = folders.map(|f| folders::save(&data_dir(), &f)) {
+                    log::debug(&format!("taskbar: saving Start's folders failed: {e}"));
+                }
             }
             Todo::Dock(entry, on) => {
                 let now = self.cfg.pinned.clone().unwrap_or_default();
@@ -331,7 +339,12 @@ impl Host {
     /// its place, another screen): what was typed goes too, or the next time
     /// a click would open something else than it shows.
     pub(in crate::taskbar) fn launcher_closes(&mut self) {
-        if let (Some(hwnd), Some(l)) = (self.launcher_hwnd(), &mut self.launcher) {
+        let Some(hwnd) = self.launcher_hwnd() else { return };
+        // Not so a folder's name: that is kept.
+        if let Some(todo) = self.launcher.as_mut().and_then(|l| l.keep_name()) {
+            self.do_for_launcher(todo, hwnd);
+        }
+        if let Some(l) = &mut self.launcher {
             l.closed(&self.dev, hwnd);
             self.rests_left = RESTS;
             self.rest_in(REST_AFTER_MS);
