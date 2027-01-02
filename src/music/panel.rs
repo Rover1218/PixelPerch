@@ -508,7 +508,9 @@ pub struct MusicPanel {
     /// Recent tracks' lyrics and when they were fetched (empty = looked up,
     /// none found then; retried once the miss is old enough).
     lyrics: VecDeque<(TrackKey, Vec<LyricLine>, u64)>,
-    lyrics_pending: Option<TrackKey>,
+    /// Tracks a lookup is running for. More than one can be running for
+    /// the same track when it is left and come back to.
+    lyrics_pending: Vec<TrackKey>,
     /// The last button pressed and when, for its fading glow.
     pressed: Option<(MusicAction, u64)>,
     /// The position last shown, for the track it belongs to.
@@ -547,7 +549,7 @@ impl MusicPanel {
             paused_at: None,
             lyrics_offset_ms: 0,
             lyrics: VecDeque::new(),
-            lyrics_pending: None,
+            lyrics_pending: Vec::new(),
             pressed: None,
             shown_pos: None,
             audio: None,
@@ -673,11 +675,11 @@ impl MusicPanel {
         }
         let key = (s.title.clone(), s.artist.clone());
         let now = unsafe { GetTickCount64() };
-        if self.lyrics_fresh(&key, now) || self.lyrics_pending.as_ref() == Some(&key) {
+        if self.lyrics_fresh(&key, now) || self.lyrics_pending.contains(&key) {
             return;
         }
         self.lyrics.retain(|(k, _, _)| k != &key);
-        self.lyrics_pending = Some(key.clone());
+        self.lyrics_pending.push(key.clone());
         fetch(ctx.tx.clone(), TrackQuery { key, album: s.album.clone(), duration_ms: s.duration_ms });
     }
 
@@ -952,14 +954,10 @@ impl Panel for MusicPanel {
                 self.snap.is_some()
             }
             AppEvent::Lyrics { key, lines } => {
-                if self.lyrics_pending.as_ref() == Some(key) {
-                    self.lyrics_pending = None;
+                if let Some(i) = self.lyrics_pending.iter().position(|k| k == key) {
+                    self.lyrics_pending.remove(i);
                 }
-                self.lyrics.retain(|(k, _, _)| k != key);
-                if self.lyrics.len() >= LYRICS_CACHE {
-                    self.lyrics.pop_front();
-                }
-                self.lyrics.push_back((key.clone(), lines.clone(), unsafe { GetTickCount64() }));
+                store_lyrics(&mut self.lyrics, key.clone(), lines.clone(), now_ms());
                 true
             }
             _ => false,
@@ -1009,6 +1007,20 @@ impl Panel for MusicPanel {
     }
 }
 
+/// Puts a lookup's answer in the cache. An empty answer never replaces
+/// lyrics already found for the track: two lookups for it can be running
+/// when it is left and come back to, and the older one may fail last.
+fn store_lyrics(cache: &mut VecDeque<(TrackKey, Vec<LyricLine>, u64)>, key: TrackKey, lines: Vec<LyricLine>, now: u64) {
+    if lines.is_empty() && cache.iter().any(|(k, l, _)| k == &key && !l.is_empty()) {
+        return;
+    }
+    cache.retain(|(k, _, _)| k != &key);
+    if cache.len() >= LYRICS_CACHE {
+        cache.pop_front();
+    }
+    cache.push_back((key, lines, now));
+}
+
 /// One wheel detent (`120`) moves the music volume by 2% (matching `taskbar::VOLUME_PER_NOTCH`).
 const VOLUME_WHEEL_STEP: f32 = 0.02;
 
@@ -1028,6 +1040,23 @@ mod tests {
         assert_eq!(lyric_note(true, Some(&vec![line])), None);
         assert_eq!(lyric_note(true, None), None);
         assert_eq!(lyric_note(false, Some(&Vec::new())), None);
+    }
+
+    #[test]
+    fn an_older_empty_answer_does_not_replace_lyrics_that_arrived_first() {
+        let key: TrackKey = ("Song".into(), "Artist".into());
+        let found = vec![LyricLine { at_ms: 0, text: "la".into() }];
+        let mut cache = VecDeque::new();
+        store_lyrics(&mut cache, key.clone(), found.clone(), 1_000);
+        store_lyrics(&mut cache, key.clone(), Vec::new(), 2_000);
+        assert_eq!(cache.len(), 1);
+        assert_eq!(cache[0].1, found);
+        // The other way round, the found lyrics replace the empty answer.
+        let mut cache = VecDeque::new();
+        store_lyrics(&mut cache, key.clone(), Vec::new(), 1_000);
+        store_lyrics(&mut cache, key, found.clone(), 2_000);
+        assert_eq!(cache.len(), 1);
+        assert_eq!(cache[0].1, found);
     }
 
     #[test]

@@ -142,9 +142,11 @@ fn strip_version_suffix(title: &str) -> String {
             break;
         }
         let inner = t[open..].to_lowercase();
-        let version = ["mix", "version", "ver.", "tv size", "remix", "edit", "single"]
-            .iter()
-            .any(|w| inner.contains(w));
+        // Whole words only: "(A Song for Edith)" is not an edit, and a
+        // "Birthday Mix" still is a mix.
+        let words: Vec<&str> = inner.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+        let version = words.iter().any(|w| matches!(*w, "mix" | "version" | "ver" | "remix" | "edit" | "single"))
+            || words.windows(2).any(|w| w == ["tv", "size"]);
         if !version {
             break;
         }
@@ -155,36 +157,96 @@ fn strip_version_suffix(title: &str) -> String {
 }
 
 /// "Song feat. Someone" and "Artist ft. Someone" without the guest: LRCLIB
-/// usually files the song under the main artist alone.
+/// usually files the song under the main artist alone. A bracketed guest
+/// credit, "Song (feat. Someone)", goes as a whole bracket.
 fn strip_featured(s: &str) -> String {
-    let lower = s.to_ascii_lowercase();
+    let mut out = s.to_string();
+    let mut removed_any = false;
+    loop {
+        let lower = out.to_ascii_lowercase();
+        let mut removed = false;
+        'brackets: for (open, close) in [('(', ')'), ('[', ']'), ('（', '）'), ('【', '】')] {
+            for mark in ["feat.", "feat", "ft.", "ft", "featuring"] {
+                for gap in ["", " "] {
+                    let needle = format!("{open}{gap}{mark}");
+                    let Some(i) = lower.find(&needle) else { continue };
+                    let after = i + needle.len();
+                    // The mark must end there: "(feature ...)" is no guest.
+                    if !mark.ends_with('.') && lower[after..].chars().next().is_some_and(|c| c.is_alphanumeric()) {
+                        continue;
+                    }
+                    let Some(j) = out[after..].find(close) else { continue };
+                    out.replace_range(i..after + j + close.len_utf8(), "");
+                    removed = true;
+                    break 'brackets;
+                }
+            }
+        }
+        if !removed {
+            break;
+        }
+        removed_any = true;
+    }
+    if removed_any {
+        out = out.split_whitespace().collect::<Vec<_>>().join(" ");
+    }
+    let lower = out.to_ascii_lowercase();
     for mark in [" feat. ", " feat ", " ft. ", " ft ", " featuring "] {
         if let Some(i) = lower.find(mark) {
-            return s[..i].trim_end().to_string();
+            return out[..i].trim_end().to_string();
         }
     }
-    s.to_string()
+    out
+}
+
+/// A version named after a dash at the very end, "Song - Radio Edit", is
+/// not part of the song name either. Only when every word after the dash
+/// belongs to the version: "Artist - Song" keeps its separator.
+fn strip_dash_version(title: &str) -> String {
+    let mut t = title.trim().to_string();
+    for sep in [" - ", " – ", " — "] {
+        if let Some(i) = t.rfind(sep) {
+            let lower = t[i + sep.len()..].to_ascii_lowercase();
+            let words: Vec<&str> = lower.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+            let version = words.iter().any(|w| matches!(*w, "mix" | "version" | "ver" | "remix" | "edit" | "single"))
+                || words.windows(2).any(|w| w == ["tv", "size"]);
+            let only_version_words = words
+                .iter()
+                .all(|w| matches!(*w, "radio" | "club" | "extended" | "tv" | "size" | "mix" | "version" | "ver" | "remix" | "edit" | "single"));
+            if version && only_version_words {
+                t.truncate(i);
+                return t.trim_end().to_string();
+            }
+        }
+    }
+    t
 }
 
 /// Song and artist from a video-style title: "Artist - Song (Official
 /// Video)" by channel "ArtistVEVO" becomes ("Song", "Artist"). Used for a
 /// second search when the plain title and artist find nothing.
 pub fn clean_terms(title: &str, artist: &str) -> (String, String) {
-    let mut t = strip_featured(&strip_version_suffix(&strip_noise(title)));
+    let mut t = strip_version_suffix(&strip_noise(title));
     if let Some((left, _)) = t.split_once(" | ") {
         t = left.trim().to_string();
     }
+    t = strip_dash_version(&t);
     let mut a = strip_featured(artist.trim().trim_end_matches(" - Topic"));
     if a.len() > 4 && a.to_ascii_lowercase().ends_with("vevo") {
         a.truncate(a.len() - 4);
         a = a.trim().to_string();
     }
+    // Split artist and song before dropping guests: in "Ada feat. Guest -
+    // Song" the guest belongs to the artist, and dropping it first would
+    // lose the song name with it.
     if let Some((left, right)) = [" - ", " – ", " — "].iter()
         .filter_map(|sep| t.split_once(sep))
         .min_by_key(|(left, _)| left.len())
     {
-        a = left.trim().to_string();
-        t = right.trim().to_string();
+        a = strip_featured(left.trim());
+        t = strip_version_suffix(&strip_dash_version(&strip_featured(right.trim())));
+    } else {
+        t = strip_version_suffix(&strip_dash_version(&strip_featured(&t)));
     }
     (t, a)
 }
@@ -340,6 +402,13 @@ mod tests {
         assert_eq!(c("Song feat. Guest", "Artist ft. Guest"), ("Song".into(), "Artist".into()));
         assert_eq!(c("Song (Birthday Mix) [HD]", "Artist"), ("Song".into(), "Artist".into()));
         assert_eq!(c("Song (Reprise)", "Artist"), ("Song (Reprise)".into(), "Artist".into()));
+        assert_eq!(c("Song (Radio Edit)", "Artist"), ("Song".into(), "Artist".into()));
+        assert_eq!(c("Song - Radio Edit", "Artist"), ("Song".into(), "Artist".into()));
+        assert_eq!(c("Song (A Song for Edith)", "Artist"), ("Song (A Song for Edith)".into(), "Artist".into()));
+        assert_eq!(c("Song (feat. Guest)", "Artist"), ("Song".into(), "Artist".into()));
+        assert_eq!(c("Song [ft. Guest]", "Artist"), ("Song".into(), "Artist".into()));
+        assert_eq!(c("Ada feat. Guest - Song", "channel"), ("Song".into(), "Ada".into()));
+        assert_eq!(c("Ada - Song feat. Guest", "channel"), ("Song".into(), "Ada".into()));
     }
 
     #[test]
