@@ -709,14 +709,14 @@ fn turned_glyph(glyph: char) -> char {
 
 /// Whether `s` reads right to left: its first letter is Hebrew or Arabic, as
 /// HTML's `dir="auto"` decides, so a song title in English stays left to
-/// right. In Hebrew any Hebrew word does it, as in "182 GB פנויים".
+/// right. In Hebrew and Persian any word of theirs does it, as in "182 GB פנויים".
 pub(crate) fn right_to_left(s: &str) -> bool {
-    reads_rtl(s, crate::i18n::current() == Lang::He)
+    reads_rtl(s, crate::i18n::rtl())
 }
 
-fn reads_rtl(s: &str, hebrew: bool) -> bool {
+fn reads_rtl(s: &str, mirrored: bool) -> bool {
     let rtl = |c: &char| matches!(c, '\u{0590}'..='\u{08FF}' | '\u{FB1D}'..='\u{FDFF}' | '\u{FE70}'..='\u{FEFF}');
-    s.chars().find(|c| c.is_alphabetic()).is_some_and(|c| rtl(&c)) || (hebrew && s.chars().any(|c| rtl(&c)))
+    s.chars().find(|c| c.is_alphabetic()).is_some_and(|c| rtl(&c)) || (mirrored && s.chars().any(|c| rtl(&c)))
 }
 
 /// Draws without a window, for tests; a picture of it is kept in the folder
