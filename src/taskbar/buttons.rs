@@ -1307,8 +1307,10 @@ impl Host {
                 match hit {
                     Some(RowHit::Open(r)) => {
                         let (h, bar) = (f.rows[r], f.bar);
-                        // Activate first, while the flyout still holds the focus.
-                        self.bring(h, bar);
+                        // Activate first, while the flyout still holds the focus:
+                        // not from another thread, as `bring` does.
+                        self.note_button(h, bar);
+                        winwatch::activate(h);
                         self.close_flyout();
                     }
                     Some(RowHit::Close(r)) => winwatch::close(f.rows[r]),
