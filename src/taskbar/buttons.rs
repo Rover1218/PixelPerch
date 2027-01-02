@@ -743,19 +743,12 @@ impl Host {
         // Windows lets nobody but an administrator close or end those of a
         // program run as one: not offered, rather than doing nothing (#281).
         let closable = group.windows.iter().filter(|w| !winwatch::is_administrators(**w)).count();
-        let folder_target = self
-            .pin_entry(&group)
-            .as_deref()
-            .and_then(pins::program_file)
-            .or_else(|| {
-                self.first_window(&group)
-                    .filter(|w| !w.aumid.as_deref().is_some_and(|id| id.contains('!')) && !w.exe.to_ascii_lowercase().contains("\\windowsapps\\"))
-                    .and_then(|w| pins::program_file(&w.exe))
-            });
         let shift = unsafe {
             windows::Win32::UI::Input::KeyboardAndMouse::GetKeyState(i32::from(windows::Win32::UI::Input::KeyboardAndMouse::VK_SHIFT.0)) < 0
         };
-        let base_lines = task_lines(group.pin.is_some(), closable, windows_offers_end_task(), shift && folder_target.is_some());
+        // Only looked for with Shift: the shell is asked, which takes a moment.
+        let folder_target = shift.then(|| self.program_of(&group)).flatten();
+        let base_lines = task_lines(group.pin.is_some(), closable, windows_offers_end_task(), folder_target.is_some());
         let fixed_items = 1 + base_lines.len();
         let section_meta: Vec<(usize, JumpKind, bool)> = jl
             .sections
@@ -824,6 +817,15 @@ impl Host {
 
         let width = if has_jump { flyout::MENU_TASK_W } else { flyout::MENU_W };
         self.toggle_menu(i, MenuOf::Task(key), items, anchor, width);
+    }
+
+    /// The program file behind an app on the dock; none for apps from the Store.
+    fn program_of(&self, group: &Group) -> Option<String> {
+        self.pin_entry(group).as_deref().and_then(pins::program_file).or_else(|| {
+            self.first_window(group)
+                .filter(|w| !w.aumid.as_deref().is_some_and(|id| id.contains('!')) && !w.exe.to_ascii_lowercase().contains("\\windowsapps\\"))
+                .and_then(|w| pins::program_file(&w.exe))
+        })
     }
 
     /// The apps that didn't fit, with their icons; picking one acts like a

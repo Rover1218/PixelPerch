@@ -9,6 +9,7 @@ use windows::Win32::UI::Shell::{
     BHID_EnumItems, IEnumShellItems, IShellItem, SHCreateItemFromParsingName, SHGetIDListFromObject, SHOpenFolderAndSelectItems, SIGDN,
     SIGDN_NORMALDISPLAY, SIGDN_PARENTRELATIVEPARSING,
 };
+use windows::Win32::UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow};
 use windows::core::{HSTRING, Result, w};
 
 use super::running::{app_keys, open_windows, windows_of};
@@ -174,6 +175,26 @@ pub fn app_list() -> Vec<(String, String)> {
 
 /// Opens the folder `path` is in, with it selected.
 pub fn show_in_folder(path: &str) {
+    let path = path.to_string();
+    show_found_in_folder(move || Some(path));
+}
+
+/// The same for the file `find` comes up with, if it does. Both on a thread of
+/// their own: Explorer answers only once its window is there, and until then
+/// Start and the dock stood still (#556, #557).
+pub fn show_found_in_folder(find: impl FnOnce() -> Option<String> + Send + 'static) {
+    unsafe {
+        let _ = AllowSetForegroundWindow(ASFW_ANY);
+    }
+    super::running::launch_in_background(move || {
+        if let Some(path) = find() {
+            select_in_explorer(&path);
+        }
+    });
+}
+
+/// Waits for Explorer, so never on the UI thread.
+fn select_in_explorer(path: &str) {
     let shown = || -> Result<()> {
         unsafe {
             let item: IShellItem = SHCreateItemFromParsingName(&HSTRING::from(path), None)?;
@@ -193,6 +214,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn nobody_waits_for_a_folder_to_open() {
+        let (go, wait) = channel::<()>();
+        let (tell, told) = channel();
+        show_found_in_folder(move || {
+            let _ = wait.recv();
+            let _ = tell.send(std::thread::current().id());
+            None
+        });
+        // Here before the file is even looked for.
+        assert!(told.try_recv().is_err());
+        go.send(()).unwrap();
+        let on = told.recv_timeout(std::time::Duration::from_secs(10)).unwrap();
+        assert_ne!(on, std::thread::current().id());
+    }
+
+    #[test]
     fn icons_asked_for_at_once_come_together_and_nothing_else_is_lost() {
         let (ask, asked) = channel();
         let icon = |k: usize| (format!("app{k}"), 32);
@@ -210,6 +247,24 @@ mod tests {
         let (icons, other) = read_together((of, px), &asked, &read);
         assert_eq!(icons.len(), 50 - 1 - TOGETHER);
         assert!(matches!(other, Some(Ask::Apps)));
+    }
+
+    /// Live check (run with --ignored): opens Windows' folder with Notepad
+    /// selected, and says how long the click waits and how long Explorer takes.
+    #[test]
+    #[ignore = "opens a window of Explorer"]
+    fn live_show_in_folder() {
+        let notepad = r"C:\Windows\notepad.exe";
+        let start = Instant::now();
+        show_in_folder(notepad);
+        let click = start.elapsed();
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        }
+        let start = Instant::now();
+        select_in_explorer(notepad);
+        println!("the click waits {click:?}, Explorer takes {:?}", start.elapsed());
+        assert!(click < Duration::from_millis(20), "{click:?}");
     }
 
     /// Live check (run with --ignored): Windows lists its apps. Counts only.

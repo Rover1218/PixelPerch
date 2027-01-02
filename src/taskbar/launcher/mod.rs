@@ -1568,10 +1568,7 @@ impl Launcher {
                 return Reply::asks(Todo::Opened);
             }
             AppCmd::ShowInFolder => {
-                if let Some(path) = pins::program_file(&entry) {
-                    let_come_forward();
-                    crate::search::shell::show_in_folder(&path);
-                }
+                crate::search::shell::show_found_in_folder(move || pins::program_file(&entry));
                 return Reply::asks(Todo::Opened);
             }
             AppCmd::Uninstall => {
