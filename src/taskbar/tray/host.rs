@@ -6,7 +6,7 @@
 //! busy Explorer never holds up the bar.
 
 use std::cell::RefCell;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, mpsc};
 use std::thread::JoinHandle;
 use std::time::Duration;
@@ -128,7 +128,10 @@ impl TrayHost {
             .spawn(move || run(theirs, ready_tx))
             .map_err(|e| format!("tray thread: {e}"))?;
         match ready_rx.recv() {
-            Ok(Ok(hwnd)) => Ok(TrayHost { hwnd, shared, thread: Some(thread) }),
+            Ok(Ok(hwnd)) => {
+                RUNNING.store(hwnd, Ordering::SeqCst);
+                Ok(TrayHost { hwnd, shared, thread: Some(thread) })
+            }
             Ok(Err(e)) => {
                 let _ = thread.join();
                 Err(e)
@@ -220,12 +223,7 @@ impl TrayHost {
     /// the same program Windows sends the question without the place, and its
     /// taskbar then says yes and keeps no room (#410).
     pub fn aside<R>(&self, ask: impl FnOnce() -> R) -> R {
-        unsafe {
-            let _ = SetWindowPos(self.hwnd(), Some(HWND_BOTTOM), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-        }
-        let answer = ask();
-        self.ensure_first();
-        answer
+        behind(self.hwnd(), ask)
     }
 
     /// Drops the icons of a window that is gone; whether there were any.
@@ -254,6 +252,7 @@ fn sweep_dead(shared: &Shared) {
 impl Drop for TrayHost {
     fn drop(&mut self) {
         self.shared.stopping.store(true, Ordering::SeqCst);
+        let _ = RUNNING.compare_exchange(self.hwnd, 0, Ordering::SeqCst, Ordering::SeqCst);
         unsafe {
             let _ = PostMessageW(Some(self.hwnd()), WM_CLOSE, WPARAM(0), LPARAM(0));
         }
@@ -266,6 +265,28 @@ impl Drop for TrayHost {
 /// A lock that survives a panic elsewhere (the data stays usable).
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// The window of the receiver that runs, for those outside the dock; 0 for none.
+static RUNNING: AtomicIsize = AtomicIsize::new(0);
+
+/// As `TrayHost::aside`, for the island: it asks Windows for room too, and has
+/// no way to the dock's receiver (#566). Without one it just asks.
+pub fn past_ours<R>(ask: impl FnOnce() -> R) -> R {
+    match RUNNING.load(Ordering::SeqCst) {
+        0 => ask(),
+        hwnd => behind(HWND(hwnd as *mut _), ask),
+    }
+}
+
+fn behind<R>(hwnd: HWND, ask: impl FnOnce() -> R) -> R {
+    unsafe {
+        let _ = SetWindowPos(hwnd, Some(HWND_BOTTOM), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+    let answer = ask();
+    link_band(hwnd);
+    come_first(hwnd);
+    answer
 }
 
 fn come_first(hwnd: HWND) -> bool {
@@ -675,6 +696,42 @@ mod tests {
         host.stop();
         println!("icons {all}, not clickable: {before} before asking, {after} after");
         assert!(before > 0 && after < before);
+    }
+
+    /// Live check (run with --ignored): beside our receiver the strip along
+    /// the top is only kept when Windows' own taskbar is the one asked (#566).
+    /// Maximised windows move down for a moment.
+    #[test]
+    #[ignore = "moves maximised windows"]
+    fn live_the_island_keeps_its_room_beside_ours() {
+        use crate::taskbar::{appbar, geometry::Side};
+        use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, WINDOW_EX_STYLE, WS_POPUP};
+        let screen = crate::monitors::cursor_monitor().expect("a screen").rect;
+        let top = || {
+            std::thread::sleep(std::time::Duration::from_millis(400));
+            crate::monitors::work_area(screen).expect("its work area").top - screen.top
+        };
+        let before = top();
+        let strip = RectI { bottom: screen.top + before + 40, ..screen };
+        let (tx, _rx) = EventSender::new(HWND::default());
+        let host = TrayHost::start(tx).expect("tray host");
+        host.ensure_first();
+        let window = || unsafe { CreateWindowExW(WINDOW_EX_STYLE(0), w!("STATIC"), w!(""), WS_POPUP, 0, 0, 1, 1, None, None, None, None) }.expect("a window");
+        let (plain, past) = (window(), window());
+        appbar::apply(plain, Side::Top, None, Some(strip));
+        let asked_ours = top() - before;
+        appbar::remove(plain);
+        past_ours(|| appbar::apply(past, Side::Top, None, Some(strip)));
+        let asked_windows = top() - before;
+        past_ours(|| appbar::remove(past));
+        let after = top() - before;
+        host.stop();
+        unsafe {
+            let _ = DestroyWindow(plain);
+            let _ = DestroyWindow(past);
+        }
+        println!("room kept: {asked_ours} px as before, {asked_windows} px past ours, {after} px at the end");
+        assert_eq!((asked_windows, after), (40, 0));
     }
 
     /// Live check (run with --ignored): an app asking where its icon is

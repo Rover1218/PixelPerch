@@ -612,6 +612,7 @@ pub fn enabled() -> bool {
 
 pub use netmenu::News as WifiNews;
 pub use ontop::is_topmost;
+pub use tray::host::past_ours;
 pub use traybar::{TrayChoice, same_program};
 
 /// The icons by the clock, as the dock has them now (on the UI thread).

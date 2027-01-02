@@ -210,6 +210,8 @@ pub struct App {
     area: RectI,
     /// The strip Windows keeps free for the island, when it does (#28).
     reserved: Option<RectI>,
+    /// Explorer's taskbar that keeps it.
+    reserved_by: isize,
     paused: bool,
     polling: bool,
     tracking_leave: bool,
@@ -295,14 +297,19 @@ pub struct App {
     mutex: HANDLE,
 }
 
-/// Corner radius (px), whether the top is flush with the screen edge, and
-/// shoulder width (px) for a state.
+/// Explorer's own taskbar window, 0 for none.
+fn explorer_taskbar() -> isize {
+    taskbar::explorer::explorer_main_tray().map_or(0, |t| t.0 as isize)
+}
+
 /// Whether an event that changed the panels needs the island redrawn. The slim
 /// line only shows the music colour, so it redraws just when that changes.
 fn needs_redraw(size: SizeClass, changed: bool, before: Option<crate::config::Rgba>, after: Option<crate::config::Rgba>) -> bool {
     changed && (size != SizeClass::Slim || before != after)
 }
 
+/// Corner radius (px), whether the top is flush with the screen edge, and
+/// shoulder width (px) for a state.
 fn shape_of(island: &crate::config::IslandCfg, size: SizeClass, scale: f32) -> (f32, Option<crate::render::shoulder::Edge>, f32) {
     let hang = island.shape == crate::config::Shape::Hanging || size == SizeClass::Slim;
     let edge = hang.then_some(crate::render::shoulder::Edge::Top);
@@ -752,6 +759,7 @@ impl App {
             shrinking: false,
             area: RectI::default(),
             reserved: None,
+            reserved_by: 0,
             paused: false,
             polling: false,
             tracking_leave: false,
@@ -1321,7 +1329,12 @@ impl App {
     fn keep_room(&mut self) {
         let island = &self.cfg.current.island;
         let want = island.reserve.then(|| crate::layout::reserved_strip(self.monitor.rect, self.monitor.scale, island));
-        self.reserved = taskbar::appbar::apply(self.hwnd(), taskbar::geometry::Side::Top, self.reserved, want);
+        if taskbar::appbar::step(self.reserved, want) == taskbar::appbar::Step::Nothing {
+            return;
+        }
+        let (hwnd, held) = (self.hwnd(), self.reserved);
+        self.reserved = taskbar::past_ours(|| taskbar::appbar::apply(hwnd, taskbar::geometry::Side::Top, held, want));
+        self.reserved_by = explorer_taskbar();
         if want.is_some() && self.reserved.is_none() {
             log::debug("island: Windows wouldn't keep room for it");
         }
@@ -3284,6 +3297,13 @@ impl App {
             }
             m if m == self.taskbar_created && m != 0 => {
                 self.tray.readd();
+                // The room a restarted Explorer kept went with the old one. The
+                // dock says the same when it starts, and then nothing has gone.
+                if self.reserved.is_some() && explorer_taskbar() != self.reserved_by {
+                    self.reserved = None;
+                    taskbar::past_ours(|| taskbar::appbar::remove(self.hwnd()));
+                    self.keep_room();
+                }
                 popup::osd::watch();
                 Some(LRESULT(0))
             }
