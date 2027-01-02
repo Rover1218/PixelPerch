@@ -325,4 +325,25 @@ mod tests {
             println!("{q}: {} files in {} ms", found.len(), t.elapsed().as_millis());
         }
     }
+
+    /// Live check (run with --ignored): programs on every drive in Windows'
+    /// index are found, portable ones too (#564). Counts only; NP_FIND asks for
+    /// something else.
+    #[test]
+    #[ignore]
+    fn programs_are_found_on_every_drive_in_the_index() {
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        }
+        let mut index = None;
+        for q in std::env::var("NP_FIND").unwrap_or_else(|_| "*.exe".into()).split(',') {
+            let found = look(&mut index, &question(q).unwrap()).expect("index");
+            let mut drives = std::collections::BTreeMap::<String, (usize, usize)>::new();
+            for path in &found {
+                let n = drives.entry(path[..2].to_uppercase()).or_default();
+                *n = (n.0 + 1, n.1 + usize::from(path.to_lowercase().ends_with(".exe")));
+            }
+            println!("{q}: (files, programs among them) by drive {drives:?}");
+        }
+    }
 }
